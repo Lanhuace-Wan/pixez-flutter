@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/models/account.dart';
 import 'package:pixez/main.dart' show accountStore, fullScreenStore, userSetting;
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
@@ -329,6 +330,53 @@ void main() {
 
         expect(find.text('mock-login-gate'), findsOneWidget);
         expect(find.byType(NavigationBar), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Authenticated Android shell with PopScope (enableDoubleBackToExit) renders without recursion',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        accountStore.now = AccountPersist(
+          userId: '1',
+          userImage: '',
+          accessToken: 'tok',
+          refreshToken: 'ref',
+          deviceToken: '',
+          passWord: '',
+          name: 'Test',
+          account: 'test',
+          mailAddress: 'test@example.com',
+          isPremium: 0,
+          xRestrict: 0,
+          isMailAuthorized: 1,
+        );
+        addTearDown(() => accountStore.now = null);
+
+        await tester.pumpWidget(
+          wrapMaterial(
+            MainShell(
+              initialIndex: 0,
+              platformDelegate: const PlatformShellDelegate.test(
+                isAndroid: true,
+                isApple: false,
+              ),
+              illustTabBuilders: makeStubTabs('illust'),
+              novelTabBuilders: makeStubTabs('novel'),
+              settingsTabBuilder: (_) => const SizedBox.shrink(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PopScope), findsOneWidget);
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.text('illust-tab-0'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
 

@@ -700,7 +700,7 @@ class _MainShellState extends State<MainShell> {
         final bool isCompact = sizeClass == AppWindowSizeClass.compact;
         final bool isExpanded = sizeClass == AppWindowSizeClass.expanded;
 
-        Widget shell = Observer(
+        final Widget shellContent = Observer(
           builder: (context) {
             final bool isFullscreen = fullScreenStore.fullscreen;
             return Scaffold(
@@ -737,18 +737,18 @@ class _MainShellState extends State<MainShell> {
         );
 
         if (_delegate.enableDoubleBackToExit) {
-          shell = Observer(
+          return Observer(
             builder: (context) {
               return PopScope(
                 canPop: _canPopNow,
                 onPopInvokedWithResult: _handlePopInvoked,
-                child: shell,
+                child: shellContent,
               );
             },
           );
         }
 
-        return shell;
+        return shellContent;
       },
     );
   }
