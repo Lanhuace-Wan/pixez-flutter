@@ -36,10 +36,18 @@ jobs:
 
       - name: Setup Android SDK (API 37 & NDK 28.2.13676358)
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-            "platforms;android-37" \
-            "ndk;28.2.13676358"
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses || true
+          "$SDKMGR" "ndk;28.2.13676358"
+          # Try installing Android 37 platform across stable/preview channels; AGP will also auto-fetch if needed
+          PLAT=$("$SDKMGR" --list --channel=3 2>/dev/null | grep -oE 'platforms;android-37[^[:space:]|]*' | head -n 1 || true)
+          if [ -n "$PLAT" ]; then
+            echo "Installing $PLAT"
+            yes | "$SDKMGR" --channel=3 "$PLAT"
+          else
+            echo "No platforms;android-37* found via sdkmanager; listing available 36+ platforms:"
+            "$SDKMGR" --list --channel=3 2>/dev/null | grep -E 'platforms;android-(36|37|[A-Za-z])' || true
+          fi
 
       - name: Restore Flutter dependencies
         run: flutter pub get --no-example --enforce-lockfile
