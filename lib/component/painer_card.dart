@@ -14,8 +14,8 @@
  *
  */
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/constants.dart';
@@ -26,12 +26,13 @@ import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class PainterCard extends StatefulWidget {
   final UserPreviews user;
   final bool isNovel;
-  const PainterCard({Key? key, required this.user, this.isNovel = false})
-      : super(key: key);
+
+  const PainterCard({super.key, required this.user, this.isNovel = false});
 
   @override
   State<PainterCard> createState() => _PainterCardState();
@@ -50,35 +51,51 @@ class _PainterCardState extends State<PainterCard> {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        await Navigator.of(context, rootNavigator: true)
-            .push(MaterialPageRoute(builder: (BuildContext context) {
-          if (isNovel) {
-            return NovelUsersPage(
-              id: _user.user.id,
-            );
-          }
-          return UsersPage(
-            id: _user.user.id,
-            userStore: UserStore(_user.user.id, null, _user.user),
+    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AppTokens.of(context);
+
+    return Card(
+      elevation: 0,
+      color: colorScheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.symmetric(
+        horizontal: tokens.spacingSm,
+        vertical: tokens.spacingXs,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
+      child: InkWell(
+        onTap: () async {
+          await Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(
+              builder: (BuildContext context) {
+                if (isNovel) {
+                  return NovelUsersPage(id: _user.user.id);
+                }
+                return UsersPage(
+                  id: _user.user.id,
+                  userStore: UserStore(_user.user.id, null, _user.user),
+                );
+              },
+            ),
           );
-        }));
-        setState(() {});
-      },
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: Container(
-          child: Column(
-            children: [_buildPreviewSlivers(context), buildPadding(context)],
-          ),
+          if (mounted) {
+            setState(() {});
+          }
+        },
+        child: Column(
+          children: [_buildPreviewSlivers(context), buildPadding(context)],
         ),
       ),
     );
   }
 
-  _buildPreviewSlivers(BuildContext context) {
-    return (isNovel)
+  Widget _buildPreviewSlivers(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return isNovel
         ? Row(
             children: [
               for (var i = 0; i < 3; i++)
@@ -87,32 +104,52 @@ class _PainterCardState extends State<PainterCard> {
                       ? AspectRatio(
                           aspectRatio: 1.0,
                           child: Stack(
+                            fit: StackFit.expand,
                             children: [
-                              AspectRatio(
-                                aspectRatio: 1.0,
-                                child: PixivImage(
-                                  _user.novels[i].imageUrls.squareMedium,
-                                  fit: BoxFit.cover,
+                              PixivImage(
+                                _user.novels[i].imageUrls.squareMedium,
+                                fit: BoxFit.cover,
+                              ),
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      tokens.scrimDark,
+                                    ],
+                                  ),
                                 ),
                               ),
                               Align(
-                                alignment: Alignment.bottomCenter,
+                                alignment: Alignment.bottomLeft,
                                 child: Padding(
-                                  padding: const EdgeInsets.all(8.0),
+                                  padding: EdgeInsets.all(tokens.spacingSm),
                                   child: Text(
                                     _user.novels[i].title,
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(
+                                          color: tokens.badgeOnContainer,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                              )
+                              ),
                             ],
                           ),
                         )
-                      : Container(),
-                )
+                      : AspectRatio(
+                          aspectRatio: 1.0,
+                          child: ColoredBox(
+                            color: colorScheme.surfaceContainer,
+                          ),
+                        ),
+                ),
             ],
           )
         : Row(
@@ -138,47 +175,65 @@ class _PainterCardState extends State<PainterCard> {
                             },
                           ),
                         )
-                      : Container(),
-                )
+                      : AspectRatio(
+                          aspectRatio: 1.0,
+                          child: ColoredBox(
+                            color: colorScheme.surfaceContainer,
+                          ),
+                        ),
+                ),
             ],
           );
   }
 
   Widget buildPadding(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = AppTokens.of(context);
+
     return Padding(
-      padding: const EdgeInsets.all(8.0),
+      padding: EdgeInsets.symmetric(
+        horizontal: tokens.spacingMd,
+        vertical: tokens.spacingSm,
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.start,
         children: <Widget>[
           Hero(
-            tag: _user.user.profileImageUrls.medium + this.hashCode.toString(),
+            tag: _user.user.profileImageUrls.medium + hashCode.toString(),
             child: PainterAvatar(
               url: _user.user.profileImageUrls.medium,
               id: _user.user.id,
               onTap: () {
-                Navigator.of(context, rootNavigator: true)
-                    .push(MaterialPageRoute(builder: (BuildContext context) {
-                  if (isNovel) {
-                    return NovelUsersPage(
-                      id: _user.user.id,
-                    );
-                  }
-                  return UsersPage(
-                    id: _user.user.id,
-                    userStore: UserStore(_user.user.id, null, _user.user),
-                    heroTag: this.hashCode.toString(),
-                  );
-                }));
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    builder: (BuildContext context) {
+                      if (isNovel) {
+                        return NovelUsersPage(id: _user.user.id);
+                      }
+                      return UsersPage(
+                        id: _user.user.id,
+                        userStore: UserStore(_user.user.id, null, _user.user),
+                        heroTag: hashCode.toString(),
+                      );
+                    },
+                  ),
+                );
               },
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Center(child: Text(_user.user.name)),
+          SizedBox(width: tokens.spacingMd),
+          Expanded(
+            child: Text(
+              _user.user.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
           ),
-          Spacer(),
-          if (_user.user.isFollowed != null)
+          if (_user.user.isFollowed != null) ...[
+            SizedBox(width: tokens.spacingSm),
             UserFollowButton(
               id: _user.user.id,
               followed: _user.user.isFollowed!,
@@ -199,7 +254,7 @@ class _PainterCardState extends State<PainterCard> {
                       });
                     }
                   }
-                } catch (e) {}
+                } catch (_) {}
               },
               onConfirm: (follow, restrict) async {
                 try {
@@ -214,10 +269,11 @@ class _PainterCardState extends State<PainterCard> {
                     });
                   }
                 } catch (e) {
-                  print(e);
+                  debugPrint('$e');
                 }
               },
-            )
+            ),
+          ],
         ],
       ),
     );

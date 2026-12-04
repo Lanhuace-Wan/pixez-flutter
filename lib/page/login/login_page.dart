@@ -16,9 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -27,147 +25,136 @@ import 'package:pixez/page/about/about_page.dart';
 import 'package:pixez/page/hello/setting/setting_quality_page.dart';
 import 'package:pixez/page/login/token_page.dart';
 import 'package:pixez/page/webview/webview_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/weiss_plugin.dart';
+import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
   @override
-  _LoginPageState createState() => _LoginPageState();
+  State<LoginPage> createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  TextEditingController userNameController = TextEditingController();
-  TextEditingController passWordController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    userNameController.dispose();
-    passWordController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      bottomNavigationBar: BottomAppBar(
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: <Widget>[
-            IconButton(
-              icon: Icon(Icons.settings),
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (context) => SettingQualityPage()),
-                );
-              },
-            ),
-            IconButton(
-              icon: Icon(Icons.message),
-              onPressed: () {
-                Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: (context) => AboutPage()));
-              },
-            ),
-          ],
-        ),
-      ),
-      appBar: AppBar(elevation: 0.0, backgroundColor: Colors.transparent),
-      extendBody: true,
-      extendBodyBehindAppBar: true,
-      body: Builder(
-        builder: (context) {
-          return _buildBody(context);
-        },
-      ),
-    );
-  }
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
-  Widget _buildBody(BuildContext context) {
-    return Container(
-      child: Padding(
-        padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(0),
-          child: Column(
-            children: <Widget>[
-              Container(height: 20),
-              Image.asset('assets/images/icon.png', height: 80, width: 80),
-              Padding(
-                padding: EdgeInsets.only(bottom: 20),
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        SizedBox(height: 10),
-                        FilledButton(
-                          child: Text(I18n.of(context).login),
-                          onPressed: () async {
-                            try {
-                              String url =
-                                  await OAuthClient.generateWebviewUrl();
-                              _launch(url);
-                            } catch (e) {}
-                          },
-                        ),
-                        SizedBox(height: 4),
-                        FilledButton(
-                          onPressed: () async {
-                            try {
-                              String url = await OAuthClient.generateWebviewUrl(
-                                create: true,
-                              );
-                              _launch(url);
-                            } catch (e) {}
-                          },
-                          child: Text(I18n.of(context).dont_have_account),
-                        ),
-                        SizedBox(height: 4),
-                        OutlinedButton(
-                          onPressed: () async {
-                            await showDialog(
-                              context: context,
-                              builder: (context) => TokenPage(),
-                            );
-                          },
-                          child: Text("Token"),
-                        ),
-                        SizedBox(height: 4),
-                        TextButton(
-                          child: Text(I18n.of(context).terms),
-                          onPressed: () async {
-                            final url =
-                                'https://www.pixiv.net/terms/?page=term';
-                            try {
-                              await launchUrlString(url);
-                            } catch (e) {}
-                          },
-                        ),
-                      ],
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Scaffold(
+      appBar: AppBar(
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.quality_setting,
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => const SettingQualityPage(),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.info_outline),
+            tooltip: l10n.about,
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const AboutPage()),
+              );
+            },
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(tokens.spacingXl),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(tokens.radiusLg),
+                      child: Image.asset(
+                        'assets/images/icon.png',
+                        height: 80,
+                        width: 80,
+                      ),
                     ),
                   ),
-                ),
+                  SizedBox(height: tokens.spacingLg),
+                  Text(
+                    l10n.login_message,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingXl),
+                  FilledButton(
+                    onPressed: () async {
+                      try {
+                        final String url =
+                            await OAuthClient.generateWebviewUrl();
+                        await _launch(url);
+                      } catch (_) {}
+                    },
+                    child: Text(l10n.login),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  FilledButton.tonal(
+                    onPressed: () async {
+                      try {
+                        final String url = await OAuthClient.generateWebviewUrl(
+                          create: true,
+                        );
+                        await _launch(url);
+                      } catch (_) {}
+                    },
+                    child: Text(l10n.dont_have_account),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  OutlinedButton(
+                    onPressed: () async {
+                      await showDialog(
+                        context: context,
+                        builder: (context) => TokenPage(),
+                      );
+                    },
+                    child: const Text('Token'),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  TextButton(
+                    onPressed: () async {
+                      const url = 'https://www.pixiv.net/terms/?page=term';
+                      try {
+                        await launchUrlString(url);
+                      } catch (_) {}
+                    },
+                    child: Text(l10n.terms),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  _launch(url) async {
+  Future<void> _launch(String url) async {
     if (Platform.isIOS) {
       final result = await Leader.push(context, WebViewPage(url: url));
-      if (result == "OK") {
+      if (result == 'OK' && mounted) {
         Leader.pushUntilHome(context);
       }
       return;
@@ -176,20 +163,20 @@ class _LoginPageState extends State<LoginPage> {
       try {
         CustomTabPlugin.launch(url);
       } catch (e) {
-        BotToast.showText(text: e.toString());
+        AppFeedback.showError(e.toString(), context: mounted ? context : null);
       }
       return;
     }
     if (userSetting.oauthNetworkMode.usesCompatibleConnection) {
-      // await WeissServer.listener();
       await WeissPlugin.start();
       await WeissPlugin.proxy();
+      if (!mounted) return;
       Leader.push(context, WebViewPage(url: url));
     } else {
       try {
         CustomTabPlugin.launch(url);
       } catch (e) {
-        BotToast.showText(text: e.toString());
+        AppFeedback.showError(e.toString(), context: mounted ? context : null);
       }
     }
   }

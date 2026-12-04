@@ -11,98 +11,100 @@
  *
  * You should have received a copy of the GNU General Public License along with
  * this program. If not, see <http://www.gnu.org/licenses/>.
- *
  */
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_lighting_list.dart';
+import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class NovelBookmarkPage extends StatefulWidget {
   final int? id;
 
-  const NovelBookmarkPage({Key? key, this.id}) : super(key: key);
+  const NovelBookmarkPage({super.key, this.id});
+
   @override
-  _NovelBookmarkPageState createState() => _NovelBookmarkPageState();
+  State<NovelBookmarkPage> createState() => _NovelBookmarkPageState();
 }
 
 class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
   String restrict = 'public';
-  late FutureGet futureGet;
-  late int id;
+  FutureGet? futureGet;
+  int? id;
+
   @override
   void initState() {
-    id = widget.id ?? int.parse(accountStore.now!.userId);
-    futureGet = () => apiClient.getUserBookmarkNovel(id, restrict);
+    id = widget.id ?? int.tryParse(accountStore.now?.userId ?? '');
+    if (id != null) {
+      futureGet = () => apiClient.getUserBookmarkNovel(id!, restrict);
+    }
     super.initState();
+  }
+
+  void _selectRestrict(String next) {
+    if (restrict == next || id == null) return;
+    HapticUtil.selectionClick();
+    setState(() {
+      restrict = next;
+      futureGet = () => apiClient.getUserBookmarkNovel(id!, next);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return Observer(builder: (context) {
-      if (int.parse(accountStore.now!.userId) == id)
-        return Column(
-          children: <Widget>[
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                  icon: Icon(Icons.list),
-                  onPressed: () {
-                    _buildShowModalBottomSheet(context);
-                  }),
-            ),
-            Expanded(
-              child: NovelLightingList(
-                futureGet: futureGet,
-              ),
-            )
-          ],
-        );
-      else {
-        return NovelLightingList(
-          futureGet: futureGet,
-        );
-      }
-    });
-  }
+    final tokens = AppTokens.of(context);
+    final l10n = I18n.of(context);
 
-  _buildShowModalBottomSheet(BuildContext context) {
-    showModalBottomSheet(
-        context: context,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16.0))),
-        builder: (context) {
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ListTile(
-                  title: Text(I18n.of(context).public),
-                  onTap: () {
-                    setState(() {
-                      futureGet =
-                          () => apiClient.getUserBookmarkNovel(id, 'public');
-                    });
-                    Navigator.of(context).pop();
-                  },
-                ),
-                ListTile(
-                  title: Text(I18n.of(context).private),
-                  onTap: () {
-                    setState(() {
-                      futureGet =
-                          () => apiClient.getUserBookmarkNovel(id, 'private');
-                    });
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ],
-            ),
+    return Observer(
+      builder: (context) {
+        final currentUserId = int.tryParse(accountStore.now?.userId ?? '');
+        final resolvedId = id ?? currentUserId;
+        if (resolvedId == null) {
+          return AppEmptyState(
+            icon: Icons.bookmark_border,
+            title: l10n.bookmark,
           );
-        });
+        }
+        final activeFuture =
+            futureGet ??
+            () => apiClient.getUserBookmarkNovel(resolvedId, restrict);
+
+        if (currentUserId == resolvedId) {
+          return Column(
+            children: <Widget>[
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spacingMd,
+                  vertical: tokens.spacingXs,
+                ),
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(l10n.public),
+                      selected: restrict == 'public',
+                      onSelected: (_) => _selectRestrict('public'),
+                    ),
+                    SizedBox(width: tokens.spacingSm),
+                    ChoiceChip(
+                      label: Text(l10n.private),
+                      selected: restrict == 'private',
+                      onSelected: (_) => _selectRestrict('private'),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: NovelLightingList(futureGet: activeFuture)),
+            ],
+          );
+        }
+        return NovelLightingList(futureGet: activeFuture);
+      },
+    );
   }
 }

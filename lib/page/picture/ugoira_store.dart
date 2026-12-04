@@ -17,7 +17,6 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:mobx/mobx.dart';
@@ -34,6 +33,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez_gif/pixez_gif.dart';
 import 'package:pixez/store/save_store.dart';
+import 'package:pixez/theme/app_feedback.dart';
 
 part 'ugoira_store.g.dart';
 
@@ -76,25 +76,25 @@ abstract class _UgoiraStoreBase with Store {
             );
             uriString!;
             await SAFPlugin.writeUri(uriString, data);
-            BotToast.showText(text: "export success");
+            AppFeedback.showMessage("export success");
             return;
           } catch (e) {
-            BotToast.showText(text: "export cancelled");
+            AppFeedback.showMessage("export cancelled");
             return;
           }
         }
         final success = await DocumentPlugin.save(data, zipFileName);
         if (success == true) {
-          BotToast.showText(text: "export success");
+          AppFeedback.showMessage("export success");
         } else {
-          BotToast.showText(text: "export failed");
+          AppFeedback.showError("export failed");
         }
       } else {
-        BotToast.showText(text: "zip file not found, please download first");
+        AppFeedback.showMessage("zip file not found, please download first");
       }
     } catch (e) {
       LPrinter.d(e);
-      BotToast.showText(text: "export error: ${e.toString()}");
+      AppFeedback.showError("export error: ${e.toString()}");
     }
   }
 
@@ -103,13 +103,13 @@ abstract class _UgoiraStoreBase with Store {
     if (isEncoding) return;
     final frames = ugoiraMetadataResponse?.ugoiraMetadata.frames;
     if (drawPool.isEmpty || frames == null || frames.isEmpty) {
-      BotToast.showText(text: "not ready");
+      AppFeedback.showMessage("not ready");
       return;
     }
     try {
       isEncoding = true;
       final gifName = await buildSaveFileName(illusts, 0, ".gif");
-      BotToast.showText(text: "[Encoding] $gifName");
+      AppFeedback.showMessage("[Encoding] $gifName");
       final frameDelays = frames.map((frame) => frame.delay).toList();
       final targetName = applySingleFolder(illusts, gifName);
       final files = {
@@ -137,16 +137,16 @@ abstract class _UgoiraStoreBase with Store {
         await tempDir.delete(recursive: true);
       }
       if (saved != true) {
-        BotToast.showText(text: "encode failed: could not save GIF");
+        AppFeedback.showError("encode failed: could not save GIF");
         return;
       }
-      BotToast.showText(text: "[GifSaved] $gifName");
+      AppFeedback.showMessage("[GifSaved] $gifName");
       await _autoBookmarkAfterSave(illusts);
     } on PlatformException catch (e) {
-      BotToast.showText(text: "encode failed: ${e.message ?? e.toString()}");
+      AppFeedback.showError("encode failed: ${e.message ?? e.toString()}");
     } catch (e) {
       LPrinter.d(e);
-      BotToast.showText(text: "encode failed: $e");
+      AppFeedback.showError("encode failed: $e");
     } finally {
       isEncoding = false;
     }

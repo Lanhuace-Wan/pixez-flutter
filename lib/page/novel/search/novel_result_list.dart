@@ -1,6 +1,20 @@
-import 'package:bot_toast/bot_toast.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+/*
+ * Copyright (C) 2020. by perol_notsf, All rights reserved
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
@@ -8,6 +22,8 @@ import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_lighting_list.dart';
 import 'package:pixez/page/novel/search/novel_search_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 enum SearchDatePreset {
   none,
@@ -22,73 +38,14 @@ enum SearchDatePreset {
 class NovelResultList extends StatefulWidget {
   final String word;
 
-  const NovelResultList({Key? key, required this.word}) : super(key: key);
+  const NovelResultList({super.key, required this.word});
 
   @override
-  _NovelResultListState createState() => _NovelResultListState();
+  State<NovelResultList> createState() => _NovelResultListState();
 }
 
 class _NovelResultListState extends State<NovelResultList> {
-  @override
-  void initState() {
-    futureGet = ApiForceSource(
-        futureGet: (bool e) => apiClient.getSearchNovel(widget.word));
-    super.initState();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              InkWell(
-                onTap: () {
-                  Leader.push(
-                      context, NovelSearchPage(initialQuery: widget.word));
-                },
-                child: Container(
-                  width: MediaQuery.of(context).size.width * 2 / 3,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 16.0),
-                      child: Text(
-                        widget.word,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Row(
-                  children: [
-                    _buildDateRangeButton(),
-                    _buildStar(),
-                    IconButton(
-                        icon: Icon(Icons.filter_alt_outlined),
-                        onPressed: () {
-                          _buildShowBottomSheet(context);
-                          // _showMaterialBottom();
-                        }),
-                  ],
-                ),
-              )
-            ],
-          ),
-          Expanded(
-            child: NovelLightingList(futureGet: () => futureGet.fetch(false)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<int> starNum = [
+  final List<int> starNum = const [
     0,
     100,
     250,
@@ -103,277 +60,371 @@ class _NovelResultListState extends State<NovelResultList> {
     100000,
   ];
 
-  final sort = ["date_desc", "date_asc", "popular_desc"];
-  static List<String> search_target = [
-    "partial_match_for_tags",
-    "exact_match_for_tags",
-    "text",
-    "keyword"
+  final List<String> sort = const ['date_desc', 'date_asc', 'popular_desc'];
+  static const List<String> search_target = [
+    'partial_match_for_tags',
+    'exact_match_for_tags',
+    'text',
+    'keyword',
   ];
-  String searchTarget = search_target[0];
-  String selectSort = "date_desc";
-  int selectStarNum = 0;
 
-  String _getDatePresetLabel(BuildContext context, SearchDatePreset preset) {
-    return switch (preset) {
-      SearchDatePreset.none => I18n.of(context).date_preset_none,
-      SearchDatePreset.day1 => I18n.of(context).date_preset_1day,
-      SearchDatePreset.week1 => I18n.of(context).date_preset_1week,
-      SearchDatePreset.month1 => I18n.of(context).date_preset_1month,
-      SearchDatePreset.month6 => I18n.of(context).date_preset_6months,
-      SearchDatePreset.year1 => I18n.of(context).date_preset_1year,
-      SearchDatePreset.custom => I18n.of(context).date_preset_custom,
-    };
+  String searchTarget = search_target[0];
+  String selectSort = 'date_desc';
+  int selectStarNum = 0;
+  SearchDatePreset _selectedDatePreset = SearchDatePreset.none;
+  DateTimeRange? _dateTimeRange;
+  late ApiForceSource futureGet;
+  int _starValue = 0;
+
+  @override
+  void initState() {
+    futureGet = ApiForceSource(
+      futureGet: (bool e) => apiClient.getSearchNovel(widget.word),
+    );
+    super.initState();
   }
 
-  Widget _buildDateRangeButton() {
-    return PopupMenuButton<SearchDatePreset>(
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Icon(
-          Icons.date_range,
-          color: _dateTimeRange != null
-              ? Theme.of(context).colorScheme.primary
-              : null,
-        ),
-      ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16.0)),
-      ),
-      onSelected: (preset) {
-        if (preset == SearchDatePreset.custom) {
-          _buildShowDateRange(context);
-          return;
-        }
-        final now = DateTime.now();
-        setState(() {
-          _dateTimeRange = switch (preset) {
-            SearchDatePreset.none => null,
-            SearchDatePreset.day1 => DateTimeRange(
-                start: now.subtract(const Duration(days: 1)),
-                end: now,
-              ),
-            SearchDatePreset.week1 => DateTimeRange(
-                start: now.subtract(const Duration(days: 7)),
-                end: now,
-              ),
-            SearchDatePreset.month1 => DateTimeRange(
-                start: now.subtract(const Duration(days: 30)),
-                end: now,
-              ),
-            SearchDatePreset.month6 => DateTimeRange(
-                start: now.subtract(const Duration(days: 180)),
-                end: now,
-              ),
-            SearchDatePreset.year1 => DateTimeRange(
-                start: now.subtract(const Duration(days: 365)),
-                end: now,
-              ),
-            SearchDatePreset.custom => _dateTimeRange,
-          };
-        });
-        _changeQueryParams();
-      },
-      itemBuilder: (context) {
-        return SearchDatePreset.values.map((preset) {
-          return PopupMenuItem<SearchDatePreset>(
-            value: preset,
-            child: Text(_getDatePresetLabel(context, preset)),
-          );
-        }).toList();
-      },
+  void _openEditQuery() {
+    Leader.push(
+      context,
+      NovelSearchPage(initialQuery: widget.word),
     );
   }
 
-  DateTimeRange? _dateTimeRange;
+  String _getDatePresetLabel(BuildContext context, SearchDatePreset preset) {
+    final l10n = I18n.of(context);
+    return switch (preset) {
+      SearchDatePreset.none => l10n.date_preset_none,
+      SearchDatePreset.day1 => l10n.date_preset_1day,
+      SearchDatePreset.week1 => l10n.date_preset_1week,
+      SearchDatePreset.month1 => l10n.date_preset_1month,
+      SearchDatePreset.month6 => l10n.date_preset_6months,
+      SearchDatePreset.year1 => l10n.date_preset_1year,
+      SearchDatePreset.custom => l10n.date_preset_custom,
+    };
+  }
 
-  Future _buildShowDateRange(BuildContext context) async {
-    DateTimeRange? dateTimeRange = await showDateRangePicker(
-        context: context,
-        initialDateRange: _dateTimeRange,
-        firstDate: DateTime.fromMillisecondsSinceEpoch(
-            DateTime.now().millisecondsSinceEpoch -
-                (24 * 60 * 60 * 365 * 1000 * 8)),
-        lastDate: DateTime.now());
-    if (dateTimeRange != null) {
-      _dateTimeRange = dateTimeRange;
+  String _getSearchTargetLabel(BuildContext context, String target) {
+    final l10n = I18n.of(context);
+    return switch (target) {
+      'partial_match_for_tags' => l10n.partial_match_for_tag,
+      'exact_match_for_tags' => l10n.exact_match_for_tag,
+      'text' => l10n.text,
+      'keyword' => l10n.key_word,
+      _ => target,
+    };
+  }
+
+  String _getSortLabel(BuildContext context, String value) {
+    final l10n = I18n.of(context);
+    return switch (value) {
+      'date_desc' => l10n.date_desc,
+      'date_asc' => l10n.date_asc,
+      'popular_desc' => l10n.popular_desc,
+      _ => value,
+    };
+  }
+
+  Future<void> _showDatePresetMenu(BuildContext context) async {
+    final chosen = await showAppChoiceDialog<SearchDatePreset>(
+      context: context,
+      title: I18n.of(context).date_preset_custom,
+      selectedValue: _selectedDatePreset,
+      cancelLabel: I18n.of(context).cancel,
+      options: [
+        for (final preset in SearchDatePreset.values)
+          AppChoiceOption<SearchDatePreset>(
+            value: preset,
+            label: _getDatePresetLabel(context, preset),
+          ),
+      ],
+    );
+    if (chosen == null || !context.mounted) return;
+    if (chosen == SearchDatePreset.custom) {
+      await _buildShowDateRange(context);
+      return;
+    }
+    final now = DateTime.now();
+    setState(() {
+      _selectedDatePreset = chosen;
+      _dateTimeRange = switch (chosen) {
+        SearchDatePreset.none => null,
+        SearchDatePreset.day1 => DateTimeRange(
+          start: now.subtract(const Duration(days: 1)),
+          end: now,
+        ),
+        SearchDatePreset.week1 => DateTimeRange(
+          start: now.subtract(const Duration(days: 7)),
+          end: now,
+        ),
+        SearchDatePreset.month1 => DateTimeRange(
+          start: now.subtract(const Duration(days: 30)),
+          end: now,
+        ),
+        SearchDatePreset.month6 => DateTimeRange(
+          start: now.subtract(const Duration(days: 180)),
+          end: now,
+        ),
+        SearchDatePreset.year1 => DateTimeRange(
+          start: now.subtract(const Duration(days: 365)),
+          end: now,
+        ),
+        SearchDatePreset.custom => _dateTimeRange,
+      };
+      _changeQueryParams();
+    });
+  }
+
+  Future<void> _buildShowDateRange(BuildContext context) async {
+    final DateTimeRange? dateTimeRange = await showDateRangePicker(
+      context: context,
+      initialDateRange: _dateTimeRange,
+      firstDate: DateTime.fromMillisecondsSinceEpoch(
+        DateTime.now().millisecondsSinceEpoch -
+            (24 * 60 * 60 * 365 * 1000 * 8),
+      ),
+      lastDate: DateTime.now(),
+    );
+    if (dateTimeRange != null && mounted) {
       setState(() {
+        _selectedDatePreset = SearchDatePreset.custom;
+        _dateTimeRange = dateTimeRange;
         _changeQueryParams();
       });
     }
   }
 
-  late ApiForceSource futureGet;
-  var _starValue = 0;
-
-  _changeQueryParams() {
-    if (_starValue == 0)
-      futureGet = ApiForceSource(
-          futureGet: (bool e) => apiClient.getSearchNovel(widget.word,
-              search_target: searchTarget,
-              sort: selectSort,
-              start_date: _dateTimeRange?.start,
-              end_date: _dateTimeRange?.end));
-    else
-      futureGet = ApiForceSource(
-          futureGet: (bool e) => apiClient.getSearchNovel(
-              '${widget.word} ${_starValue}users入り',
-              search_target: searchTarget,
-              sort: selectSort,
-              start_date: _dateTimeRange?.start,
-              end_date: _dateTimeRange?.end));
+  Future<void> _showStarMenu(BuildContext context) async {
+    final l10n = I18n.of(context);
+    final chosen = await showAppChoiceDialog<int>(
+      context: context,
+      title: l10n.total_bookmark,
+      selectedValue: _starValue,
+      cancelLabel: l10n.cancel,
+      options: [
+        for (final value in starNum)
+          AppChoiceOption<int>(
+            value: value,
+            label: value > 0 ? '$value users入り' : l10n.default_title,
+          ),
+      ],
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _starValue = chosen;
+      _changeQueryParams();
+    });
   }
 
-  void _buildShowBottomSheet(BuildContext context) {
-    showModalBottomSheet(
-        context: context,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(8.0))),
-        builder: (context) {
-          return StatefulBuilder(builder: (_, setS) {
-            return SafeArea(
-              child: Container(
-                  width: MediaQuery.of(context).size.width,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          TextButton(
-                              onPressed: () {},
-                              child: Text(I18n.of(context).filter,
-                                  style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary))),
-                          TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _changeQueryParams();
-                                });
-                                Navigator.of(context).pop();
-                              },
-                              child: Text(I18n.of(context).apply,
-                                  style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary))),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: CupertinoSlidingSegmentedControl(
-                            groupValue: search_target.indexOf(searchTarget),
-                            children: <int, Widget>{
-                              0: Text(
-                                I18n.of(context).partial_match_for_tag,
-                                maxLines: 1,
-                              ),
-                              1: Text(
-                                I18n.of(context).exact_match_for_tag,
-                                maxLines: 1,
-                              ),
-                              2: Text(
-                                I18n.of(context).text,
-                                maxLines: 1,
-                              ),
-                              3: Text(
-                                I18n.of(context).key_word,
-                                maxLines: 1,
-                              ),
-                            },
-                            onValueChanged: (int? index) {
-                              setS(() {
-                                searchTarget = search_target[index!];
-                              });
-                            },
-                          ),
+  void _changeQueryParams() {
+    if (_starValue == 0) {
+      futureGet = ApiForceSource(
+        futureGet: (bool e) => apiClient.getSearchNovel(
+          widget.word,
+          search_target: searchTarget,
+          sort: selectSort,
+          start_date: _dateTimeRange?.start,
+          end_date: _dateTimeRange?.end,
+        ),
+      );
+    } else {
+      futureGet = ApiForceSource(
+        futureGet: (bool e) => apiClient.getSearchNovel(
+          '${widget.word} ${_starValue}users入り',
+          search_target: searchTarget,
+          sort: selectSort,
+          start_date: _dateTimeRange?.start,
+          end_date: _dateTimeRange?.end,
+        ),
+      );
+    }
+  }
+
+  Future<void> _buildShowBottomSheet(BuildContext context) async {
+    String tempTarget = searchTarget;
+    String tempSort = selectSort;
+
+    await showAppModalSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final tokens = AppTokens.of(sheetContext);
+        final l10n = I18n.of(sheetContext);
+
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                tokens.spacingLg,
+                0,
+                tokens.spacingLg,
+                tokens.spacingLg,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.filter,
+                          style: theme.textTheme.titleMedium,
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: CupertinoSlidingSegmentedControl(
-                            groupValue: sort.indexOf(selectSort),
-                            children: <int, Widget>{
-                              0: Text(
-                                I18n.of(context).date_desc,
-                                maxLines: 1,
-                              ),
-                              1: Text(
-                                I18n.of(context).date_asc,
-                                maxLines: 1,
-                              ),
-                              2: Text(
-                                I18n.of(context).popular_desc,
-                                maxLines: 1,
-                              ),
-                            },
-                            onValueChanged: (int? index) {
-                              if (accountStore.now != null && index == 2) {
-                                if (accountStore.now!.isPremium == 0) {
-                                  BotToast.showText(text: 'not premium');
-                                  Navigator.of(context).pop();
-                                  return;
-                                }
-                              }
-                              setS(() {
-                                selectSort = sort[index!];
-                              });
-                            },
-                          ),
-                        ),
+                      FilledButton(
+                        onPressed: () {
+                          setState(() {
+                            searchTarget = tempTarget;
+                            selectSort = tempSort;
+                            _changeQueryParams();
+                          });
+                          Navigator.of(sheetContext).pop();
+                        },
+                        child: Text(l10n.apply),
                       ),
-                      Container(
-                        height: 16,
-                      )
                     ],
-                  )),
+                  ),
+                  SizedBox(height: tokens.spacingMd),
+                  Text(
+                    l10n.tag,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  Wrap(
+                    spacing: tokens.spacingSm,
+                    runSpacing: tokens.spacingSm,
+                    children: [
+                      for (final target in search_target)
+                        ChoiceChip(
+                          label: Text(_getSearchTargetLabel(context, target)),
+                          selected: tempTarget == target,
+                          onSelected: (_) {
+                            setSheetState(() {
+                              tempTarget = target;
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: tokens.spacingLg),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      segments: [
+                        for (final item in sort)
+                          ButtonSegment<String>(
+                            value: item,
+                            label: Text(
+                              _getSortLabel(context, item),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      selected: <String>{tempSort},
+                      onSelectionChanged: (Set<String> selection) {
+                        if (selection.isEmpty) return;
+                        final next = selection.first;
+                        if (accountStore.now != null &&
+                            next == 'popular_desc' &&
+                            accountStore.now!.isPremium == 0) {
+                          AppFeedback.showMessage('not premium');
+                          Navigator.of(sheetContext).pop();
+                          return;
+                        }
+                        setSheetState(() {
+                          tempSort = next;
+                        });
+                      },
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                ],
+              ),
             );
-          });
-        });
+          },
+        );
+      },
+    );
   }
 
-  Widget _buildStar() {
-    return PopupMenuButton(
-      initialValue: _starValue,
-      child: Icon(
-        Icons.sort,
-      ),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16.0))),
-      itemBuilder: (context) {
-        return starNum.map((int value) {
-          if (value > 0) {
-            return PopupMenuItem(
-              value: value,
-              child: Text("${value} users入り"),
-              onTap: () {
-                setState(() {
-                  _starValue = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          } else {
-            return PopupMenuItem(
-              value: value,
-              child: Text("Default"),
-              onTap: () {
-                setState(() {
-                  _starValue = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          }
-        }).toList();
-      },
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+    final l10n = I18n.of(context);
+    final hasCustomFilter =
+        searchTarget != search_target.first || selectSort != sort.first;
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingMd,
+            tokens.spacingSm,
+            tokens.spacingMd,
+            tokens.spacingXs,
+          ),
+          child: SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.edit_outlined, size: 16),
+                  label: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: Text(
+                      widget.word,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  onPressed: _openEditQuery,
+                ),
+                SizedBox(width: tokens.spacingSm),
+                FilterChip(
+                  avatar: const Icon(Icons.date_range_outlined, size: 16),
+                  label: Text(
+                    _dateTimeRange != null
+                        ? _getDatePresetLabel(context, _selectedDatePreset)
+                        : l10n.date_preset_none,
+                  ),
+                  selected: _dateTimeRange != null,
+                  onSelected: (_) => _showDatePresetMenu(context),
+                ),
+                SizedBox(width: tokens.spacingSm),
+                FilterChip(
+                  avatar: const Icon(Icons.bookmark_border, size: 16),
+                  label: Text(
+                    _starValue > 0
+                        ? '$_starValue users入り'
+                        : l10n.total_bookmark,
+                  ),
+                  selected: _starValue > 0,
+                  onSelected: (_) => _showStarMenu(context),
+                ),
+                SizedBox(width: tokens.spacingSm),
+                FilterChip(
+                  avatar: const Icon(Icons.tune_outlined, size: 16),
+                  label: Text(l10n.filter),
+                  selected: hasCustomFilter,
+                  onSelected: (_) => _buildShowBottomSheet(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Divider(height: 1, color: colorScheme.outlineVariant),
+        Expanded(
+          child: NovelLightingList(futureGet: () => futureGet.fetch(false)),
+        ),
+      ],
     );
   }
 }

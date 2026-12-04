@@ -109,7 +109,7 @@ class _MaterialPickerState extends State<MaterialPicker> {
           width: _isPortrait ? 60 : null,
           height: _isPortrait ? null : 60,
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             boxShadow: [BoxShadow(color: (Theme.of(context).brightness == Brightness.light) ? (Theme.of(context).brightness == Brightness.light) ? Colors.grey[300]! : Colors.black38 : Colors.black38, blurRadius: 10)],
             border: _isPortrait
                 ? Border(right: BorderSide(color: (Theme.of(context).brightness == Brightness.light) ? Colors.grey[300]! : Colors.black38, width: 1))
@@ -144,7 +144,7 @@ class _MaterialPickerState extends State<MaterialPicker> {
                             shape: BoxShape.circle,
                             boxShadow: _currentColorType == _colors
                                 ? [
-                              _colorType == Theme.of(context).cardColor
+                              _colorType == Theme.of(context).colorScheme.surfaceContainerLow
                                   ? BoxShadow(
                                 color: (Theme.of(context).brightness == Brightness.light) ? Colors.grey[300]! : Colors.black38,
                                 blurRadius: 10,
@@ -155,7 +155,7 @@ class _MaterialPickerState extends State<MaterialPicker> {
                               ),
                             ]
                                 : null,
-                            border: _colorType == Theme.of(context).cardColor
+                            border: _colorType == Theme.of(context).colorScheme.surfaceContainerLow
                                 ? Border.all(color: (Theme.of(context).brightness == Brightness.light) ? Colors.grey[300]! : Colors.black38, width: 1)
                                 : null,
                           ),

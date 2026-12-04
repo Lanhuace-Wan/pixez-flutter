@@ -16,7 +16,6 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:mobx/mobx.dart';
@@ -24,6 +23,7 @@ import 'package:html/parser.dart' show parse;
 import 'package:pixez/main.dart';
 import 'package:pixez/models/amwork.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:html/dom.dart';
 import 'package:rhttp/rhttp.dart' as r;
 
@@ -56,7 +56,7 @@ abstract class _SoupStoreBase with Store {
         _fetchCNTW(url);
       }
     } on DioException {
-      BotToast.showText(text: "404 NOT FOUND");
+      AppFeedback.showError("404 NOT FOUND");
     } catch (e) {}
   }
 

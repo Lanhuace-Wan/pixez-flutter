@@ -1,110 +1,122 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/glance_illust_persist.dart';
 import 'package:pixez/page/history/history_store.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class DataExportPage extends HookConsumerWidget {
   const DataExportPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = I18n.of(context);
     final errorColor = Theme.of(context).colorScheme.error;
+    final tokens = AppTokens.of(context);
+
     return Scaffold(
-      appBar: AppBar(title: Text(I18n.of(context).app_data)),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Card(
-              margin: EdgeInsets.all(8.0),
-              child: _buildColumn(context, ref),
-            ),
-            const SizedBox(height: 24),
-            Card(
-              margin: EdgeInsets.symmetric(horizontal: 8.0),
-              child: ListTile(
-                leading: Icon(
-                  Icons.cleaning_services_outlined,
-                  color: errorColor,
-                ),
-                title: Text(
-                  I18n.of(context).clear_all_cache,
-                  style: TextStyle(color: errorColor),
-                ),
-                onTap: () async {
-                  try {
-                    await _showClearCacheDialog(context);
-                  } catch (e) {}
-                },
+      appBar: AppBar(title: Text(l10n.app_data)),
+      body: ListView(
+        padding: EdgeInsets.all(tokens.spacingLg),
+        children: [
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: _buildColumn(context, ref),
+          ),
+          SizedBox(height: tokens.spacingLg),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(
+                Icons.cleaning_services_outlined,
+                color: errorColor,
               ),
+              title: Text(
+                l10n.clear_all_cache,
+                style: TextStyle(color: errorColor),
+              ),
+              onTap: () async {
+                try {
+                  await _showClearCacheDialog(context);
+                } catch (_) {}
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildColumn(BuildContext context, WidgetRef ref) {
+    final l10n = I18n.of(context);
+    final divider = Divider(
+      height: 1,
+      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildAppDataListTile(
           context,
-          I18n.of(context).search_history,
+          l10n.search_history,
           Icons.search,
           () async {
             try {
               await tagHistoryStore.exportData(context);
             } catch (e) {
-              print(e);
+              debugPrint('$e');
             }
           },
           () async {
             try {
               await tagHistoryStore.importData();
             } catch (e) {
-              print(e);
-              BotToast.showText(text: e.toString());
+              debugPrint('$e');
+              AppFeedback.showError(e.toString());
             }
           },
         ),
-        Divider(),
+        divider,
         _buildAppDataListTile(
           context,
-          I18n.of(context).bookmark_tag,
+          l10n.bookmark_tag,
           Icons.star_outline,
           () async {
             try {
               await bookTagStore.exportData(context);
             } catch (e) {
-              print(e);
+              debugPrint('$e');
             }
           },
           () async {
             try {
               await bookTagStore.importData();
             } catch (e) {
-              print(e);
-              BotToast.showText(text: e.toString());
+              debugPrint('$e');
+              AppFeedback.showError(e.toString());
             }
           },
         ),
-        Divider(),
+        divider,
         _buildAppDataListTile(
           context,
-          I18n.of(context).illust_history,
+          l10n.illust_history,
           Icons.photo_library_outlined,
           () async {
             try {
               await ref.read(historyProvider.notifier).fetch();
+              if (!context.mounted) return;
               await ref.read(historyProvider.notifier).exportData(context);
             } catch (e) {
-              print(e);
+              debugPrint('$e');
             }
           },
           () async {
@@ -112,22 +124,23 @@ class DataExportPage extends HookConsumerWidget {
               await ref.read(historyProvider.notifier).fetch();
               await ref.read(historyProvider.notifier).importData();
             } catch (e) {
-              print(e);
-              BotToast.showText(text: e.toString());
+              debugPrint('$e');
+              AppFeedback.showError(e.toString());
             }
           },
         ),
-        Divider(),
+        divider,
         _buildAppDataListTile(
           context,
-          I18n.of(context).novel_history,
+          l10n.novel_history,
           Icons.menu_book_outlined,
           () async {
             try {
               await novelHistoryStore.fetch();
+              if (!context.mounted) return;
               await novelHistoryStore.exportData(context);
             } catch (e) {
-              print(e);
+              debugPrint('$e');
             }
           },
           () async {
@@ -135,29 +148,29 @@ class DataExportPage extends HookConsumerWidget {
               await novelHistoryStore.fetch();
               await novelHistoryStore.importData();
             } catch (e) {
-              print(e);
-              BotToast.showText(text: e.toString());
+              debugPrint('$e');
+              AppFeedback.showError(e.toString());
             }
           },
         ),
-        Divider(),
+        divider,
         _buildAppDataListTile(
           context,
-          I18n.of(context).mute_data,
+          l10n.mute_data,
           Icons.block,
           () async {
             try {
               await muteStore.export(context);
             } catch (e) {
-              print(e);
+              debugPrint('$e');
             }
           },
           () async {
             try {
               await muteStore.importFile();
             } catch (e) {
-              print(e);
-              BotToast.showText(text: e.toString());
+              debugPrint('$e');
+              AppFeedback.showError(e.toString());
             }
           },
         ),
@@ -165,45 +178,41 @@ class DataExportPage extends HookConsumerWidget {
     );
   }
 
-  Future _showClearCacheDialog(BuildContext context) async {
-    final result = await showDialog(
-      builder: (BuildContext context) {
+  Future<void> _showClearCacheDialog(BuildContext context) async {
+    final l10n = I18n.of(context);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
-          title: Text(I18n.of(context).clear_all_cache),
+          title: Text(l10n.clear_all_cache),
           actions: <Widget>[
             TextButton(
-              child: Text(I18n.of(context).cancel),
+              child: Text(l10n.cancel),
               onPressed: () {
-                Navigator.of(context).pop("CANCEL");
+                Navigator.of(dialogContext).pop(false);
               },
             ),
-            TextButton(
-              child: Text(I18n.of(context).ok),
+            FilledButton(
+              child: Text(l10n.ok),
               onPressed: () {
-                Navigator.of(context).pop("OK");
+                Navigator.of(dialogContext).pop(true);
               },
             ),
           ],
         );
       },
-      context: context,
     );
-    switch (result) {
-      case "OK":
-        {
-          try {
-            Directory tempDir = await getTemporaryDirectory();
-            tempDir.deleteSync(recursive: true);
-            cleanGlanceData();
-          } catch (e) {}
-        }
-        break;
+    if (result == true) {
+      try {
+        final Directory tempDir = await getTemporaryDirectory();
+        tempDir.deleteSync(recursive: true);
+        cleanGlanceData();
+      } catch (_) {}
     }
   }
 
   void cleanGlanceData() async {
-    GlanceIllustPersistProvider glanceIllustPersistProvider =
-        GlanceIllustPersistProvider();
+    final glanceIllustPersistProvider = GlanceIllustPersistProvider();
     await glanceIllustPersistProvider.open();
     await glanceIllustPersistProvider.deleteAll();
     await glanceIllustPersistProvider.close();
@@ -213,20 +222,36 @@ class DataExportPage extends HookConsumerWidget {
     BuildContext context,
     String title,
     IconData icon,
-    Function() onExport,
-    Function() onImport,
+    VoidCallback onExport,
+    VoidCallback onImport,
   ) {
+    final l10n = I18n.of(context);
     return ListTile(
-      title: Text(title),
+      title: Text(
+        title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
       leading: Icon(icon),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextButton(
-            child: Text(I18n.of(context).import_title),
             onPressed: onImport,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: Text(l10n.import_title),
           ),
-          TextButton(child: Text(I18n.of(context).export), onPressed: onExport),
+          TextButton(
+            onPressed: onExport,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: Text(l10n.export),
+          ),
         ],
       ),
     );

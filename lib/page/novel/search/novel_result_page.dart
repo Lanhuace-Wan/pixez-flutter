@@ -1,3 +1,18 @@
+/*
+ * Copyright (C) 2020. by perol_notsf, All rights reserved
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -11,40 +26,46 @@ class NovelResultPage extends StatefulWidget {
   final String word;
   final String? translatedName;
 
-  const NovelResultPage({Key? key, required this.word, this.translatedName})
-      : super(key: key);
+  const NovelResultPage({super.key, required this.word, this.translatedName});
 
   @override
-  _NovelResultPageState createState() => _NovelResultPageState();
+  State<NovelResultPage> createState() => _NovelResultPageState();
 }
 
 class _NovelResultPageState extends State<NovelResultPage> {
   @override
   void initState() {
     super.initState();
-    tagHistoryStore.insert(TagsPersist(
-        name: widget.word, translatedName: widget.translatedName ?? ""));
+    tagHistoryStore.insert(
+      TagsPersist(
+        name: widget.word,
+        translatedName: widget.translatedName ?? '',
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = I18n.of(context);
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.word),
+          title: Text(
+            widget.word,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           bottom: TabBar(
+            indicatorSize: TabBarIndicatorSize.label,
             onTap: (i) {
               HapticUtil.selectionClick();
             },
             tabs: [
-            Tab(
-              child: Text('Novel'),
-            ),
-            Tab(
-              child: Text(I18n.of(context).painter),
-            ),
-          ]),
+              Tab(text: l10n.novel),
+              Tab(text: l10n.painter),
+            ],
+          ),
         ),
         body: TabBarView(
           children: [
@@ -52,7 +73,7 @@ class _NovelResultPageState extends State<NovelResultPage> {
             PainterList(
               futureGet: () => apiClient.getSearchUser(widget.word),
               isNovel: true,
-            )
+            ),
           ],
         ),
       ),

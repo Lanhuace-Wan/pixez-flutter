@@ -11,240 +11,140 @@
  *
  * You should have received a copy of the GNU General Public License along with
  * this program. If not, see <http://www.gnu.org/licenses/>.
- *
  */
 
+import 'dart:async';
+
 import 'package:easy_refresh/easy_refresh.dart';
+import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/exts.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
-import 'package:pixez/models/novel_recom_response.dart';
+import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
-import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
+import 'package:pixez/page/hello/main_shell.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
-import 'package:pixez/page/novel/viewer/novel_viewer.dart';
-import 'package:pixez/utils/haptic_util.dart';
-import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class NovelRecomPage extends StatefulWidget {
+  const NovelRecomPage({super.key});
+
   @override
-  _NovelRecomPageState createState() => _NovelRecomPageState();
+  State<NovelRecomPage> createState() => _NovelRecomPageState();
 }
 
 class _NovelRecomPageState extends State<NovelRecomPage>
     with AutomaticKeepAliveClientMixin {
   late NovelLightingStore _store;
   late EasyRefreshController _easyRefreshController;
+  late ScrollController _scrollController;
+  StreamSubscription<String>? _topSubscription;
 
   @override
   void initState() {
+    _scrollController = ScrollController();
     _easyRefreshController = EasyRefreshController(
-        controlFinishLoad: true, controlFinishRefresh: true);
+      controlFinishLoad: true,
+      controlFinishRefresh: true,
+    );
     _store = NovelLightingStore(
-        () => apiClient.getNovelRecommended(), _easyRefreshController);
+      () => apiClient.getNovelRecommended(),
+      _easyRefreshController,
+    );
     super.initState();
+    _topSubscription = topStore.topStream.listen((event) {
+      if (event == '100' && _scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _topSubscription?.cancel();
+    _scrollController.dispose();
     _easyRefreshController.dispose();
     super.dispose();
-  }
-
-  Widget _buildFirstRow(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: <Widget>[
-          Container(
-            child: Padding(
-              child: Text(
-                I18n.of(context).recommend,
-                style: TextStyle(
-                    color: Theme.of(context).textTheme.titleLarge!.color),
-              ),
-              padding: EdgeInsets.only(left: 8.0, bottom: 10.0),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return EasyRefresh.builder(
-      header: PixezDefault.header(context),
-      onRefresh: () => _store.fetch(),
-      onLoad: () => _store.next(),
-      controller: _easyRefreshController,
-      callRefreshOverOffset: 10,
-      refreshOnStart: true,
-      childBuilder: (context, physics) => Observer(builder: (context) {
-        return CustomScrollView(
-          physics: physics,
-          slivers: [
-            SliverAppBar(
-              elevation: 0.0,
-              titleSpacing: 0.0,
-              automaticallyImplyLeading: false,
-              backgroundColor: Colors.transparent,
-              title: _buildFirstRow(context),
-            ),
-            if (_store.novels.isNotEmpty) _buildSliverList(),
-          ],
-        );
-      }),
-    );
-  }
+    final tokens = AppTokens.of(context);
+    final showSwitcher = shouldShowNovelInlineModeSwitcher(context);
 
-  SliverList _buildSliverList() {
-    _store.novels.removeWhere((element) => element.novel?.hateByUser() == true);
-    return SliverList(
-        delegate: SliverChildBuilderDelegate((BuildContext context, int index) {
-      Novel novel = _store.novels[index].novel!;
-      return _buildItem(context, novel, index);
-    }, childCount: _store.novels.length));
-  }
+    return Scaffold(
+      body: EasyRefresh.builder(
+        header: PixezDefault.header(context),
+        footer: PixezDefault.footer(context),
+        onRefresh: () => _store.fetch(),
+        onLoad: () => _store.next(),
+        controller: _easyRefreshController,
+        callRefreshOverOffset: 10,
+        refreshOnStart: true,
+        childBuilder: (context, physics) => Observer(
+          builder: (context) {
+            final visibleNovels = _store.novels
+                .where(
+                  (element) =>
+                      element.novel != null && !element.novel!.hateByUser(),
+                )
+                .toList(growable: false);
 
-  Widget _buildItem(BuildContext context, Novel novel, int index) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-      child: InkWell(
-        onTap: () {
-          HapticUtil.selectionClick();
-          Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-              builder: (BuildContext context) => NovelViewerPage(
-                    id: novel.id,
-                    novelStore: _store.novels[index],
-                  )));
-        },
-        child: Card(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                flex: 5,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: PixivImage(
-                        novel.imageUrls.medium,
-                        width: 80,
+            return CustomScrollView(
+              controller: _scrollController,
+              physics: physics,
+              slivers: [
+                SliverAppBar(
+                  pinned: true,
+                  automaticallyImplyLeading: false,
+                  title: Text(
+                    I18n.of(context).recommend,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    if (showSwitcher)
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          end: tokens.spacingMd,
+                        ),
+                        child: const ContentModeSwitcher(),
                       ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8.0, left: 8.0),
-                            child: Text(
-                              novel.title,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyLarge,
-                              maxLines: 3,
-                            ),
-                          ),
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {
-                                    Navigator.of(context, rootNavigator: true).push(
-                                        MaterialPageRoute(
-                                            builder: (_) => NovelUsersPage(id: novel.user.id)));
-                                  },
-                                  child: Text(
-                                    novel.user.name,
-                                    maxLines: 1,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall!
-                                        .copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .secondary),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: EdgeInsets.only(left: 8),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.article,
-                                        size: 12,
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall!
-                                            .color,
-                                      ),
-                                      SizedBox(
-                                        width: 2,
-                                      ),
-                                      Text(
-                                        '${novel.textLength}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelSmall,
-                                      )
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 8.0),
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 2, // gap between adjacent chips
-                              runSpacing: 0,
-                              children: [
-                                for (var f in novel.tags)
-                                  Text(
-                                    f.name,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall,
-                                  )
-                              ],
-                            ),
-                          ),
-                          Container(
-                            height: 8.0,
-                          )
-                        ],
-                      ),
-                    ),
                   ],
                 ),
-              ),
-              Expanded(
-                flex: 1,
-                child: Column(
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    NovelBookmarkButton(novel: novel),
-                    Text('${novel.totalBookmarks}',
-                        style: Theme.of(context).textTheme.bodySmall)
-                  ],
-                ),
-              )
-            ],
-          ),
+                if (_store.errorMessage != null)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: AppErrorState(
+                      message: _store.errorMessage,
+                      onRetry: () => _store.fetch(),
+                    ),
+                  )
+                else if (visibleNovels.isNotEmpty)
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((
+                        BuildContext context,
+                        int index,
+                      ) {
+                        final store = visibleNovels[index];
+                        final novel = store.novel!;
+                        return NovelCard(
+                          id: novel.id,
+                          novel: novel,
+                          novelStore: store,
+                        );
+                      }, childCount: visibleNovels.length),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

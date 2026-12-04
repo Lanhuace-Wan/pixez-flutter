@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
+import 'package:pixez/theme/app_feedback.dart';
 
 class SaveEvalPage extends StatefulWidget {
   final String? eval;
@@ -100,7 +100,7 @@ function eval(illust, index, mime) {
                 final string =
                     await saveStore.testEvalName(text, _illusts, 1, "png");
                 if (string.isEmpty) {
-                  BotToast.showText(text: "func eval error");
+                  AppFeedback.showError("func eval error");
                   return;
                 }
                 await userSetting.setNameEval(text);

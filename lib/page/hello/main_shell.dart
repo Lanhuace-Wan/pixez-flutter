@@ -1,0 +1,1083 @@
+/*
+ * Copyright (C) 2020. by perol_notsf, All rights reserved
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/constants.dart';
+import 'package:pixez/er/leader.dart';
+import 'package:pixez/er/prefer.dart';
+import 'package:pixez/i18n.dart';
+import 'package:pixez/main.dart';
+import 'package:pixez/page/Init/guide_page.dart';
+import 'package:pixez/page/hello/new/new_page.dart';
+import 'package:pixez/page/hello/ranking/rank_page.dart';
+import 'package:pixez/page/hello/recom/recom_spotlight_page.dart';
+import 'package:pixez/page/hello/setting/setting_page.dart';
+import 'package:pixez/page/login/login_page.dart';
+import 'package:pixez/page/novel/new/novel_new_page.dart';
+import 'package:pixez/page/novel/rank/novel_rank_page.dart';
+import 'package:pixez/page/novel/recom/novel_recom_page.dart';
+import 'package:pixez/page/novel/search/novel_search_page.dart';
+import 'package:pixez/page/preview/preview_page.dart';
+import 'package:pixez/page/saucenao/saucenao_page.dart';
+import 'package:pixez/page/search/search_page.dart';
+import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
+import 'package:pixez/page/webview/saucenao_webview_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez_deep_link/pixez_deep_link.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+
+/// Top-level content mode for [MainShell] (Illust vs Novel).
+enum ContentMode {
+  illust,
+  novel;
+
+  /// Numeric code persisted in [UserSetting.contentMode] and mirrored in
+  /// [Constants.type] (`0 = illust`, `1 = novel`).
+  int get typeCode => this == ContentMode.novel ? 1 : 0;
+
+  static ContentMode fromCode(int code) {
+    return code == 1 ? ContentMode.novel : ContentMode.illust;
+  }
+}
+
+/// Shared controller synchronizing [ContentMode], [Constants.type], and
+/// [UserSetting.contentMode].
+class ContentModeController extends ValueNotifier<ContentMode> {
+  ContentModeController([super.value = ContentMode.illust]);
+
+  /// Switches the active content mode and keeps [Constants.type] and persisted
+  /// [UserSetting.contentMode] in sync.
+  void setMode(ContentMode mode, {bool persist = true}) {
+    final int code = mode.typeCode;
+    Constants.type = code;
+    if (value != mode) {
+      value = mode;
+    }
+    if (persist) {
+      _persistMode(code);
+    }
+  }
+
+  /// Synchronizes the controller from [userSetting.contentMode] on shell mount.
+  void syncFromSettings() {
+    final mode = ContentMode.fromCode(userSetting.contentMode);
+    Constants.type = mode.typeCode;
+    if (value != mode) {
+      value = mode;
+    }
+  }
+
+  Future<void> _persistMode(int code) async {
+    try {
+      await userSetting.setContentMode(code);
+    } catch (_) {
+      // Fallback for isolated tests where SharedPreferences has not been
+      // initialized on userSetting yet.
+      userSetting.contentMode = code;
+      Constants.type = code;
+    }
+  }
+}
+
+/// Global shared [ContentModeController] used by [MainShell] and embedded
+/// [ContentModeSwitcher] instances.
+final ContentModeController contentModeController = ContentModeController();
+
+/// MD3 Window Size Class breakpoints.
+enum AppWindowSizeClass { compact, medium, expanded }
+
+/// Resolves the canonical Material Design 3 Window Size Class from [width]:
+/// - `< 600dp`: [AppWindowSizeClass.compact]
+/// - `600dp .. < 840dp`: [AppWindowSizeClass.medium]
+/// - `>= 840dp`: [AppWindowSizeClass.expanded]
+AppWindowSizeClass windowSizeClassForWidth(double width) {
+  if (width >= 840) return AppWindowSizeClass.expanded;
+  if (width >= 600) return AppWindowSizeClass.medium;
+  return AppWindowSizeClass.compact;
+}
+
+/// Visual density variant for [ContentModeSwitcher].
+enum ContentModeSwitcherLayout {
+  /// Compact horizontal segmented control suitable for AppBars and compact
+  /// top headers (`< 600dp`).
+  compact,
+
+  /// Icon-only segmented control sized to fit inside a collapsed MD3
+  /// `NavigationRail` (`600–839dp`).
+  iconOnly,
+
+  /// Full-width segmented control for an extended `NavigationRail` (`>= 840dp`).
+  expanded,
+}
+
+/// Reusable MD3 Baseline [SegmentedButton] for first-class switching between
+/// [ContentMode.illust] and [ContentMode.novel].
+class ContentModeSwitcher extends StatelessWidget {
+  const ContentModeSwitcher({
+    super.key,
+    this.controller,
+    this.layout = ContentModeSwitcherLayout.compact,
+    this.onChanged,
+  });
+
+  final ContentModeController? controller;
+  final ContentModeSwitcherLayout layout;
+  final ValueChanged<ContentMode>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveController = controller ?? contentModeController;
+    final l10n = I18n.of(context);
+
+    return ValueListenableBuilder<ContentMode>(
+      valueListenable: effectiveController,
+      builder: (context, mode, _) {
+        final bool isIconOnly = layout == ContentModeSwitcherLayout.iconOnly;
+        final bool isCompact = layout == ContentModeSwitcherLayout.compact;
+
+        final ButtonStyle? styleOverride = switch (layout) {
+          ContentModeSwitcherLayout.iconOnly => const ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+              EdgeInsets.symmetric(horizontal: 6),
+            ),
+            minimumSize: WidgetStatePropertyAll<Size>(Size(32, 36)),
+          ),
+          ContentModeSwitcherLayout.compact => const ButtonStyle(
+            visualDensity: VisualDensity.compact,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+              EdgeInsets.symmetric(horizontal: 12),
+            ),
+            minimumSize: WidgetStatePropertyAll<Size>(Size(0, 34)),
+          ),
+          ContentModeSwitcherLayout.expanded => const ButtonStyle(
+            visualDensity: VisualDensity.standard,
+            padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+              EdgeInsets.symmetric(horizontal: 10),
+            ),
+          ),
+        };
+
+        return SegmentedButton<ContentMode>(
+          showSelectedIcon: false,
+          style: styleOverride,
+          segments: <ButtonSegment<ContentMode>>[
+            ButtonSegment<ContentMode>(
+              value: ContentMode.illust,
+              tooltip: l10n.illust,
+              icon: Icon(
+                mode == ContentMode.illust
+                    ? Icons.brush
+                    : Icons.brush_outlined,
+                size: isIconOnly || isCompact ? 18 : 20,
+              ),
+              label: isIconOnly
+                  ? null
+                  : Text(
+                      l10n.illust,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+            ),
+            ButtonSegment<ContentMode>(
+              value: ContentMode.novel,
+              tooltip: l10n.novel,
+              icon: Icon(
+                mode == ContentMode.novel
+                    ? Icons.menu_book
+                    : Icons.menu_book_outlined,
+                size: isIconOnly || isCompact ? 18 : 20,
+              ),
+              label: isIconOnly
+                  ? null
+                  : Text(
+                      l10n.novel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+            ),
+          ],
+          selected: <ContentMode>{mode},
+          onSelectionChanged: (Set<ContentMode> selection) {
+            if (selection.isEmpty) return;
+            final next = selection.first;
+            if (next == mode) return;
+            HapticUtil.selectionClick();
+            effectiveController.setMode(next);
+            onChanged?.call(next);
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Platform behavior delegate isolating Android vs iOS/macOS/OHOS shell rules
+/// (auth gating, onboarding keys, deep links, sharing intents, permissions, and
+/// double-back-to-exit).
+class PlatformShellDelegate {
+  const PlatformShellDelegate({
+    required this.isAndroid,
+    required this.isApple,
+    this.enablePlatformChannels = true,
+  });
+
+  factory PlatformShellDelegate.currentPlatform() {
+    return PlatformShellDelegate(
+      isAndroid: Platform.isAndroid,
+      isApple: Platform.isIOS || Platform.isMacOS,
+      enablePlatformChannels: true,
+    );
+  }
+
+  /// Deterministic delegate for widget tests (disables native platform plugins).
+  const PlatformShellDelegate.test({
+    this.isAndroid = false,
+    this.isApple = true,
+    this.enablePlatformChannels = false,
+  });
+
+  final bool isAndroid;
+  final bool isApple;
+  final bool enablePlatformChannels;
+
+  /// Android requires login before entering the main shell; iOS/macOS allow
+  /// guest browsing via [PreviewPage] for App Store compliance.
+  bool get requiresAuthGate => isAndroid;
+
+  /// Android double-back-to-exit guard via [PopScope].
+  bool get enableDoubleBackToExit => isAndroid;
+
+  /// Android checks `Prefer.getBool('guide_enable') == null`; iOS/macOS check
+  /// `Prefer.getInt('language_num') == null`.
+  bool get useAndroidOnboardingKey => isAndroid;
+
+  /// Android initializes deep links with [DeepLinkPlugin.getLatestLink];
+  /// iOS/macOS use [DeepLinkPlugin.getInitialUri].
+  bool get useAndroidDeepLinkApi => isAndroid;
+
+  bool get enableSharingIntent => isAndroid && enablePlatformChannels;
+
+  bool get enableStoragePermissionCheck => isAndroid && enablePlatformChannels;
+}
+
+/// Unified adaptive MD3 Baseline shell replacing `AndroidHelloPage`,
+/// `HelloPage`, and standalone `NovelRail`.
+class MainShell extends StatefulWidget {
+  const MainShell({
+    super.key,
+    this.initialIndex,
+    this.initialContentMode,
+    this.contentModeController,
+    this.platformDelegate,
+    this.showCompactTopSwitcher = true,
+    this.illustTabBuilders,
+    this.novelTabBuilders,
+    this.settingsTabBuilder,
+    this.unauthenticatedBuilder,
+  });
+
+  final int? initialIndex;
+  final ContentMode? initialContentMode;
+  final ContentModeController? contentModeController;
+  final PlatformShellDelegate? platformDelegate;
+
+  /// Whether Compact (`< 600dp`) displays the slim top [ContentModeSwitcher]
+  /// bar above Tabs 0–3.
+  final bool showCompactTopSwitcher;
+
+  /// Optional test/override builders for the 4 Illust tabs (Home, Rank,
+  /// Dynamic/QuickView, Search).
+  final List<WidgetBuilder>? illustTabBuilders;
+
+  /// Optional test/override builders for the 4 Novel tabs (Recom, Rank,
+  /// Dynamic, Search).
+  final List<WidgetBuilder>? novelTabBuilders;
+
+  /// Optional test/override builder for the shared Tab 4 (More / Me / Settings).
+  final WidgetBuilder? settingsTabBuilder;
+
+  /// Optional test/override builder for the unauthenticated Android gate.
+  final WidgetBuilder? unauthenticatedBuilder;
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  static const int _tabCount = 5;
+  static const int _settingsSlot = 8;
+  static const int _totalSlots = 9;
+
+  late final PlatformShellDelegate _delegate;
+  late final ContentModeController _modeController;
+  late int _selectedIndex;
+
+  /// Lazy-initialized page slots:
+  /// - 0..3: Illust Home / Rank / Dynamic / Search
+  /// - 4..7: Novel Recom / Rank / Dynamic / Search
+  /// - 8: Shared SettingPage (Tab 4)
+  final List<Widget?> _builtSlots = List<Widget?>.filled(_totalSlots, null);
+
+  StreamSubscription<dynamic>? _saveSubscription;
+  StreamSubscription<List<SharedMediaFile>>? _intentDataStreamSubscription;
+  StreamSubscription<Uri?>? _deepLinkSubscription;
+
+  DateTime? _lastBackPressedAt;
+  Timer? _backPressResetTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _delegate =
+        widget.platformDelegate ?? PlatformShellDelegate.currentPlatform();
+    _modeController = widget.contentModeController ?? contentModeController;
+
+    if (widget.initialContentMode != null) {
+      _modeController.setMode(widget.initialContentMode!, persist: false);
+    } else {
+      _modeController.syncFromSettings();
+    }
+    _modeController.addListener(_onContentModeChanged);
+
+    final int defaultIndex =
+        widget.initialIndex ?? userSetting.materialWelcomePageIndex;
+    _selectedIndex = defaultIndex.clamp(0, _tabCount - 1);
+
+    if (_delegate.enablePlatformChannels) {
+      fetcher.context = context;
+      saveStore.ctx = context;
+      _saveSubscription = saveStore.saveStream.listen(
+        saveStore.listenBehavior,
+      );
+      _initPlatformState();
+      _initDeepLinks();
+      if (_delegate.enableSharingIntent) {
+        _initSharingIntent();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _modeController.removeListener(_onContentModeChanged);
+    _saveSubscription?.cancel();
+    _intentDataStreamSubscription?.cancel();
+    _deepLinkSubscription?.cancel();
+    _backPressResetTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onContentModeChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  int _slotIndexFor(ContentMode mode, int tabIndex) {
+    if (tabIndex == 4) return _settingsSlot;
+    return mode == ContentMode.novel ? 4 + tabIndex : tabIndex;
+  }
+
+  Widget _createSlotWidget(BuildContext context, int slot) {
+    if (slot == _settingsSlot) {
+      if (widget.settingsTabBuilder != null) {
+        return widget.settingsTabBuilder!(context);
+      }
+      return const SettingPage();
+    }
+
+    if (slot < 4) {
+      if (widget.illustTabBuilders != null &&
+          slot < widget.illustTabBuilders!.length) {
+        return widget.illustTabBuilders![slot](context);
+      }
+      return _createDefaultIllustTab(slot);
+    }
+
+    final int novelTabIndex = slot - 4;
+    if (widget.novelTabBuilders != null &&
+        novelTabIndex < widget.novelTabBuilders!.length) {
+      return widget.novelTabBuilders![novelTabIndex](context);
+    }
+    return _createDefaultNovelTab(novelTabIndex);
+  }
+
+  Widget _createDefaultIllustTab(int tabIndex) {
+    switch (tabIndex) {
+      case 0:
+        if (!_delegate.requiresAuthGate) {
+          return Observer(
+            builder: (context) {
+              return accountStore.now != null
+                  ? RecomSpolightPage()
+                  : PreviewPage();
+            },
+          );
+        }
+        return RecomSpolightPage();
+      case 1:
+        if (!_delegate.requiresAuthGate) {
+          return Observer(
+            builder: (context) {
+              if (accountStore.now != null) {
+                return RankPage();
+              }
+              return Column(
+                children: [
+                  AppBar(
+                    automaticallyImplyLeading: false,
+                    title: Text(I18n.of(context).rank),
+                  ),
+                  Expanded(child: PreviewPage()),
+                ],
+              );
+            },
+          );
+        }
+        return RankPage();
+      case 2:
+        return const NewPage();
+      case 3:
+      default:
+        return const SearchPage();
+    }
+  }
+
+  Widget _createDefaultNovelTab(int tabIndex) {
+    switch (tabIndex) {
+      case 0:
+        return NovelRecomPage();
+      case 1:
+        return NovelRankPage();
+      case 2:
+        return NovelNewPage();
+      case 3:
+      default:
+        return const NovelSearchPage();
+    }
+  }
+
+  void _onDestinationSelected(int index) {
+    HapticUtil.selectionClick();
+    if (_selectedIndex == index) {
+      topStore.setTop('${index + 1}00');
+      return;
+    }
+    setState(() {
+      _selectedIndex = index;
+    });
+  }
+
+  void _toggleFullscreen() {
+    fullScreenStore.toggle();
+  }
+
+  Future<void> _initPlatformState() async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_delegate.useAndroidOnboardingKey) {
+        if (Prefer.getBool('guide_enable') == null) {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (context) => GuidePage()),
+            (route) => false,
+          );
+          return;
+        }
+      } else {
+        if (Prefer.getInt('language_num') == null) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (context) => GuidePage()),
+          );
+          return;
+        }
+      }
+    });
+
+    if (_delegate.enableStoragePermissionCheck) {
+      await _initPermission();
+    }
+  }
+
+  Future<void> _initDeepLinks() async {
+    try {
+      Uri? initialLink;
+      if (_delegate.useAndroidDeepLinkApi) {
+        final String? latestLink = await DeepLinkPlugin.getLatestLink();
+        initialLink = latestLink != null ? Uri.tryParse(latestLink) : null;
+      } else {
+        initialLink = await DeepLinkPlugin.getInitialUri();
+      }
+      if (initialLink != null && mounted) {
+        Leader.pushWithUri(context, initialLink);
+      }
+      if (!mounted) return;
+      _deepLinkSubscription = DeepLinkPlugin.uriLinkStream.listen((Uri? link) {
+        if (link != null && mounted) {
+          Leader.pushWithUri(context, link);
+        }
+      });
+    } catch (e) {
+      debugPrint('MainShell deep link init error: $e');
+    }
+  }
+
+  void _initSharingIntent() {
+    _intentDataStreamSubscription = ReceiveSharingIntent.instance
+        .getMediaStream()
+        .listen(
+          _handleSharedMediaFiles,
+          onError: (Object err) {
+            debugPrint('getIntentDataStream error: $err');
+          },
+        );
+    ReceiveSharingIntent.instance.getInitialMedia().then(
+      _handleSharedMediaFiles,
+      onError: (Object err) {
+        debugPrint('getInitialMedia error: $err');
+      },
+    );
+  }
+
+  void _handleSharedMediaFiles(List<SharedMediaFile> files) {
+    if (!mounted) return;
+    for (final item in files) {
+      if (item.type == SharedMediaType.text) {
+        _showSharedLink(item.path);
+        continue;
+      }
+      if (item.type == SharedMediaType.image) {
+        if (userSetting.useSaunceNaoWebview) {
+          Leader.push(context, SauncenaoWebview(path: item.path));
+        } else {
+          Leader.push(context, SauceNaoPage(path: item.path));
+        }
+      }
+    }
+  }
+
+  void _showSharedLink(String link) {
+    if (!mounted) return;
+    final int? numId = int.tryParse(link);
+    if (numId != null) {
+      Leader.push(context, SearchSuggestionPage(preword: link));
+      return;
+    }
+    final Uri? uri = Uri.tryParse(link);
+    if (uri == null) return;
+    if (uri.scheme == 'pixiv' && uri.host.contains('account')) {
+      return;
+    }
+    AppFeedback.showMessage(
+      link,
+      context: context,
+      actionLabel: I18n.of(context).ok,
+      duration: const Duration(seconds: 5),
+      onAction: () {
+        if (!mounted) return;
+        Leader.pushWithUri(context, uri);
+      },
+    );
+  }
+
+  Future<void> _initPermission() async {
+    try {
+      if (Platform.isAndroid && userSetting.saveMode != 1) {
+        final info = await DeviceInfoPlugin().androidInfo;
+        if (Constants.isGooglePlay && info.version.sdkInt >= 33) {
+          return;
+        }
+        final Permission permission = info.version.sdkInt >= 33
+            ? Permission.photos
+            : Permission.storage;
+        final status = await permission.status;
+        if (!status.isGranted) {
+          final result = await permission.request();
+          if (!result.isGranted && mounted) {
+            _showPermissionDenied();
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _showPermissionDenied() {
+    if (Prefer.getBool('storage_permission_denied') == true || !mounted) {
+      return;
+    }
+    AppFeedback.showMessage(
+      I18n.of(context).storage_permission_denied,
+      context: context,
+      actionLabel: I18n.of(context).dont_show_again,
+      onAction: () {
+        Prefer.setBool('storage_permission_denied', true);
+      },
+    );
+  }
+
+  bool get _canPopNow {
+    if (!userSetting.isReturnAgainToExit) return true;
+    final last = _lastBackPressedAt;
+    if (last == null) return false;
+    return DateTime.now().difference(last) <= const Duration(seconds: 2);
+  }
+
+  void _handlePopInvoked(bool didPop, Object? result) {
+    userSetting.setAnimContainer(!userSetting.animContainer);
+    if (didPop || !userSetting.isReturnAgainToExit) return;
+
+    final now = DateTime.now();
+    if (_lastBackPressedAt == null ||
+        now.difference(_lastBackPressedAt!) > const Duration(seconds: 2)) {
+      _backPressResetTimer?.cancel();
+      setState(() {
+        _lastBackPressedAt = now;
+      });
+      _backPressResetTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) {
+          setState(() {
+            _lastBackPressedAt = null;
+          });
+        }
+      });
+      AppFeedback.showMessage(
+        I18n.of(context).return_again_to_exit,
+        context: context,
+        duration: const Duration(seconds: 1),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_delegate.requiresAuthGate) {
+      return Observer(
+        builder: (context) {
+          if (accountStore.now != null) {
+            return _buildAdaptiveShell(context);
+          }
+          if (accountStore.feching) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return widget.unauthenticatedBuilder?.call(context) ?? LoginPage();
+        },
+      );
+    }
+    return _buildAdaptiveShell(context);
+  }
+
+  Widget _buildAdaptiveShell(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final AppWindowSizeClass sizeClass = windowSizeClassForWidth(
+          constraints.maxWidth,
+        );
+        final bool isCompact = sizeClass == AppWindowSizeClass.compact;
+        final bool isExpanded = sizeClass == AppWindowSizeClass.expanded;
+
+        Widget shell = Observer(
+          builder: (context) {
+            final bool isFullscreen = fullScreenStore.fullscreen;
+            return Scaffold(
+              body: isCompact
+                  ? _buildBodyWithFullscreenOverlay(
+                      context,
+                      sizeClass: sizeClass,
+                      isFullscreen: isFullscreen,
+                    )
+                  : Row(
+                      children: [
+                        if (!isFullscreen)
+                          ..._buildNavigationRail(
+                            context,
+                            extended: isExpanded,
+                          ),
+                        Expanded(
+                          child: _buildBodyWithFullscreenOverlay(
+                            context,
+                            sizeClass: sizeClass,
+                            isFullscreen: isFullscreen,
+                          ),
+                        ),
+                      ],
+                    ),
+              bottomNavigationBar: isCompact
+                  ? _buildAnimatedNavigationBar(
+                      context,
+                      isFullscreen: isFullscreen,
+                    )
+                  : null,
+            );
+          },
+        );
+
+        if (_delegate.enableDoubleBackToExit) {
+          shell = Observer(
+            builder: (context) {
+              return PopScope(
+                canPop: _canPopNow,
+                onPopInvokedWithResult: _handlePopInvoked,
+                child: shell,
+              );
+            },
+          );
+        }
+
+        return shell;
+      },
+    );
+  }
+
+  Widget _buildBodyWithFullscreenOverlay(
+    BuildContext context, {
+    required AppWindowSizeClass sizeClass,
+    required bool isFullscreen,
+  }) {
+    final ContentMode mode = _modeController.value;
+    final bool showTopModeBar =
+        sizeClass == AppWindowSizeClass.compact &&
+        _selectedIndex < 4 &&
+        !isFullscreen &&
+        widget.showCompactTopSwitcher;
+
+    final Widget indexedContent = _buildLazyIndexedStack(context, mode);
+
+    final Widget mainContent = showTopModeBar
+        ? Column(
+            children: [
+              _CompactModeBar(controller: _modeController),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: indexedContent,
+                ),
+              ),
+            ],
+          )
+        : indexedContent;
+
+    return Stack(
+      children: [
+        mainContent,
+        Positioned(
+          bottom: MediaQuery.of(context).padding.bottom + 16,
+          right: 16,
+          child: AnimatedToggleFullscreenFAB(
+            isFullscreen: isFullscreen,
+            toggleFullscreen: _toggleFullscreen,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLazyIndexedStack(BuildContext context, ContentMode mode) {
+    final int activeSlot = _slotIndexFor(mode, _selectedIndex);
+    _builtSlots[activeSlot] ??= _createSlotWidget(context, activeSlot);
+
+    return IndexedStack(
+      index: activeSlot,
+      children: List<Widget>.generate(
+        _totalSlots,
+        (int i) => _builtSlots[i] ?? const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  Widget _buildAnimatedNavigationBar(
+    BuildContext context, {
+    required bool isFullscreen,
+  }) {
+    final l10n = I18n.of(context);
+    final Widget bar = NavigationBar(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: _onDestinationSelected,
+      destinations: <NavigationDestination>[
+        NavigationDestination(
+          icon: const Icon(Icons.home_outlined),
+          selectedIcon: const Icon(Icons.home),
+          label: l10n.home,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.leaderboard_outlined),
+          selectedIcon: const Icon(Icons.leaderboard),
+          label: l10n.rank,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.favorite_outline),
+          selectedIcon: const Icon(Icons.favorite),
+          label: l10n.quick_view,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.search_outlined),
+          selectedIcon: const Icon(Icons.search),
+          label: l10n.search,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.person_outline),
+          selectedIcon: const Icon(Icons.person),
+          label: l10n.more,
+        ),
+      ],
+    );
+
+    return ClipRect(
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeInOutCubic,
+        alignment: Alignment.topCenter,
+        heightFactor: isFullscreen ? 0.0 : 1.0,
+        child: IgnorePointer(ignoring: isFullscreen, child: bar),
+      ),
+    );
+  }
+
+  List<Widget> _buildNavigationRail(
+    BuildContext context, {
+    required bool extended,
+  }) {
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
+
+    return <Widget>[
+      NavigationRail(
+        extended: extended,
+        minWidth: 80,
+        minExtendedWidth: 220,
+        // NavigationRail asserts labelType must be none when extended is true,
+        // overriding navigationRailTheme.labelType cleanly.
+        labelType: extended
+            ? NavigationRailLabelType.none
+            : NavigationRailLabelType.all,
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: _onDestinationSelected,
+        leading: Padding(
+          padding: EdgeInsets.fromLTRB(
+            extended ? tokens.spacingMd : tokens.spacingXs,
+            tokens.spacingMd,
+            extended ? tokens.spacingMd : tokens.spacingXs,
+            tokens.spacingLg,
+          ),
+          child: extended
+              ? SizedBox(
+                  width: 196,
+                  child: ContentModeSwitcher(
+                    controller: _modeController,
+                    layout: ContentModeSwitcherLayout.expanded,
+                  ),
+                )
+              : ContentModeSwitcher(
+                  controller: _modeController,
+                  layout: ContentModeSwitcherLayout.iconOnly,
+                ),
+        ),
+        trailing: Expanded(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: tokens.spacingMd,
+                bottom: MediaQuery.of(context).padding.bottom + tokens.spacingMd,
+              ),
+              child: _buildRailAvatar(context),
+            ),
+          ),
+        ),
+        destinations: <NavigationRailDestination>[
+          NavigationRailDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home),
+            label: Text(l10n.home),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.leaderboard_outlined),
+            selectedIcon: const Icon(Icons.leaderboard),
+            label: Text(l10n.rank),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.favorite_outline),
+            selectedIcon: const Icon(Icons.favorite),
+            label: Text(l10n.quick_view),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.search_outlined),
+            selectedIcon: const Icon(Icons.search),
+            label: Text(l10n.search),
+          ),
+          NavigationRailDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: Text(l10n.more),
+          ),
+        ],
+      ),
+      const VerticalDivider(thickness: 1, width: 1),
+    ];
+  }
+
+  Widget _buildRailAvatar(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Observer(
+      builder: (context) {
+        final account = accountStore.now;
+        if (account == null) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: colorScheme.primary, width: 2),
+          ),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: PainterAvatar(
+              url: account.userImage,
+              id: int.tryParse(account.userId) ?? 0,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Slim MD3 top bar displaying [ContentModeSwitcher] in Compact (`< 600dp`)
+/// mode on Tabs 0–3 without colliding with child pages' secondary [TabBar]s.
+class _CompactModeBar extends StatelessWidget {
+  const _CompactModeBar({required this.controller});
+
+  final ContentModeController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AppTokens.of(context);
+
+    return Material(
+      color: colorScheme.surface,
+      surfaceTintColor: Colors.transparent,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spacingLg,
+                vertical: tokens.spacingXs,
+              ),
+              child: Center(
+                child: ContentModeSwitcher(
+                  controller: controller,
+                  layout: ContentModeSwitcherLayout.compact,
+                ),
+              ),
+            ),
+            Divider(height: 1, thickness: 1, color: colorScheme.outlineVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating action button that slides in during fullscreen mode to allow
+/// exiting fullscreen cleanly on all platforms.
+class AnimatedToggleFullscreenFAB extends StatefulWidget {
+  const AnimatedToggleFullscreenFAB({
+    super.key,
+    required this.isFullscreen,
+    required this.toggleFullscreen,
+  });
+
+  final bool isFullscreen;
+  final VoidCallback toggleFullscreen;
+
+  @override
+  State<AnimatedToggleFullscreenFAB> createState() =>
+      _AnimatedToggleFullscreenFABState();
+}
+
+class _AnimatedToggleFullscreenFABState
+    extends State<AnimatedToggleFullscreenFAB>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<Offset> _offsetAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+      value: widget.isFullscreen ? 1.0 : 0.0,
+    );
+    _offsetAnimation = Tween<Offset>(
+      begin: const Offset(0.0, 2.0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedToggleFullscreenFAB oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isFullscreen != widget.isFullscreen) {
+      if (widget.isFullscreen) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        if (!widget.isFullscreen && _controller.isDismissed) {
+          return const SizedBox.shrink();
+        }
+        return SlideTransition(position: _offsetAnimation, child: child);
+      },
+      child: FloatingActionButton.small(
+        heroTag: null,
+        onPressed: widget.toggleFullscreen,
+        child: const Icon(Icons.close_fullscreen),
+      ),
+    );
+  }
+}

@@ -55,16 +55,30 @@ class GoToLoginPage extends StatelessWidget {
                       onTap: () {},
                     ),
                   ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(illust.user.name),
-                      ),
-                      Text(illust.createDate),
-                    ],
-                  )
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Text(
+                            illust.user.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          child: Text(
+                            illust.createDate,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               )
             ],
@@ -94,7 +108,7 @@ class LoginInFirst extends StatelessWidget {
             padding: const EdgeInsets.all(8.0),
             child: Text(I18n.of(context).login_message),
           )),
-          ElevatedButton(
+          FilledButton(
             child: Text(I18n.of(context).go_to_login),
             onPressed: () {
               Navigator.push(context,
@@ -156,10 +170,9 @@ class _PreviewPageState extends State<PreviewPage> {
                           illust: _lightingStore.iStores[index].illusts!)));
                 },
                 child: Card(
-                  child: Container(
-                    child: PixivImage(_lightingStore
-                        .iStores[index].illusts!.imageUrls.squareMedium),
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: PixivImage(_lightingStore
+                      .iStores[index].illusts!.imageUrls.squareMedium),
                 ),
               );
             },

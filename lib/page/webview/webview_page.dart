@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:pixez/er/leader.dart';
@@ -93,7 +93,7 @@ javascript:(function() {
               try {
                 CustomTabPlugin.launch(widget.url);
               } catch (e) {
-                BotToast.showText(text: e.toString());
+                AppFeedback.showError(e.toString(), context: context);
               }
             },
           ),

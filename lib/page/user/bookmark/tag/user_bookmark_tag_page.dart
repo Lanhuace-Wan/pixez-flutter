@@ -87,80 +87,57 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
       appBar: AppBar(title: _buildTabBar(context), elevation: 0.0),
       body: Column(
         children: [
-          Container(
-            height: 50,
-            margin: EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge!.color!.withValues(alpha: 0.4),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 8.0,
+            ),
+            child: TextField(
+              controller: _tagController,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                hintText: I18n.of(context).tag,
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
+                      IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _suggestedTag = null;
+                            _tagController.clear();
+                          });
+                        },
+                        icon: const Icon(Icons.clear),
                       ),
-                      borderRadius: BorderRadius.circular(10),
+                    IconButton(
+                      icon: const Icon(Icons.check),
+                      onPressed: () {
+                        final text = _tagController.text.trim();
+                        if (text.isEmpty) {
+                          return;
+                        }
+                        Navigator.of(context).pop({
+                          'tag': text,
+                          'restrict':
+                              _tabController.index == 0 ? 'public' : 'private',
+                        });
+                      },
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: EdgeInsets.symmetric(horizontal: 16.0),
-                            child: TextField(
-                              controller: _tagController,
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                hintText: 'Enter tag name',
-                              ),
-                              onSubmitted: (v) {
-                                Navigator.of(context).pop({
-                                  'tag': v,
-                                  'restrict': _tabController.index == 0
-                                      ? 'public'
-                                      : 'private',
-                                });
-                              },
-                              onChanged: (v) {
-                                setState(() {
-                                  _suggestedTag = v;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-
-                        if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
-                          IconButton(
-                            onPressed: () {
-                              setState(() {
-                                _suggestedTag = null;
-                                _tagController.clear();
-                              });
-                            },
-                            icon: Icon(Icons.clear),
-                          ),
-                        IconButton(
-                          icon: Icon(Icons.check),
-                          onPressed: () {
-                            final text = _tagController.text.trim();
-                            if (text.isEmpty) {
-                              return;
-                            }
-
-                            Navigator.of(context).pop({
-                              'tag': text,
-                              'restrict': _tabController.index == 0
-                                  ? 'public'
-                                  : 'private',
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
+              onSubmitted: (v) {
+                Navigator.of(context).pop({
+                  'tag': v,
+                  'restrict': _tabController.index == 0 ? 'public' : 'private',
+                });
+              },
+              onChanged: (v) {
+                setState(() {
+                  _suggestedTag = v;
+                });
+              },
             ),
           ),
           Observer(

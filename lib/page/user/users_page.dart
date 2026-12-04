@@ -16,14 +16,14 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/component/common_back_area.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -33,7 +33,6 @@ import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
-import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/follow/follow_list.dart';
@@ -46,6 +45,8 @@ import 'package:pixez/page/user/bookmark/bookmark_page.dart';
 import 'package:pixez/page/user/detail/user_detail.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/works/works_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
 /*
@@ -140,25 +141,19 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               ),
               extendBodyBehindAppBar: true,
               extendBody: true,
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text('X_X'),
-                    Text('${widget.id}'),
-                    MaterialButton(
-                      color: Theme.of(context).colorScheme.secondary,
-                      textColor: Colors.white,
-                      child: Text(I18n.of(context).shielding_settings),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (BuildContext context) => ShieldPage(),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+              body: AppEmptyState(
+                icon: Icons.block_outlined,
+                title: I18n.of(context).block_user,
+                subtitle: '${widget.id}',
+                action: FilledButton.tonal(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (BuildContext context) => ShieldPage(),
+                      ),
+                    );
+                  },
+                  child: Text(I18n.of(context).shielding_settings),
                 ),
               ),
             );
@@ -166,41 +161,24 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
         }
 
         if (userStore.errorMessage != null && userStore.user == null) {
-          if (userStore.errorMessage!.contains("404"))
+          if (userStore.errorMessage!.contains("404")) {
             return Scaffold(
               appBar: AppBar(),
-              body: Container(child: Center(child: Text('404 not found'))),
+              body: const AppEmptyState(
+                icon: Icons.person_off_outlined,
+                title: '404 not found',
+              ),
             );
+          }
           return Scaffold(
             appBar: AppBar(),
-            body: Container(
-              child: Center(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.max,
-                  children: <Widget>[
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(
-                        'Http error\n${userStore.errorMessage}',
-                        maxLines: 5,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: MaterialButton(
-                        color: Theme.of(context).colorScheme.primary,
-                        onPressed: () {
-                          userStore.errorMessage = null;
-                          userStore.firstFetch();
-                        },
-                        child: Text(I18n.of(context).refresh),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            body: AppErrorState(
+              message: 'Http error\n${userStore.errorMessage}',
+              retryLabel: I18n.of(context).refresh,
+              onRetry: () {
+                userStore.errorMessage = null;
+                userStore.firstFetch();
+              },
             ),
           );
         }
@@ -299,7 +277,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           flexibleSpace: FlexibleSpaceBar(
             collapseMode: CollapseMode.pin,
             background: Container(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).colorScheme.surface,
               child: Stack(
                 children: <Widget>[
                   _buildBackground(context),
@@ -312,7 +290,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                       children: <Widget>[
                         _buildHeader(context),
                         Container(
-                          color: Theme.of(context).cardColor,
+                          color: Theme.of(context).colorScheme.surface,
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
@@ -329,9 +307,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             ),
           ),
           bottom: ColoredTabBar(
-            Theme.of(context).cardColor,
+            Theme.of(context).colorScheme.surface,
             TabBar(
               controller: _tabController,
+              dividerColor: Theme.of(context).colorScheme.outlineVariant,
               onTap: (index) {
                 HapticUtil.selectionClick();
                 if (_tabController.index == index &&
@@ -399,27 +378,28 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     ];
   }
 
-  //为什么会需要这段？因为外部Column无法使子元素贴紧，子元素之间在真机上总是有spacing，所以底部又需要一个cardColor来填充
+  // 防止真机上外部 Column 子元素间出现像素缝隙，使用 surface 底色无缝拼接
   Widget _buildFakeBg(BuildContext context) {
+    final surface = Theme.of(context).colorScheme.surface;
     return Align(
+      alignment: Alignment.bottomCenter,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(height: 55, color: Theme.of(context).cardColor),
+          Container(height: 55, color: surface),
           Container(
-            color: Theme.of(context).cardColor,
+            color: surface,
             child: Column(
               children: <Widget>[
                 _buildFakeNameFollow(context),
-                Container(height: 60),
-                Tab(text: " "),
+                const SizedBox(height: 60),
+                const Tab(text: " "),
               ],
             ),
           ),
         ],
       ),
-      alignment: Alignment.bottomCenter,
     );
   }
 
@@ -510,15 +490,15 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                     title: Text('${I18n.of(context).block_user}?'),
                     actions: <Widget>[
                       TextButton(
-                        child: Text("OK"),
-                        onPressed: () {
-                          Navigator.of(context).pop("OK");
-                        },
-                      ),
-                      TextButton(
-                        child: Text("CANCEL"),
+                        child: Text(I18n.of(context).cancel),
                         onPressed: () {
                           Navigator.of(context).pop();
+                        },
+                      ),
+                      FilledButton.tonal(
+                        child: Text(I18n.of(context).ok),
+                        onPressed: () {
+                          Navigator.of(context).pop("OK");
                         },
                       ),
                     ],
@@ -542,7 +522,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                       'painter:${userStore.userDetail?.user.name ?? ''}\npid:${widget.id}',
                 ),
               );
-              BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+              AppFeedback.showMessage(
+                I18n.of(context).copied_to_clipboard,
+                context: context,
+              );
               break;
             }
           case 3:
@@ -637,7 +620,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
 
   Widget _buildNameFollow(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       width: MediaQuery.of(context).size.width,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -668,7 +651,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                 userStore.userDetail == null
                     ? ""
                     : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -679,7 +664,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
 
   Widget _buildComment(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       width: MediaQuery.of(context).size.width,
       height: 60,
       child: Padding(
@@ -690,7 +675,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               userStore.userDetail == null
                   ? ""
                   : '${userStore.userDetail!.user.comment}',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -704,14 +691,14 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     return Stack(
       children: <Widget>[
         Container(
-          padding: EdgeInsets.only(top: 25),
+          padding: const EdgeInsets.only(top: 25),
           alignment: Alignment.bottomCenter,
           child: SizedBox(
             height: 55.0,
-            child: Container(color: Theme.of(context).cardColor),
+            child: Container(color: Theme.of(context).colorScheme.surface),
           ),
         ),
-        Align(child: w, alignment: Alignment.bottomCenter),
+        Align(alignment: Alignment.bottomCenter, child: w),
       ],
     );
   }
@@ -817,7 +804,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
       );
       final bytes = await result.file.readAsBytes();
       await DocumentPlugin.save(bytes, "${widget.id}_bg.jpg");
-      BotToast.showText(text: I18n.of(context).saved);
+      AppFeedback.showMessage(
+        I18n.ofContext().saved,
+        context: mounted ? context : null,
+      );
     } catch (e) {
       print(e);
     }
@@ -889,9 +879,16 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           ),
           fileName,
         );
-        BotToast.showText(text: I18n.of(context).complete);
-      } else
-        BotToast.showText(text: I18n.of(context).failed);
+        AppFeedback.showMessage(
+          I18n.ofContext().complete,
+          context: mounted ? context : null,
+        );
+      } else {
+        AppFeedback.showError(
+          I18n.ofContext().failed,
+          context: mounted ? context : null,
+        );
+      }
     } catch (e) {
       print(e);
     }
@@ -909,7 +906,10 @@ class StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(child: this.child, color: Theme.of(context).cardColor);
+    return Container(
+      color: Theme.of(context).colorScheme.surface,
+      child: child,
+    );
   }
 
   @override

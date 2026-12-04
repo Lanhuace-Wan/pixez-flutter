@@ -16,159 +16,253 @@
 
 import 'dart:math';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/main.dart';
 import 'package:pixez/models/illust_persist.dart';
 import 'package:pixez/page/history/history_store.dart';
+import 'package:pixez/page/novel/history/novel_history_page.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class HistoryPage extends HookConsumerWidget {
-  const HistoryPage({super.key});
+  const HistoryPage({super.key, this.initialTabIndex = 0, this.autoFetch = true});
 
-  Widget buildAppBarUI(context) => Container(
-        child: Padding(
-          child: Text(
-            I18n.of(context).history,
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 30.0),
-          ),
-          padding: EdgeInsets.only(left: 20.0, top: 30.0, bottom: 30.0),
-        ),
-      );
+  final int initialTabIndex;
+  final bool autoFetch;
 
-  Widget buildBody(List<IllustPersist> data, WidgetRef ref) {
+  Widget _buildIllustHistoryTab(
+    BuildContext context,
+    List<IllustPersist> data,
+    TextEditingController searchController,
+    WidgetRef ref,
+  ) {
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
     final reIllust = data.reversed.toList();
-    if (reIllust.isNotEmpty) {
-      return LayoutBuilder(builder: (context, snapshot) {
-        final rowCount = max(2, (snapshot.maxWidth / 200).floor());
-        return GridView.builder(
-            itemCount: reIllust.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: rowCount),
-            itemBuilder: (context, index) {
-              return GestureDetector(
-                  onTap: () {
-                    HapticUtil.selectionClick();
-                    Navigator.of(context, rootNavigator: true).push(
-                        MaterialPageRoute(builder: (BuildContext context) {
-                      return IllustLightingPage(
-                          id: reIllust[index].illustId,
-                          store: IllustStore(reIllust[index].illustId, null));
-                    }));
-                  },
-                  onLongPress: () async {
-                    HapticUtil.heavy();
-                    final result = await showDialog(
-                        context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text("${I18n.of(context).delete}?"),
-                            actions: <Widget>[
-                              TextButton(
-                                child: Text(I18n.of(context).cancel),
-                                onPressed: () {
-                                  Navigator.of(context).pop();
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg,
+            tokens.spacingMd,
+            tokens.spacingLg,
+            tokens.spacingSm,
+          ),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: searchController,
+            builder: (context, value, _) {
+              return TextField(
+                controller: searchController,
+                onChanged: (word) {
+                  if (word.trim().isNotEmpty) {
+                    ref.read(historyProvider.notifier).search(word.trim());
+                  } else {
+                    ref.read(historyProvider.notifier).fetch();
+                  }
+                },
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: l10n.search_word_hint,
+                  isDense: true,
+                  suffixIcon: value.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: l10n.clear,
+                          onPressed: () {
+                            searchController.clear();
+                            ref.read(historyProvider.notifier).fetch();
+                          },
+                        )
+                      : null,
+                ),
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: reIllust.isEmpty
+              ? AppEmptyState(
+                  icon: Icons.history,
+                  title: l10n.history_record,
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final rowCount = max(2, (constraints.maxWidth / 200).floor());
+                    return GridView.builder(
+                      padding: EdgeInsets.all(tokens.spacingSm),
+                      itemCount: reIllust.length,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: rowCount,
+                        mainAxisSpacing: tokens.spacingSm,
+                        crossAxisSpacing: tokens.spacingSm,
+                      ),
+                      itemBuilder: (context, index) {
+                        final item = reIllust[index];
+                        return Card(
+                          margin: EdgeInsets.zero,
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              HapticUtil.selectionClick();
+                              Navigator.of(context, rootNavigator: true).push(
+                                MaterialPageRoute(
+                                  builder: (BuildContext context) {
+                                    return IllustLightingPage(
+                                      id: item.illustId,
+                                      store: IllustStore(item.illustId, null),
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                            onLongPress: () async {
+                              HapticUtil.heavy();
+                              final result = await showDialog<bool>(
+                                context: context,
+                                builder: (dialogContext) {
+                                  return AlertDialog(
+                                    title: Text('${I18n.of(dialogContext).delete}?'),
+                                    actions: <Widget>[
+                                      TextButton(
+                                        child: Text(I18n.of(dialogContext).cancel),
+                                        onPressed: () {
+                                          Navigator.of(dialogContext).pop(false);
+                                        },
+                                      ),
+                                      FilledButton(
+                                        child: Text(I18n.of(dialogContext).ok),
+                                        onPressed: () {
+                                          Navigator.of(dialogContext).pop(true);
+                                        },
+                                      ),
+                                    ],
+                                  );
                                 },
-                              ),
-                              TextButton(
-                                child: Text(I18n.of(context).ok),
-                                onPressed: () {
-                                  Navigator.of(context).pop("OK");
-                                },
-                              ),
-                            ],
-                          );
-                        });
-                    if (result == "OK") {
-                      ref
-                          .read(historyProvider.notifier)
-                          .delete(reIllust[index].illustId);
-                    }
+                              );
+                              if (result == true) {
+                                ref
+                                    .read(historyProvider.notifier)
+                                    .delete(item.illustId);
+                              }
+                            },
+                            child: PixivImage(
+                              item.pictureUrl,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        );
+                      },
+                    );
                   },
-                  child: Card(
-                      margin: EdgeInsets.all(8),
-                      child: PixivImage(reIllust[index].pictureUrl)));
-            });
-      });
-    }
-    return Center(
-      child: Container(),
+                ),
+        ),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = I18n.of(context);
     final dataFuture = ref.watch(historyProvider);
-    final _textEditingController = useTextEditingController();
+    final textEditingController = useTextEditingController();
+
     useEffect(() {
+      if (!autoFetch) return null;
       Future.delayed(Duration.zero, () async {
-        await ref.read(historyProvider.notifier).fetch();
+        try {
+          await ref.read(historyProvider.notifier).fetch();
+        } catch (_) {}
       });
       return null;
-    }, []);
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-            controller: _textEditingController,
-            onChanged: (word) {
-              if (word.trim().isNotEmpty) {
-                ref.read(historyProvider.notifier).search(word.trim());
-              } else {
-                ref.read(historyProvider.notifier).fetch();
-              }
-            },
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              hintText: I18n.of(context).search_word_hint,
-            )),
-        actions: <Widget>[
-          IconButton(
-            icon: Icon(Icons.close),
-            onPressed: () {
-              _textEditingController.clear();
-              ref.read(historyProvider.notifier).fetch();
-            },
-          )
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        child: Icon(Icons.delete),
-        onPressed: () {
-          _cleanAll(context, ref);
+    }, [autoFetch]);
+
+    return DefaultTabController(
+      length: 2,
+      initialIndex: initialTabIndex.clamp(0, 1),
+      child: Builder(
+        builder: (tabContext) {
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(l10n.history_record),
+              actions: <Widget>[
+                IconButton(
+                  icon: const Icon(Icons.delete_sweep_outlined),
+                  tooltip: l10n.clear,
+                  onPressed: () => _cleanAll(
+                    tabContext,
+                    ref,
+                    DefaultTabController.of(tabContext).index,
+                  ),
+                ),
+              ],
+              bottom: TabBar(
+                onTap: (_) => HapticUtil.selectionClick(),
+                tabs: <Widget>[
+                  Tab(text: l10n.illust),
+                  Tab(text: l10n.novel),
+                ],
+              ),
+            ),
+            body: TabBarView(
+              children: <Widget>[
+                _buildIllustHistoryTab(
+                  tabContext,
+                  dataFuture.data,
+                  textEditingController,
+                  ref,
+                ),
+                NovelHistoryBody(autoFetch: autoFetch),
+              ],
+            ),
+          );
         },
       ),
-      body: buildBody(dataFuture.data, ref),
     );
   }
 
-  Future<void> _cleanAll(BuildContext context, WidgetRef ref) async {
-    final result = await showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: Text("${I18n.of(context).delete} ${I18n.of(context).all}?"),
-            actions: <Widget>[
-              TextButton(
-                child: Text(I18n.of(context).cancel),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-              ),
-              TextButton(
-                child: Text(I18n.of(context).ok),
-                onPressed: () {
-                  Navigator.of(context).pop("OK");
-                },
-              ),
-            ],
-          );
-        });
-    if (result == "OK") {
-      ref.read(historyProvider.notifier).deleteAll();
+  Future<void> _cleanAll(
+    BuildContext context,
+    WidgetRef ref,
+    int activeTabIndex,
+  ) async {
+    final l10n = I18n.of(context);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(l10n.clean_history),
+          content: Text('${l10n.delete} ${l10n.all}?'),
+          actions: <Widget>[
+            TextButton(
+              child: Text(l10n.cancel),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+            ),
+            FilledButton(
+              child: Text(l10n.ok),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+            ),
+          ],
+        );
+      },
+    );
+    if (result == true) {
+      if (activeTabIndex == 1) {
+        await novelHistoryStore.deleteAll();
+      } else {
+        await ref.read(historyProvider.notifier).deleteAll();
+      }
     }
   }
 }

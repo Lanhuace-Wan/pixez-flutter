@@ -11,24 +11,30 @@
  *
  * You should have received a copy of the GNU General Public License along with
  * this program. If not, see <http://www.gnu.org/licenses/>.
- *
  */
 
+import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/follow/follow_list.dart';
+import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/novel/bookmark/novel_bookmark_page.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/new/novel_new_list.dart';
 import 'package:pixez/page/novel/new/novel_watch_list.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class NovelNewPage extends StatefulWidget {
+  const NovelNewPage({super.key});
+
   @override
-  _NovelNewPageState createState() => _NovelNewPageState();
+  State<NovelNewPage> createState() => _NovelNewPageState();
 }
 
 class _NovelNewPageState extends State<NovelNewPage>
@@ -47,74 +53,115 @@ class _NovelNewPageState extends State<NovelNewPage>
     super.dispose();
   }
 
+  Widget _buildAvatarAction(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Observer(
+      builder: (context) {
+        final account = accountStore.now;
+        if (account == null) {
+          return const SizedBox.shrink();
+        }
+        final userId = int.tryParse(account.userId);
+        if (userId == null) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12.0),
+          child: Center(
+            child: Container(
+              height: 28,
+              width: 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: colorScheme.outlineVariant,
+                  width: 1.0,
+                ),
+              ),
+              child: PainterAvatar(
+                url: account.userImage,
+                id: userId,
+                onTap: () {
+                  Leader.push(context, NovelUsersPage(id: userId));
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Container(
-      child: Column(
-        children: [
-          AppBar(
-            title: TabBar(
-              onTap: (i) {
-                HapticUtil.selectionClick();
-              },
-              controller: _tabController,
-              isScrollable: true,
-              tabs: [
-                Tab(
-                  text: I18n.of(context).news,
-                ),
-                Tab(
-                  text: I18n.of(context).bookmark,
-                ),
-                Tab(
-                  text: I18n.of(context).watchlist,
-                ),
-                Tab(
-                  text: I18n.of(context).follow,
-                )
-              ],
-            ),
-            actions: [
-              if (accountStore.now != null)
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
+    final showSwitcher = shouldShowNovelInlineModeSwitcher(context);
+    final tabBar = TabBar(
+      onTap: (i) {
+        HapticUtil.selectionClick();
+      },
+      controller: _tabController,
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      indicatorSize: TabBarIndicatorSize.label,
+      tabs: [
+        Tab(text: l10n.news),
+        Tab(text: l10n.bookmark),
+        Tab(text: l10n.watchlist),
+        Tab(text: l10n.follow),
+      ],
+    );
+
+    return Scaffold(
+      appBar: showSwitcher
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              title: Text(
+                l10n.news,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: Container(
-                    height: 26,
-                    width: 26,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.0)),
-                    child: PainterAvatar(
-                      url: accountStore.now!.userImage,
-                      id: int.parse(accountStore.now!.userId),
-                      onTap: () {
-                        if (accountStore.now != null)
-                          Leader.push(
-                              context,
-                              NovelUsersPage(
-                                id: int.parse(accountStore.now!.userId),
-                              ));
-                      },
-                    ),
-                  ),
+                  padding: EdgeInsetsDirectional.only(end: tokens.spacingXs),
+                  child: const ContentModeSwitcher(),
                 ),
-            ],
-          ),
-          Expanded(
-              child: TabBarView(
+                _buildAvatarAction(context),
+              ],
+              bottom: tabBar,
+            )
+          : AppBar(
+              automaticallyImplyLeading: false,
+              titleSpacing: 0,
+              title: tabBar,
+              actions: [_buildAvatarAction(context)],
+            ),
+      body: Observer(
+        builder: (context) {
+          final account = accountStore.now;
+          final userId = account != null ? int.tryParse(account.userId) : null;
+          return TabBarView(
             controller: _tabController,
             children: [
-              NovelNewList(),
-              NovelBookmarkPage(),
-              (accountStore.now != null) ? NovelWatchList() : Container(),
-              (accountStore.now != null)
-                  ? FollowList(
-                      id: int.parse(accountStore.now!.userId), isNovel: true)
-                  : Container()
+              const NovelNewList(),
+              const NovelBookmarkPage(),
+              userId != null
+                  ? const NovelWatchList()
+                  : AppEmptyState(
+                      icon: Icons.auto_stories_outlined,
+                      title: l10n.watchlist,
+                    ),
+              userId != null
+                  ? FollowList(id: userId, isNovel: true)
+                  : AppEmptyState(
+                      icon: Icons.people_outline,
+                      title: l10n.follow,
+                    ),
             ],
-          )),
-        ],
+          );
+        },
       ),
     );
   }

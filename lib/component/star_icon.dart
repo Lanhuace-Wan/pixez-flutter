@@ -15,17 +15,15 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class StarIcon extends StatefulWidget {
   final int state;
 
-  const StarIcon({
-    Key? key,
-    required this.state,
-  }) : super(key: key);
+  const StarIcon({super.key, required this.state});
 
   @override
-  _StarIconState createState() => _StarIconState();
+  State<StarIcon> createState() => _StarIconState();
 }
 
 class _StarIconState extends State<StarIcon> {
@@ -33,8 +31,8 @@ class _StarIconState extends State<StarIcon> {
 
   @override
   void initState() {
-    state = widget.state;
     super.initState();
+    state = widget.state;
   }
 
   @override
@@ -50,27 +48,62 @@ class _StarIconState extends State<StarIcon> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 40,
-      height: 40,
+      width: 48,
+      height: 48,
+      alignment: Alignment.center,
       color: Colors.transparent,
-      child: _buildData(state),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: Tween<double>(begin: 0.78, end: 1.0).animate(animation),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: _buildData(context, state),
+      ),
     );
   }
 
-  Widget _buildData(int state) {
+  Color _resolveInactiveColor(BuildContext context) {
+    final theme = context.findAncestorWidgetOfExactType<Theme>() != null
+        ? Theme.of(context)
+        : null;
+    if (theme != null) {
+      return theme.colorScheme.onSurfaceVariant;
+    }
+    // Fluent-safe fallback when mounted inside FluentApp without a Material Theme.
+    final ambientIconColor = IconTheme.of(context).color;
+    if (ambientIconColor != null) {
+      return ambientIconColor.withValues(alpha: 0.72);
+    }
+    final brightness =
+        MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.light;
+    return brightness == Brightness.dark
+        ? const Color(0xFFCAC4D0)
+        : const Color(0xFF49454F);
+  }
+
+  Widget _buildData(BuildContext context, int state) {
+    final tokens = AppTokens.of(context);
     switch (state) {
       case 0:
         return Icon(
           Icons.favorite_border,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          key: const ValueKey<int>(0),
+          color: _resolveInactiveColor(context),
         );
       case 1:
-        return Icon(Icons.favorite,
-            color: Theme.of(context).colorScheme.onSurfaceVariant);
+        return Icon(
+          Icons.favorite,
+          key: const ValueKey<int>(1),
+          color: _resolveInactiveColor(context),
+        );
       default:
         return Icon(
           Icons.favorite,
-          color: Colors.red,
+          key: const ValueKey<int>(2),
+          color: tokens.favoriteActive,
         );
     }
   }

@@ -14,9 +14,11 @@
  */
 
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/painer_card.dart';
+import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
@@ -62,10 +64,17 @@ class _RecomUserPageState extends State<RecomUserPage> {
         ),
         body: EasyRefresh(
           controller: _refreshController,
+          header: PixezDefault.header(context),
+          footer: PixezDefault.footer(context),
           onRefresh: () => _recomUserStore.fetch(),
           onLoad: () => _recomUserStore.next(),
           refreshOnStart: widget.recomUserStore == null,
-          child: _buildList(),
+          child: _recomUserStore.users.isEmpty
+              ? AppEmptyState(
+                  icon: Icons.people_outline,
+                  title: I18n.of(context).no_result,
+                )
+              : _buildList(),
         ),
       );
     });

@@ -1,11 +1,15 @@
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class RecomMangaPage extends StatefulWidget {
   const RecomMangaPage({Key? key}) : super(key: key);
@@ -15,8 +19,10 @@ class RecomMangaPage extends StatefulWidget {
 }
 
 class _RecomMangaPageState extends State<RecomMangaPage> {
-  EasyRefreshController controller = EasyRefreshController(
-      controlFinishLoad: true, controlFinishRefresh: true);
+  final EasyRefreshController controller = EasyRefreshController(
+    controlFinishLoad: true,
+    controlFinishRefresh: true,
+  );
   late LightingStore _store;
 
   @override
@@ -25,51 +31,113 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
       ApiSource(
         futureGet: () => apiClient.getMangaRecommend(),
       ),
-    );
+    )..easyRefreshController = controller;
     _store.fetch();
     super.initState();
   }
 
   @override
   void dispose() {
+    controller.dispose();
+    _store.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text("Manga"),
+        title: Text(I18n.of(context).manga),
       ),
-      extendBody: true,
-      extendBodyBehindAppBar: true,
       body: Observer(builder: (_) {
+        if (_store.errorMessage?.isNotEmpty == true && _store.iStores.isEmpty) {
+          return AppErrorState(
+            message: _store.errorMessage,
+            onRetry: () => _store.fetch(force: true),
+          );
+        }
+
         return EasyRefresh(
           controller: controller,
-          onLoad: () {
-            _store.fetchNext();
+          header: PixezDefault.header(context),
+          footer: PixezDefault.footer(context),
+          onLoad: () async {
+            await _store.fetchNext();
           },
-          onRefresh: () {
-            _store.fetch();
+          onRefresh: () async {
+            await _store.fetch(force: true);
           },
-          child: Container(
-            child: _store.iStores.isEmpty
-                ? Container()
-                : ListView.builder(
-                    itemBuilder: (context, index) {
-                      final illust = _store.iStores[index].illusts;
-                      return Card(
-                        child: InkWell(
-                            onTap: () {
-                              Leader.push(
-                                  context, IllustLightingPage(id: illust.id));
-                            },
-                            child: PixivImage(illust!.imageUrls.medium)),
-                      );
-                    },
-                    itemCount: _store.iStores.length,
-                  ),
-          ),
+          child: _store.iStores.isEmpty
+              ? Center(
+                  child: _store.refreshing
+                      ? const CircularProgressIndicator()
+                      : AppEmptyState(
+                          icon: Icons.auto_stories_outlined,
+                          title: I18n.of(context).no_result,
+                        ),
+                )
+              : ListView.separated(
+                  padding: EdgeInsets.all(tokens.spacingMd),
+                  itemCount: _store.iStores.length,
+                  separatorBuilder: (_, __) => SizedBox(height: tokens.spacingMd),
+                  itemBuilder: (context, index) {
+                    final illust = _store.iStores[index].illusts;
+                    if (illust == null) return const SizedBox.shrink();
+                    return Card(
+                      elevation: 0,
+                      color: colorScheme.surfaceContainerLow,
+                      clipBehavior: Clip.antiAlias,
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      ),
+                      child: InkWell(
+                        onTap: () {
+                          Leader.push(
+                            context,
+                            IllustLightingPage(id: illust.id),
+                          );
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            PixivImage(
+                              illust.imageUrls.medium,
+                              fit: BoxFit.cover,
+                            ),
+                            Padding(
+                              padding: EdgeInsets.all(tokens.spacingMd),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    illust.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleSmall,
+                                  ),
+                                  SizedBox(height: tokens.spacingXs),
+                                  Text(
+                                    illust.user.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
         );
       }),
     );

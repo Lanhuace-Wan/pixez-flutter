@@ -101,7 +101,7 @@ class _TokenPageState extends State<TokenPage> {
           child: Text(
             errorMessage,
             textAlign: TextAlign.start,
-            style: TextStyle(color: Colors.redAccent),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ),

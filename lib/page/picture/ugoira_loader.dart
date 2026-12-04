@@ -14,8 +14,9 @@
  *
  */
 
-import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart' hide Image;
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/ugoira_painter.dart';
 import 'package:pixez/i18n.dart';
@@ -58,37 +59,40 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
               return InkWell(
                 onLongPress: () async {
                   HapticUtil.heavy();
-                  final result = await showModalBottomSheet(
+                  final result = await showAppModalSheet<String>(
                     context: context,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(16),
-                      ),
-                    ),
-                    builder: (context) {
+                    builder: (sheetContext) {
                       return SafeArea(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             ListTile(
-                              title: Text(I18n.of(context).encode_message),
+                              title: Text(
+                                I18n.of(sheetContext).encode_message,
+                                style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
                             ListTile(
-                              title: Text(I18n.of(context).encode),
+                              leading: const Icon(Icons.gif_box_outlined),
+                              title: Text(I18n.of(sheetContext).encode),
                               onTap: () {
-                                Navigator.of(context).pop('OK');
+                                Navigator.of(sheetContext).pop('OK');
                               },
                             ),
                             ListTile(
-                              title: Text(I18n.of(context).export),
+                              leading: const Icon(Icons.folder_zip_outlined),
+                              title: Text(I18n.of(sheetContext).export),
                               onTap: () {
-                                Navigator.of(context).pop('EXPORT');
+                                Navigator.of(sheetContext).pop('EXPORT');
                               },
                             ),
                             ListTile(
-                              title: Text(I18n.of(context).cancel),
+                              leading: const Icon(Icons.close),
+                              title: Text(I18n.of(sheetContext).cancel),
                               onTap: () {
-                                Navigator.of(context).pop('SOURCE');
+                                Navigator.of(sheetContext).pop('SOURCE');
                               },
                             ),
                           ],
@@ -120,25 +124,25 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                 ),
               );
             }
-            if (_store.status == UgoiraStatus.progress)
+            if (_store.status == UgoiraStatus.progress) {
+              final colorScheme = Theme.of(context).colorScheme;
               return Column(
                 children: <Widget>[
                   PixivImage(
                     widget.illusts.imageUrls.medium,
                     height: height,
                     width: maxWidth,
-                    placeWidget: Container(height: height),
+                    placeWidget: SizedBox(height: height),
                   ),
                   LinearProgressIndicator(
-                    backgroundColor: Theme.of(context).cardColor,
-                    valueColor: AlwaysStoppedAnimation(
-                      Theme.of(context).colorScheme.secondary,
-                    ),
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    color: colorScheme.primary,
                     value: _store.count / _store.total,
                   ),
                 ],
               );
-            return Container(
+            }
+            return SizedBox(
               height: height + 72.0,
               width: maxWidth,
               child: Stack(
@@ -147,18 +151,18 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                     widget.illusts.imageUrls.medium,
                     height: height,
                     width: maxWidth,
-                    placeWidget: Container(height: height),
+                    placeWidget: SizedBox(height: height),
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,
-                    child: GestureDetector(
-                      onTap: () {
-                        _store.downloadAndUnzip();
-                      },
-                      child: Container(
-                        height: 72.0,
-                        width: 72.0,
-                        child: Icon(Icons.play_arrow),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12.0),
+                      child: FilledButton.tonalIcon(
+                        onPressed: () {
+                          _store.downloadAndUnzip();
+                        },
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('GIF'),
                       ),
                     ),
                   ),

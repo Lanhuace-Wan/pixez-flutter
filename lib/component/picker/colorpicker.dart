@@ -75,8 +75,7 @@ class ColorPicker extends StatefulWidget {
   /// It does respect the [enableAlpha] flag, so if alpha is disabled, all inputs
   /// with transparency are also converted to non-transparent color values.
   /// ```dart
-  ///   MaterialButton(
-  ///    elevation: 3.0,
+  ///   FilledButton(
   ///    onPressed: () {
   ///      // The initial value can be provided directly to the controller.
   ///      final textController =

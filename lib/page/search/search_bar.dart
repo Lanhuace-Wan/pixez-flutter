@@ -1,77 +1,88 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
-class SearchBar extends StatefulWidget {
+class SearchBar extends StatelessWidget {
   final VoidCallback? onSaucenao;
-  const SearchBar({Key? key, this.onSaucenao}) : super(key: key);
+  final VoidCallback? onTap;
+  final String? hintText;
 
-  @override
-  State<SearchBar> createState() => _SearchBarState();
-}
-
-class _SearchBarState extends State<SearchBar> {
-  late TextEditingController _textEditingController;
-  @override
-  void initState() {
-    _textEditingController = TextEditingController();
-    super.initState();
-  }
-
-  @override
-  void dispose() {
-    _textEditingController.dispose();
-    super.dispose();
-  }
+  const SearchBar({
+    Key? key,
+    this.onSaucenao,
+    this.onTap,
+    this.hintText,
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: Colors.grey.withValues(alpha: 0.4),
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final tokens = AppTokens.of(context);
+
+    void openSearch() {
+      if (onTap != null) {
+        onTap!();
+        return;
+      }
+      Navigator.push(
+        context,
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const SearchSuggestionPage(),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        vertical: tokens.spacingSm,
+        horizontal: tokens.spacingLg,
       ),
-      child: Container(
-        height: 48,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(left: 8, right: 2),
-              child: IconButton(icon: Icon(Icons.search), onPressed: () {}),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    PageRouteBuilder(
-                      pageBuilder: (_, __, ___) => SearchSuggestionPage(),
-                    ),
-                  );
-                },
-                child: Container(
+      child: Material(
+        color: colorScheme.surfaceContainerHigh,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: openSearch,
+          child: SizedBox(
+            height: 52,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(width: tokens.spacingMd),
+                Icon(
+                  Icons.search,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                SizedBox(width: tokens.spacingMd),
+                Expanded(
                   child: Text(
-                    I18n.of(context).search_word_hint,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Theme.of(context).textTheme.displaySmall!.color,
+                    hintText ?? I18n.of(context).search_word_hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
-              ),
+                if (onSaucenao != null)
+                  IconButton(
+                    icon: Icon(
+                      Icons.image_search_outlined,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    tooltip: 'SauceNAO',
+                    onPressed: onSaucenao,
+                  ),
+                SizedBox(width: tokens.spacingXs),
+              ],
             ),
-            Container(
-              margin: const EdgeInsets.only(right: 8, left: 4),
-              child: IconButton(
-                icon: Icon(Icons.image_search),
-                onPressed: () {
-                  if (widget.onSaucenao != null) widget.onSaucenao!();
-                },
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

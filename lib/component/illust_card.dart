@@ -16,9 +16,9 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
@@ -34,6 +34,8 @@ import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/picture/picture_list_page.dart';
 import 'package:pixez/page/picture/tag_for_illust_page.dart';
 import 'package:pixez/page/series/illust_series_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class IllustCard extends StatefulWidget {
@@ -42,7 +44,8 @@ class IllustCard extends StatefulWidget {
   final bool needToBan;
   final LightingStore lightingStore;
 
-  IllustCard({
+  const IllustCard({
+    super.key,
     required this.store,
     required this.lightingStore,
     this.iStores,
@@ -50,7 +53,7 @@ class IllustCard extends StatefulWidget {
   });
 
   @override
-  _IllustCardState createState() => _IllustCardState();
+  State<IllustCard> createState() => _IllustCardState();
 }
 
 class _IllustCardState extends State<IllustCard> {
@@ -64,7 +67,7 @@ class _IllustCardState extends State<IllustCard> {
     store = widget.store;
     iStores = widget.iStores;
     _lightingStore = widget.lightingStore;
-    tag = this.hashCode.toString();
+    tag = hashCode.toString();
     super.initState();
   }
 
@@ -78,61 +81,67 @@ class _IllustCardState extends State<IllustCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (userSetting.hIsNotAllow)
+    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AppTokens.of(context);
+
+    if (userSetting.hIsNotAllow) {
       for (int i = 0; i < store.illusts!.tags.length; i++) {
         if (store.illusts!.tags[i].name.startsWith('R-18')) {
-          return InkWell(
-            onTap: () => _buildTap(context),
-            onLongPress: () => _onLongPressSave(),
-            child: Card(
-              margin: EdgeInsets.all(8.0),
-              elevation: 8.0,
-              clipBehavior: Clip.antiAlias,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(8.0)),
-              ),
+          return Card(
+            margin: EdgeInsets.all(tokens.spacingXs),
+            elevation: 0,
+            color: colorScheme.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radiusMd),
+            ),
+            child: InkWell(
+              onTap: () => _buildTap(context),
+              onLongPress: () => _onLongPressSave(),
               child: Image.asset(Constants.no_h),
             ),
           );
         }
       }
+    }
     return _buildInkWell(context);
   }
 
-  _onLongPressSave() async {
+  Future<void> _onLongPressSave() async {
     HapticUtil.heavy();
     if (userSetting.longPressSaveConfirm) {
-      final result = await showDialog(
+      final result = await showDialog<bool>(
         context: context,
-        builder: (context) {
+        builder: (dialogContext) {
           return AlertDialog(
-            title: Text(I18n.of(context).save),
-            content: Text(store.illusts?.title ?? ""),
+            title: Text(I18n.of(dialogContext).save),
+            content: Text(store.illusts?.title ?? ''),
             actions: <Widget>[
               TextButton(
-                child: Text(I18n.of(context).cancel),
+                child: Text(I18n.of(dialogContext).cancel),
                 onPressed: () {
-                  Navigator.of(context).pop(false);
+                  Navigator.of(dialogContext).pop(false);
                 },
               ),
               TextButton(
-                child: Text(I18n.of(context).ok),
+                child: Text(I18n.of(dialogContext).ok),
                 onPressed: () {
-                  Navigator.of(context).pop(true);
+                  Navigator.of(dialogContext).pop(true);
                 },
               ),
             ],
           );
         },
       );
-      if (!result) {
+      if (result != true) {
         return;
       }
     }
+    if (!mounted) return;
     saveStore.saveImage(store.illusts!);
     if (userSetting.starAfterSave && (store.state == 0)) {
       bool success = await store.star(
-        restrict: userSetting.defaultPrivateLike ? "private" : "public",
+        restrict: userSetting.defaultPrivateLike ? 'private' : 'public',
       );
       if (success && userSetting.followAfterStar) {
         await store.followAfterStar();
@@ -140,32 +149,46 @@ class _IllustCardState extends State<IllustCard> {
     }
   }
 
-  Future _buildTap(BuildContext context) {
+  Future<dynamic> _buildTap(BuildContext context) {
     return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
         builder: (_) {
-          return PictureListPage(
-            iStores: iStores!,
-            store: store,
-            lightingStore: _lightingStore,
+          if (iStores != null) {
+            return PictureListPage(
+              iStores: iStores!,
+              store: store,
+              lightingStore: _lightingStore,
+              heroString: tag,
+            );
+          }
+          return IllustLightingPage(
+            id: store.illusts!.id,
             heroString: tag,
+            store: store,
           );
         },
       ),
     );
   }
 
-  Widget cardText() {
-    if (store.illusts!.type != "illust") {
-      return Text(store.illusts!.type, style: TextStyle(color: Colors.white));
+  Widget cardText(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final labelStyle =
+        (Theme.of(context).textTheme.labelSmall ?? const TextStyle(fontSize: 11))
+            .copyWith(
+              color: tokens.badgeOnContainer,
+              fontWeight: FontWeight.w600,
+            );
+    if (store.illusts!.type != 'illust') {
+      return Text(store.illusts!.type, style: labelStyle);
     }
     if (store.illusts!.metaPages.isNotEmpty) {
       return Text(
         store.illusts!.metaPages.length.toString(),
-        style: TextStyle(color: Colors.white),
+        style: labelStyle,
       );
     }
-    return Text('');
+    return const Text('');
   }
 
   Widget _buildPic(String tag, bool tooLong) {
@@ -199,15 +222,27 @@ class _IllustCardState extends State<IllustCard> {
   }
 
   Widget _buildInkWell(BuildContext context) {
-    var tooLong =
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+    final tooLong =
         store.illusts!.height.toDouble() / store.illusts!.width.toDouble() > 3;
-    var radio = (tooLong)
+    final radio = (tooLong)
         ? 1.0
         : store.illusts!.width.toDouble() / store.illusts!.height.toDouble();
+    final showAIBadge =
+        userSetting.feedAIBadge && store.illusts!.illustAIType == 2;
+    final showTypeBadge =
+        store.illusts!.type != 'illust' || store.illusts!.metaPages.isNotEmpty;
+
     return Card(
-      margin: EdgeInsets.all(8.0),
+      margin: EdgeInsets.all(tokens.spacingXs),
+      elevation: 0,
       clipBehavior: Clip.antiAlias,
-      color: Theme.of(context).colorScheme.surface,
+      color: colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
       child: _buildAnimationWraper(
         context,
         Column(
@@ -217,26 +252,20 @@ class _IllustCardState extends State<IllustCard> {
               child: Stack(
                 children: [
                   Positioned.fill(child: _buildPic(tag, tooLong)),
-                  Positioned(
-                    top: 5.0,
-                    right: 5.0,
-                    child: Row(
-                      children: [
-                        if (userSetting.feedAIBadge &&
-                            store.illusts!.illustAIType == 2)
-                          _buildAIBadge(),
-                        _buildVisibility(),
-                      ],
+                  if (showAIBadge || showTypeBadge)
+                    Positioned(
+                      top: tokens.spacingSm,
+                      right: tokens.spacingSm,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showAIBadge) _buildAIBadge(context),
+                          if (showAIBadge && showTypeBadge)
+                            SizedBox(width: tokens.spacingXs),
+                          if (showTypeBadge) _buildVisibility(context),
+                        ],
+                      ),
                     ),
-                  ),
-                  // Positioned(
-                  //   top: 0,
-                  //   left: 0,
-                  //   child: CustomPaint(
-                  //     size: Size(36, 36),
-                  //     painter: TrianglePainter(),
-                  //   ),
-                  // ),
                 ],
               ),
             ),
@@ -256,11 +285,19 @@ class _IllustCardState extends State<IllustCard> {
                     },
                     behavior: HitTestBehavior.opaque,
                     child: Container(
-                      margin: EdgeInsets.only(left: 8, bottom: 4),
+                      margin: EdgeInsets.only(
+                        left: tokens.spacingSm,
+                        right: tokens.spacingSm,
+                        bottom: tokens.spacingSm,
+                      ),
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        '${store.illusts?.series?.title ?? ''}',
-                        style: Theme.of(context).textTheme.bodySmall,
+                        store.illusts?.series?.title ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colorScheme.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -273,16 +310,21 @@ class _IllustCardState extends State<IllustCard> {
     );
   }
 
-  Widget _buildAIBadge() {
+  Widget _buildAIBadge(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final labelStyle =
+        (Theme.of(context).textTheme.labelSmall ?? const TextStyle(fontSize: 11))
+            .copyWith(
+              color: tokens.badgeOnContainer,
+              fontWeight: FontWeight.w600,
+            );
     return Container(
       decoration: BoxDecoration(
-        color: Colors.black26,
-        borderRadius: BorderRadius.all(Radius.circular(4.0)),
+        color: tokens.aiBadge.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(tokens.radiusSm),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 0.0, horizontal: 4.0),
-        child: Text("AI", style: TextStyle(color: Colors.white)),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),
+      child: Text('AI', style: labelStyle),
     );
   }
 
@@ -298,23 +340,24 @@ class _IllustCardState extends State<IllustCard> {
     );
   }
 
-  _buildLongPressToSaveHint() async {
+  Future<void> _buildLongPressToSaveHint() async {
     if (Platform.isIOS) {
-      final firstLongPress = await Prefer.getBool("first_long_press") ?? true;
+      final firstLongPress = await Prefer.getBool('first_long_press') ?? true;
       if (firstLongPress) {
-        await Prefer.setBool("first_long_press", false);
-        await showDialog(
+        await Prefer.setBool('first_long_press', false);
+        if (!mounted) return;
+        await showDialog<void>(
           context: context,
-          builder: (context) {
+          builder: (dialogContext) {
             return AlertDialog(
-              title: Text('长按保存'),
-              content: Text('长按卡片将会保存插画到相册'),
+              title: Text(I18n.of(dialogContext).save),
+              content: Text(I18n.of(dialogContext).media_hint),
               actions: <Widget>[
                 TextButton(
                   onPressed: () {
-                    Navigator.of(context).pop();
+                    Navigator.of(dialogContext).pop();
                   },
-                  child: Text(I18n.of(context).ok),
+                  child: Text(I18n.of(dialogContext).ok),
                 ),
               ],
             );
@@ -322,7 +365,8 @@ class _IllustCardState extends State<IllustCard> {
         );
       }
     }
-    _onLongPressSave();
+    if (!mounted) return;
+    await _onLongPressSave();
   }
 
   Future<void> _buildInkTap(BuildContext context, String heroTag) async {
@@ -349,131 +393,120 @@ class _IllustCardState extends State<IllustCard> {
   }
 
   Widget _buildBottom(BuildContext context) {
-    return Container(
-      child: Stack(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(
-              left: 8.0,
-              right: 36.0,
-              top: 4,
-              bottom: 4,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: tokens.spacingSm,
+              top: tokens.spacingXs,
+              bottom: tokens.spacingXs,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   store.illusts!.title,
                   maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  strutStyle: StrutStyle(forceStrutHeight: true, leading: 0),
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  strutStyle: const StrutStyle(
+                    forceStrutHeight: true,
+                    leading: 0,
+                  ),
                 ),
                 Text(
                   store.illusts!.user.name,
                   maxLines: 1,
-                  overflow: TextOverflow.clip,
-                  style: Theme.of(context).textTheme.bodySmall,
-                  strutStyle: StrutStyle(forceStrutHeight: true, leading: 0),
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  strutStyle: const StrutStyle(
+                    forceStrutHeight: true,
+                    leading: 0,
+                  ),
                 ),
               ],
             ),
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: GestureDetector(
-              child: Observer(
-                builder: (_) {
-                  return StarIcon(state: store.state);
-                },
-              ),
-              onTap: () async {
-                if (userSetting.saveAfterStar && (store.state == 0)) {
-                  saveStore.saveImage(store.illusts!);
-                }
-                // TODO: 添加配置项 开关和过滤器
-                final List<String>? tags;
-                if (userSetting.autoTagWhenStar) {
-                  final filters = [RegExp(r"\d+users入り")];
-                  tags = store.illusts?.tags
-                      .map((tag) => tag.name)
-                      .where(
-                        (tag) => !filters.any((regex) => regex.hasMatch(tag)),
-                      )
-                      .toList();
-                } else {
-                  tags = null;
-                }
-                bool success = await store.star(
-                  restrict: userSetting.defaultPrivateLike
-                      ? "private"
-                      : "public",
-                  tags: tags,
-                );
-                if (success && userSetting.followAfterStar) {
-                  bool followSuccess = await store.followAfterStar();
-                  if (followSuccess) {
-                    BotToast.showText(
-                      text:
-                          "${store.illusts!.user.name} ${I18n.of(context).followed}",
-                    );
-                  }
-                }
-              },
-              onLongPress: () async {
-                HapticUtil.heavy();
-                final result = await showModalBottomSheet(
-                  context: context,
-                  clipBehavior: Clip.hardEdge,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(16),
-                    ),
-                  ),
-                  constraints: BoxConstraints.expand(
-                    height: MediaQuery.of(context).size.height * .618,
-                  ),
-                  isScrollControlled: true,
-                  builder: (_) => TagForIllustPage(id: store.illusts!.id),
-                );
-                if (result?.isNotEmpty ?? false) {
-                  LPrinter.d(result);
-                  String restrict = result['restrict'];
-                  List<String>? tags = result['tags'];
-                  store.star(restrict: restrict, tags: tags, force: true);
-                }
-              },
-            ),
+        ),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          child: Observer(
+            builder: (_) {
+              return StarIcon(state: store.state);
+            },
           ),
-        ],
-      ),
+          onTap: () async {
+            final followedLabel = I18n.of(context).followed;
+            if (userSetting.saveAfterStar && (store.state == 0)) {
+              saveStore.saveImage(store.illusts!);
+            }
+            // TODO: 添加配置项 开关和过滤器
+            final List<String>? tags;
+            if (userSetting.autoTagWhenStar) {
+              final filters = [RegExp(r'\d+users入り')];
+              tags = store.illusts?.tags
+                  .map((tag) => tag.name)
+                  .where((tag) => !filters.any((regex) => regex.hasMatch(tag)))
+                  .toList();
+            } else {
+              tags = null;
+            }
+            bool success = await store.star(
+              restrict: userSetting.defaultPrivateLike ? 'private' : 'public',
+              tags: tags,
+            );
+            if (success && userSetting.followAfterStar) {
+              bool followSuccess = await store.followAfterStar();
+              if (followSuccess) {
+                AppFeedback.showMessage(
+                  '${store.illusts!.user.name} $followedLabel',
+                );
+              }
+            }
+          },
+          onLongPress: () async {
+            HapticUtil.heavy();
+            final result = await showAppModalSheet<dynamic>(
+              context: context,
+              showDragHandle: false,
+              constraints: BoxConstraints.expand(
+                height: MediaQuery.of(context).size.height * .618,
+              ),
+              builder: (_) => TagForIllustPage(id: store.illusts!.id),
+            );
+            if (result is Map && result.isNotEmpty) {
+              LPrinter.d(result);
+              final String restrict = result['restrict'] as String;
+              final List<String>? tags = result['tags'] as List<String>?;
+              store.star(restrict: restrict, tags: tags, force: true);
+            }
+          },
+        ),
+      ],
     );
   }
 
-  Widget _buildVisibility() {
-    return Visibility(
-      visible:
-          store.illusts!.type != "illust" ||
-          store.illusts!.metaPages.isNotEmpty,
-      child: Align(
-        alignment: Alignment.topRight,
-        child: Padding(
-          padding: EdgeInsets.all(4.0),
-          child: Container(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                vertical: 0.0,
-                horizontal: 4.0,
-              ),
-              child: cardText(),
-            ),
-            decoration: BoxDecoration(
-              color: Colors.black26,
-              borderRadius: BorderRadius.all(Radius.circular(4.0)),
-            ),
-          ),
-        ),
+  Widget _buildVisibility(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.badgeContainer,
+        borderRadius: BorderRadius.circular(tokens.radiusSm),
       ),
+      padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),
+      child: cardText(context),
     );
   }
 }

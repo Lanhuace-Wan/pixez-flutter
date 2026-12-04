@@ -16,6 +16,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/er/leader.dart';
@@ -24,10 +25,13 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/store/save_store.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class JobPage extends StatefulWidget {
+  const JobPage({super.key});
+
   @override
-  _JobPageState createState() => _JobPageState();
+  State<JobPage> createState() => _JobPageState();
 }
 
 class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
@@ -35,14 +39,16 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   TaskPersistProvider taskPersistProvider = TaskPersistProvider();
   Timer? _timer;
   late AnimationController rotationController;
-  ScrollController _scrollController = ScrollController();
+  final ScrollController _scrollController = ScrollController();
   bool _itemSimple = true;
-  int STATUS_ALL = 10;
+  static const int statusAll = 10;
 
   @override
   void initState() {
     rotationController = AnimationController(
-        duration: const Duration(milliseconds: 500), vsync: this);
+      duration: const Duration(milliseconds: 500),
+      vsync: this,
+    );
     _scrollController.addListener(() async {
       if (_scrollController.hasClients) {
         if (_scrollController.offset >=
@@ -63,42 +69,48 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  initMethod() async {
+  Future<void> initMethod() async {
     await taskPersistProvider.open();
     if (!mounted) return;
     _refresh();
     // initMethod also runs after every menu action; keep a single timer.
     _timer?.cancel();
-    _timer = Timer.periodic(Duration(seconds: 1), (time) {
+    _timer = Timer.periodic(const Duration(seconds: 1), (time) {
       _fetchLocal();
     });
   }
 
-  _fetchLocal() async {
+  Future<void> _fetchLocal() async {
     if (mounted) {
       setState(() {
         if (currentIndex == 1) {
           _list = fetcher.queue
               .where((element) => fetcher.urlPool.contains(element.url))
-              .map((e) => TaskPersist(
-                  userName: e.illusts?.user.name ?? "",
-                  title: e.illusts?.title ?? "",
-                  url: e.url ?? "",
+              .map(
+                (e) => TaskPersist(
+                  userName: e.illusts?.user.name ?? '',
+                  title: e.illusts?.title ?? '',
+                  url: e.url ?? '',
                   userId: e.illusts?.user.id ?? 0,
                   illustId: e.illusts?.id ?? 0,
-                  fileName: e.fileName ?? "",
-                  status: 1))
+                  fileName: e.fileName ?? '',
+                  status: 1,
+                ),
+              )
               .toList();
         }
       });
     }
   }
 
-  _refresh() async {
+  Future<void> _refresh() async {
     _page = 0;
     _endOfPage = false;
     final results = await taskPersistProvider.getDownloadTask(
-        _page, toTaskStatus(currentIndex), asc);
+      _page,
+      toTaskStatus(currentIndex),
+      asc,
+    );
     if (mounted) {
       setState(() {
         _list = results;
@@ -106,9 +118,12 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     }
   }
 
-  _reQueryFilter() async {
+  Future<void> _reQueryFilter() async {
     final results = await taskPersistProvider.getDownloadTask(
-        _page, toTaskStatus(currentIndex), asc);
+      _page,
+      toTaskStatus(currentIndex),
+      asc,
+    );
     if (mounted) {
       setState(() {
         _list = results;
@@ -119,12 +134,15 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   bool _nextLoading = false;
   bool _endOfPage = false;
 
-  _next() async {
+  Future<void> _next() async {
     if (_nextLoading || _endOfPage) return;
     _nextLoading = true;
     _page++;
     final results = await taskPersistProvider.getDownloadTask(
-        _page, toTaskStatus(currentIndex), asc);
+      _page,
+      toTaskStatus(currentIndex),
+      asc,
+    );
     _endOfPage = results.length < 16;
     _nextLoading = false;
     if (mounted) {
@@ -143,52 +161,78 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       case 3:
         return 3;
       default:
-        return STATUS_ALL;
+        return statusAll;
     }
   }
 
   String toMessage(int i) {
+    final l10n = I18n.of(context);
     switch (i) {
       case 0:
-        return "seed";
+        return 'seed';
       case 1:
-        return I18n.of(context).running;
+        return l10n.running;
       case 2:
-        return I18n.of(context).complete;
+        return l10n.complete;
       case 3:
-        return I18n.of(context).failed;
+        return l10n.failed;
       default:
-        return "seed";
+        return 'seed';
     }
   }
 
-  Widget _buildStatusWidget(int i) {
-    switch (i) {
-      case 0:
-        return Text("seed",
-            style:
-                Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12));
-      case 1:
-        return Text(I18n.of(context).running,
-            style:
-                Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12));
-      case 2:
-        return Icon(
-          Icons.check_circle,
-          color: Colors.green,
-          size: 16,
-        );
-      case 3:
-        return Icon(
-          Icons.error,
-          size: 16,
-        );
-      default:
-        return Text(
-          "seed",
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16),
-        );
-    }
+  Widget _buildStatusBadge(BuildContext context, int status) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+
+    final (Color bg, Color fg, IconData icon) = switch (status) {
+      1 => (
+        colorScheme.primaryContainer,
+        colorScheme.onPrimaryContainer,
+        Icons.downloading_outlined,
+      ),
+      2 => (
+        colorScheme.secondaryContainer,
+        colorScheme.onSecondaryContainer,
+        Icons.check_circle_outline,
+      ),
+      3 => (
+        colorScheme.errorContainer,
+        colorScheme.onErrorContainer,
+        Icons.error_outline,
+      ),
+      _ => (
+        colorScheme.surfaceContainerHighest,
+        colorScheme.onSurfaceVariant,
+        Icons.schedule,
+      ),
+    };
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: tokens.spacingSm,
+        vertical: tokens.spacingXs,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(tokens.radiusSm),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: fg),
+          SizedBox(width: tokens.spacingXs),
+          Text(
+            toMessage(status),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   bool asc = false;
@@ -197,30 +241,34 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        elevation: 0,
         title: Text(I18n.of(context).task_progress),
         actions: [
           IconButton(
-              onPressed: () {
-                setState(() {
-                  _itemSimple = !_itemSimple;
-                });
-              },
-              icon: (_itemSimple ? Icon(Icons.hide_image) : Icon(Icons.image))),
+            onPressed: () {
+              setState(() {
+                _itemSimple = !_itemSimple;
+              });
+            },
+            icon: Icon(
+              _itemSimple ? Icons.hide_image_outlined : Icons.image_outlined,
+            ),
+          ),
           RotationTransition(
             turns: Tween(begin: 0.0, end: 0.5).animate(rotationController),
             child: IconButton(
-                onPressed: () {
-                  if (asc)
-                    rotationController.forward();
-                  else
-                    rotationController.reverse();
-                  setState(() {
-                    asc = !asc;
-                  });
-                  _reQueryFilter();
-                },
-                icon: Icon(Icons.sort)),
+              onPressed: () {
+                if (asc) {
+                  rotationController.forward();
+                } else {
+                  rotationController.reverse();
+                }
+                setState(() {
+                  asc = !asc;
+                });
+                _reQueryFilter();
+              },
+              icon: const Icon(Icons.sort),
+            ),
           ),
           buildIconButton(context),
         ],
@@ -235,94 +283,105 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   }
 
   IconButton buildIconButton(BuildContext context) {
+    final l10n = I18n.of(context);
     return IconButton(
-        icon: Icon(Icons.more_vert),
-        onPressed: () async {
-          await showModalBottomSheet(
-              context: context,
-              shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(16.0))),
-              builder: (_) {
-                return SafeArea(
-                  child: Column(
-                    children: <Widget>[
-                      ListTile(
-                        title: Text(I18n.of(context).retry_failed_tasks),
-                        onTap: () async {
-                          final results =
-                              await taskPersistProvider.getAllAccount();
-                          results.forEach((element) {
-                            if (element.status == 3) {
-                              _retryJob(element);
-                            }
-                          });
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      ListTile(
-                        title: Text(I18n.of(context).retry_seed_task),
-                        onTap: () async {
-                          final results =
-                              await taskPersistProvider.getAllAccount();
-                          results.forEach((element) {
-                            if (element.status == 0) {
-                              _retryJob(element);
-                            }
-                          });
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      ListTile(
-                        title: Text(I18n.of(context).clear_completed_tasks),
-                        onTap: () async {
-                          final results =
-                              await taskPersistProvider.getAllAccount();
-                          results.forEach((element) {
-                            if (element.status == 2) {
-                              _deleteJob(element);
-                            }
-                          });
-                          Navigator.of(context).pop();
-                        },
-                      )
-                    ],
-                    mainAxisSize: MainAxisSize.min,
+      icon: const Icon(Icons.more_vert),
+      onPressed: () async {
+        await showAppModalSheet<void>(
+          context: context,
+          builder: (sheetContext) {
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ListTile(
+                    leading: const Icon(Icons.refresh),
+                    title: Text(l10n.retry_failed_tasks),
+                    onTap: () async {
+                      final results = await taskPersistProvider.getAllAccount();
+                      for (final element in results) {
+                        if (element.status == 3) {
+                          _retryJob(element);
+                        }
+                      }
+                      if (sheetContext.mounted) {
+                        Navigator.of(sheetContext).pop();
+                      }
+                    },
                   ),
-                );
-              });
-          initMethod();
-        });
+                  ListTile(
+                    leading: const Icon(Icons.replay),
+                    title: Text(l10n.retry_seed_task),
+                    onTap: () async {
+                      final results = await taskPersistProvider.getAllAccount();
+                      for (final element in results) {
+                        if (element.status == 0) {
+                          _retryJob(element);
+                        }
+                      }
+                      if (sheetContext.mounted) {
+                        Navigator.of(sheetContext).pop();
+                      }
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.cleaning_services_outlined),
+                    title: Text(l10n.clear_completed_tasks),
+                    onTap: () async {
+                      final results = await taskPersistProvider.getAllAccount();
+                      for (final element in results) {
+                        if (element.status == 2) {
+                          _deleteJob(element);
+                        }
+                      }
+                      if (sheetContext.mounted) {
+                        Navigator.of(sheetContext).pop();
+                      }
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+        initMethod();
+      },
+    );
   }
 
   int currentIndex = 0;
   int _page = 0;
 
   Widget _buildTopChip() {
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
     return Padding(
-      padding: const EdgeInsets.only(left: 16.0),
+      padding: EdgeInsets.symmetric(
+        horizontal: tokens.spacingLg,
+        vertical: tokens.spacingSm,
+      ),
       child: SortGroup(
-        children: [
-          I18n.of(context).all,
-          I18n.of(context).running,
-          I18n.of(context).complete,
-          I18n.of(context).failed,
-        ],
+        children: [l10n.all, l10n.running, l10n.complete, l10n.failed],
         onChange: (index) {
-          _scrollController.jumpTo(0);
+          if (_scrollController.hasClients) {
+            _scrollController.jumpTo(0);
+          }
           setState(() {
-            this.currentIndex = index;
+            currentIndex = index;
             if (currentIndex == 1) {
               _list = fetcher.queue
                   .where((element) => fetcher.urlPool.contains(element.url))
-                  .map((e) => TaskPersist(
-                      userName: e.illusts?.user.name ?? "",
-                      title: e.illusts?.title ?? "",
-                      url: e.url ?? "",
+                  .map(
+                    (e) => TaskPersist(
+                      userName: e.illusts?.user.name ?? '',
+                      title: e.illusts?.title ?? '',
+                      url: e.url ?? '',
                       userId: e.illusts?.user.id ?? 0,
                       illustId: e.illusts?.id ?? 0,
-                      fileName: e.fileName ?? "",
-                      status: 1))
+                      fileName: e.fileName ?? '',
+                      status: 1,
+                    ),
+                  )
                   .toList();
             } else {
               _refresh();
@@ -335,206 +394,140 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
 
   Widget _body() {
     final trueList = asc ? _list.reversed.toList() : _list;
+    if (trueList.isEmpty) {
+      return AppEmptyState(
+        icon: Icons.download_done_outlined,
+        title: I18n.of(context).task_progress,
+        subtitle: I18n.of(context).no_more_data,
+      );
+    }
     return ListView.builder(
       controller: _scrollController,
-      itemBuilder: (context, index) {
-        if (trueList.isEmpty)
-          return Container(
-            height: MediaQuery.of(context).size.width,
-            child: Center(
-              child: Text(
-                "[ ]",
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium!
-                    .copyWith(fontSize: 24),
-              ),
-            ),
-          );
-        return _buildItem(trueList[index], index);
-      },
-      itemCount: (trueList.isEmpty) ? 1 : trueList.length,
+      padding: const EdgeInsets.only(bottom: 16),
+      itemBuilder: (context, index) => _buildItem(trueList[index], index),
+      itemCount: trueList.length,
     );
   }
 
+  double? _progressValue(JobEntity jobEntity) {
+    final maxVal = jobEntity.max ?? 0;
+    final minVal = jobEntity.min ?? 0;
+    if (maxVal <= 0) return null;
+    return (minVal / maxVal).clamp(0.0, 1.0);
+  }
+
   Widget _buildItem(TaskPersist taskPersist, int index) {
-    JobEntity? jobEntity = fetcher.jobMaps[taskPersist.url];
-    if (currentIndex != 0) {
-      if ((jobEntity?.status ?? taskPersist.status) != currentIndex)
-        return Visibility(
-          child: Container(
-            height: 0,
-          ),
-          visible: false,
-        );
+    final JobEntity? jobEntity = fetcher.jobMaps[taskPersist.url];
+    final effectiveStatus = jobEntity?.status ?? taskPersist.status;
+    if (currentIndex != 0 && effectiveStatus != currentIndex) {
+      return const SizedBox.shrink();
     }
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+    final showProgress = jobEntity != null && jobEntity.status != 2;
+
     return Card(
-      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: EdgeInsets.symmetric(
+        horizontal: tokens.spacingLg,
+        vertical: tokens.spacingXs + 2,
+      ),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12))),
       child: InkWell(
         onTap: () {
           Leader.push(context, IllustLightingPage(id: taskPersist.illustId));
         },
-        child: Stack(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               children: [
-                (!_itemSimple)
-                    ? Container(
-                        child: Stack(
-                          children: [
-                            Container(
-                              height: 100,
-                              width: 100,
-                              child: PixivImage(
-                                taskPersist.medium ?? taskPersist.url,
-                                fit: BoxFit.cover,
-                                height: 100,
-                                width: 100,
-                              ),
-                            ),
-                            (jobEntity != null && jobEntity.status != 2)
-                                ? Container(
-                                    height: 100,
-                                    width: 100,
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        value: ((jobEntity.min ?? 0.0) /
-                                                ((jobEntity.max ?? 0.0)))
-                                            .toDouble(),
-                                        backgroundColor: Colors.grey[200],
-                                      ),
-                                    ),
-                                  )
-                                : Container(
-                                    height: 100,
-                                    width: 100,
-                                  ),
-                          ],
-                        ),
-                        width: 100,
-                        height: 100,
-                      )
-                    : Container(
-                        width: 8,
-                      ),
+                if (!_itemSimple)
+                  SizedBox(
+                    width: 88,
+                    height: 88,
+                    child: PixivImage(
+                      taskPersist.medium ?? taskPersist.url,
+                      fit: BoxFit.cover,
+                      height: 88,
+                      width: 88,
+                    ),
+                  ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
+                  child: Padding(
+                    padding: EdgeInsets.all(tokens.spacingMd),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
                               child: Text(
                                 taskPersist.title,
                                 maxLines: 1,
-                                overflow: TextOverflow.clip,
-                                style: Theme.of(context).textTheme.bodyLarge,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall,
                               ),
                             ),
-                          ),
-                          if (_itemSimple) ...[
-                            InkWell(
-                                onTap: () {
-                                  _retryJob(taskPersist);
-                                },
-                                child: Icon(Icons.refresh)),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: InkWell(
-                                  onTap: () {
-                                    _deleteJob(taskPersist);
-                                  },
-                                  child: Icon(Icons.delete)),
+                            SizedBox(width: tokens.spacingSm),
+                            _buildStatusBadge(context, effectiveStatus),
+                          ],
+                        ),
+                        SizedBox(height: tokens.spacingXs),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                taskPersist.userName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.refresh, size: 20),
+                              onPressed: () => _retryJob(taskPersist),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline, size: 20),
+                              onPressed: () => _deleteJob(taskPersist),
                             ),
                           ],
-                          Padding(
-                            padding: const EdgeInsets.only(right: 16.0),
-                            child: _buildStatusWidget(
-                                jobEntity?.status ?? taskPersist.status),
-                          ),
-                        ],
-                      ),
-                      Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Text(
-                          taskPersist.userName,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyLarge!
-                              .copyWith(
-                                  color:
-                                      Theme.of(context).colorScheme.primary,
-                                  fontSize: 12),
                         ),
-                      ),
-                      (!_itemSimple)
-                          ? Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
-                              mainAxisSize: MainAxisSize.max,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Text(" "),
-                                Row(
-                                  children: [
-                                    IconButton(
-                                        onPressed: () {
-                                          _retryJob(taskPersist);
-                                        },
-                                        icon: Icon(Icons.refresh)),
-                                    IconButton(
-                                        onPressed: () {
-                                          _deleteJob(taskPersist);
-                                        },
-                                        icon: Icon(Icons.delete)),
-                                  ],
-                                )
-                              ],
-                            )
-                          : Container(
-                              height: 10,
-                            ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
-            (jobEntity != null && jobEntity.status != 2)
-                ? Positioned(
-                    left: 0.0,
-                    right: 0.0,
-                    bottom: 0.0,
-                    child: LinearProgressIndicator(
-                      value: ((jobEntity.min ?? 0.0) /
-                              ((jobEntity.max ?? 0.0)))
-                          .toDouble(),
-                      backgroundColor: Colors.grey[200],
-                    ),
-                  )
-                : Container(),
+            if (showProgress)
+              LinearProgressIndicator(
+                value: _progressValue(jobEntity),
+                backgroundColor: colorScheme.surfaceContainerHighest,
+              ),
           ],
         ),
       ),
     );
   }
 
-  Future _deleteJob(TaskPersist persist) async {
+  Future<void> _deleteJob(TaskPersist persist) async {
     await taskPersistProvider.remove(persist.id!);
     fetcher.jobMaps.remove(persist.url);
     fetcher.queue.removeWhere((element) => element.url == persist.url);
-    setState(() {
-      _list.removeWhere((element) => element.id == persist.id);
-    });
+    if (mounted) {
+      setState(() {
+        _list.removeWhere((element) => element.id == persist.id);
+      });
+    }
   }
 
-  Future _retryJob(TaskPersist persist) async {
+  Future<void> _retryJob(TaskPersist persist) async {
     if (persist.status == 2) return;
     await _deleteJob(persist);
     final taskPersist = persist;

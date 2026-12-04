@@ -11,6 +11,7 @@ import 'package:pixez/models/watchlist_manga_model.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/watchlist/watchlist_notifier.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class WatchlistPage extends StatefulHookConsumerWidget {
   const WatchlistPage({super.key});
@@ -91,21 +92,26 @@ class MangaSeriesItem extends StatelessWidget {
                         fit: BoxFit.fitWidth,
                       ),
                       Positioned(
-                        top: 0,
-                        right: 0,
+                        top: 4,
+                        right: 4,
                         child: Container(
-                          margin: EdgeInsets.only(top: 4, right: 4),
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
                           ),
-                          child: Text('${data.publishedContentCount}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall!
-                                  .copyWith(color: Colors.white)),
+                          decoration: BoxDecoration(
+                            color: AppTokens.of(context).badgeContainer,
+                            borderRadius: BorderRadius.circular(
+                              AppTokens.of(context).radiusSm,
+                            ),
+                          ),
+                          child: Text(
+                            '${data.publishedContentCount}',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: AppTokens.of(context).badgeOnContainer,
+                                ),
+                          ),
                         ),
                       ),
                     ],
@@ -115,43 +121,50 @@ class MangaSeriesItem extends StatelessWidget {
               SizedBox(
                 width: 12,
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(data.title,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  Row(
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
+                        data.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
                         data.user?.name ?? '',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      )
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        data.lastPublishedContentDatetime?.toShortTime() ?? '',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () {
+                          Leader.push(
+                            context,
+                            IllustLightingPage(id: data.latestContentId),
+                          );
+                        },
+                        child: Text(I18n.of(context).view_latest),
+                      ),
                     ],
                   ),
-                  SizedBox(height: 4),
-                  Text(data.lastPublishedContentDatetime?.toShortTime() ?? '',
-                      style: Theme.of(context).textTheme.bodySmall),
-                  SizedBox(height: 8),
-                  ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: InkWell(
-                        onTap: () {
-                          Leader.push(context,
-                              IllustLightingPage(id: data.latestContentId));
-                        },
-                        child: Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            child: Text(I18n.of(context).view_latest,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium!
-                                    .copyWith(color: Colors.white))),
-                      ))
-                ],
+                ),
               ),
             ],
           ),

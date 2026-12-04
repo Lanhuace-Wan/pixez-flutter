@@ -17,10 +17,11 @@
 import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/illust_card.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/exts.dart';
@@ -86,35 +87,14 @@ class _WorksPageState extends State<WorksPage> {
         : _buildWorks(context);
   }
 
-  Widget _buildErrorContent(context) {
-    return Container(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(
-            height: 50,
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child:
-                Text(':(', style: Theme.of(context).textTheme.headlineMedium),
-          ),
-          TextButton(
-              onPressed: () {
-                _store.fetch(force: true);
-              },
-              child: Text(I18n.of(context).retry)),
-          Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text(
-                (_store.errorMessage?.contains("400") == true
-                    ? '${I18n.of(context).error_400_hint}\n ${_store.errorMessage}'
-                    : '${_store.errorMessage}'),
-              ))
-        ],
-      ),
+  Widget _buildErrorContent(BuildContext context) {
+    return AppErrorState(
+      message: _store.errorMessage?.contains("400") == true
+          ? '${I18n.of(context).error_400_hint}\n${_store.errorMessage}'
+          : '${_store.errorMessage}',
+      onRetry: () {
+        _store.fetch(force: true);
+      },
     );
   }
 
@@ -154,14 +134,15 @@ class _WorksPageState extends State<WorksPage> {
                         ),
                         const HeaderLocator.sliver(),
                         SliverPersistentHeader(
-                            delegate: SliverChipDelegate(
-                                Container(
-                                  child: Center(
-                                    child: _buildSortChip(),
-                                  ),
-                                ),
-                                height: 52),
-                            pinned: true),
+                          delegate: SliverChipDelegate(
+                            Material(
+                              color: Theme.of(context).colorScheme.surface,
+                              child: Center(child: _buildSortChip()),
+                            ),
+                            height: 52,
+                          ),
+                          pinned: true,
+                        ),
                         if (_store.refreshing && _store.iStores.isEmpty)
                           SliverToBoxAdapter(
                             child: Container(

@@ -17,19 +17,20 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_storekit/store_kit_wrappers.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/new_version_chip.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/about/contributors.dart';
 import 'package:pixez/page/about/thanks_list.dart';
 import 'package:pixez/page/about/update_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -94,7 +95,7 @@ class _AboutPageState extends State<AboutPage> {
         if (purchaseDetails.status == PurchaseStatus.error) {
         } else if (purchaseDetails.status == PurchaseStatus.purchased ||
             purchaseDetails.status == PurchaseStatus.restored) {
-          BotToast.showText(text: "Thanks");
+          AppFeedback.showMessage("Thanks");
         }
         if (purchaseDetails.pendingCompletePurchase) {
           await InAppPurchase.instance.completePurchase(purchaseDetails);
@@ -105,6 +106,7 @@ class _AboutPageState extends State<AboutPage> {
 
   @override
   void dispose() {
+    _subscription?.cancel();
     super.dispose();
   }
 
@@ -179,10 +181,7 @@ class _AboutPageState extends State<AboutPage> {
                 );
               },
             ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text('Contributors'),
-            ),
+            const AppSectionHeader(title: 'Contributors'),
             Container(
               height: 142,
               padding: EdgeInsets.only(left: 8.0),
@@ -261,13 +260,8 @@ class _AboutPageState extends State<AboutPage> {
                 ),
                 onTap: () {
                   if (!Constants.isGooglePlay)
-                    showModalBottomSheet(
+                    showAppModalSheet<void>(
                       context: context,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(16.0),
-                        ),
-                      ),
                       builder: (_) {
                         return SafeArea(
                           child: Column(
@@ -420,7 +414,10 @@ class _AboutPageState extends State<AboutPage> {
                   title: Text('支持开发者工作'),
                   trailing: Text('12￥'),
                   onTap: () async {
-                    BotToast.showText(text: 'try to Purchase');
+                    AppFeedback.showMessage(
+                      'try to Purchase',
+                      context: context,
+                    );
                     for (var p in products) {
                       if (p.id == "support") {
                         final PurchaseParam purchaseParam = PurchaseParam(
@@ -441,7 +438,10 @@ class _AboutPageState extends State<AboutPage> {
                   title: Text('支持开发者工作'),
                   trailing: Text('25￥'),
                   onTap: () async {
-                    BotToast.showText(text: 'try to Purchase');
+                    AppFeedback.showMessage(
+                      'try to Purchase',
+                      context: context,
+                    );
                     for (var p in products) {
                       if (p.id == "support1") {
                         final PurchaseParam purchaseParam = PurchaseParam(
@@ -469,7 +469,10 @@ class _AboutPageState extends State<AboutPage> {
                     title: Text(i.description),
                     subtitle: Text(i.price),
                     onTap: () {
-                      BotToast.showText(text: 'try to Purchase');
+                      AppFeedback.showMessage(
+                      'try to Purchase',
+                      context: context,
+                    );
                       final PurchaseParam purchaseParam = PurchaseParam(
                         productDetails: i,
                       );

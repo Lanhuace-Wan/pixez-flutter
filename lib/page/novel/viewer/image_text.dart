@@ -11,7 +11,6 @@
  *
  * You should have received a copy of the GNU General Public License along with
  * this program. If not, see <http://www.gnu.org/licenses/>.
- *
  */
 
 import 'dart:typed_data';
@@ -19,8 +18,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez/er/hoster.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
@@ -30,6 +30,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/novel_web_response.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 //这一堆都是专门给小说特殊约定写的
@@ -44,32 +45,23 @@ class UploadedImageSpan extends WidgetSpan {
           builder: (context) {
             return GestureDetector(
               onLongPress: () async {
-                final action = await showDialog<String>(
+                final l10n = I18n.of(context);
+                final action = await showAppChoiceDialog<String>(
                   context: context,
-                  builder: (context) {
-                    return SimpleDialog(
-                      children: <Widget>[
-                        SimpleDialogOption(
-                          onPressed: () {
-                            Navigator.of(context).pop('save');
-                          },
-                          child: Text(I18n.of(context).save),
-                        ),
-                        SimpleDialogOption(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: Text(I18n.of(context).cancel),
-                        ),
-                      ],
-                    );
-                  },
+                  cancelLabel: l10n.cancel,
+                  options: [
+                    AppChoiceOption<String>(
+                      value: 'save',
+                      label: l10n.save,
+                      icon: Icons.download_outlined,
+                    ),
+                  ],
                 );
                 if (action == 'save' && context.mounted) {
                   await _saveUploadedImage(context, imageUrl);
                 }
               },
-              child: Container(child: PixivImage(imageUrl)),
+              child: PixivImage(imageUrl),
             );
           },
         ),
@@ -101,9 +93,9 @@ class UploadedImageSpan extends WidgetSpan {
         );
         final list = response.data;
         if (list == null || list.isEmpty) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
+          if (context.mounted) {
+            AppFeedback.showError(I18n.of(context).failed, context: context);
+          }
           return;
         }
         data = Uint8List.fromList(list);
@@ -121,15 +113,11 @@ class UploadedImageSpan extends WidgetSpan {
 
       await saveStore.saveToGalleryWithUser(data, 'novel', 0, 0, fileName);
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(I18n.of(context).saved)));
+        AppFeedback.showMessage(I18n.of(context).saved, context: context);
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
+        AppFeedback.showError(I18n.of(context).failed, context: context);
       }
     }
   }
@@ -148,7 +136,7 @@ class PixivImageSpan extends WidgetSpan {
       final result = Illusts.fromJson(response.data['illust']);
       return result;
     } catch (e) {
-      print(e);
+      LPrinter.d(e);
     }
     return null;
   }
@@ -157,45 +145,41 @@ class PixivImageSpan extends WidgetSpan {
     : super(
         child: Builder(
           builder: (context) {
-            return Container(
-              child: (illusts != null)
-                  ? Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: PixivImage(
-                        illusts.illust.images.medium ??
-                            illusts.illust.images.original ??
-                            illusts.illust.images.small!,
-                      ),
-                    )
-                  : FutureBuilder(
-                      future: _getData(id),
-                      builder:
-                          (
-                            BuildContext context,
-                            AsyncSnapshot<Illusts?> snapshot,
-                          ) {
-                            if (snapshot.connectionState ==
-                                    ConnectionState.done &&
-                                snapshot.data != null)
-                              return Padding(
-                                padding: const EdgeInsets.all(16.0),
-                                child: targetIndex != 0
-                                    ? PixivImage(
-                                        snapshot
-                                            .data!
-                                            .metaPages[targetIndex]
-                                            .imageUrls!
-                                            .medium,
-                                      )
-                                    : PixivImage(
-                                        snapshot.data!.imageUrls.medium,
-                                      ),
-                              );
-
-                            return Container();
-                          },
+            return (illusts != null)
+                ? Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: PixivImage(
+                      illusts.illust.images.medium ??
+                          illusts.illust.images.original ??
+                          illusts.illust.images.small!,
                     ),
-            );
+                  )
+                : FutureBuilder(
+                    future: _getData(id),
+                    builder:
+                        (
+                          BuildContext context,
+                          AsyncSnapshot<Illusts?> snapshot,
+                        ) {
+                          if (snapshot.connectionState ==
+                                  ConnectionState.done &&
+                              snapshot.data != null) {
+                            return Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: targetIndex != 0
+                                  ? PixivImage(
+                                      snapshot
+                                          .data!
+                                          .metaPages[targetIndex]
+                                          .imageUrls!
+                                          .medium,
+                                    )
+                                  : PixivImage(snapshot.data!.imageUrls.medium),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                  );
           },
         ),
       );
@@ -232,8 +216,8 @@ class NovelSpansGenerator {
             }
           }
         } else if (posStr == ']') {
-          if (nowStr.startsWith("[[")) {
-            if (nowStr.endsWith("]")) {
+          if (nowStr.startsWith('[[')) {
+            if (nowStr.endsWith(']')) {
               spanCollectStart = false;
               nowStr += posStr;
               result.add(_parseText(nowStr, webResponse));
@@ -256,10 +240,9 @@ class NovelSpansGenerator {
       if (nowStr.isNotEmpty) {
         result.add(NovelSpansData(NovelSpansType.normal, nowStr));
       }
-      print(result);
       return result;
     } catch (e) {
-      print(e);
+      LPrinter.d(e);
     }
     return [NovelSpansData(NovelSpansType.normal, source)];
   }
@@ -268,14 +251,14 @@ class NovelSpansGenerator {
 
   NovelSpansData _parseText(String spanStr, NovelWebResponse webResponse) {
     if (spanStr.startsWith('[newpage]')) {
-      return NovelSpansData(NovelSpansType.newPage, "");
+      return NovelSpansData(NovelSpansType.newPage, '');
     } else if (spanStr.startsWith('[chapter:')) {
       final title = spanStr.replaceAll('[chapter:', '').replaceAll(']', '');
       return NovelSpansData(NovelSpansType.normal, title);
     } else if (spanStr.startsWith('[pixivimage:')) {
       final String key = spanStr;
       final flag = '[pixivimage:';
-      String now = key.substring(flag.length, key.indexOf("]"));
+      String now = key.substring(flag.length, key.indexOf(']'));
       int trueId = 0;
       int targetIndex = 0;
       if (now.contains('-')) {
@@ -284,11 +267,11 @@ class NovelSpansGenerator {
       }
       final illust = webResponse.illusts?[now];
       return PixivImageSpanData(trueId, targetIndex, key, illust!);
-    } else if (spanStr.startsWith("[uploadedimage:")) {
+    } else if (spanStr.startsWith('[uploadedimage:')) {
       final String key = spanStr.toString();
       final flag = '[uploadedimage:';
       LPrinter.d(key);
-      String now = key.substring(flag.length, key.indexOf("]"));
+      String now = key.substring(flag.length, key.indexOf(']'));
       final image = webResponse.images?[now];
       final url =
           image?.urls.the128X128 ??
@@ -303,14 +286,14 @@ class NovelSpansGenerator {
       final String key = spanStr.toString();
       final flag = '[[jumpuri:';
       LPrinter.d(key);
-      String now = key.substring(flag.length, key.indexOf("]"));
+      String now = key.substring(flag.length, key.indexOf(']'));
       Iterable<RegExpMatch> matches = linkRegex.allMatches(now);
       final matchLink = matches.firstOrNull;
       if (matchLink != null) {
         final link = matchLink.group(0);
         if (link != null) {
           final uri = Uri.tryParse(link);
-          if (uri != null && uri.host.contains("pixiv.net")) {
+          if (uri != null && uri.host.contains('pixiv.net')) {
             return NovelSpansData(NovelSpansType.jumpUri, link);
           }
         }
@@ -337,39 +320,42 @@ class NovelSpansGenerator {
     NovelSpansData data,
   ) {
     if (data.type == NovelSpansType.newPage) {
-      return WidgetSpan(
-        child: Container(child: Center(child: Text(''))),
-      );
+      return const WidgetSpan(child: SizedBox(height: 24));
     } else if (data.type == NovelSpansType.jumpUri) {
+      final linkColor =
+          (context.findAncestorWidgetOfExactType<Theme>() != null
+              ? Theme.of(context).colorScheme.primary
+              : null) ??
+          const Color(0xFF6750A4);
       return TextSpan(
         text: data.text,
-        style: TextStyle(color: Theme.of(context).colorScheme.primary),
+        style: TextStyle(color: linkColor, decoration: TextDecoration.underline),
         recognizer: TapGestureRecognizer()
           ..onTap = () async {
-            final open = await showDialog(
+            final open = await showDialog<String>(
               context: context,
               builder: (context) {
                 return AlertDialog(
-                  title: Text("External link"),
+                  title: const Text('External link'),
                   content: SelectionArea(child: Text(data.text)),
                   actions: [
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop("open");
-                      },
-                      child: Text("Open"),
-                    ),
                     TextButton(
                       onPressed: () {
                         Navigator.of(context).pop();
                       },
                       child: Text(I18n.of(context).cancel),
                     ),
+                    FilledButton.tonal(
+                      onPressed: () {
+                        Navigator.of(context).pop('open');
+                      },
+                      child: const Text('Open'),
+                    ),
                   ],
                 );
               },
             );
-            if (open == "open") {
+            if (open == 'open') {
               launchUrlString(data.text);
             }
           },

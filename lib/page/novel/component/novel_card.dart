@@ -11,46 +11,326 @@
  *
  * You should have received a copy of the GNU General Public License along with
  * this program. If not, see <http://www.gnu.org/licenses/>.
- *
  */
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/models/novel_recom_response.dart';
+import 'package:pixez/page/hello/main_shell.dart';
+import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
+import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/novel/viewer/novel_store.dart';
+import 'package:pixez/page/novel/viewer/novel_viewer.dart';
+import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
-class NovelCard extends StatefulWidget {
-  final int id;
-  final Novel novel;
-
-  const NovelCard({Key? key, required this.id, required this.novel})
-      : super(key: key);
-
-  @override
-  _NovelCardState createState() => _NovelCardState();
+/// Determines whether a top-level Novel tab should render an inline
+/// [ContentModeSwitcher] inside its own AppBar.
+///
+/// When hosted inside [MainShell]:
+/// - Medium/Expanded layouts already show [ContentModeSwitcher] in the rail.
+/// - Compact layout shows `_CompactModeBar` above the page when
+///   `showCompactTopSwitcher` is true.
+/// When rendered standalone (or inside [MainShell] with
+/// `showCompactTopSwitcher == false`), the page embeds [ContentModeSwitcher]
+/// directly in its AppBar so switching Illust <-> Novel remains 1-tap.
+bool shouldShowNovelInlineModeSwitcher(BuildContext context) {
+  final shell = context.findAncestorWidgetOfExactType<MainShell>();
+  if (shell == null) {
+    return true;
+  }
+  final size = MediaQuery.maybeSizeOf(context);
+  if (size == null) {
+    return !shell.showCompactTopSwitcher;
+  }
+  final sizeClass = windowSizeClassForWidth(size.width);
+  return sizeClass == AppWindowSizeClass.compact &&
+      !shell.showCompactTopSwitcher;
 }
 
-class _NovelCardState extends State<NovelCard> {
+/// Canonical MD3 Baseline novel list card (`surfaceContainerLow`, 12dp
+/// `Clip.antiAlias`, crisp portrait cover thumbnail, high information density,
+/// Fluent-safe theme fallback).
+class NovelCard extends StatelessWidget {
+  final int id;
+  final Novel novel;
+  final NovelStore? novelStore;
+  final String? titlePrefix;
+  final VoidCallback? onTap;
+  final VoidCallback? onAuthorTap;
+  final Widget? coverOverride;
+
+  const NovelCard({
+    super.key,
+    required this.id,
+    required this.novel,
+    this.novelStore,
+    this.titlePrefix,
+    this.onTap,
+    this.onAuthorTap,
+    this.coverOverride,
+  });
+
+  String _formatCount(int count) {
+    if (count >= 10000) {
+      return '${(count / 1000).toStringAsFixed(1)}k';
+    }
+    return '$count';
+  }
+
+  void _defaultOpenNovel(BuildContext context) {
+    HapticUtil.selectionClick();
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (BuildContext context) =>
+            NovelViewerPage(id: novel.id, novelStore: novelStore),
+      ),
+    );
+  }
+
+  void _defaultOpenAuthor(BuildContext context) {
+    HapticUtil.selectionClick();
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => NovelUsersPage(id: novel.user.id)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: Row(
-        children: <Widget>[
-          Column(
-            mainAxisSize: MainAxisSize.max,
-            children: <Widget>[
-              PixivImage(widget.novel.imageUrls.squareMedium),
-              Text(widget.novel.totalView.toString())
-            ],
+    final theme = context.findAncestorWidgetOfExactType<Theme>() != null
+        ? Theme.of(context)
+        : null;
+    final colorScheme = theme?.colorScheme;
+    final textTheme = theme?.textTheme;
+    final tokens = AppTokens.of(context);
+    final isDark =
+        (theme?.brightness ?? MediaQuery.maybePlatformBrightnessOf(context)) ==
+        Brightness.dark;
+
+    final cardColor =
+        colorScheme?.surfaceContainerLow ??
+        (isDark ? const Color(0xFF1D1B20) : const Color(0xFFF7F2FA));
+    final placeholderColor =
+        colorScheme?.surfaceContainerHighest ??
+        (isDark ? const Color(0xFF36343B) : const Color(0xFFE6E0E9));
+    final tagBgColor =
+        colorScheme?.surfaceContainerHigh ??
+        (isDark ? const Color(0xFF2B2930) : const Color(0xFFECE6F0));
+    final onSurface =
+        colorScheme?.onSurface ??
+        (isDark ? const Color(0xFFE6E0E9) : const Color(0xFF1D1B20));
+    final onSurfaceVariant =
+        colorScheme?.onSurfaceVariant ??
+        (isDark ? const Color(0xFFCAC4D0) : const Color(0xFF49454F));
+    final authorColor =
+        colorScheme?.primary ??
+        (isDark ? const Color(0xFFD0BCFF) : const Color(0xFF6750A4));
+
+    final titleStyle =
+        (textTheme?.titleMedium ??
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.w500))
+            .copyWith(color: onSurface, height: 1.25);
+    final bodySmallStyle =
+        (textTheme?.bodySmall ?? const TextStyle(fontSize: 12)).copyWith(
+          color: onSurfaceVariant,
+        );
+    final labelSmallStyle =
+        (textTheme?.labelSmall ?? const TextStyle(fontSize: 11)).copyWith(
+          color: onSurfaceVariant,
+        );
+
+    final displayTitle = titlePrefix != null
+        ? '$titlePrefix${novel.title}'
+        : novel.title;
+    final visibleTags = novel.tags.take(5).toList(growable: false);
+    final hasSeries =
+        novel.series.title != null && novel.series.title!.trim().isNotEmpty;
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: tokens.spacingMd,
+        vertical: tokens.spacingXs,
+      ),
+      child: Card(
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        color: cardColor,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusMd),
+        ),
+        child: InkWell(
+          onTap: onTap ?? () => _defaultOpenNovel(context),
+          child: Padding(
+            padding: EdgeInsets.all(tokens.spacingMd),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildCoverThumbnail(tokens, placeholderColor),
+                SizedBox(width: tokens.spacingMd),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        displayTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+                      SizedBox(height: tokens.spacingXs),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap:
+                                  onAuthorTap ??
+                                  () => _defaultOpenAuthor(context),
+                              child: Text(
+                                novel.user.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: bodySmallStyle.copyWith(
+                                  color: authorColor,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Text('·', style: bodySmallStyle),
+                          ),
+                          Icon(
+                            Icons.article_outlined,
+                            size: 13,
+                            color: onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            _formatCount(novel.textLength),
+                            style: bodySmallStyle,
+                            maxLines: 1,
+                          ),
+                        ],
+                      ),
+                      if (hasSeries) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.auto_stories_outlined,
+                              size: 12,
+                              color: onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                novel.series.title!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: labelSmallStyle,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (visibleTags.isNotEmpty) ...[
+                        SizedBox(height: tokens.spacingSm),
+                        Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (final tag in visibleTags)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tagBgColor,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  tag.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: labelSmallStyle,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                SizedBox(width: tokens.spacingXs),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    NovelBookmarkButton(novel: novel),
+                    Text(
+                      _formatCount(novel.totalBookmarks),
+                      style: labelSmallStyle,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.max,
-            children: <Widget>[
-              Text(widget.novel.title),
-              Text('by ${widget.novel.user.name}'),
-              Text(widget.novel.caption)
-            ],
-          )
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCoverThumbnail(AppTokens tokens, Color placeholderColor) {
+    final bool isR18 = novel.xRestrict >= 1;
+    final bool isAi = novel.NovelAIType == 2;
+
+    return SizedBox(
+      width: 72,
+      child: AspectRatio(
+        aspectRatio: 0.72,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
+          child: ColoredBox(
+            color: placeholderColor,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                coverOverride ??
+                    PixivImage(novel.imageUrls.medium, fit: BoxFit.cover),
+                if (isR18 || isAi)
+                  Positioned(
+                    top: 4,
+                    left: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isR18 ? tokens.r18Badge : tokens.aiBadge,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        isR18 ? 'R-18' : 'AI',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

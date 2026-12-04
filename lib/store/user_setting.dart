@@ -34,6 +34,7 @@ import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:pixez/page/about/languages.dart';
 import 'package:pixez_secure/pixez_secure.dart';
 import 'package:pixez/store/welcome_page_type.dart';
+import 'package:pixez/theme/app_theme.dart';
 import 'package:pixez/utils/tray_manager_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -96,6 +97,8 @@ abstract class _UserSetting with Store {
   static const String LONG_PRESS_SAVE_CONFIRM_KEY = "long_press_save_confirm";
   static const String USE_DYNAMIC_COLOR_KEY = "use_dynamic_color";
   static const String SEED_COLOR_KEY = "seed_color";
+  static const String SCHEME_VARIANT_KEY = "scheme_variant";
+  static const String CONTENT_MODE_KEY = "content_mode";
   static const String SWIPE_CHANGE_ARTWORK_KEY = "swipe_change_artwork";
   static const String USE_SAUNCE_NAO_WEBVIEW = "use_sauce_nao_webview";
   static const String FEED_AI_BADGE_KEY = "feed_ai_badge";
@@ -332,6 +335,15 @@ abstract class _UserSetting with Store {
   @observable
   ThemeMode themeMode = ThemeMode.system;
 
+  @observable
+  int schemeVariantIndex = 0;
+
+  @observable
+  int contentMode = 0;
+
+  DynamicSchemeVariant get schemeVariant =>
+      AppThemeBuilder.schemeVariantFromIndex(schemeVariantIndex);
+
   @action
   setUseDynamicColor(bool value) async {
     await prefs.setBool(USE_DYNAMIC_COLOR_KEY, value);
@@ -340,8 +352,24 @@ abstract class _UserSetting with Store {
 
   @action
   setThemeMode(int themeMode) async {
-    await prefs.setInt(THEME_MODE_KEY, themeMode);
-    this.themeMode = ThemeMode.values[themeMode];
+    final normalized = themeMode.clamp(0, ThemeMode.values.length - 1);
+    await prefs.setInt(THEME_MODE_KEY, normalized);
+    this.themeMode = ThemeMode.values[normalized];
+  }
+
+  @action
+  Future<void> setSchemeVariantIndex(int value) async {
+    final normalized = AppThemeBuilder.normalizeSchemeVariantIndex(value);
+    await prefs.setInt(SCHEME_VARIANT_KEY, normalized);
+    schemeVariantIndex = normalized;
+  }
+
+  @action
+  Future<void> setContentMode(int value) async {
+    final normalized = value == 1 ? 1 : 0;
+    await prefs.setInt(CONTENT_MODE_KEY, normalized);
+    contentMode = normalized;
+    Constants.type = normalized;
   }
 
   @action
@@ -462,6 +490,11 @@ abstract class _UserSetting with Store {
       }
     }
     isAMOLED = prefs.getBool(IS_AMOLED_KEY) ?? false;
+    schemeVariantIndex = AppThemeBuilder.normalizeSchemeVariantIndex(
+      prefs.getInt(SCHEME_VARIANT_KEY) ?? 0,
+    );
+    contentMode = (prefs.getInt(CONTENT_MODE_KEY) ?? 0) == 1 ? 1 : 0;
+    Constants.type = contentMode;
     isTopMode = prefs.getBool(IS_TOPMODE_KEY) ?? false;
     languageNum = prefs.getInt(LANGUAGE_NUM_KEY) ?? 0;
     await _restoreNetworkMode();

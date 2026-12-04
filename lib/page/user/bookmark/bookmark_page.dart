@@ -18,9 +18,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/illust_card.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/exts.dart';
@@ -138,8 +139,12 @@ class _BookmarkPageState extends State<BookmarkPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: GestureDetector(
-              onTap: () async {
+            child: FilterChip(
+              avatar: const Icon(Icons.tag, size: 18),
+              label: Text(currentTag ?? I18n.of(context).tag),
+              selected: currentTag != null,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) async {
                 final result = await Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
@@ -160,25 +165,6 @@ class _BookmarkPageState extends State<BookmarkPage> {
                   });
                 }
               },
-              behavior: HitTestBehavior.opaque,
-              child: Chip(
-                label: Row(
-                  children: [
-                    Icon(Icons.tag, size: 18),
-                    if (currentTag != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8.0),
-                        child: Text(
-                          currentTag!,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                  ],
-                ),
-                backgroundColor: Theme.of(context).cardColor,
-                elevation: 4.0,
-                padding: EdgeInsets.all(0.0),
-              ),
             ),
           ),
         ],
@@ -279,9 +265,11 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                       if (userIsMe)
                         SliverPersistentHeader(
                           delegate: SliverChipDelegate(
-                            Container(
+                            Material(
+                              color: Theme.of(context).colorScheme.surface,
                               child: Center(child: buildTopChip(context)),
                             ),
+                            height: 52,
                           ),
                           pinned: true,
                         ),
@@ -315,37 +303,14 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
         : _buildWorks(context);
   }
 
-  Widget _buildErrorContent(context) {
-    return Container(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(height: 50),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              ':(',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              _store.fetch(force: true);
-            },
-            child: Text(I18n.of(context).retry),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              (_store.errorMessage?.contains("400") == true
-                  ? '${I18n.of(context).error_400_hint}\n ${_store.errorMessage}'
-                  : '${_store.errorMessage}'),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildErrorContent(BuildContext context) {
+    return AppErrorState(
+      message: _store.errorMessage?.contains("400") == true
+          ? '${I18n.of(context).error_400_hint}\n${_store.errorMessage}'
+          : '${_store.errorMessage}',
+      onRetry: () {
+        _store.fetch(force: true);
+      },
     );
   }
 
@@ -435,10 +400,16 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: InkWell(
-              onTap: () async {
+            child: FilterChip(
+              avatar: const Icon(Icons.tag, size: 18),
+              label: Text(currentTag ?? I18n.of(context).all),
+              selected: currentTag != null,
+              visualDensity: VisualDensity.compact,
+              onSelected: (_) async {
                 final result = await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => UserBookmarkTagPage()),
+                  MaterialPageRoute(
+                    builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
+                  ),
                 );
                 if (result != null) {
                   String? tag = result['tag'];
@@ -456,17 +427,6 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                   });
                 }
               },
-              child: Chip(
-                label: Row(
-                  children: [
-                    Icon(Icons.sort),
-                    Text(currentTag ?? I18n.of(context).all),
-                  ],
-                ),
-                backgroundColor: Theme.of(context).cardColor,
-                elevation: 4.0,
-                padding: EdgeInsets.all(0.0),
-              ),
             ),
           ),
         ],

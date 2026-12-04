@@ -73,9 +73,12 @@ class _CommentEmojiTextState extends State<CommentEmojiText> {
 
   @override
   Widget build(BuildContext context) {
+    final textStyle = context.findAncestorWidgetOfExactType<Theme>() != null
+        ? Theme.of(context).textTheme.bodyMedium
+        : null;
     return Text.rich(
       TextSpan(
-        style: Theme.of(context).textTheme.bodyMedium,
+        style: textStyle,
         children: [for (var i in _spans) i],
       ),
     );

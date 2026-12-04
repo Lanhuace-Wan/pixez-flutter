@@ -17,8 +17,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bot_toast/bot_toast.dart';
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
@@ -45,6 +43,8 @@ import 'package:pixez/store/save_store.dart';
 import 'package:pixez/store/tag_history_store.dart';
 import 'package:pixez/store/top_store.dart';
 import 'package:pixez/store/user_setting.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_theme.dart';
 import 'package:pixez_win32/pixez_win32.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -126,9 +126,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   late StreamSubscription<String> subscription;
+  late final TransitionBuilder _botToastBuilder;
 
   @override
   void initState() {
+    _botToastBuilder = BotToastInit();
+    if (!Constants.isFluent) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarContrastEnforced: false,
+          statusBarColor: Colors.transparent,
+        ),
+      );
+    }
     subscription = topStore.topStream.listen((event) {
       if (event == "main") {
         setState(() {});
@@ -155,108 +168,64 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Widget _buildMaterial(BuildContext context) {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarContrastEnforced: false,
-        statusBarColor: Colors.transparent,
-      ),
-    );
-    final botToastBuilder = BotToastInit();
     return DynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         return Observer(
           builder: (context) {
-            ColorScheme lightColorScheme;
-            ColorScheme darkColorScheme;
-            if (userSetting.useDynamicColor &&
-                lightDynamic != null &&
-                darkDynamic != null) {
-              lightColorScheme = lightDynamic.harmonized();
-              darkColorScheme = darkDynamic.harmonized();
-            } else {
-              Color primary = userSetting.seedColor;
-              lightColorScheme = ColorScheme.fromSeed(seedColor: primary);
-              darkColorScheme = ColorScheme.fromSeed(
-                seedColor: primary,
-                brightness: Brightness.dark,
-              );
-            }
+            final variant = userSetting.schemeVariant;
+            final lightTheme = AppThemeBuilder.build(
+              brightness: Brightness.light,
+              seedColor: userSetting.seedColor,
+              useDynamicColor: userSetting.useDynamicColor,
+              dynamicScheme: lightDynamic,
+              isAmoled: false,
+              variant: variant,
+            );
+            final darkTheme = AppThemeBuilder.build(
+              brightness: Brightness.dark,
+              seedColor: userSetting.seedColor,
+              useDynamicColor: userSetting.useDynamicColor,
+              dynamicScheme: darkDynamic,
+              isAmoled: userSetting.isAMOLED,
+              variant: variant,
+            );
             final brightness =
                 SchedulerBinding.instance.platformDispatcher.platformBrightness;
             if (userSetting.themeInitState != 1) {
-              return Container(
-                color: brightness == Brightness.dark
-                    ? Colors.black
-                    : Colors.white,
-                child: Center(
-                  child: Material(child: CircularProgressIndicator()),
+              final initTheme = brightness == Brightness.dark
+                  ? darkTheme
+                  : lightTheme;
+              return Directionality(
+                textDirection: TextDirection.ltr,
+                child: Theme(
+                  data: initTheme,
+                  child: ColoredBox(
+                    color: initTheme.colorScheme.surface,
+                    child: const Center(child: CircularProgressIndicator()),
+                  ),
                 ),
               );
             }
             return MaterialApp(
+              scaffoldMessengerKey: rootScaffoldMessengerKey,
               navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
               locale: userSetting.locale,
-              home: Builder(
-                builder: (context) {
-                  return AnnotatedRegion<SystemUiOverlayStyle>(
-                    value: SystemUiOverlayStyle(
-                      systemNavigationBarColor: Colors.transparent,
-                      systemNavigationBarDividerColor: Colors.transparent,
-                      systemNavigationBarContrastEnforced: false,
-                      statusBarColor: Colors.transparent,
-                    ),
-                    child: SplashPage(),
-                  );
-                },
-              ),
+              home: SplashPage(),
               title: 'PixEz',
               builder: (context, child) {
                 if (Platform.isIOS) child = _buildMaskBuilder(context, child);
-                child = botToastBuilder(context, child);
+                child = _botToastBuilder(context, child);
                 I18n.context = context;
-                return child;
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: AppThemeBuilder.systemOverlayStyle(
+                    Theme.of(context).colorScheme,
+                  ),
+                  child: child,
+                );
               },
               themeMode: userSetting.themeMode,
-              theme: ThemeData(
-                brightness: Brightness.light,
-                useMaterial3: true,
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: ZoomPageTransitionsBuilder(),
-                    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                  },
-                ),
-                primaryColor: lightColorScheme.primary,
-                colorScheme: lightColorScheme,
-                scaffoldBackgroundColor: lightColorScheme.surface,
-                cardColor: lightColorScheme.surfaceContainer,
-                chipTheme: ChipThemeData(
-                  backgroundColor: lightColorScheme.surface,
-                ),
-                canvasColor: lightColorScheme.surfaceContainer,
-                dialogTheme: DialogThemeData(
-                  backgroundColor: lightColorScheme.surfaceContainer,
-                ),
-              ),
-              darkTheme: ThemeData(
-                brightness: Brightness.dark,
-                useMaterial3: true,
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: ZoomPageTransitionsBuilder(),
-                    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                  },
-                ),
-                scaffoldBackgroundColor: userSetting.isAMOLED
-                    ? Colors.black
-                    : null,
-                // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
-                tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
-                colorScheme: darkColorScheme,
-              ),
+              theme: lightTheme,
+              darkTheme: darkTheme,
               localizationsDelegates: [
                 AppLocalizations.delegate,
                 ...GlobalMaterialLocalizations.delegates,
@@ -272,6 +241,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Widget? _buildMaskBuilder(BuildContext context, Widget? widget) {
     if (!userSetting.nsfwMask) return widget;
     final needShowMask = _appState == AppLifecycleState.inactive;
+    final colorScheme = Theme.of(context).colorScheme;
     return Stack(
       children: [
         widget ?? const SizedBox.shrink(),
@@ -280,8 +250,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           child: needShowMask
               ? Container(
                   key: const ValueKey('recent_screen_mask'),
-                  color: Theme.of(context).canvasColor,
-                  child: const Center(child: Icon(Icons.privacy_tip_outlined)),
+                  color: colorScheme.surface,
+                  child: Center(
+                    child: Icon(
+                      Icons.privacy_tip_outlined,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 )
               : const SizedBox.shrink(key: ValueKey('recent_screen_unmask')),
         ),

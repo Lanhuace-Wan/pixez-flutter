@@ -14,11 +14,10 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -28,11 +27,15 @@ import 'package:pixez/models/ban_user_id.dart';
 import 'package:pixez/models/show_ai_response.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/shield/user_show_ai_setting.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ShieldPage extends StatefulWidget {
+  const ShieldPage({super.key});
+
   @override
-  _ShieldPageState createState() => _ShieldPageState();
+  State<ShieldPage> createState() => _ShieldPageState();
 }
 
 class _ShieldPageState extends State<ShieldPage> {
@@ -47,6 +50,9 @@ class _ShieldPageState extends State<ShieldPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
+
     return Observer(
       builder: (_) {
         final sortedBanTags = muteStore.banTags.toList()
@@ -54,105 +60,120 @@ class _ShieldPageState extends State<ShieldPage> {
             (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
           );
         return Scaffold(
-          appBar: AppBar(title: Text(I18n.of(context).shielding_settings)),
-          body: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Card(
-                  margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                  child: Column(
-                    children: [
-                      ListTile(
-                        leading: Icon(Icons.smart_toy_outlined),
-                        title: Text(I18n.of(context).ai_work_display_settings),
-                        trailing: Icon(Icons.chevron_right),
-                        onTap: () async {
-                          try {
-                            BotToast.showLoading();
-                            Response response = await apiClient
-                                .getUserAISettings();
-                            var showAIResponse = ShowAIResponse.fromJson(
-                              response.data,
-                            );
-                            Leader.push(
-                              context,
-                              UserShowAISetting(showAI: showAIResponse.showAI),
-                            );
-                          } catch (e) {
-                          } finally {
-                            BotToast.closeAllLoading();
-                          }
-                        },
-                      ),
-                      SwitchListTile(
-                        secondary: Icon(Icons.visibility_off_outlined),
-                        title: Text(
-                          I18n.of(
-                            context,
-                          ).make_works_with_ai_generated_flags_invisible,
-                        ),
-                        value: muteStore.banAIIllust,
-                        onChanged: (v) {
-                          HapticUtil.light();
-                          muteStore.changeBanAI(v);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                _buildBanSection(
-                  context,
-                  title: I18n.of(context).tag,
-                  icon: Icons.label_outline,
-                  onAdd: () => _showBanTagAddDialog(context),
-                  children: sortedBanTags
-                      .map(
-                        (f) => GestureDetector(
-                          onLongPress: () {
-                            HapticUtil.heavy();
-                            Clipboard.setData(ClipboardData(text: f.name));
-                            BotToast.showText(
-                              text: I18n.of(context).copied_to_clipboard,
-                            );
-                          },
-                          child: ActionChip(
-                            onPressed: () => deleteTag(context, f),
-                            label: Text(f.name),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-                _buildBanSection(
-                  context,
-                  title: I18n.of(context).painter,
-                  icon: Icons.person_outline,
-                  children: muteStore.banUserIds
-                      .map(
-                        (f) => ActionChip(
-                          onPressed: () => _deleteUserIdTag(context, f),
-                          label: Text(f.name ?? ""),
-                        ),
-                      )
-                      .toList(),
-                ),
-                _buildBanSection(
-                  context,
-                  title: I18n.of(context).illust,
-                  icon: Icons.image_outlined,
-                  children: muteStore.banillusts
-                      .map(
-                        (f) => ActionChip(
-                          onPressed: () => _deleteIllust(context, f),
-                          label: Text(f.name),
-                        ),
-                      )
-                      .toList(),
-                ),
-                Container(height: MediaQuery.of(context).padding.bottom + 20),
-              ],
+          appBar: AppBar(title: Text(l10n.shielding_settings)),
+          body: ListView(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingLg,
+              tokens.spacingSm,
+              tokens.spacingLg,
+              tokens.spacingXl,
             ),
+            children: <Widget>[
+              Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.smart_toy_outlined),
+                      title: Text(l10n.ai_work_display_settings),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        final cancel = AppFeedback.showLoading();
+                        try {
+                          final Response response = await apiClient
+                              .getUserAISettings();
+                          final showAIResponse = ShowAIResponse.fromJson(
+                            response.data,
+                          );
+                          if (!context.mounted) return;
+                          Leader.push(
+                            context,
+                            UserShowAISetting(showAI: showAIResponse.showAI),
+                          );
+                        } catch (_) {
+                        } finally {
+                          cancel();
+                        }
+                      },
+                    ),
+                    Divider(
+                      height: 1,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.5),
+                    ),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.visibility_off_outlined),
+                      title: Text(
+                        l10n.make_works_with_ai_generated_flags_invisible,
+                      ),
+                      value: muteStore.banAIIllust,
+                      onChanged: (v) {
+                        HapticUtil.light();
+                        muteStore.changeBanAI(v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(height: tokens.spacingLg),
+              _buildBanSection(
+                context,
+                title: l10n.tag,
+                icon: Icons.label_outline,
+                onAdd: () => _showBanTagAddDialog(context),
+                children: sortedBanTags
+                    .map(
+                      (f) => GestureDetector(
+                        onLongPress: () {
+                          HapticUtil.heavy();
+                          Clipboard.setData(ClipboardData(text: f.name));
+                          AppFeedback.showMessage(
+                            l10n.copied_to_clipboard,
+                            context: context,
+                          );
+                        },
+                        child: InputChip(
+                          label: Text(f.name),
+                          onDeleted: () => deleteTag(context, f),
+                          onPressed: () => deleteTag(context, f),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+              SizedBox(height: tokens.spacingLg),
+              _buildBanSection(
+                context,
+                title: l10n.painter,
+                icon: Icons.person_outline,
+                children: muteStore.banUserIds
+                    .map(
+                      (f) => InputChip(
+                        label: Text(f.name ?? ''),
+                        onDeleted: () => _deleteUserIdTag(context, f),
+                        onPressed: () => _deleteUserIdTag(context, f),
+                      ),
+                    )
+                    .toList(),
+              ),
+              SizedBox(height: tokens.spacingLg),
+              _buildBanSection(
+                context,
+                title: l10n.illust,
+                icon: Icons.image_outlined,
+                children: muteStore.banillusts
+                    .map(
+                      (f) => InputChip(
+                        label: Text(f.name),
+                        onDeleted: () => _deleteIllust(context, f),
+                        onPressed: () => _deleteIllust(context, f),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
           ),
         );
       },
@@ -166,8 +187,10 @@ class _ShieldPageState extends State<ShieldPage> {
     required List<Widget> children,
     VoidCallback? onAdd,
   }) {
+    final tokens = AppTokens.of(context);
     return Card(
-      margin: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -176,164 +199,124 @@ class _ShieldPageState extends State<ShieldPage> {
             title: Text(title),
             trailing: onAdd == null
                 ? null
-                : IconButton(onPressed: onAdd, icon: Icon(Icons.add)),
+                : IconButton(onPressed: onAdd, icon: const Icon(Icons.add)),
           ),
           if (children.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: Wrap(spacing: 8.0, runSpacing: 8.0, children: children),
+              padding: EdgeInsets.fromLTRB(
+                tokens.spacingLg,
+                0,
+                tokens.spacingLg,
+                tokens.spacingLg,
+              ),
+              child: Wrap(
+                spacing: tokens.spacingSm,
+                runSpacing: tokens.spacingSm,
+                children: children,
+              ),
             )
           else
-            const SizedBox(height: 8),
+            SizedBox(height: tokens.spacingSm),
         ],
       ),
     );
   }
 
-  Future deleteTag(BuildContext context, BanTagPersist f) async {
-    final result = await showDialog(
+  Future<bool?> _confirmDelete(BuildContext context) {
+    final l10n = I18n.of(context);
+    return showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
-          title: Text(I18n.of(context).delete),
-          content: Text(I18n.of(context).delete_tag),
+          title: Text(l10n.delete),
+          content: Text(l10n.delete_tag),
           actions: <Widget>[
             TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
+              child: Text(l10n.cancel),
+              onPressed: () => Navigator.pop(dialogContext, false),
             ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, "OK");
-              },
-              child: Text(I18n.of(context).ok),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.ok),
             ),
           ],
         );
       },
     );
-    switch (result) {
-      case "OK":
-        {
-          muteStore.deleteBanTag(f.id!);
-        }
-        break;
+  }
+
+  Future<void> deleteTag(BuildContext context, BanTagPersist f) async {
+    final result = await _confirmDelete(context);
+    if (result == true && f.id != null) {
+      muteStore.deleteBanTag(f.id!);
     }
   }
 
-  _showBanTagAddDialog(BuildContext context) async {
+  Future<void> _showBanTagAddDialog(BuildContext context) async {
     final controller = TextEditingController();
-    final result = await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).input),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('regex example:"r\'pattern\'"'),
-              SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: I18n.of(context).input_regexp_hint,
-                  hintStyle: TextStyle(fontSize: 12),
+    final l10n = I18n.of(context);
+    try {
+      final result = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: Text(l10n.input),
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'regex example: "r\'pattern\'"',
+                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-                onSubmitted: (value) {
-                  Navigator.pop(context, value);
-                },
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: l10n.input_regexp_hint,
+                  ),
+                  onSubmitted: (value) => Navigator.pop(dialogContext, value),
+                ),
+              ],
+            ),
+            actions: <Widget>[
+              TextButton(
+                child: Text(l10n.cancel),
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, controller.text),
+                child: Text(l10n.ok),
               ),
             ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, controller.text);
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
-    );
-    if (result != null && result is String && result.isNotEmpty) {
-      muteStore.insertBanTag(BanTagPersist(name: result, translateName: ""));
+          );
+        },
+      );
+      if (result != null && result.isNotEmpty) {
+        muteStore.insertBanTag(BanTagPersist(name: result, translateName: ''));
+      }
+    } finally {
+      controller.dispose();
     }
   }
 
-  Future _deleteIllust(BuildContext context, BanIllustIdPersist f) async {
-    final result = await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).delete),
-          content: Text(I18n.of(context).delete_tag),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, "OK");
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
-    );
-    switch (result) {
-      case "OK":
-        {
-          muteStore.deleteBanIllusts(f.id!);
-        }
-        break;
+  Future<void> _deleteIllust(BuildContext context, BanIllustIdPersist f) async {
+    final result = await _confirmDelete(context);
+    if (result == true && f.id != null) {
+      muteStore.deleteBanIllusts(f.id!);
     }
   }
 
-  Future _deleteUserIdTag(BuildContext context, BanUserIdPersist f) async {
-    final result = await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).delete),
-          content: Text(I18n.of(context).delete_tag),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, "OK");
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
-    );
-    switch (result) {
-      case "OK":
-        {
-          muteStore.deleteBanUserId(f.id!);
-        }
-        break;
+  Future<void> _deleteUserIdTag(
+    BuildContext context,
+    BanUserIdPersist f,
+  ) async {
+    final result = await _confirmDelete(context);
+    if (result == true && f.id != null) {
+      muteStore.deleteBanUserId(f.id!);
     }
   }
 }

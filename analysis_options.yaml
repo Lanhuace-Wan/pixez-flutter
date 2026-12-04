@@ -1,0 +1,38 @@
+# Pragmatic static analysis baseline for PixEz MD3 refactor.
+# Catches real Dart/Flutter errors and correctness bugs while keeping
+# generated files and vendored plugins out of the signal path.
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+    - "lib/i18n.dart"
+    - "lib/src/generated/**"
+    - "plugins/**"
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
+  errors:
+    invalid_annotation_target: ignore
+
+linter:
+  rules:
+    # Correctness & bug prevention
+    avoid_empty_else: true
+    avoid_relative_lib_imports: true
+    avoid_types_as_parameter_names: true
+    avoid_web_libraries_in_flutter: true
+    collection_methods_unrelated_type: true
+    empty_statements: true
+    hash_and_equals: true
+    no_duplicate_case_values: true
+    no_logic_in_create_state: true
+    unrelated_type_equality_checks: true
+    use_key_in_widget_constructors: false
+    valid_regexps: true
+    # Flutter resource / lifecycle safety
+    avoid_unnecessary_containers: false
+    use_build_context_synchronously: true

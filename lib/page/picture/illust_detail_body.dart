@@ -15,9 +15,10 @@
  */
 
 import 'package:flutter/gestures.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/i18n.dart';
@@ -27,6 +28,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/comment/comment_page.dart';
 import 'package:pixez/page/picture/illust_detail_store.dart';
 import 'package:pixez/page/search/result_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class GestureMe extends GestureRecognizer {
@@ -47,72 +49,79 @@ class IllustDetailBody extends StatelessWidget {
 
   Widget colorText(String text, BuildContext context) => Text(
         text,
-        style: TextStyle(color: Theme.of(context).colorScheme.secondary),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+        ),
       );
 
   Widget _buildNameAvatar(
       BuildContext context, Illusts illust, IllustDetailStore _store) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     return Row(
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Padding(
-            child: GestureDetector(
-              onLongPress: () {
-                _store.followUser();
-              },
-              child: Container(
-                height: 70,
-                width: 70,
-                child: Stack(
-                  children: <Widget>[
-                    Center(
-                      child: SizedBox(
-                        height: 70,
-                        width: 70,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: _store.isFollow
-                                ? Colors.yellow
-                                : Theme.of(context).colorScheme.secondary,
-                          ),
+          padding: const EdgeInsets.all(8.0),
+          child: GestureDetector(
+            onLongPress: () {
+              _store.followUser();
+            },
+            child: SizedBox(
+              height: 64,
+              width: 64,
+              child: Stack(
+                children: <Widget>[
+                  Center(
+                    child: Container(
+                      height: 64,
+                      width: 64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _store.isFollow
+                              ? colorScheme.primary
+                              : colorScheme.outlineVariant,
+                          width: 2,
                         ),
                       ),
                     ),
-                    Center(
-                      child: PainterAvatar(
-                        url: illust.user.profileImageUrls.medium,
-                        id: illust.user.id,
-                      ),
+                  ),
+                  Center(
+                    child: PainterAvatar(
+                      url: illust.user.profileImageUrls.medium,
+                      id: illust.user.id,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            padding: EdgeInsets.all(8.0)),
+          ),
+        ),
         Expanded(
           child: Padding(
-            padding: EdgeInsets.all(8.0),
+            padding: const EdgeInsets.all(8.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.start,
               children: <Widget>[
                 Text(
                   illust.title,
-                  style:
-                      TextStyle(color: Theme.of(context).colorScheme.secondary),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                Container(
-                  height: 4.0,
-                ),
+                const SizedBox(height: 4.0),
                 Text(
                   illust.user.name,
-                  style: Theme.of(context).textTheme.bodyMedium,
+                  style: textTheme.bodyMedium,
                 ),
                 Text(
                   toShortTime(illust.createDate),
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -124,7 +133,7 @@ class IllustDetailBody extends StatelessWidget {
 
   String toShortTime(String dateString) {
     try {
-      var formatter = new DateFormat('yyyy-MM-dd HH:mm:ss');
+      var formatter = DateFormat('yyyy-MM-dd HH:mm:ss');
       return formatter.format(DateTime.parse(dateString));
     } catch (e) {
       return dateString;
@@ -134,167 +143,207 @@ class IllustDetailBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final IllustDetailStore _store = IllustDetailStore(illust);
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Observer(builder: (context) {
-      return Container(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            _buildNameAvatar(context, illust, _store),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                children: <Widget>[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: <Widget>[
-                      Text(I18n.of(context).illust_id),
-                      Container(
-                        width: 10.0,
-                      ),
-                      colorText(illust.id.toString(), context),
-                      Container(
-                        width: 20.0,
-                      ),
-                      Text(I18n.of(context).pixel),
-                      Container(
-                        width: 10.0,
-                      ),
-                      colorText("${illust.width}x${illust.height}", context)
-                    ],
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: <Widget>[
-                      Text(I18n.of(context).total_view),
-                      Container(
-                        width: 10.0,
-                      ),
-                      colorText(illust.totalView.toString(), context),
-                      Container(
-                        width: 20.0,
-                      ),
-                      Text(I18n.of(context).total_bookmark),
-                      Container(
-                        width: 10.0,
-                      ),
-                      colorText("${illust.totalBookmarks}", context)
-                    ],
-                  ),
-                ],
-              ),
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          _buildNameAvatar(context, illust, _store),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spacingLg,
+              vertical: tokens.spacingSm,
             ),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 2, // gap between adjacent chips
-                runSpacing: 0, // gap between lines
-                children: [
-                  if (illust.illustAIType == 2)
-                    Text("${I18n.of(context).ai_generated}",
-                        style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                            color: Theme.of(context).colorScheme.secondary)),
-                  for (var f in illust.tags) buildRow(context, f)
-                ],
-              ),
+            child: Column(
+              children: <Widget>[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      I18n.of(context).illust_id,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(width: tokens.spacingSm),
+                    colorText(illust.id.toString(), context),
+                    SizedBox(width: tokens.spacingLg),
+                    Text(
+                      I18n.of(context).pixel,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(width: tokens.spacingSm),
+                    colorText("${illust.width}x${illust.height}", context),
+                  ],
+                ),
+                SizedBox(height: tokens.spacingXs),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      I18n.of(context).total_view,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(width: tokens.spacingSm),
+                    colorText(illust.totalView.toString(), context),
+                    SizedBox(width: tokens.spacingLg),
+                    Text(
+                      I18n.of(context).total_bookmark,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(width: tokens.spacingSm),
+                    colorText("${illust.totalBookmarks}", context),
+                  ],
+                ),
+              ],
             ),
-            Card(
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spacingLg,
+              vertical: tokens.spacingSm,
+            ),
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: tokens.spacingSm,
+              runSpacing: tokens.spacingXs,
+              children: [
+                if (illust.illustAIType == 2)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: tokens.aiBadge.withValues(alpha: 0.16),
+                    side: BorderSide.none,
+                    label: Text(
+                      I18n.of(context).ai_generated,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: tokens.aiBadge,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                for (var f in illust.tags) buildRow(context, f),
+              ],
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spacingLg,
+              vertical: tokens.spacingXs,
+            ),
+            child: Card(
+              elevation: 0,
+              color: colorScheme.surfaceContainerLow,
+              margin: EdgeInsets.zero,
               child: Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: EdgeInsets.all(tokens.spacingMd),
                 child: SelectableHtml(
                   data: illust.caption.isEmpty ? "~" : illust.caption,
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: TextButton(
-                child: Text(I18n.of(context).view_comment,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyLarge!),
-                onPressed: () {
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (BuildContext context) => CommentPage(
-                            id: illust.id,
-                          )));
-                },
-              ),
-            )
-          ],
-        ),
+          ),
+          SizedBox(height: tokens.spacingSm),
+          Divider(height: 1, color: colorScheme.outlineVariant),
+          Padding(
+            padding: EdgeInsets.all(tokens.spacingMd),
+            child: TextButton.icon(
+              icon: const Icon(Icons.comment_outlined, size: 18),
+              label: Text(I18n.of(context).view_comment),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (BuildContext context) => CommentPage(
+                      id: illust.id,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       );
     });
   }
 
   Widget buildRow(BuildContext context, Tags f) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasTranslation =
+        f.translatedName != null && f.translatedName!.isNotEmpty;
     return GestureDetector(
       onLongPress: () async {
         HapticUtil.heavy();
         await _longPressTag(context, f);
       },
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (context) {
-          return ResultPage(
-            word: f.name,
-            translatedName: f.translatedName ?? "",
+      child: ActionChip(
+        visualDensity: VisualDensity.compact,
+        backgroundColor: hasTranslation
+            ? colorScheme.secondaryContainer
+            : colorScheme.surfaceContainerHigh,
+        side: BorderSide.none,
+        label: Text(
+          hasTranslation ? '#${f.name} ${f.translatedName}' : '#${f.name}',
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: hasTranslation
+                ? colorScheme.onSecondaryContainer
+                : colorScheme.onSurface,
+          ),
+        ),
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) {
+                return ResultPage(
+                  word: f.name,
+                  translatedName: f.translatedName ?? "",
+                );
+              },
+            ),
           );
-        }));
-      },
-      child: RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-              text: "#${f.name}",
-              children: [
-                TextSpan(
-                  text: " ",
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                TextSpan(
-                    text: "${f.translatedName ?? ""}",
-                    style: Theme.of(context).textTheme.bodySmall)
-              ],
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall!
-                  .copyWith(color: Theme.of(context).colorScheme.secondary))),
+        },
+      ),
     );
   }
 
   Future _longPressTag(BuildContext context, Tags f) async {
-    switch (await showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return SimpleDialog(
-            title: Text(f.name),
-            children: <Widget>[
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 0);
-                },
-                child: Text(I18n.of(context).ban),
-              ),
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 1);
-                },
-                child: Text(I18n.of(context).bookmark),
-              ),
-            ],
-          );
-        })) {
+    final choice = await showAppChoiceDialog<int>(
+      context: context,
+      title: f.name,
+      options: [
+        AppChoiceOption<int>(
+          value: 0,
+          label: I18n.of(context).ban,
+          icon: Icons.block_outlined,
+          isDestructive: true,
+        ),
+        AppChoiceOption<int>(
+          value: 1,
+          label: I18n.of(context).bookmark,
+          icon: Icons.bookmark_add_outlined,
+        ),
+      ],
+      cancelLabel: I18n.of(context).cancel,
+    );
+    switch (choice) {
       case 0:
-        {
-          muteStore.insertBanTag(BanTagPersist(
+        muteStore.insertBanTag(
+          BanTagPersist(
             name: f.name,
             translateName: f.translatedName ?? "",
-          ));
-        }
+          ),
+        );
         break;
       case 1:
-        {
-          bookTagStore.bookTag(f.name);
-        }
+        bookTagStore.bookTag(f.name);
         break;
     }
   }

@@ -19,7 +19,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
@@ -32,6 +31,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/page/task/job_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
 
 part 'save_store.g.dart';
 
@@ -124,129 +124,71 @@ abstract class _SaveStoreBase with Store {
   }
 
   void listenBehavior(SaveStream stream) {
+    final currentContext = ctx;
+    if (currentContext == null || !currentContext.mounted) return;
+    final l10n = I18n.of(currentContext);
     switch (stream.state) {
       case SaveState.SUCCESS:
         Toaster.downloadOk(
-          "${stream.data.title} (p${stream.index ?? 0}) ${I18n.of(ctx!).saved}",
+          "${stream.data.title} (p${stream.index ?? 0}) ${l10n.saved}",
         );
         break;
       case SaveState.JOIN:
-        BotToast.showCustomText(
-          onlyOne: true,
-          duration: Duration(seconds: 1),
-          toastBuilder: (textCancel) => Align(
-            alignment: Alignment(0, 0.8),
-            child: Card(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  IconButton(
-                    icon: Icon(Icons.arrow_downward),
-                    onPressed: () {
-                      Navigator.of(ctx!, rootNavigator: true).push(
-                        MaterialPageRoute(
-                          builder: (context) {
-                            return JobPage();
-                          },
-                        ),
-                      );
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8.0,
-                      vertical: 8.0,
-                    ),
-                    child: Text("${I18n.of(ctx!).append_to_query}"),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        AppFeedback.showMessage(
+          l10n.append_to_query,
+          context: currentContext,
+          duration: const Duration(seconds: 2),
+          actionLabel: l10n.task_progress,
+          onAction: () {
+            final navContext = ctx;
+            if (navContext != null && navContext.mounted) {
+              Navigator.of(navContext, rootNavigator: true).push(
+                MaterialPageRoute(builder: (context) => JobPage()),
+              );
+            }
+          },
         );
         break;
       case SaveState.INQUEUE:
-        BotToast.showCustomText(
-          onlyOne: true,
-          duration: Duration(seconds: 2),
-          toastBuilder: (textCancel) => Align(
-            alignment: Alignment(0, 0.8),
-            child: Card(
-              child: GestureDetector(
-                onTap: () {
-                  Navigator.of(ctx!, rootNavigator: true).push(
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return JobPage();
-                      },
-                    ),
-                  );
-                },
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    IconButton(icon: Icon(Icons.info), onPressed: () {}),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 8.0,
-                      ),
-                      child: Text("${I18n.of(ctx!).already_in_query}"),
-                    ),
-                    IconButton(
-                      onPressed: () async {
-                        if (stream.entity is QueueRetryEntity) {
-                          QueueRetryEntity entity =
-                              stream.entity as QueueRetryEntity;
-                          final id = entity.taskPersist.id;
-                          if (id != null) {
-                            await fetcher.taskPersistProvider.remove(id);
-                            _joinQueue(
-                              entity.url,
-                              entity.illusts,
-                              entity.fileName,
-                            );
-                          }
-                        }
-                      },
-                      icon: Icon(Icons.refresh),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        final retryEntity = stream.entity is QueueRetryEntity
+            ? stream.entity as QueueRetryEntity
+            : null;
+        AppFeedback.showMessage(
+          l10n.already_in_query,
+          context: currentContext,
+          duration: const Duration(seconds: 3),
+          actionLabel: retryEntity != null ? l10n.retry : l10n.task_progress,
+          onAction: () async {
+            if (retryEntity != null) {
+              final id = retryEntity.taskPersist.id;
+              if (id != null) {
+                await fetcher.taskPersistProvider.remove(id);
+                _joinQueue(
+                  retryEntity.url,
+                  retryEntity.illusts,
+                  retryEntity.fileName,
+                );
+              }
+            } else {
+              final navContext = ctx;
+              if (navContext != null && navContext.mounted) {
+                Navigator.of(navContext, rootNavigator: true).push(
+                  MaterialPageRoute(builder: (context) => JobPage()),
+                );
+              }
+            }
+          },
         );
         break;
       case SaveState.ALREADY:
-        BotToast.showCustomText(
-          onlyOne: true,
-          duration: Duration(seconds: 1),
-          toastBuilder: (textCancel) => Align(
-            alignment: Alignment(0, 0.8),
-            child: Card(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  IconButton(
-                    icon: Icon(Icons.refresh),
-                    onPressed: () {
-                      saveStore.redo(stream.data, stream.index ?? 0);
-                    },
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8.0,
-                      vertical: 8.0,
-                    ),
-                    child: Text(
-                      "${stream.data.title} (p${stream.index ?? 0}) ${I18n.of(ctx!).already_saved}",
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        AppFeedback.showMessage(
+          "${stream.data.title} (p${stream.index ?? 0}) ${l10n.already_saved}",
+          context: currentContext,
+          duration: const Duration(seconds: 2),
+          actionLabel: l10n.retry,
+          onAction: () {
+            saveStore.redo(stream.data, stream.index ?? 0);
+          },
         );
         break;
     }

@@ -16,7 +16,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
@@ -25,8 +24,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/network/oauth_client.dart';
-import 'package:pixez/page/hello/android_hello_page.dart';
-import 'package:pixez/page/hello/hello_page.dart';
+import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/setting/save_eval_page.dart';
 import 'package:pixez/page/novel/series/novel_series_page.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
@@ -35,20 +33,25 @@ import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/user/users_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class Leader {
+  /// Optional test override for [Constants.isFluent] so Material routing paths
+  /// can be unit-tested deterministically on Windows/Linux hosts.
+  @visibleForTesting
+  static bool? debugOverrideIsFluent;
+
+  static bool get _isFluent => debugOverrideIsFluent ?? Constants.isFluent;
+
   static Future<void> pushUntilHome(BuildContext context) async {
-    if (Constants.isFluent) {
+    if (_isFluent) {
       FluentLeader.pushUntilHome(context);
       return;
     }
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (context) =>
-            Platform.isAndroid ? AndroidHelloPage() : HelloPage(),
-      ),
+      MaterialPageRoute(builder: (context) => const MainShell()),
       (route) => false,
     );
   }
@@ -58,7 +61,7 @@ class Leader {
   }
 
   static Future<bool> pushWithUri(BuildContext context, Uri link) async {
-    if (Constants.isFluent) {
+    if (_isFluent) {
       FluentLeader.pushWithUri(context, link);
       return false;
     }
@@ -111,12 +114,13 @@ class Leader {
     }
     if (link.host == "pixiv.me") {
       try {
-        BotToast.showText(text: "Pixiv me...");
+        AppFeedback.showMessage("Pixiv me...", context: context);
         var dio = Dio();
         Response response = await dio.getUri(link);
         if (response.isRedirect == true) {
           Uri source = response.realUri;
           LPrinter.d("here we go pixiv me:" + source.toString());
+          if (!context.mounted) return false;
           return await pushWithUri(context, source);
         }
       } catch (e) {
@@ -139,7 +143,7 @@ class Leader {
     if (link.scheme == "pixiv") {
       if (link.host.contains("account")) {
         try {
-          BotToast.showText(text: "working....");
+          AppFeedback.showMessage("working....", context: context);
           String code = link.queryParameters['code']!;
           LPrinter.d("here we go:" + code);
           Response response = await oAuthClient.code2Token(code);
@@ -165,11 +169,19 @@ class Leader {
           );
           await accountProvider.insert(accountPersist);
           await accountStore.fetch();
-          BotToast.showText(text: "Login Success");
-          if (Platform.isIOS || Platform.isLinux) pushUntilHome(context);
+          AppFeedback.showMessage(
+            "Login Success",
+            context: context.mounted ? context : null,
+          );
+          if ((Platform.isIOS || Platform.isLinux) && context.mounted) {
+            pushUntilHome(context);
+          }
         } catch (e) {
           LPrinter.d(e);
-          BotToast.showText(text: e.toString());
+          AppFeedback.showError(
+            e.toString(),
+            context: context.mounted ? context : null,
+          );
         }
       } else if (link.host.contains("illusts") ||
           link.host.contains("user") ||
@@ -272,7 +284,10 @@ class Leader {
         if (link.pathSegments.length == 1 &&
             link.pathSegments[0] == "info.php") {
           try {
-            BotToast.showText(text: "info.php not supported yet");
+            AppFeedback.showMessage(
+              "info.php not supported yet",
+              context: context,
+            );
             SharePlus.instance.share(
               ShareParams(
                 text: link.toString(),
@@ -347,7 +362,7 @@ class Leader {
     Widget? icon,
     Widget? title,
   }) {
-    if (Constants.isFluent) {
+    if (_isFluent) {
       return FluentLeader.pushWithScaffold(
         context,
         widget,
@@ -367,7 +382,7 @@ class Leader {
     Widget? title,
     bool forceSkipWrap = false,
   }) {
-    if (Constants.isFluent) {
+    if (_isFluent) {
       return FluentLeader.push(
         context,
         widget,
@@ -378,6 +393,6 @@ class Leader {
     }
     return Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (context) => Scaffold(body: widget)));
+    ).push(MaterialPageRoute(builder: (context) => widget));
   }
 }

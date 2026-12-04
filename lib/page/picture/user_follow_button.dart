@@ -8,12 +8,13 @@ class UserFollowButton extends StatefulWidget {
   final bool followed;
   final Future<Null> Function() onPressed;
   final Function(bool follow, String restrict) onConfirm;
-  const UserFollowButton(
-      {super.key,
-      required this.id,
-      required this.followed,
-      required this.onPressed,
-      required this.onConfirm});
+  const UserFollowButton({
+    super.key,
+    required this.id,
+    required this.followed,
+    required this.onPressed,
+    required this.onConfirm,
+  });
 
   @override
   State<UserFollowButton> createState() => _UserFollowButtonState();
@@ -21,12 +22,11 @@ class UserFollowButton extends StatefulWidget {
 
 class _UserFollowButtonState extends State<UserFollowButton> {
   late bool _followed;
-  late Future<Null> Function() _onPressed;
   bool _loading = false;
+
   @override
   void initState() {
     _followed = widget.followed;
-    _onPressed = widget.onPressed;
     super.initState();
   }
 
@@ -40,110 +40,83 @@ class _UserFollowButtonState extends State<UserFollowButton> {
     }
   }
 
+  Future<void> _handlePress() async {
+    if (_loading) return;
+    if (_followed) {
+      HapticUtil.light();
+    } else {
+      HapticUtil.medium();
+    }
+    setState(() {
+      _loading = true;
+    });
+    try {
+      await widget.onPressed();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Container(
-        height: 32,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1,
-                )),
-          ),
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
-        ),
-      );
-    }
-    if (_followed) {
-      return GestureDetector(
-        onTap: () async {
-          HapticUtil.light();
-          setState(() {
-            _loading = true;
-            _onPressed().then((value) {
-              _loading = false;
-            });
-          });
-        },
-        onLongPress: () {
-          _longPressAction();
-        },
-        child: Container(
-          height: 32,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text(
-                I18n.of(context).followed,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ),
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-          ),
-        ),
-      );
-    }
-    return GestureDetector(
-      onTap: () {
-        HapticUtil.medium();
-        _onPressed();
-      },
-      onLongPress: () {
-        _longPressAction();
-      },
-      child: Container(
-        height: 32,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              I18n.of(context).follow,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ),
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: Theme.of(context).colorScheme.secondary,
-        ),
+    final colorScheme = Theme.of(context).colorScheme;
+    final ButtonStyle compactStyle = const ButtonStyle(
+      visualDensity: VisualDensity.compact,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      minimumSize: WidgetStatePropertyAll<Size>(Size(72, 36)),
+      padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+        EdgeInsets.symmetric(horizontal: 16),
       ),
+    );
+
+    if (_loading) {
+      return FilledButton.tonal(
+        style: compactStyle,
+        onPressed: null,
+        child: SizedBox(
+          width: 14,
+          height: 14,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: colorScheme.onSecondaryContainer,
+          ),
+        ),
+      );
+    }
+
+    if (_followed) {
+      return FilledButton.tonal(
+        style: compactStyle,
+        onPressed: _handlePress,
+        onLongPress: _longPressAction,
+        child: Text(I18n.of(context).followed),
+      );
+    }
+
+    return FilledButton(
+      style: compactStyle,
+      onPressed: _handlePress,
+      onLongPress: _longPressAction,
+      child: Text(I18n.of(context).follow),
     );
   }
 
-  _longPressAction() {
+  void _longPressAction() {
     HapticUtil.heavy();
-    showDialog(
-        context: context,
-        builder: (context) {
-          return FollowDetailAlert(
-            id: widget.id,
-            onConfirm: (follow, restrict) {
-              widget.onConfirm(follow, restrict);
-            },
-          );
-        });
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        return FollowDetailAlert(
+          id: widget.id,
+          onConfirm: (follow, restrict) {
+            widget.onConfirm(follow, restrict);
+          },
+        );
+      },
+    );
   }
 }

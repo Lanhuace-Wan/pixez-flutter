@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +17,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -138,9 +138,9 @@ class Sauce extends _$Sauce {
       MapEntry("file", await MultipartFile.fromFile(path)),
     ]);
     try {
-      BotToast.showText(text: I18n.ofContext().uploading);
+      AppFeedback.showMessage(I18n.ofContext().uploading);
       Response response = await dio.post('/search.php', data: formData);
-      BotToast.showText(text: I18n.ofContext().parsing);
+      AppFeedback.showMessage(I18n.ofContext().parsing);
       var document = parse(response.data);
       document.querySelectorAll('a').forEach((element) {
         var link = element.attributes['href'];
@@ -160,7 +160,7 @@ class Sauce extends _$Sauce {
       });
       _streamController.add(1);
     } catch (e) {
-      BotToast.showText(text: "error${e}");
+      AppFeedback.showError("error$e");
     }
   }
 

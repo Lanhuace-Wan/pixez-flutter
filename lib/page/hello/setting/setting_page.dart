@@ -16,8 +16,9 @@
 
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/new_version_chip.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
@@ -33,317 +34,483 @@ import 'package:pixez/page/account/edit/account_edit_page.dart';
 import 'package:pixez/page/account/select/account_select_page.dart';
 import 'package:pixez/page/board/board_page.dart';
 import 'package:pixez/page/book/tag/book_tag_page.dart';
-import 'package:pixez/page/hello/recom/recom_manga_page.dart';
 import 'package:pixez/page/hello/setting/data_export_page.dart';
 import 'package:pixez/page/hello/setting/setting_quality_page.dart';
 import 'package:pixez/page/history/history_page.dart';
 import 'package:pixez/page/login/login_page.dart';
-import 'package:pixez/page/novel/history/novel_history_page.dart';
-import 'package:pixez/page/novel/novel_rail.dart';
+import 'package:pixez/page/network/network_page.dart';
 import 'package:pixez/page/shield/shield_page.dart';
 import 'package:pixez/page/task/job_page.dart';
 import 'package:pixez/page/theme/theme_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class SettingPage extends StatefulWidget {
-  const SettingPage({Key? key}) : super(key: key);
+  const SettingPage({super.key});
 
   @override
-  _SettingPageState createState() => _SettingPageState();
+  State<SettingPage> createState() => _SettingPageState();
 }
 
 class _SettingPageState extends State<SettingPage> {
-  @override
-  void initState() {
-    super.initState();
-    initMethod();
-    fetchBoard();
-  }
-
-  bool hideEmail = true;
+  bool _hideEmail = true;
+  bool _needBoardSection = false;
+  List<BoardInfo> _boardList = [];
 
   bool get _effectiveHasNewVersion =>
       Updater.result == Result.yes &&
       Updater.latestVersion != userSetting.ignoreUpdateVersion;
 
-  initMethod() async {
+  @override
+  void initState() {
+    super.initState();
+    _initMethod();
+    _fetchBoard();
+  }
+
+  Future<void> _initMethod() async {
     if (Constants.isGooglePlay || Platform.isIOS) return;
     if (Updater.result != Result.timeout) return;
-    await Updater.check();
-    if (mounted) setState(() {});
+    try {
+      await Updater.check();
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AppBar(
-                  elevation: 0.0,
-                  automaticallyImplyLeading: false,
-                  forceMaterialTransparency: true,
-                  backgroundColor: Colors.transparent,
-                  actions: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.palette,
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(MaterialPageRoute(
-                            builder: (context) => ThemePage()));
-                      },
-                    ),
-                  ],
-                ),
-                Observer(builder: (context) {
-                  if (accountStore.now != null)
-                    return SingleChildScrollView(
-                      child: Column(
-                        children: <Widget>[
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: InkWell(
-                              onTap: () {
-                                Navigator.of(context, rootNavigator: true)
-                                    .push(MaterialPageRoute(builder: (_) {
-                                  return AccountSelectPage();
-                                }));
-                              },
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  PainterAvatar(
-                                    url: accountStore.now!.userImage,
-                                    id: int.parse(accountStore.now!.userId),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.start,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 8.0),
-                                          child: Text(accountStore.now!.name,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium),
-                                        ),
-                                        if (accountStore
-                                            .now!.mailAddress.isNotEmpty)
-                                          Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                hideEmail
-                                                    ? accountStore.now!
-                                                        .hiddenEmail()
-                                                    : accountStore
-                                                        .now!.mailAddress,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
-                                              ),
-                                              SizedBox(
-                                                width: 6,
-                                              ),
-                                              GestureDetector(
-                                                onTap: () {
-                                                  setState(() {
-                                                    hideEmail = !hideEmail;
-                                                  });
-                                                },
-                                                child: Text(
-                                                    hideEmail
-                                                        ? I18n.of(context)
-                                                            .reveal
-                                                        : I18n.of(context).hide,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall!
-                                                        .copyWith(
-                                                            color: Theme.of(
-                                                                    context)
-                                                                .colorScheme
-                                                                .primary)),
-                                              )
-                                            ],
-                                          )
-                                      ],
-                                    ),
-                                  )
-                                ],
-                              ),
-                            ),
-                          ),
-                          ListTile(
-                            leading: Icon(Icons.account_box),
-                            title: Text(I18n.of(context).account_message),
-                            onTap: () {
-                              Navigator.of(context).push(MaterialPageRoute(
-                                  builder: (BuildContext context) =>
-                                      AccountEditPage()));
-                            },
-                          )
-                        ],
-                      ),
-                    );
-                  return Container();
-                }),
-                Divider(),
-                Column(
-                  children: <Widget>[
-                    ListTile(
-                      leading: Icon(Icons.history),
-                      title: Text(I18n.of(context).history_record),
-                      onTap: () {
-                        Navigator.of(context).push(
-                            MaterialPageRoute(builder: (BuildContext context) {
-                          return Constants.type == 0
-                              ? HistoryPage()
-                              : NovelHistory();
-                        }));
-                      },
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.settings),
-                      title: Text(I18n.of(context).quality_setting),
-                      onTap: () {
-                        Navigator.of(context).push(
-                            MaterialPageRoute(builder: (BuildContext context) {
-                          return SettingQualityPage();
-                        }));
-                      },
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.bookmark),
-                      title: Text(I18n.of(context).favorited_tag),
-                      onTap: () =>
-                          Leader.pushWithScaffold(context, BookTagPage()),
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.block),
-                      title: Text(I18n.of(context).shielding_settings),
-                      onTap: () => Leader.push(context, ShieldPage()),
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.save_alt),
-                      title: Text(I18n.of(context).task_progress),
-                      onTap: () => Leader.push(context, JobPage()),
-                    ),
-                    ListTile(
-                      onTap: () => Leader.push(context, DataExportPage()),
-                      title: Text(I18n.of(context).app_data),
-                      leading: Icon(Icons.folder_open_rounded),
-                    ),
-                  ],
-                ),
-                Divider(),
-                Column(
-                  children: <Widget>[
-                    ListTile(
-                      leading: Icon(Icons.library_books),
-                      title: Text(I18n.of(context).manga),
-                      onTap: () => Leader.push(context, RecomMangaPage()),
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.book),
-                      title: Text(I18n.of(context).novel),
-                      onTap: () => Navigator.of(context, rootNavigator: true)
-                          .pushReplacement(MaterialPageRoute(
-                              builder: (context) => NovelRail())),
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.message),
-                      title: Text(I18n.of(context).about),
-                      onTap: () => Leader.push(
-                        context,
-                        AboutPage(newVersion: _effectiveHasNewVersion),
-                      ),
-                      trailing: Observer(
-                        builder: (context) {
-                          return Visibility(
-                            child: NewVersionChip(),
-                            visible: _effectiveHasNewVersion,
-                          );
-                        },
-                      ),
-                    ),
-                    if (_needBoardSection)
-                      ListTile(
-                        leading: Icon(Icons.article),
-                        title: Text(I18n.of(context).bulletin_board),
-                        onTap: () => Leader.push(
-                            context,
-                            BoardPage(
-                              boardList: _boardList,
-                            )),
-                      ),
-                    Observer(builder: (context) {
-                      if (accountStore.now != null)
-                        return ListTile(
-                          leading: Icon(Icons.arrow_back),
-                          title: Text(I18n.of(context).logout),
-                          onTap: () => _showLogoutDialog(context),
-                        );
-                      else
-                        return ListTile(
-                          leading: Icon(Icons.arrow_back),
-                          title: Text(I18n.of(context).login),
-                          onTap: () => Leader.push(context, LoginPage()),
-                        );
-                    })
-                  ],
-                )
-              ],
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(l10n.my),
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingLg,
+          tokens.spacingSm,
+          tokens.spacingLg,
+          tokens.spacingXl,
+        ),
+        children: [
+          // 1. Account Card
+          Observer(
+            builder: (context) {
+              final account = accountStore.now;
+              if (account != null) {
+                return _buildAccountCard(context, account);
+              }
+              return _buildGuestAccountCard(context);
+            },
+          ),
+
+          // 2. My Content
+          AppSectionHeader(
+            title: l10n.my,
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingXs,
+              tokens.spacingLg,
+              tokens.spacingXs,
+              tokens.spacingSm,
             ),
           ),
+          _buildSectionCard(
+            context,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.history),
+                title: Text(l10n.history_record),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (BuildContext context) => HistoryPage(
+                        initialTabIndex: Constants.type == 1 ? 1 : 0,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              _buildDivider(colorScheme),
+              ListTile(
+                leading: const Icon(Icons.bookmark_outline),
+                title: Text(l10n.favorited_tag),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Leader.push(context, BookTagPage()),
+              ),
+              _buildDivider(colorScheme),
+              ListTile(
+                leading: const Icon(Icons.download_outlined),
+                title: Text(l10n.task_progress),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Leader.push(context, JobPage()),
+              ),
+            ],
+          ),
+
+          // 3. App Settings
+          AppSectionHeader(
+            title: l10n.setting,
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingXs,
+              tokens.spacingLg,
+              tokens.spacingXs,
+              tokens.spacingSm,
+            ),
+          ),
+          _buildSectionCard(
+            context,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: Text(l10n.theme),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (context) => ThemePage()),
+                  );
+                },
+              ),
+              _buildDivider(colorScheme),
+              ListTile(
+                leading: const Icon(Icons.tune_outlined),
+                title: Text(l10n.quality_setting),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (BuildContext context) => SettingQualityPage(),
+                    ),
+                  );
+                },
+              ),
+              _buildDivider(colorScheme),
+              ListTile(
+                leading: const Icon(Icons.network_check_outlined),
+                title: Text(l10n.network),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Leader.push(
+                  context,
+                  const NetworkPage(automaticallyImplyLeading: true),
+                ),
+              ),
+              _buildDivider(colorScheme),
+              ListTile(
+                leading: const Icon(Icons.block_outlined),
+                title: Text(l10n.shielding_settings),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Leader.push(context, ShieldPage()),
+              ),
+            ],
+          ),
+
+          // 4. Data & About
+          AppSectionHeader(
+            title: l10n.more,
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingXs,
+              tokens.spacingLg,
+              tokens.spacingXs,
+              tokens.spacingSm,
+            ),
+          ),
+          _buildSectionCard(
+            context,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.folder_open_outlined),
+                title: Text(l10n.app_data),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Leader.push(context, const DataExportPage()),
+              ),
+              if (_needBoardSection) ...[
+                _buildDivider(colorScheme),
+                ListTile(
+                  leading: const Icon(Icons.campaign_outlined),
+                  title: Text(l10n.bulletin_board),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Leader.push(
+                    context,
+                    BoardPage(boardList: _boardList),
+                  ),
+                ),
+              ],
+              _buildDivider(colorScheme),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text(l10n.about),
+                trailing: Observer(
+                  builder: (context) {
+                    if (_effectiveHasNewVersion) {
+                      return NewVersionChip();
+                    }
+                    return const Icon(Icons.chevron_right);
+                  },
+                ),
+                onTap: () => Leader.push(
+                  context,
+                  AboutPage(newVersion: _effectiveHasNewVersion),
+                ),
+              ),
+              Observer(
+                builder: (context) {
+                  if (accountStore.now == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildDivider(colorScheme),
+                      ListTile(
+                        leading: Icon(Icons.logout, color: colorScheme.error),
+                        title: Text(
+                          l10n.logout,
+                          style: TextStyle(color: colorScheme.error),
+                        ),
+                        onTap: () => _showLogoutDialog(context),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountCard(BuildContext context, AccountPersist account) {
+    final l10n = I18n.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+    final userId = int.tryParse(account.userId) ?? 0;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () {
+              Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(builder: (_) => AccountSelectPage()),
+              );
+            },
+            child: Padding(
+              padding: EdgeInsets.all(tokens.spacingLg),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  PainterAvatar(
+                    url: account.userImage,
+                    id: userId,
+                    size: const Size(52, 52),
+                  ),
+                  SizedBox(width: tokens.spacingMd),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          account.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (account.mailAddress.isNotEmpty) ...[
+                          SizedBox(height: tokens.spacingXs),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  _hideEmail
+                                      ? account.hiddenEmail()
+                                      : account.mailAddress,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: tokens.spacingSm),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  tokens.radiusSm,
+                                ),
+                                onTap: () {
+                                  setState(() {
+                                    _hideEmail = !_hideEmail;
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 2,
+                                  ),
+                                  child: Text(
+                                    _hideEmail ? l10n.reveal : l10n.hide,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: tokens.spacingSm),
+                  Icon(
+                    Icons.switch_account_outlined,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.manage_accounts_outlined),
+            title: Text(l10n.account_message),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (BuildContext context) => AccountEditPage(),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGuestAccountCard(BuildContext context) {
+    final l10n = I18n.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: EdgeInsets.all(tokens.spacingLg),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.person_outline,
+                color: colorScheme.onSecondaryContainer,
+              ),
+            ),
+            SizedBox(width: tokens.spacingMd),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.login,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingXs),
+                  Text(
+                    l10n.login_message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: tokens.spacingSm),
+            FilledButton(
+              onPressed: () => Leader.push(context, LoginPage()),
+              child: Text(l10n.login),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Future _showLogoutDialog(BuildContext context) async {
-    final result = await showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: Text(I18n.of(context).logout),
-            actions: <Widget>[
-              TextButton(
-                child: Text(I18n.of(context).cancel),
-                onPressed: () {
-                  Navigator.of(context).pop("CANCEL");
-                },
-              ),
-              TextButton(
-                child: Text(I18n.of(context).ok),
-                onPressed: () {
-                  Navigator.of(context).pop("OK");
-                },
-              ),
-            ],
-          );
-        });
-    switch (result) {
-      case "OK":
-        {
-          accountStore.deleteAll();
-        }
-        break;
-      case "CANCEL":
-        {}
-        break;
+  Widget _buildSectionCard(
+    BuildContext context, {
+    required List<Widget> children,
+  }) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildDivider(ColorScheme colorScheme) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: 56,
+      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+    );
+  }
+
+  Future<void> _showLogoutDialog(BuildContext context) async {
+    final l10n = I18n.of(context);
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(l10n.logout),
+          content: Text(l10n.logout_message),
+          actions: <Widget>[
+            TextButton(
+              child: Text(l10n.cancel),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+            ),
+            FilledButton(
+              child: Text(l10n.ok),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+            ),
+          ],
+        );
+      },
+    );
+    if (result == true) {
+      accountStore.deleteAll();
     }
   }
 
@@ -355,24 +522,24 @@ class _SettingPageState extends State<SettingPage> {
     await glanceIllustPersistProvider.close();
   }
 
-  bool _needBoardSection = false;
-  List<BoardInfo> _boardList = [];
-
-  fetchBoard() async {
+  Future<void> _fetchBoard() async {
     try {
       if (BoardInfo.boardDataLoaded) {
-        setState(() {
-          _boardList = BoardInfo.boardList;
-          _needBoardSection = _boardList.isNotEmpty;
-        });
+        if (mounted) {
+          setState(() {
+            _boardList = BoardInfo.boardList;
+            _needBoardSection = _boardList.isNotEmpty;
+          });
+        }
         return;
       }
       final list = await BoardInfo.load();
+      if (!mounted) return;
       setState(() {
         BoardInfo.boardDataLoaded = true;
         _boardList = list;
         _needBoardSection = _boardList.isNotEmpty;
       });
-    } catch (e) {}
+    } catch (_) {}
   }
 }

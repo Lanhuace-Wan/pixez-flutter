@@ -1,8 +1,10 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
 import 'package:pixez/er/leader.dart';
@@ -18,9 +20,10 @@ import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
-import 'package:pixez_text_processing/pixez_text_processing.dart';
-import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez_text_processing/pixez_text_processing.dart';
 import 'package:share_plus/share_plus.dart';
 
 class IllustDetailContent extends StatefulWidget {
@@ -78,6 +81,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Observer(builder: (_) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,142 +91,129 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
           _buildNameAvatar(context, _illusts),
           _buildTagArea(context, _illusts),
           _buildCaptionArea(_illusts),
+          Divider(height: 1, color: colorScheme.outlineVariant),
           _buildCommentTextArea(context, _illusts),
-          Padding(
-            padding:
-                const EdgeInsets.only(left: 16.0, right: 16.0, bottom: 4.0),
-            child: Text(I18n.of(context).about_picture),
-          )
+          Divider(height: 1, color: colorScheme.outlineVariant),
+          AppSectionHeader(
+            title: I18n.of(context).about_picture,
+          ),
         ],
       );
     });
   }
 
   Widget _buildInfoArea(BuildContext context, Illusts data) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 16.0),
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final metaStyle = textTheme.labelMedium?.copyWith(
+      color: colorScheme.onSurfaceVariant,
+    );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacingLg,
+        tokens.spacingMd,
+        tokens.spacingLg,
+        tokens.spacingSm,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 8.0,
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8.0),
-            child: SelectionArea(
-              child: Text(
-                data.title,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium!
-                    .copyWith(fontSize: 18),
+          SelectionArea(
+            child: Text(
+              data.title,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
-          if (data.series != null)
-            GestureDetector(
+          if (data.series != null) ...[
+            SizedBox(height: tokens.spacingXs),
+            InkWell(
+              borderRadius: BorderRadius.circular(tokens.radiusSm),
               onTap: () {
-                Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => IllustSeriesPage(
-                          id: data.series!.id,
-                        )));
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => IllustSeriesPage(id: data.series!.id),
+                  ),
+                );
               },
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                  margin: EdgeInsets.only(left: 0, bottom: 0),
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${data.series?.title ?? ''}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  )),
-            ),
-          SizedBox(
-            height: 8.0,
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: <Widget>[
-              Icon(
-                Icons.remove_red_eye,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 12,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 2.0),
-                child: Text(
-                  data.totalView.toString(),
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface),
+              child: Text(
+                data.series?.title ?? '',
+                style: textTheme.labelLarge?.copyWith(
+                  color: colorScheme.primary,
                 ),
               ),
-              Container(
-                width: 4.0,
-              ),
-              Icon(
-                Icons.favorite,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 12.0,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 2.0),
-                child: Text("${data.totalBookmarks}",
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurface)),
-              ),
-              Container(
-                width: 4.0,
-              ),
-              Icon(
-                Icons.timelapse_rounded,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 12.0,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 2.0),
-                child: Text(data.createDate.toShortTime(),
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurface)),
-              )
-            ],
-          ),
-          SizedBox(
-            height: 8,
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
+            ),
+          ],
+          SizedBox(height: tokens.spacingSm),
+          Wrap(
+            spacing: tokens.spacingMd,
+            runSpacing: tokens.spacingXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              Container(
-                  child: Text(
-                I18n.of(context).illust_id,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurface),
-              )),
-              Container(
-                width: 4.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.visibility_outlined,
+                    color: colorScheme.onSurfaceVariant,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(data.totalView.toString(), style: metaStyle),
+                ],
               ),
-              colorText(data.id.toString(), context),
-              Container(
-                width: 10.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.favorite_outline,
+                    color: colorScheme.onSurfaceVariant,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text("${data.totalBookmarks}", style: metaStyle),
+                ],
               ),
-              Container(
-                  child: Text(
-                I18n.of(context).pixel,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurface),
-              )),
-              Container(
-                width: 4.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.schedule_outlined,
+                    color: colorScheme.onSurfaceVariant,
+                    size: 14,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(data.createDate.toShortTime(), style: metaStyle),
+                ],
               ),
-              colorText("${data.width}x${data.height}", context)
             ],
           ),
-          SizedBox(
-            height: 8,
+          SizedBox(height: tokens.spacingXs),
+          Wrap(
+            spacing: tokens.spacingMd,
+            runSpacing: tokens.spacingXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(I18n.of(context).illust_id, style: metaStyle),
+                  const SizedBox(width: 4),
+                  colorText(data.id.toString(), context),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(I18n.of(context).pixel, style: metaStyle),
+                  const SizedBox(width: 4),
+                  colorText("${data.width}x${data.height}", context),
+                ],
+              ),
+            ],
           ),
         ],
       ),
@@ -233,108 +224,99 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
     return SelectionArea(
       child: Text(
         text,
-        style: TextStyle(
-            color: Theme.of(context).colorScheme.secondary, fontSize: 12),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+        ),
       ),
     );
   }
 
   Padding _buildTagArea(BuildContext context, Illusts data) {
+    final tokens = AppTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacingLg,
+        tokens.spacingSm,
+        tokens.spacingLg,
+        tokens.spacingSm,
+      ),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
+        spacing: tokens.spacingSm,
+        runSpacing: tokens.spacingXs,
         children: [
           if (data.illustAIType == 2)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
+            Chip(
+              visualDensity: VisualDensity.compact,
+              backgroundColor: tokens.aiBadge.withValues(alpha: 0.16),
+              side: BorderSide.none,
+              label: Text(
+                I18n.of(context).ai_generated,
+                style: textTheme.labelSmall?.copyWith(
+                  color: tokens.aiBadge,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-              child: RichText(
-                  textAlign: TextAlign.start,
-                  text: TextSpan(
-                      text: "${I18n.of(context).ai_generated}",
-                      children: [
-                        TextSpan(
-                          text: " ",
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall!
-                              .copyWith(fontSize: 12),
-                        ),
-                      ],
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleSmall!
-                          .copyWith(color: Colors.white, fontSize: 12))),
             ),
-          for (var f in data.tags) buildRow(context, f)
+          for (var f in data.tags) buildRow(context, f),
         ],
       ),
     );
   }
 
   Widget _buildCaptionArea(Illusts data) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final caption = data.caption.isEmpty
         ? _illustStore?.illusts?.caption ?? ""
         : data.caption;
     if (caption.isEmpty && _illustStore?.captionFetchError == true) {
-      return Container(
-        margin: EdgeInsets.only(top: 4),
-        child: Container(
-          child: Center(
-            child: InkWell(
-                onTap: () {
-                  _illustStore?.fetch();
-                },
-                child: Icon(Icons.refresh)),
-          ),
+      return Center(
+        child: IconButton(
+          onPressed: () {
+            _illustStore?.fetch();
+          },
+          icon: const Icon(Icons.refresh),
         ),
       );
     }
     if (caption.isEmpty && _illustStore?.captionFetching == true) {
-      return Container(
-          child: Center(
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.all(16.0),
           child: CircularProgressIndicator(),
         ),
-      ));
+      );
     }
     if (caption.isEmpty) {
-      return Container(height: 1);
+      return SizedBox(height: tokens.spacingXs);
     }
-    return Container(
-      margin: EdgeInsets.only(top: 4),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 14),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.onInverseSurface,
-            borderRadius: BorderRadius.all(Radius.circular(16)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-            child: Container(
-              width: double.infinity,
-              child: SelectionArea(
-                focusNode: _focusNode,
-                onSelectionChanged: (value) {
-                  _selectedText = value?.plainText ?? "";
-                },
-                contextMenuBuilder: (context, selectableRegionState) {
-                  return _buildSelectionMenu(selectableRegionState, context);
-                },
-                child: SelectionHorizontalScroll(
-                  child: SelectableHtml(
-                    data: caption.isEmpty ? "~" : caption,
-                  ),
-                ),
-              ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacingLg,
+        tokens.spacingXs,
+        tokens.spacingLg,
+        tokens.spacingMd,
+      ),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(tokens.radiusMd),
+        ),
+        padding: EdgeInsets.all(tokens.spacingMd),
+        child: SelectionArea(
+          focusNode: _focusNode,
+          onSelectionChanged: (value) {
+            _selectedText = value?.plainText ?? "";
+          },
+          contextMenuBuilder: (context, selectableRegionState) {
+            return _buildSelectionMenu(selectableRegionState, context);
+          },
+          child: SelectionHorizontalScroll(
+            child: SelectableHtml(
+              data: caption.isEmpty ? "~" : caption,
             ),
           ),
         ),
@@ -377,153 +359,118 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
   }
 
   Widget _buildCommentTextArea(BuildContext context, Illusts data) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.only(left: 16.0, right: 16.0),
-        child: InkWell(
-          onTap: () {
-            Leader.push(context, CommentPage(id: data.id));
-          },
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.comment,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    SizedBox(
-                      width: 4,
-                    ),
-                    Text(
-                      '${I18n.of(context).view_comment}${data.commentCountText}',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ]),
-            ),
-          ),
-        ),
+    final colorScheme = Theme.of(context).colorScheme;
+    return ListTile(
+      leading: Icon(
+        Icons.comment_outlined,
+        color: colorScheme.primary,
       ),
+      title: Text(
+        '${I18n.of(context).view_comment}${data.commentCountText}',
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      trailing: Icon(
+        Icons.chevron_right,
+        color: colorScheme.onSurfaceVariant,
+      ),
+      onTap: () {
+        Leader.push(context, CommentPage(id: data.id));
+      },
     );
   }
 
   Future _longPressTag(BuildContext context, Tags f) async {
-    switch (await showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return SimpleDialog(
-            title: RichText(
-              text: TextSpan(children: [
-                TextSpan(
-                    text: "${f.name}",
-                    style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        color: Theme.of(context).colorScheme.primary)),
-                if (f.translatedName != null)
-                  TextSpan(
-                      text: "\n${"${f.translatedName}"}",
-                      style: Theme.of(context).textTheme.bodyLarge!)
-              ]),
-            ),
-            children: <Widget>[
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 0);
-                },
-                child: Text(I18n.of(context).ban),
-              ),
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 1);
-                },
-                child: Text(I18n.of(context).bookmark),
-              ),
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 2);
-                },
-                child: Text(I18n.of(context).copy),
-              ),
-            ],
-          );
-        })) {
+    final String titleText =
+        (f.translatedName != null && f.translatedName!.isNotEmpty)
+            ? '${f.name}\n${f.translatedName}'
+            : f.name;
+    final choice = await showAppChoiceDialog<int>(
+      context: context,
+      title: titleText,
+      options: [
+        AppChoiceOption<int>(
+          value: 0,
+          label: I18n.of(context).ban,
+          icon: Icons.block_outlined,
+          isDestructive: true,
+        ),
+        AppChoiceOption<int>(
+          value: 1,
+          label: I18n.of(context).bookmark,
+          icon: Icons.bookmark_add_outlined,
+        ),
+        AppChoiceOption<int>(
+          value: 2,
+          label: I18n.of(context).copy,
+          icon: Icons.copy_outlined,
+        ),
+      ],
+      cancelLabel: I18n.of(context).cancel,
+    );
+    switch (choice) {
       case 0:
-        {
-          muteStore.insertBanTag(BanTagPersist(
-              name: f.name, translateName: f.translatedName ?? ""));
-        }
+        muteStore.insertBanTag(
+          BanTagPersist(
+            name: f.name,
+            translateName: f.translatedName ?? "",
+          ),
+        );
         break;
       case 1:
-        {
-          bookTagStore.bookTag(f.name);
-        }
+        bookTagStore.bookTag(f.name);
         break;
       case 2:
-        {
-          HapticUtil.light();
-          await Clipboard.setData(ClipboardData(text: f.name));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            duration: Duration(seconds: 1),
-            content: Text(I18n.of(context).copied_to_clipboard),
-          ));
+        HapticUtil.light();
+        await Clipboard.setData(ClipboardData(text: f.name));
+        if (context.mounted) {
+          AppFeedback.showMessage(
+            I18n.of(context).copied_to_clipboard,
+            context: context,
+          );
         }
+        break;
     }
   }
 
   Widget buildRow(BuildContext context, Tags f) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final hasTranslation =
+        f.translatedName != null && f.translatedName!.isNotEmpty;
+
     return GestureDetector(
       onLongPress: () async {
         HapticUtil.heavy();
         await _longPressTag(context, f);
       },
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (context) {
-          return ResultPage(
-            word: f.name,
-            translatedName: f.translatedName ?? "",
+      child: ActionChip(
+        visualDensity: VisualDensity.compact,
+        backgroundColor: hasTranslation
+            ? colorScheme.secondaryContainer
+            : colorScheme.surfaceContainerHigh,
+        side: BorderSide.none,
+        label: Text(
+          hasTranslation ? '#${f.name} ${f.translatedName}' : '#${f.name}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.labelMedium?.copyWith(
+            color: hasTranslation
+                ? colorScheme.onSecondaryContainer
+                : colorScheme.onSurface,
+          ),
+        ),
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) {
+                return ResultPage(
+                  word: f.name,
+                  translatedName: f.translatedName ?? "",
+                );
+              },
+            ),
           );
-        }));
-      },
-      child: Container(
-        height: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.secondaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12.5)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RichText(
-                textAlign: TextAlign.start,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                text: TextSpan(
-                    text: "#${f.name}",
-                    children: [
-                      TextSpan(
-                        text: " ",
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall!
-                            .copyWith(fontSize: 12),
-                      ),
-                      if (f.translatedName != null)
-                        TextSpan(
-                            text: "${f.translatedName}",
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall!
-                                .copyWith(fontSize: 12))
-                    ],
-                    style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontSize: 12))),
-          ],
-        ),
+        },
       ),
     );
   }

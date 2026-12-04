@@ -16,13 +16,13 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/directory/directory_store.dart';
+import 'package:pixez/theme/app_feedback.dart';
 
 class DirectoryPage extends StatefulWidget {
   final String? initPath;
@@ -51,8 +51,10 @@ class _DirectoryPageState extends State<DirectoryPage> {
     PermissionStatus statuses =
         await Permission.storage.request();
     if (statuses == PermissionStatus.denied) {
-      BotToast.showText(text: I18n.of(context).permission_denied);
-      Navigator.of(context).pop();
+      if (mounted) {
+        AppFeedback.showError(I18n.of(context).permission_denied);
+        Navigator.of(context).pop();
+      }
     }
     directoryStore.init(widget.initPath);
   }

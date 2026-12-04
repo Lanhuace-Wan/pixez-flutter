@@ -15,72 +15,60 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/shield/shield_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class BanPage extends StatefulWidget {
   final String name;
   final VoidCallback? onPressed;
 
-  const BanPage({Key? key, required this.name, this.onPressed})
-      : super(key: key);
+  const BanPage({super.key, required this.name, this.onPressed});
 
   @override
-  _BanPageState createState() => _BanPageState();
+  State<BanPage> createState() => _BanPageState();
 }
 
 class _BanPageState extends State<BanPage> {
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final i18n = I18n.of(context);
+
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0.0,
+        scrolledUnderElevation: 0.0,
       ),
       extendBody: true,
       extendBodyBehindAppBar: true,
-      body: Center(
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Text(
-                'X_X',
-                style: TextStyle(fontSize: 26),
-              ),
+      body: AppEmptyState(
+        icon: Icons.visibility_off_outlined,
+        title: i18n.shield_message(widget.name),
+        action: Wrap(
+          spacing: tokens.spacingSm,
+          runSpacing: tokens.spacingSm,
+          alignment: WrapAlignment.center,
+          children: [
+            FilledButton(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (BuildContext context) => ShieldPage(),
+                  ),
+                );
+              },
+              child: Text(i18n.shielding_settings),
             ),
-            Text(
-              I18n.of(context).shield_message(widget.name),
-              textAlign: TextAlign.center,
+            FilledButton.tonal(
+              onPressed: () {
+                widget.onPressed?.call();
+              },
+              child: Text(i18n.temporarily_visible),
             ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: 8.0,
-              ),
-              child: MaterialButton(
-                color: Theme.of(context).colorScheme.primary,
-                textColor: Colors.white,
-                child: Text(I18n.of(context).shielding_settings),
-                onPressed: () {
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (BuildContext context) => ShieldPage()));
-                },
-              ),
-            ),
-            Theme(
-              data: Theme.of(context).copyWith(
-                  colorScheme: Theme.of(context)
-                      .colorScheme
-                      .copyWith(primary: Theme.of(context).colorScheme.primary)),
-              child: TextButton(
-                  onPressed: () {
-                    if (widget.onPressed != null) widget.onPressed!();
-                  },
-                  child: Text(I18n.of(context).temporarily_visible)),
-            )
           ],
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.center,
         ),
       ),
     );

@@ -1,0 +1,284 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/constants.dart';
+import 'package:pixez/er/updater.dart';
+import 'package:pixez/main.dart'
+    show accountStore, bookTagStore, novelHistoryStore, userSetting;
+import 'package:pixez/models/account.dart';
+import 'package:pixez/models/board_info.dart';
+import 'package:pixez/network/network_mode.dart';
+import 'package:pixez/page/book/tag/book_tag_page.dart';
+import 'package:pixez/page/directory/save_mode_choice_page.dart';
+import 'package:pixez/page/hello/setting/setting_page.dart';
+import 'package:pixez/page/history/history_page.dart';
+import 'package:pixez/page/network/network_page.dart';
+import 'package:pixez/page/novel/history/novel_history_page.dart';
+import 'package:pixez/page/theme/theme_page.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  const Color testSeed = Color(0xFF42A5F5);
+
+  Widget wrapMaterial(
+    Widget child, {
+    Brightness brightness = Brightness.light,
+    bool isAmoled = false,
+  }) {
+    return ProviderScope(
+      child: MaterialApp(
+        scaffoldMessengerKey: rootScaffoldMessengerKey,
+        theme: AppThemeBuilder.build(
+          brightness: brightness,
+          seedColor: testSeed,
+          useDynamicColor: false,
+          dynamicScheme: null,
+          isAmoled: isAmoled,
+        ),
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('en'),
+        home: child,
+      ),
+    );
+  }
+
+  Future<void> setViewport(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    userSetting.prefs = await SharedPreferences.getInstance();
+    userSetting.themeMode = ThemeMode.light;
+    userSetting.isAMOLED = false;
+    userSetting.useDynamicColor = false;
+    userSetting.schemeVariantIndex = 0;
+    userSetting.seedColor = testSeed;
+    userSetting.networkMode = NetworkMode.compat;
+    userSetting.oauthNetworkMode = NetworkMode.compat;
+    userSetting.pictureSource = 'i.pximg.net';
+    Constants.type = 0;
+    Updater.result = Result.no;
+    Updater.latestVersion = null;
+    BoardInfo.boardDataLoaded = true;
+    BoardInfo.boardList = [];
+    accountStore.now = null;
+    bookTagStore.bookTagList.clear();
+    novelHistoryStore.data.clear();
+  });
+
+  tearDown(() {
+    accountStore.now = null;
+    bookTagStore.bookTagList.clear();
+    novelHistoryStore.data.clear();
+  });
+
+  final viewports = <String, Size>{
+    '360x800': const Size(360, 800),
+    '1024x768': const Size(1024, 768),
+  };
+
+  group('ThemePage responsive & overflow checks', () {
+    for (final entry in viewports.entries) {
+      testWidgets('renders with zero overflow at ${entry.key}', (tester) async {
+        await setViewport(tester, entry.value);
+        await tester.pumpWidget(wrapMaterial(ThemePage()));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ThemePage), findsOneWidget);
+        expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('SettingPage hierarchy & overflow checks', () {
+    for (final entry in viewports.entries) {
+      testWidgets(
+        'renders 4 MD3 sections without buried Manga/Novel at ${entry.key} (guest)',
+        (tester) async {
+          await setViewport(tester, entry.value);
+          await tester.pumpWidget(wrapMaterial(const SettingPage()));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SettingPage), findsOneWidget);
+          expect(find.text('Theme'), findsOneWidget);
+          expect(find.text('Browsing history'), findsOneWidget);
+          expect(find.text('Network'), findsOneWidget);
+          // Buried Manga & Novel links must be removed from SettingPage.
+          expect(find.text('Manga'), findsNothing);
+          expect(find.text('Novel'), findsNothing);
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets(
+        'handles long account name & email with zero overflow at ${entry.key}',
+        (tester) async {
+          accountStore.now = AccountPersist(
+            userId: '123456',
+            userImage: '',
+            accessToken: 'token',
+            refreshToken: 'refresh',
+            deviceToken: '',
+            passWord: '',
+            name: 'VeryLongPixivArtistDisplayNameThatMustEllipsizeCleanly',
+            account: 'very_long_account_name',
+            mailAddress: 'very.long.email.address.for.overflow.test@example.com',
+            isPremium: 0,
+            xRestrict: 0,
+            isMailAuthorized: 1,
+          );
+
+          await setViewport(tester, entry.value);
+          await tester.pumpWidget(wrapMaterial(const SettingPage()));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(
+            find.text('VeryLongPixivArtistDisplayNameThatMustEllipsizeCleanly'),
+            findsOneWidget,
+          );
+          expect(find.text('Reveal'), findsOneWidget);
+
+          await tester.tap(find.text('Reveal'));
+          await tester.pump();
+          expect(find.text('Hide'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  });
+
+  group('NetworkPage contrast & overflow checks', () {
+    for (final entry in viewports.entries) {
+      testWidgets(
+        'renders with secondaryContainer contrast and zero overflow at ${entry.key}',
+        (tester) async {
+          await setViewport(tester, entry.value);
+          await tester.pumpWidget(
+            wrapMaterial(const NetworkPage(automaticallyImplyLeading: true)),
+          );
+          await tester.pumpAndSettle();
+
+          final element = tester.element(find.byType(NetworkPage));
+          final colorScheme = Theme.of(element).colorScheme;
+
+          // Scroll down to reveal Image Site card if needed.
+          await tester.scrollUntilVisible(
+            find.text('Default'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+
+          final defaultTile = tester.widget<ListTile>(
+            find.ancestor(
+              of: find.text('Default'),
+              matching: find.byType(ListTile),
+            ),
+          );
+          expect(defaultTile.selected, isTrue);
+          expect(
+            defaultTile.selectedTileColor,
+            equals(colorScheme.secondaryContainer),
+          );
+          expect(
+            defaultTile.selectedColor,
+            equals(colorScheme.onSecondaryContainer),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  });
+
+  group('HistoryPage 2-tab & overflow checks', () {
+    for (final entry in viewports.entries) {
+      testWidgets(
+        'renders [Illust | Novel] tabs without delete FAB and zero overflow at ${entry.key}',
+        (tester) async {
+          await setViewport(tester, entry.value);
+          await tester.pumpWidget(
+            wrapMaterial(const HistoryPage(autoFetch: false)),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(TabBar), findsOneWidget);
+          expect(find.text('Illust'), findsOneWidget);
+          expect(find.text('Novel'), findsOneWidget);
+          // Clear-all moved from dangerous FAB to AppBar action.
+          expect(find.byType(FloatingActionButton), findsNothing);
+          expect(find.byIcon(Icons.delete_sweep_outlined), findsOneWidget);
+
+          // Switch to Novel tab and verify NovelHistoryBody renders cleanly.
+          await tester.tap(find.text('Novel'));
+          await tester.pumpAndSettle();
+          expect(find.byType(NovelHistoryBody), findsOneWidget);
+
+          // Tapping Clear-All opens confirmation AlertDialog.
+          await tester.tap(find.byIcon(Icons.delete_sweep_outlined));
+          await tester.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsOneWidget);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  });
+
+  group('Phase 5 secondary page guardrails', () {
+    testWidgets('BookTagPage returns Scaffold without close FAB at 360x800', (
+      tester,
+    ) async {
+      await setViewport(tester, const Size(360, 800));
+      await tester.pumpWidget(wrapMaterial(const BookTagPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'SaveModeChoicePage uses MD3 SegmentedButton and semantic FAB colors',
+      (tester) async {
+        await setViewport(tester, const Size(360, 800));
+        await tester.pumpWidget(
+          wrapMaterial(const SaveModeChoicePage(isFirst: false)),
+        );
+        await tester.pumpAndSettle();
+
+        final element = tester.element(find.byType(SaveModeChoicePage));
+        final colorScheme = Theme.of(element).colorScheme;
+
+        expect(find.byType(SegmentedButton<int>), findsOneWidget);
+        final initialFab = tester.widget<FloatingActionButton>(
+          find.byType(FloatingActionButton),
+        );
+        expect(initialFab.backgroundColor, equals(colorScheme.primaryContainer));
+
+        await tester.tap(find.text('Traditional'));
+        await tester.pumpAndSettle();
+
+        final legacyFab = tester.widget<FloatingActionButton>(
+          find.byType(FloatingActionButton),
+        );
+        expect(legacyFab.backgroundColor, equals(colorScheme.errorContainer));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+}

@@ -60,7 +60,8 @@ class _RankModePageState extends State<RankModePage> {
     _scrollController = ScrollController();
     super.initState();
     subscription = topStore.topStream.listen((event) {
-      if (event == (201 + widget.index!).toString()) {
+      if (event == (201 + widget.index!).toString() &&
+          _scrollController.hasClients) {
         _scrollController.position.jumpTo(0);
       }
     });

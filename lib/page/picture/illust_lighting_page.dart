@@ -16,15 +16,15 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
-import 'package:easy_refresh/easy_refresh.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/common_back_area.dart';
 import 'package:pixez/component/detail_jump_button.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixez_default_header.dart';
@@ -46,12 +46,14 @@ import 'package:pixez/page/picture/picture_list_page.dart';
 import 'package:pixez/page/picture/tag_for_illust_page.dart';
 import 'package:pixez/page/picture/ugoira_loader.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
-import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/page/report/report_items_page.dart';
 import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -89,7 +91,7 @@ class _IllustLightingPageState extends State<IllustLightingPage> {
       case 2:
         return _buildRow();
       default:
-        return Container();
+        return _buildVertical();
     }
   }
 
@@ -310,9 +312,9 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         bool followSuccess = await _illustStore.followAfterStar();
                         if (followSuccess) {
                           userStore?.isFollow = true;
-                          BotToast.showText(
-                            text:
-                                "${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+                          AppFeedback.showMessage(
+                            "${_illustStore.illusts!.user.name} ${I18n.ofContext().followed}",
+                            context: mounted ? context : null,
                           );
                         }
                       }
@@ -514,7 +516,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         );
                       },
                     );
-                    if (!result) {
+                    if (result != true) {
                       return;
                     }
                   }
@@ -628,28 +630,13 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     ];
   }
 
-  Center _buildErrorContent(BuildContext context) {
-    return Center(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              ':(',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
-          Text('${_illustStore.errorMessage}', maxLines: 5),
-          ElevatedButton(
-            onPressed: () {
-              _illustStore.fetch();
-            },
-            child: Text(I18n.of(context).refresh),
-          ),
-        ],
-      ),
+  Widget _buildErrorContent(BuildContext context) {
+    return AppErrorState(
+      message: '${_illustStore.errorMessage}',
+      retryLabel: I18n.of(context).refresh,
+      onRetry: () {
+        _illustStore.fetch();
+      },
     );
   }
 
@@ -747,133 +734,92 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
   }
 
   Future _longPressTag(BuildContext context, Tags f) async {
-    switch (await showDialog(
+    final String titleText =
+        (f.translatedName != null && f.translatedName!.isNotEmpty)
+            ? '${f.name}\n${f.translatedName}'
+            : f.name;
+    final choice = await showAppChoiceDialog<int>(
       context: context,
-      builder: (BuildContext context) {
-        return SimpleDialog(
-          title: RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: "${f.name}",
-                  style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                if (f.translatedName != null)
-                  TextSpan(
-                    text: "\n${"${f.translatedName}"}",
-                    style: Theme.of(context).textTheme.bodyLarge!,
-                  ),
-              ],
-            ),
-          ),
-          children: <Widget>[
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context, 0);
-              },
-              child: Text(I18n.of(context).ban),
-            ),
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context, 1);
-              },
-              child: Text(I18n.of(context).bookmark),
-            ),
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context, 2);
-              },
-              child: Text(I18n.of(context).copy),
-            ),
-          ],
-        );
-      },
-    )) {
+      title: titleText,
+      options: [
+        AppChoiceOption<int>(
+          value: 0,
+          label: I18n.of(context).ban,
+          icon: Icons.block_outlined,
+          isDestructive: true,
+        ),
+        AppChoiceOption<int>(
+          value: 1,
+          label: I18n.of(context).bookmark,
+          icon: Icons.bookmark_add_outlined,
+        ),
+        AppChoiceOption<int>(
+          value: 2,
+          label: I18n.of(context).copy,
+          icon: Icons.copy_outlined,
+        ),
+      ],
+      cancelLabel: I18n.of(context).cancel,
+    );
+    switch (choice) {
       case 0:
-        {
-          muteStore.insertBanTag(
-            BanTagPersist(name: f.name, translateName: f.translatedName ?? ""),
-          );
-        }
+        muteStore.insertBanTag(
+          BanTagPersist(name: f.name, translateName: f.translatedName ?? ""),
+        );
         break;
       case 1:
-        {
-          bookTagStore.bookTag(f.name);
-        }
+        bookTagStore.bookTag(f.name);
         break;
       case 2:
-        {
-          HapticUtil.light();
-          await Clipboard.setData(ClipboardData(text: f.name));
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              duration: Duration(seconds: 1),
-              content: Text(I18n.of(context).copied_to_clipboard),
-            ),
+        HapticUtil.light();
+        await Clipboard.setData(ClipboardData(text: f.name));
+        if (context.mounted) {
+          AppFeedback.showMessage(
+            I18n.of(context).copied_to_clipboard,
+            context: context,
           );
         }
+        break;
     }
   }
 
   Widget buildRow(BuildContext context, Tags f) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasTranslation =
+        f.translatedName != null && f.translatedName!.isNotEmpty;
     return GestureDetector(
       onLongPress: () async {
         HapticUtil.heavy();
         await _longPressTag(context, f);
       },
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return ResultPage(
-                word: f.name,
-                translatedName: f.translatedName ?? "",
-              );
-            },
+      child: ActionChip(
+        visualDensity: VisualDensity.compact,
+        backgroundColor: hasTranslation
+            ? colorScheme.secondaryContainer
+            : colorScheme.surfaceContainerHigh,
+        side: BorderSide.none,
+        label: Text(
+          hasTranslation ? '#${f.name} ${f.translatedName}' : '#${f.name}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: hasTranslation
+                ? colorScheme.onSecondaryContainer
+                : colorScheme.onSurface,
           ),
-        );
-      },
-      child: Container(
-        height: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12.5)),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RichText(
-              textAlign: TextAlign.start,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              text: TextSpan(
-                text: "#${f.name}",
-                children: [
-                  TextSpan(
-                    text: " ",
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleSmall!.copyWith(fontSize: 12),
-                  ),
-                  if (f.translatedName != null)
-                    TextSpan(
-                      text: "${f.translatedName}",
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleSmall!.copyWith(fontSize: 12),
-                    ),
-                ],
-                style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontSize: 12,
-                ),
-              ),
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) {
+                return ResultPage(
+                  word: f.name,
+                  translatedName: f.translatedName ?? "",
+                );
+              },
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -988,45 +934,40 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
       await _autoBookmarkAfterSave(illust);
       return;
     }
-    showModalBottomSheet(
+    showAppModalSheet<void>(
       context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (c1) {
-        return Container(
+        return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              illust.metaPages.isNotEmpty
-                  ? ListTile(
-                      title: Text(I18n.of(context).muti_choice_save),
-                      leading: Icon(Icons.save),
-                      onTap: () async {
-                        Navigator.of(context).pop();
-                        _showMutiChoiceDialog(illust, context);
-                      },
-                    )
-                  : Container(),
+              if (illust.metaPages.isNotEmpty)
+                ListTile(
+                  title: Text(I18n.of(c1).muti_choice_save),
+                  leading: const Icon(Icons.collections_outlined),
+                  onTap: () async {
+                    Navigator.of(c1).pop();
+                    _showMutiChoiceDialog(illust, context);
+                  },
+                ),
               ListTile(
-                leading: Icon(Icons.save_alt),
+                leading: const Icon(Icons.save_alt),
                 onTap: () async {
-                  Navigator.of(context).pop();
+                  Navigator.of(c1).pop();
                   saveStore.saveImage(illust, index: index);
                   await _autoBookmarkAfterSave(illust);
                 },
                 onLongPress: () async {
-                  Navigator.of(context).pop();
+                  Navigator.of(c1).pop();
                   saveStore.saveImage(illust, index: index);
                 },
-                title: Text(I18n.of(context).save),
+                title: Text(I18n.of(c1).save),
               ),
               ListTile(
-                leading: Icon(Icons.cancel),
-                onTap: () => Navigator.of(context).pop(),
-                title: Text(I18n.of(context).cancel),
+                leading: const Icon(Icons.close),
+                onTap: () => Navigator.of(c1).pop(),
+                title: Text(I18n.of(c1).cancel),
               ),
-              Container(height: MediaQuery.of(c1).padding.bottom),
             ],
           ),
         );
@@ -1040,74 +981,76 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     for (int i = 0; i < illust.metaPages.length; i++) {
       indexs.add(false);
     }
-    final result = await showModalBottomSheet(
+    final result = await showAppModalSheet<String>(
       context: context,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-      ),
-      builder: (context) {
+      builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (sheetContext, setDialogState) {
+            final tokens = AppTokens.of(sheetContext);
+            final colorScheme = Theme.of(sheetContext).colorScheme;
             return SafeArea(
               child: SizedBox(
-                height: MediaQuery.of(context).size.height * 0.8,
+                height: MediaQuery.of(sheetContext).size.height * 0.78,
                 child: Column(
                   children: [
-                    Container(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text(illust.title),
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacingLg,
+                        vertical: tokens.spacingSm,
+                      ),
+                      child: Text(
+                        illust.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(sheetContext).textTheme.titleMedium,
                       ),
                     ),
+                    Divider(height: 1, color: colorScheme.outlineVariant),
                     Expanded(
                       child: GridView.builder(
+                        padding: EdgeInsets.all(tokens.spacingSm),
                         itemBuilder: (context, index) {
                           final data = illust.metaPages[index];
-                          return Container(
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: InkWell(
-                                onTap: () {
-                                  setDialogState(() {
-                                    indexs[index] = !indexs[index];
-                                  });
-                                },
-                                onLongPress: () {
-                                  Leader.push(
-                                    context,
-                                    PhotoZoomPage(
-                                      index: index,
-                                      illusts: illust,
-                                      illustStore: _illustStore,
+                          return ClipRRect(
+                            borderRadius: BorderRadius.circular(tokens.radiusSm),
+                            child: InkWell(
+                              onTap: () {
+                                setDialogState(() {
+                                  indexs[index] = !indexs[index];
+                                });
+                              },
+                              onLongPress: () {
+                                Leader.push(
+                                  context,
+                                  PhotoZoomPage(
+                                    index: index,
+                                    illusts: illust,
+                                    illustStore: _illustStore,
+                                  ),
+                                );
+                              },
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  PixivImage(
+                                    data.imageUrls!.squareMedium,
+                                    fit: BoxFit.cover,
+                                    placeWidget: Center(
+                                      child: Text(index.toString()),
                                     ),
-                                  );
-                                },
-                                child: Stack(
-                                  children: [
-                                    PixivImage(
-                                      data.imageUrls!.squareMedium,
-                                      placeWidget: Container(
-                                        child: Center(
-                                          child: Text(index.toString()),
-                                        ),
-                                      ),
-                                    ),
+                                  ),
+                                  if (indexs[index])
                                     Align(
                                       alignment: Alignment.bottomRight,
-                                      child: Visibility(
-                                        visible: indexs[index],
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(4.0),
-                                          child: Icon(
-                                            Icons.check_circle,
-                                            color: Colors.green,
-                                          ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(6.0),
+                                        child: Icon(
+                                          Icons.check_circle,
+                                          color: colorScheme.primary,
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                ],
                               ),
                             ),
                           );
@@ -1115,16 +1058,19 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         itemCount: illust.metaPages.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,
+                          mainAxisSpacing: tokens.spacingSm,
+                          crossAxisSpacing: tokens.spacingSm,
                         ),
                       ),
                     ),
+                    Divider(height: 1, color: colorScheme.outlineVariant),
                     ListTile(
                       leading: Icon(
                         !allOn
                             ? Icons.check_circle_outline
                             : Icons.check_circle,
                       ),
-                      title: Text(I18n.of(context).all),
+                      title: Text(I18n.of(sheetContext).all),
                       onTap: () {
                         allOn = !allOn;
                         for (var i = 0; i < indexs.length; i++) {
@@ -1134,10 +1080,10 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                       },
                     ),
                     ListTile(
-                      leading: Icon(Icons.save),
-                      title: Text(I18n.of(context).save),
+                      leading: const Icon(Icons.save_outlined),
+                      title: Text(I18n.of(sheetContext).save),
                       onTap: () async {
-                        Navigator.of(context).pop("OK");
+                        Navigator.of(sheetContext).pop("OK");
                         if (userSetting.starAfterSave &&
                             (_illustStore.state == 0)) {
                           bool success = await _illustStore.star(
@@ -1161,9 +1107,8 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     );
     switch (result) {
       case "OK":
-        {
-          saveStore.saveChoiceImage(illust, indexs);
-        }
+        saveStore.saveChoiceImage(illust, indexs);
+        break;
     }
   }
 
@@ -1172,167 +1117,128 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     final shareOrigin = buttonBox != null
         ? buttonBox.localToGlobal(Offset.zero) & buttonBox.size
         : null;
-    return showGeneralDialog(
+    return showAppModalSheet<void>(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        final width =
-            (MediaQuery.sizeOf(dialogContext).width - 24).clamp(0.0, 320.0);
+      builder: (sheetContext) {
+        final colorScheme = Theme.of(sheetContext).colorScheme;
         return SafeArea(
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4, right: 12, left: 12),
-              child: Material(
-                color: Theme.of(dialogContext).colorScheme.surface,
-                elevation: 8,
-                shadowColor: Colors.black26,
-                borderRadius: BorderRadius.circular(14),
-                clipBehavior: Clip.antiAlias,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: width,
-                    maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.75,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _buildNameAvatar(sheetContext, illusts),
+                Divider(height: 1, color: colorScheme.outlineVariant),
+                if (illusts.metaPages.isNotEmpty)
+                  ListTile(
+                    title: Text(I18n.of(sheetContext).muti_choice_save),
+                    leading: const Icon(Icons.collections_outlined),
+                    onTap: () async {
+                      Navigator.of(sheetContext).pop();
+                      _showMutiChoiceDialog(illusts, context);
+                    },
                   ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        SizedBox(height: 8),
-                        _buildNameAvatar(dialogContext, illusts),
-                        if (illusts.metaPages.isNotEmpty)
-                          ListTile(
-                            title: Text(I18n.of(dialogContext).muti_choice_save),
-                            leading: Icon(Icons.save),
-                            onTap: () async {
-                              Navigator.of(dialogContext).pop();
-                              _showMutiChoiceDialog(illusts, context);
-                            },
-                          ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).copymessage),
-                          leading: Icon(Icons.local_library),
-                          onTap: () async {
-                            final str =
-                                userSetting.illustToShareInfoText(illusts);
-                            await Clipboard.setData(ClipboardData(text: str));
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
-                            );
-                            Navigator.of(dialogContext).pop();
-                          },
-                        ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).share),
-                          leading: Icon(Icons.share),
-                          onTap: () {
-                            Navigator.of(dialogContext).pop();
-                            SharePlus.instance.share(
-                              ShareParams(
-                                text:
-                                    "https://www.pixiv.net/artworks/${widget.id}",
-                                sharePositionOrigin: shareOrigin,
-                              ),
-                            );
-                          },
-                        ),
-                        ListTile(
-                          leading: Icon(Icons.link),
-                          title: Text(I18n.of(dialogContext).link),
-                          onTap: () async {
-                            await Clipboard.setData(
-                              ClipboardData(
-                                text:
-                                    "https://www.pixiv.net/artworks/${widget.id}",
-                              ),
-                            );
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
-                            );
-                            Navigator.of(dialogContext).pop();
-                          },
-                        ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).ban),
-                          leading: Icon(Icons.brightness_auto),
-                          onTap: () {
-                            muteStore.insertBanIllusts(
-                              BanIllustIdPersist(
-                                illustId: widget.id.toString(),
-                                name: illusts.title,
-                              ),
-                            );
-                            Navigator.of(dialogContext).pop();
-                          },
-                        ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).report),
-                          leading: Icon(Icons.report),
-                          onTap: () async {
-                            if (Platform.isAndroid) {
-                              Navigator.of(dialogContext).pop();
-                              await Reporter.show(
-                                context,
-                                () async => await muteStore.insertBanIllusts(
-                                  BanIllustIdPersist(
-                                    illustId: widget.id.toString(),
-                                    name: illusts.title,
-                                  ),
-                                ),
-                              );
-                            } else {
-                              await showDialog(
-                                context: dialogContext,
-                                builder: (context) {
-                                  return AlertDialog(
-                                    title: Text(I18n.of(context).report),
-                                    content:
-                                        Text(I18n.of(context).report_message),
-                                    actions: <Widget>[
-                                      TextButton(
-                                        child: Text(I18n.of(context).cancel),
-                                        onPressed: () {
-                                          Navigator.of(context).pop("CANCEL");
-                                        },
-                                      ),
-                                      TextButton(
-                                        child: Text(I18n.of(context).ok),
-                                        onPressed: () {
-                                          Navigator.of(context).pop("OK");
-                                        },
-                                      ),
-                                    ],
-                                  );
-                                },
-                              );
-                            }
-                          },
-                        ),
-                        SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
+                ListTile(
+                  title: Text(I18n.of(sheetContext).copymessage),
+                  leading: const Icon(Icons.copy_outlined),
+                  onTap: () async {
+                    final str = userSetting.illustToShareInfoText(illusts);
+                    final msg = I18n.of(sheetContext).copied_to_clipboard;
+                    await Clipboard.setData(ClipboardData(text: str));
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                    AppFeedback.showMessage(msg);
+                  },
                 ),
-              ),
+                ListTile(
+                  title: Text(I18n.of(sheetContext).share),
+                  leading: const Icon(Icons.share_outlined),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    SharePlus.instance.share(
+                      ShareParams(
+                        text: "https://www.pixiv.net/artworks/${widget.id}",
+                        sharePositionOrigin: shareOrigin,
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.link),
+                  title: Text(I18n.of(sheetContext).link),
+                  onTap: () async {
+                    final msg = I18n.of(sheetContext).copied_to_clipboard;
+                    await Clipboard.setData(
+                      ClipboardData(
+                        text: "https://www.pixiv.net/artworks/${widget.id}",
+                      ),
+                    );
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                    AppFeedback.showMessage(msg);
+                  },
+                ),
+                Divider(height: 1, color: colorScheme.outlineVariant),
+                ListTile(
+                  title: Text(I18n.of(sheetContext).ban),
+                  leading: Icon(Icons.block_outlined, color: colorScheme.error),
+                  onTap: () {
+                    muteStore.insertBanIllusts(
+                      BanIllustIdPersist(
+                        illustId: widget.id.toString(),
+                        name: illusts.title,
+                      ),
+                    );
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+                ListTile(
+                  title: Text(I18n.of(sheetContext).report),
+                  leading: Icon(Icons.flag_outlined, color: colorScheme.error),
+                  onTap: () async {
+                    if (Platform.isAndroid) {
+                      Navigator.of(sheetContext).pop();
+                      await Reporter.show(
+                        context,
+                        () async => await muteStore.insertBanIllusts(
+                          BanIllustIdPersist(
+                            illustId: widget.id.toString(),
+                            name: illusts.title,
+                          ),
+                        ),
+                      );
+                    } else {
+                      await showDialog<String>(
+                        context: sheetContext,
+                        builder: (dialogContext) {
+                          return AlertDialog(
+                            title: Text(I18n.of(dialogContext).report),
+                            content: Text(I18n.of(dialogContext).report_message),
+                            actions: <Widget>[
+                              TextButton(
+                                child: Text(I18n.of(dialogContext).cancel),
+                                onPressed: () {
+                                  Navigator.of(dialogContext).pop("CANCEL");
+                                },
+                              ),
+                              TextButton(
+                                child: Text(I18n.of(dialogContext).ok),
+                                onPressed: () {
+                                  Navigator.of(dialogContext).pop("OK");
+                                },
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
             ),
-          ),
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
-            alignment: Alignment.topRight,
-            child: child,
           ),
         );
       },

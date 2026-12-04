@@ -81,12 +81,13 @@ class _SettingCrossAdpaterPageState extends State<SettingCrossAdpaterPage> {
                 delegate: SliverChildBuilderDelegate((context, index) {
                   return AspectRatio(
                     aspectRatio: 1.0,
-                    child: Container(
-                        color: Colors.grey,
-                        margin: EdgeInsets.all(16),
-                        child: Center(
-                          child: Text(index.toString()),
-                        )),
+                    child: Card(
+                      margin: const EdgeInsets.all(12),
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      child: Center(
+                        child: Text(index.toString()),
+                      ),
+                    ),
                   );
                 }, childCount: 100),
               )

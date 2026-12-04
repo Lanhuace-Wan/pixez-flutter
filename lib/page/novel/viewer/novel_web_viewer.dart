@@ -1,10 +1,26 @@
+/*
+ * Copyright (C) 2020. by perol_notsf, All rights reserved
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez/utils/webview.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/utils/webview.dart';
 
 class NovelWebViewer extends StatefulWidget {
   final int novelId;
+
   const NovelWebViewer({super.key, required this.novelId});
 
   @override
@@ -21,7 +37,7 @@ class _NovelWebViewerState extends State<NovelWebViewer> {
     _fetchData();
   }
 
-  _fetchData() async {
+  Future<void> _fetchData() async {
     try {
       Response response = await apiClient.webviewNovel(widget.novelId);
       if (mounted) {
@@ -32,11 +48,11 @@ class _NovelWebViewerState extends State<NovelWebViewer> {
           initializeWebViewController(
             controller,
             isActive: () => mounted,
-            load: () => controller.loadHtmlString(initNovelHtml ?? ""),
+            load: () => controller.loadHtmlString(initNovelHtml ?? ''),
           );
         });
       }
-    } catch (e) {}
+    } catch (_) {}
   }
 
   @override
@@ -51,7 +67,7 @@ class _NovelWebViewerState extends State<NovelWebViewer> {
       appBar: AppBar(),
       body: initNovelHtml != null && _controller != null
           ? WebViewWidget(controller: _controller!)
-          : Container(),
+          : const Center(child: CircularProgressIndicator()),
     );
   }
 }

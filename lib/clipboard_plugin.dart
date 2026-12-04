@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -10,6 +9,7 @@ import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez_clipboard/pixez_clipboard.dart';
 
 class ClipboardPlugin {
@@ -27,17 +27,24 @@ class ClipboardPlugin {
     final url = _getImageUrl(illusts, index);
     assert(url != null);
 
+    final copiedText = I18n.of(context).copied_to_clipboard;
     // TODO: i18n
-    BotToast.showText(text: 'Copying to clipboard...');
+    AppFeedback.showMessage('Copying to clipboard...', context: context);
     try {
       final image = await _downloadImage(url!);
 
       await copyImageFromByteArray(image);
 
-      BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+      AppFeedback.showMessage(
+        copiedText,
+        context: context.mounted ? context : null,
+      );
     } catch (e) {
       debugPrint(e.toString());
-      BotToast.showText(text: e.toString());
+      AppFeedback.showError(
+        e.toString(),
+        context: context.mounted ? context : null,
+      );
     }
   }
 

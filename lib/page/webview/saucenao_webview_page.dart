@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/constants.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:image/image.dart';
 import 'package:path_provider/path_provider.dart';
@@ -102,8 +103,11 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
       );
     } catch (e) {
       if (!mounted) return;
-      BotToast.showText(text: e.toString());
-      print(e);
+      AppFeedback.showError(
+        e.toString(),
+        context: Constants.isFluent ? null : context,
+      );
+      debugPrint('$e');
     }
   }
 
@@ -125,7 +129,10 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
               try {
                 CustomTabPlugin.launch(_url);
               } catch (e) {
-                BotToast.showText(text: e.toString());
+                AppFeedback.showError(
+                  e.toString(),
+                  context: Constants.isFluent ? null : context,
+                );
               }
             },
           ),

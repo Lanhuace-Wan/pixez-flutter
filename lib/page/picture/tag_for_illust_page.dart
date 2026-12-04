@@ -1,8 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/bookmark_detail.dart';
 import 'package:pixez/page/picture/tag_for_illust_store.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class TagForIllustPage extends StatefulWidget {
   final int id;
@@ -31,119 +33,96 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Observer(builder: (_) {
-      return Container(
-        child: Column(
-          children: <Widget>[
-            AppBar(
-              title: Text((_store.restrict == "public"
+      return Column(
+        children: <Widget>[
+          AppBar(
+            title: Text(
+              (_store.restrict == "public"
                       ? I18n.of(context).public
                       : I18n.of(context).private) +
-                  I18n.of(context).bookmark),
-              actions: [
-                IconButton(
-                    icon: Icon(Icons.check_box),
-                    onPressed: () {
-                      _store.checkAll();
-                    }),
-                Switch(
-                  onChanged: (bool value) {
-                    _store.setRestrict(value);
-                  },
-                  value: _store.restrict == "public",
-                ),
-                // 确认图标
-                IconButton(
-                    icon: Icon(Icons.check),
-                    onPressed: () {
-                      confirm();
-                    })
-              ],
+                  I18n.of(context).bookmark,
             ),
-            Padding(
-              padding: EdgeInsets.all(8.0),
-              child: TextField(
-                controller: textEditingController,
-                decoration: InputDecoration(
-                    suffixIcon: IconButton(
-                  icon: Icon(Icons.add),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.select_all),
+                onPressed: () {
+                  _store.checkAll();
+                },
+              ),
+              Switch(
+                onChanged: (bool value) {
+                  _store.setRestrict(value);
+                },
+                value: _store.restrict == "public",
+              ),
+              IconButton(
+                icon: const Icon(Icons.check),
+                onPressed: confirm,
+              ),
+            ],
+          ),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spacingLg,
+              vertical: tokens.spacingSm,
+            ),
+            child: TextField(
+              controller: textEditingController,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (raw) {
+                final value = raw.trim();
+                if (value.isNotEmpty) {
+                  _store.insert(TagsR(isRegistered: true, name: value));
+                }
+                textEditingController.clear();
+              },
+              decoration: InputDecoration(
+                hintText: I18n.of(context).tag,
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.add),
                   onPressed: () {
                     final value = textEditingController.value.text.trim();
-                    if (value.isNotEmpty)
+                    if (value.isNotEmpty) {
                       _store.insert(TagsR(isRegistered: true, name: value));
+                    }
                     textEditingController.clear();
                   },
-                )),
+                ),
               ),
             ),
-            Expanded(
-              child: _store.errorMessage == null
-                  ? ListView.builder(
-                      padding: EdgeInsets.all(2.0).copyWith(
-                        bottom: (MediaQuery.maybeOf(context)?.padding.bottom ??
-                                0.0) +
-                            2.0,
-                      ),
-                      itemCount: _store.checkList.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  _store.check(index, !_store.checkList[index]);
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Text(_store.tags[index].name),
-                                ),
-                              ),
-                            ),
-                            Checkbox(
-                              onChanged: (bool? value) {
-                                _store.check(index, value!);
-                              },
-                              activeColor:
-                                  Theme.of(context).colorScheme.secondary,
-                              value: _store.checkList[index],
-                            )
-                          ],
-                        );
-                      },
-                    )
-                  : Container(
-                      child: Container(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Container(
-                              height: 50,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Text(':(',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium),
-                            ),
-                            TextButton(
-                                onPressed: () {
-                                  _store.fetch();
-                                },
-                                child: Text(I18n.of(context).retry)),
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Text('${_store.errorMessage}'),
-                            )
-                          ],
-                        ),
-                      ),
+          ),
+          Divider(height: 1, color: colorScheme.outlineVariant),
+          Expanded(
+            child: _store.errorMessage == null
+                ? ListView.builder(
+                    padding: EdgeInsets.only(
+                      bottom: (MediaQuery.maybeOf(context)?.padding.bottom ??
+                              0.0) +
+                          tokens.spacingSm,
                     ),
-            )
-          ],
-        ),
+                    itemCount: _store.checkList.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      return CheckboxListTile(
+                        title: Text(_store.tags[index].name),
+                        value: _store.checkList[index],
+                        onChanged: (bool? value) {
+                          if (value != null) {
+                            _store.check(index, value);
+                          }
+                        },
+                      );
+                    },
+                  )
+                : AppErrorState(
+                    message: _store.errorMessage,
+                    onRetry: () => _store.fetch(),
+                  ),
+          ),
+        ],
       );
     });
   }
@@ -156,7 +135,7 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
         tempTags.add(tags[i].name);
       }
     }
-    if (tempTags.length == 0) tempTags = null;
+    if (tempTags.isEmpty) tempTags = null;
     Navigator.of(context).pop({"restrict": _store.restrict, "tags": tempTags});
   }
 }

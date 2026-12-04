@@ -14,87 +14,98 @@
  *
  */
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/about/languages.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class InitPage extends StatefulWidget {
+  const InitPage({super.key});
+
   @override
-  _InitPageState createState() => _InitPageState();
+  State<InitPage> createState() => _InitPageState();
 }
 
 class _InitPageState extends State<InitPage> {
   final languageList = Languages.map((e) => e.language).toList();
-  var currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = I18n.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+
     return Scaffold(
-      body: Container(
+      body: SafeArea(
         child: Center(
-          child: Column(
-            children: <Widget>[
-              AppBar(
-                backgroundColor: Colors.transparent,
-                automaticallyImplyLeading: false,
-                elevation: 0.0,
-                surfaceTintColor: Colors.transparent,
-              ),
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  I18n.of(context).select_language,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              children: <Widget>[
+                SizedBox(height: tokens.spacingXl),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+                  child: Text(
+                    l10n.select_language,
+                    style: theme.textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: Center(
-                  child: Text("Select Language\n语言选择\n語言選擇\n言語を選択してください"),
+                Padding(
+                  padding: EdgeInsets.all(tokens.spacingLg),
+                  child: Text(
+                    'Select Language\n语言选择\n語言選擇\n言語を選択してください',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ),
-              Observer(
-                builder: (_) {
-                  return Expanded(
-                    child: Container(
-                      width: MediaQuery.of(context).size.width / 2,
-                      child: ListView.builder(
+                Expanded(
+                  child: Observer(
+                    builder: (_) {
+                      return ListView.separated(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spacingLg,
+                          vertical: tokens.spacingSm,
+                        ),
+                        itemCount: languageList.length,
+                        separatorBuilder: (_, __) =>
+                            SizedBox(height: tokens.spacingXs),
                         itemBuilder: (context, index) {
                           final title = languageList[index];
-                          return AnimatedOpacity(
-                            duration: Duration(milliseconds: 300),
-                            opacity: userSetting.languageNum == index ? 1 : 0.3,
-                            child: ListTile(
-                              title: Text(
-                                title,
-                                style: Theme.of(context).textTheme.titleSmall,
-                              ),
-                              onTap: () async {
-                                await userSetting.setLanguageNum(index);
-                                setState(() {});
-                              },
-                              trailing: Icon(
-                                Icons.check,
-                                color:
-                                    userSetting.languageNum == index
-                                        ? Theme.of(
-                                          context,
-                                        ).textTheme.bodyLarge!.color
-                                        : Colors.transparent,
+                          final isSelected = userSetting.languageNum == index;
+                          return ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                tokens.radiusMd,
                               ),
                             ),
+                            selected: isSelected,
+                            selectedTileColor: colorScheme.secondaryContainer,
+                            selectedColor: colorScheme.onSecondaryContainer,
+                            title: Text(title),
+                            trailing: isSelected
+                                ? Icon(
+                                    Icons.check,
+                                    color: colorScheme.onSecondaryContainer,
+                                  )
+                                : null,
+                            onTap: () async {
+                              await userSetting.setLanguageNum(index);
+                              if (mounted) setState(() {});
+                            },
                           );
                         },
-                        itemCount: languageList.length,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

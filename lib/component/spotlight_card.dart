@@ -20,74 +20,82 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/page/soup/soup_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class SpotlightCard extends StatelessWidget {
   final SpotlightArticle spotlight;
 
-  const SpotlightCard({Key? key, required this.spotlight}) : super(key: key);
+  const SpotlightCard({super.key, required this.spotlight});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.all(4.0),
-      child: GestureDetector(
-        onTap: () async {
-          Navigator.of(context)
-              .push(MaterialPageRoute(builder: (BuildContext context) {
-            return SoupPage(url: spotlight.articleUrl, spotlight: spotlight);
-          }));
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final tokens = AppTokens.of(context);
+
+    return Card(
+      elevation: 0,
+      color: colorScheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.all(tokens.spacingXs),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+      ),
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (BuildContext context) {
+                return SoupPage(
+                  url: spotlight.articleUrl,
+                  spotlight: spotlight,
+                );
+              },
+            ),
+          );
         },
-        child: Container(
-          height: 230,
-          child: Stack(
-            children: <Widget>[
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Container(
-                  width: 160.0,
-                  height: 90.0,
-                  decoration: BoxDecoration(
-                      color: Theme.of(context).splashColor,
-                      borderRadius: BorderRadius.all(Radius.circular(8.0))),
-                  child: Align(
-                    alignment: AlignmentDirectional.bottomCenter,
-                    child: ListTile(
-                        title: Text(
-                          spotlight.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          spotlight.pureTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )),
-                  ),
-                ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            AspectRatio(
+              aspectRatio: 1.0,
+              child: CachedNetworkImage(
+                imageUrl: spotlight.thumbnail,
+                httpHeaders: Hoster.header(url: spotlight.thumbnail),
+                fit: BoxFit.cover,
+                cacheManager: pixivCacheManager,
               ),
-              Align(
-                alignment: Alignment.topCenter,
-                child: Card(
-                  elevation: 8.0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(16.0))),
-                  child: Container(
-                    child: CachedNetworkImage(
-                      imageUrl: spotlight.thumbnail,
-                      httpHeaders: Hoster.header(url: spotlight.thumbnail),
-                      fit: BoxFit.cover,
-                      height: 150.0,
-                      cacheManager: pixivCacheManager,
-                      width: 150.0,
+            ),
+            Padding(
+              padding: EdgeInsets.all(tokens.spacingMd),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    spotlight.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colorScheme.onSurface,
                     ),
-                    height: 150.0,
-                    width: 150.0,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                ),
-              )
-            ],
-          ),
+                  if (spotlight.pureTitle.isNotEmpty) ...[
+                    SizedBox(height: tokens.spacingXs),
+                    Text(
+                      spotlight.pureTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

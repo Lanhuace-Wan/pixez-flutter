@@ -19,21 +19,26 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/illust_card.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/hello/main_shell.dart';
+import 'package:pixez/page/hello/recom/recom_manga_page.dart';
 import 'package:pixez/page/hello/recom/recom_user_road.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
 import 'package:pixez/page/hello/recom/spotlight_store.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/spotlight/spotlight_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomSpolightPage extends StatefulWidget {
@@ -73,7 +78,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     )..easyRefreshController = _easyRefreshController;
     super.initState();
     subscription = topStore.topStream.listen((event) {
-      if (event == "100") {
+      if (event == "100" && _scrollController.hasClients) {
         _scrollController.position.jumpTo(0);
       }
     });
@@ -85,6 +90,16 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     _recomUserStore.fetch();
   }
 
+  bool _shellShowsModeSwitcher(BuildContext context) {
+    final shell = context.findAncestorWidgetOfExactType<MainShell>();
+    if (shell == null) return false;
+    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
+    if (sizeClass != AppWindowSizeClass.compact) {
+      return true;
+    }
+    return shell.showCompactTopSwitcher;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -93,35 +108,51 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
 
   bool backToTopVisible = false;
 
-  Widget buildEasyRefresh(BuildContext context) {
-    return Stack(
-      children: [
-        NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar(
-              elevation: 0.0,
-              titleSpacing: 0.0,
-              automaticallyImplyLeading: false,
-              // backgroundColor: Theme.of(context).canvasColor,
-              title: Text(""),
-            )
-          ],
-          body: ListView(),
+  Widget _buildTopBar(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final showInlineSwitcher = !_shellShowsModeSwitcher(context);
+
+    return AppBar(
+      automaticallyImplyLeading: false,
+      title: showInlineSwitcher
+          ? const ContentModeSwitcher(layout: ContentModeSwitcherLayout.compact)
+          : Text(I18n.of(context).home),
+      actions: [
+        Padding(
+          padding: EdgeInsets.only(right: tokens.spacingMd),
+          child: ActionChip(
+            avatar: const Icon(Icons.auto_stories_outlined, size: 18),
+            label: Text(I18n.of(context).manga),
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              Leader.push(context, const RecomMangaPage());
+            },
+          ),
         ),
-        EasyRefresh.builder(
-          controller: _easyRefreshController,
-          callLoadOverOffset: Platform.isIOS ? 2 : 5,
-          header: PixezDefault.header(context),
-          footer: PixezDefault.footer(context),
-          onRefresh: () async {
-            await fetchT();
-          },
-          refreshOnStart: true,
-          onLoad: () async {
-            await _lightingStore.fetchNext();
-          },
-          childBuilder: (context, physics) => Observer(
-            builder: (context) => _buildWaterFall(context, physics),
+      ],
+    );
+  }
+
+  Widget buildEasyRefresh(BuildContext context) {
+    return Column(
+      children: [
+        _buildTopBar(context),
+        Expanded(
+          child: EasyRefresh.builder(
+            controller: _easyRefreshController,
+            callLoadOverOffset: Platform.isIOS ? 2 : 5,
+            header: PixezDefault.header(context),
+            footer: PixezDefault.footer(context),
+            onRefresh: () async {
+              await fetchT();
+            },
+            refreshOnStart: true,
+            onLoad: () async {
+              await _lightingStore.fetchNext();
+            },
+            childBuilder: (context, physics) => Observer(
+              builder: (context) => _buildWaterFall(context, physics),
+            ),
           ),
         ),
       ],
@@ -145,9 +176,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         controller: _scrollController,
         physics: physics,
         slivers: [
-          SliverToBoxAdapter(
-            child: Container(height: MediaQuery.of(context).padding.top),
-          ),
           SliverToBoxAdapter(
             child: _buildFirstRow(context),
           ),
@@ -201,191 +229,167 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           )
         : (_lightingStore.errorMessage?.isNotEmpty == true
             ? SliverToBoxAdapter(
-                child: Container(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        height: 50,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(':(',
-                            style: Theme.of(context).textTheme.headlineMedium),
-                      ),
-                      TextButton(
-                          onPressed: () {
-                            _lightingStore.fetch(force: true);
-                          },
-                          child: Text(I18n.of(context).retry)),
-                      Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Text(
-                            (_lightingStore.errorMessage?.contains("400") ==
-                                    true
-                                ? '${I18n.of(context).error_400_hint}\n ${_lightingStore.errorMessage}'
-                                : '${_lightingStore.errorMessage}'),
-                          ))
-                    ],
-                  ),
+                child: AppErrorState(
+                  message: _lightingStore.errorMessage?.contains("400") == true
+                      ? '${I18n.of(context).error_400_hint}\n${_lightingStore.errorMessage}'
+                      : '${_lightingStore.errorMessage}',
+                  onRetry: () {
+                    _lightingStore.fetch(force: true);
+                  },
                 ),
               )
-            : SliverToBoxAdapter(
-                child: Container(
-                  height: 30,
-                ),
+            : const SliverToBoxAdapter(
+                child: SizedBox(height: 30),
               ));
   }
 
   Widget _buidTagSpotlightRow(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     var expectCardWidget = MediaQuery.of(context).size.width * 0.7;
-    expectCardWidget = expectCardWidget > 244 ? 244 : expectCardWidget;
-    final expectCardHeight = expectCardWidget * 0.525;
-    return Container(
+    expectCardWidget = expectCardWidget > 260 ? 260 : expectCardWidget;
+    final expectCardHeight = expectCardWidget * 0.54;
+
+    if (spotlightStore.articles.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return SizedBox(
       height: expectCardHeight,
-      padding: EdgeInsets.only(left: 0.0),
-      child: spotlightStore.articles.isNotEmpty
-          ? ListView.builder(
-              itemBuilder: (context, index) {
-                final spotlight = spotlightStore.articles[index];
-                return Card(
-                  clipBehavior: Clip.antiAlias,
-                  margin: EdgeInsets.symmetric(horizontal: 8.0),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(8.0))),
-                  child: Hero(
-                    tag: "spotlight_image_${spotlight.hashCode}",
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          Navigator.of(context).push(MaterialPageRoute(
-                              builder: (BuildContext context) {
-                            return SoupPage(
-                              url: spotlight.articleUrl,
-                              spotlight: spotlight,
-                              heroTag: 'spotlight_image_${spotlight.hashCode}',
-                            );
-                          }));
+      child: ListView.separated(
+        padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+        scrollDirection: Axis.horizontal,
+        itemCount: spotlightStore.articles.length,
+        separatorBuilder: (_, __) => SizedBox(width: tokens.spacingMd),
+        itemBuilder: (context, index) {
+          final spotlight = spotlightStore.articles[index];
+          return Card(
+            elevation: 0,
+            color: colorScheme.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radiusMd),
+            ),
+            child: Hero(
+              tag: "spotlight_image_${spotlight.hashCode}",
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (BuildContext context) {
+                          return SoupPage(
+                            url: spotlight.articleUrl,
+                            spotlight: spotlight,
+                            heroTag: 'spotlight_image_${spotlight.hashCode}',
+                          );
                         },
-                        child: Container(
-                            width: expectCardWidget,
-                            height: expectCardHeight,
-                            decoration: BoxDecoration(
-                                image: DecorationImage(
-                                    fit: BoxFit.cover,
-                                    image: PixivProvider.url(
-                                        spotlight.thumbnail))),
-                            child: Container(
-                                child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.0),
-                                    Colors.black.withValues(alpha: 0.5),
-                                  ],
-                                )),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.0, vertical: 8.0),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          "${spotlight.title}",
-                                          maxLines: 2,
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.normal,
-                                            // shadows: [
-                                            //   Shadow(
-                                            //       color: Colors.black,
-                                            //       offset: Offset(0.5, 0.5),
-                                            //       blurRadius: 1.0)
-                                            // ]
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ))),
+                      ),
+                    );
+                  },
+                  child: Ink(
+                    width: expectCardWidget,
+                    height: expectCardHeight,
+                    decoration: BoxDecoration(
+                      image: DecorationImage(
+                        fit: BoxFit.cover,
+                        image: PixivProvider.url(spotlight.thumbnail),
+                      ),
+                    ),
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.72),
+                            ],
+                          ),
+                        ),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: tokens.spacingMd,
+                          vertical: tokens.spacingSm,
+                        ),
+                        child: Text(
+                          "${spotlight.title}",
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelLarge?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                );
-              },
-              itemCount: spotlightStore.articles.length,
-              scrollDirection: Axis.horizontal,
-            )
-          : Container(),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
   Widget _buildFirstRow(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 0.0),
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacingLg,
+        tokens.spacingSm,
+        tokens.spacingSm,
+        tokens.spacingSm,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
-          Container(
-            child: Padding(
-              child: Text(
-                I18n.of(context).spotlight,
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 24.0,
-                    color: Theme.of(context).textTheme.titleLarge!.color),
-              ),
-              padding: EdgeInsets.only(left: 20.0, bottom: 10.0),
-            ),
+          Text(
+            I18n.of(context).spotlight,
+            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
-          Padding(
-            child: TextButton(
-              child: Text(
-                I18n.of(context).more,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              onPressed: () {
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (BuildContext context) {
-                  return SpotLightPage();
-                }));
-              },
-            ),
-            padding: EdgeInsets.all(8.0),
-          )
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (BuildContext context) => SpotLightPage(),
+                ),
+              );
+            },
+            child: Text(I18n.of(context).more),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildSecondRow(BuildContext context, String title) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Padding(
-          child: Center(
-            child: Text(
-              title,
-              overflow: TextOverflow.clip,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24.0),
-            ),
+    final tokens = AppTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: EdgeInsets.only(
+        left: tokens.spacingLg,
+        top: tokens.spacingMd,
+        bottom: tokens.spacingXs,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Text(
+            title,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           ),
-          padding: EdgeInsets.only(left: 20.0),
-        ),
-        Expanded(child: RecomUserRoad())
-      ],
+          Expanded(child: RecomUserRoad()),
+        ],
+      ),
     );
   }
 

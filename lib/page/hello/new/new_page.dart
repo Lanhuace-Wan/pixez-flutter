@@ -16,12 +16,13 @@
 
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/follow/follow_list.dart';
+import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/new/illust/new_illust_page.dart';
 import 'package:pixez/page/preview/preview_page.dart';
 import 'package:pixez/page/user/bookmark/bookmark_page.dart';
@@ -66,49 +67,69 @@ class _NewPageState extends State<NewPage>
     super.dispose();
   }
 
+  bool _shellShowsModeSwitcher(BuildContext context) {
+    final shell = context.findAncestorWidgetOfExactType<MainShell>();
+    if (shell == null) return false;
+    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
+    if (sizeClass != AppWindowSizeClass.compact) {
+      return true;
+    }
+    return shell.showCompactTopSwitcher;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final showInlineSwitcher = !_shellShowsModeSwitcher(context);
+
     return Observer(builder: (context) {
-      if (accountStore.now != null)
+      if (accountStore.now != null) {
+        final tabBar = TabBar(
+          indicatorSize: TabBarIndicatorSize.label,
+          tabAlignment: TabAlignment.start,
+          dividerColor: colorScheme.outlineVariant,
+          controller: _tabController,
+          isScrollable: true,
+          onTap: (i) {
+            HapticUtil.selectionClick();
+            if (_tabController.index == i) {
+              topStore.setTop((301 + i).toString());
+            }
+          },
+          tabs: [
+            Tab(text: I18n.of(context).news),
+            Tab(text: I18n.of(context).bookmark),
+            Tab(text: I18n.of(context).watchlist),
+            Tab(text: I18n.of(context).news_follow_title),
+          ],
+        );
+
         return Column(
           mainAxisSize: MainAxisSize.max,
           children: <Widget>[
             AppBar(
               automaticallyImplyLeading: false,
-              title: TabBar(
-                  indicatorSize: TabBarIndicatorSize.label,
-                  tabAlignment: TabAlignment.start,
-                  controller: _tabController,
-                  isScrollable: true,
-                  onTap: (i) {
-                    HapticUtil.selectionClick();
-                    if (_tabController.index == i)
-                      topStore.setTop((301 + i).toString());
-                  },
-                  tabs: [
-                    Tab(
-                      text: I18n.of(context).news,
-                    ),
-                    Tab(
-                      text: I18n.of(context).bookmark,
-                    ),
-                    Tab(
-                      text: I18n.of(context).watchlist,
-                    ),
-                    Tab(
-                      text: I18n.of(context).news_follow_title,
-                    ),
-                  ]),
+              titleSpacing: showInlineSwitcher ? null : 0,
+              title: showInlineSwitcher
+                  ? const ContentModeSwitcher(
+                      layout: ContentModeSwitcherLayout.compact,
+                    )
+                  : tabBar,
+              bottom: showInlineSwitcher ? tabBar : null,
               actions: <Widget>[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12.0),
                   child: Container(
-                    height: 26,
-                    width: 26,
+                    height: 28,
+                    width: 28,
                     decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.0)),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colorScheme.outlineVariant,
+                        width: 1.5,
+                      ),
+                    ),
                     child: PainterAvatar(
                       url: accountStore.now!.userImage,
                       id: int.parse(accountStore.now!.userId),
@@ -121,7 +142,7 @@ class _NewPageState extends State<NewPage>
               child: TabBarView(
                 controller: _tabController,
                 children: <Widget>[
-                  NewIllustPage(),
+                  const NewIllustPage(),
                   BookmarkPage(
                     isNested: false,
                     id: int.parse(accountStore.now!.userId),
@@ -132,41 +153,54 @@ class _NewPageState extends State<NewPage>
                   ),
                 ],
               ),
-            )
+            ),
           ],
         );
+      }
+
+      final guestTabBar = TabBar(
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        indicatorSize: TabBarIndicatorSize.label,
+        dividerColor: colorScheme.outlineVariant,
+        onTap: (i) {
+          HapticUtil.selectionClick();
+        },
+        tabs: [
+          Tab(
+            text: '${I18n.of(context).follow}${I18n.of(context).news}',
+          ),
+          Tab(
+            text: '${I18n.of(context).personal}${I18n.of(context).bookmark}',
+          ),
+          Tab(
+            text: '${I18n.of(context).follow}${I18n.of(context).painter}',
+          ),
+        ],
+      );
+
       return DefaultTabController(
-          length: 3,
-          child: Scaffold(
-            appBar: AppBar(
-              title: TabBar(
-                onTap: (i) {
-                  HapticUtil.selectionClick();
-                },
-                tabs: [
-                  Tab(
-                    child: Text(
-                        '${I18n.of(context).follow}${I18n.of(context).news}'),
-                  ),
-                  Tab(
-                    child: Text(
-                        '${I18n.of(context).personal}${I18n.of(context).bookmark}'),
-                  ),
-                  Tab(
-                    child: Text(
-                        '${I18n.of(context).follow}${I18n.of(context).painter}'),
-                  ),
-                ],
-              ),
-            ),
-            body: TabBarView(
-              children: <Widget>[
-                LoginInFirst(),
-                LoginInFirst(),
-                LoginInFirst(),
-              ],
-            ),
-          ));
+        length: 3,
+        child: Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            titleSpacing: showInlineSwitcher ? null : 0,
+            title: showInlineSwitcher
+                ? const ContentModeSwitcher(
+                    layout: ContentModeSwitcherLayout.compact,
+                  )
+                : guestTabBar,
+            bottom: showInlineSwitcher ? guestTabBar : null,
+          ),
+          body: TabBarView(
+            children: <Widget>[
+              LoginInFirst(),
+              LoginInFirst(),
+              LoginInFirst(),
+            ],
+          ),
+        ),
+      );
     });
   }
 

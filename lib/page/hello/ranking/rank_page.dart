@@ -17,12 +17,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
 import 'package:pixez/page/hello/ranking/ranking_mode/rank_mode_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class RankPage extends StatefulWidget {
@@ -85,10 +87,23 @@ class _RankPageState extends State<RankPage>
   int index = 0;
   int tapCount = 0;
 
+  bool _shellShowsModeSwitcher(BuildContext context) {
+    final shell = context.findAncestorWidgetOfExactType<MainShell>();
+    if (shell == null) return false;
+    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
+    if (sizeClass != AppWindowSizeClass.compact) {
+      return true;
+    }
+    return shell.showCompactTopSwitcher;
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final rankListMean = I18n.of(context).mode_list.split(' ');
+    final colorScheme = Theme.of(context).colorScheme;
+    final showInlineSwitcher = !_shellShowsModeSwitcher(context);
+
     return Observer(builder: (_) {
       if (rankStore.inChoice) {
         return _buildChoicePage(context, rankListMean);
@@ -97,61 +112,77 @@ class _RankPageState extends State<RankPage>
         var list = I18n.of(context).mode_list.split(' ');
         List<String> titles = [];
         for (var i = 0; i < rankStore.modeList.length; i++) {
-          int index = modeList.indexOf(rankStore.modeList[i]);
-          titles.add(list[index]);
+          int idx = modeList.indexOf(rankStore.modeList[i]);
+          titles.add(list[idx]);
         }
+        final tabBar = TabBar(
+          onTap: (i) {
+            HapticUtil.selectionClick();
+            setState(() {
+              this.index = i;
+            });
+          },
+          tabAlignment: TabAlignment.start,
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: colorScheme.outlineVariant,
+          isScrollable: true,
+          tabs: <Widget>[
+            for (var i in titles)
+              Tab(
+                text: i,
+              ),
+          ],
+        );
+        final actions = <Widget>[
+          if (Platform.isAndroid)
+            IconButton(
+              icon: const Icon(Icons.fullscreen),
+              onPressed: () {
+                fullScreenStore.toggle();
+              },
+            ),
+          if (index < rankStore.modeList.length)
+            IconButton(
+              isSelected: dateTime != null,
+              icon: const Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(
+                Icons.calendar_today,
+                color: colorScheme.primary,
+              ),
+              tooltip: dateTime ?? I18n.of(context).date_asc,
+              onPressed: () async {
+                await _showTimePicker(context);
+              },
+            ),
+          IconButton(
+            icon: const Icon(Icons.tune_outlined),
+            tooltip: I18n.of(context).choice_you_like,
+            onPressed: () {
+              rankStore.reset();
+            },
+          ),
+        ];
+
         return DefaultTabController(
           length: rankStore.modeList.length,
           child: Column(
             children: <Widget>[
-              AnimatedContainer(
-                duration: Duration(milliseconds: 400),
-                height: !fullScreenStore.fullscreen
-                    ? (kToolbarHeight + MediaQuery.of(context).padding.top)
-                    : 0,
-                child: AppBar(
-                  title: TabBar(
-                    onTap: (i) {
-                      HapticUtil.selectionClick();
-                      setState(() {
-                        this.index = i;
-                      });
-                    },
-                    tabAlignment: TabAlignment.start,
-                    indicatorSize: TabBarIndicatorSize.label,
-                    isScrollable: true,
-                    tabs: <Widget>[
-                      for (var i in titles)
-                        Tab(
-                          text: i,
-                        ),
-                    ],
-                  ),
-                  actions: <Widget>[
-                    if (Platform.isAndroid)
-                      IconButton(
-                        icon: Icon(Icons.fullscreen),
-                        onPressed: () {
-                          fullScreenStore.toggle();
-                        },
+              AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOutCubic,
+                child: fullScreenStore.fullscreen
+                    ? const SizedBox.shrink()
+                    : AppBar(
+                        automaticallyImplyLeading: false,
+                        titleSpacing: showInlineSwitcher ? null : 0,
+                        title: showInlineSwitcher
+                            ? const ContentModeSwitcher(
+                                layout: ContentModeSwitcherLayout.compact,
+                              )
+                            : tabBar,
+                        actions: actions,
+                        bottom: showInlineSwitcher ? tabBar : null,
                       ),
-                    Visibility(
-                      visible: index < rankStore.modeList.length,
-                      child: IconButton(
-                        icon: Icon(Icons.date_range),
-                        onPressed: () async {
-                          await _showTimePicker(context);
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.undo),
-                      onPressed: () {
-                        rankStore.reset();
-                      },
-                    )
-                  ],
-                ),
               ),
               Expanded(
                 child: TabBarView(children: [
@@ -173,50 +204,53 @@ class _RankPageState extends State<RankPage>
   }
 
   Widget _buildChoicePage(BuildContext context, List<String> rankListMean) {
-    return Container(
-      child: Column(
-        children: <Widget>[
-          AppBar(
-            elevation: 0.0,
-            title: Text(I18n.of(context).choice_you_like),
-            actions: <Widget>[
-              IconButton(
-                icon: Icon(Icons.save),
+    final tokens = AppTokens.of(context);
+    return Column(
+      children: <Widget>[
+        AppBar(
+          automaticallyImplyLeading: false,
+          title: Text(I18n.of(context).choice_you_like),
+          actions: <Widget>[
+            Padding(
+              padding: EdgeInsets.only(right: tokens.spacingSm),
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(I18n.of(context).save),
                 onPressed: () async {
                   await rankStore.saveChange(boolList);
                   rankStore.inChoice = false;
                 },
-              )
-            ],
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  for (var e in rankListMean)
-                    FilterChip(
-                        label: Text(e),
-                        selected: _rankFilters.contains(e),
-                        onSelected: (v) {
-                          boolList[rankListMean.indexOf(e)] = v;
-                          if (v) {
-                            setState(() {
-                              _rankFilters.add(e);
-                            });
-                          } else {
-                            setState(() {
-                              _rankFilters.remove(e);
-                            });
-                          }
-                        }),
-                ],
               ),
             ),
-          )
-        ],
-      ),
+          ],
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(tokens.spacingLg),
+            child: Wrap(
+              spacing: tokens.spacingSm,
+              runSpacing: tokens.spacingSm,
+              children: [
+                for (var e in rankListMean)
+                  FilterChip(
+                    label: Text(e),
+                    selected: _rankFilters.contains(e),
+                    onSelected: (v) {
+                      boolList[rankListMean.indexOf(e)] = v;
+                      setState(() {
+                        if (v) {
+                          _rankFilters.add(e);
+                        } else {
+                          _rankFilters.remove(e);
+                        }
+                      });
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
