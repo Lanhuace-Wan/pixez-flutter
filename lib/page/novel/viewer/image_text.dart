@@ -18,59 +18,146 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
-import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/novel_web_response.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+
+Future<T?> _showSafeViewerDialog<T>({
+  required BuildContext hostContext,
+  required Widget Function(BuildContext dialogContext) builder,
+}) {
+  final navigatorContext = Navigator.of(hostContext).context;
+  final navHasMaterialL10n =
+      Localizations.of<MaterialLocalizations>(
+        navigatorContext,
+        MaterialLocalizations,
+      ) !=
+      null;
+  if (navHasMaterialL10n) {
+    return showDialog<T>(
+      context: hostContext,
+      builder: (dialogContext) => ensureMaterialViewerContext(
+        dialogContext,
+        Builder(builder: builder),
+        hintContext: hostContext,
+      ),
+    );
+  }
+  return showGeneralDialog<T>(
+    context: hostContext,
+    barrierDismissible: true,
+    barrierLabel: 'Dismiss',
+    pageBuilder: (dialogContext, _, _) => ensureMaterialViewerContext(
+      dialogContext,
+      Center(child: Builder(builder: builder)),
+      hintContext: hostContext,
+    ),
+  );
+}
 
 //这一堆都是专门给小说特殊约定写的
 //🎵 EGOIST - Lovely Icecream Princess Sweetie
 //[uploadedimage:123456]
 class UploadedImageSpan extends WidgetSpan {
   final String imageUrl;
+  final bool fade;
+  final double? maxWidth;
+  final double? maxHeight;
 
-  UploadedImageSpan(this.imageUrl)
-    : super(
-        child: Builder(
-          builder: (context) {
-            return GestureDetector(
-              onLongPress: () async {
-                final l10n = I18n.of(context);
-                final action = await showAppChoiceDialog<String>(
-                  context: context,
-                  cancelLabel: l10n.cancel,
-                  options: [
-                    AppChoiceOption<String>(
-                      value: 'save',
-                      label: l10n.save,
-                      icon: Icons.download_outlined,
-                    ),
-                  ],
-                );
-                if (action == 'save' && context.mounted) {
-                  await _saveUploadedImage(context, imageUrl);
-                }
-              },
-              child: PixivImage(imageUrl),
-            );
-          },
-        ),
-      );
+  UploadedImageSpan(
+    this.imageUrl, {
+    this.fade = true,
+    this.maxWidth,
+    this.maxHeight,
+  }) : super(
+         child: Builder(
+           builder: (context) {
+             final image = PixivImage(
+               imageUrl,
+               fade: fade,
+               fit: (maxWidth != null || maxHeight != null)
+                   ? BoxFit.contain
+                   : null,
+             );
+             final constrained = (maxWidth != null || maxHeight != null)
+                 ? ConstrainedBox(
+                     constraints: BoxConstraints(
+                       maxWidth: maxWidth ?? double.infinity,
+                       maxHeight: maxHeight ?? double.infinity,
+                     ),
+                     child: image,
+                   )
+                 : image;
+             return GestureDetector(
+               onLongPress: () => showSaveUploadedImageDialog(context, imageUrl),
+               child: constrained,
+             );
+           },
+         ),
+       );
 
-  static Future<void> _saveUploadedImage(
+  static Future<void> showSaveUploadedImageDialog(
+    BuildContext hostContext,
+    String imageUrl,
+  ) async {
+    final action = await _showSafeViewerDialog<String>(
+      hostContext: hostContext,
+      builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext);
+        final colorScheme = Theme.of(dialogContext).colorScheme;
+        final tokens = AppTokens.of(dialogContext);
+        return AlertDialog(
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: tokens.spacingSm,
+            vertical: tokens.spacingMd,
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: Icon(
+                    Icons.download_outlined,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  title: Text(l10n?.save ?? 'Save'),
+                  onTap: () => Navigator.of(dialogContext).pop('save'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n?.cancel ?? 'Cancel'),
+            ),
+          ],
+        );
+      },
+    );
+    if (action == 'save' && hostContext.mounted) {
+      await saveUploadedImage(hostContext, imageUrl);
+    }
+  }
+
+  static Future<void> saveUploadedImage(
     BuildContext context,
     String url,
   ) async {
+    final l10n = AppLocalizations.of(context);
     try {
       final sourceUrl = PixivImageSource.resolve(
         url,
@@ -94,7 +181,7 @@ class UploadedImageSpan extends WidgetSpan {
         final list = response.data;
         if (list == null || list.isEmpty) {
           if (context.mounted) {
-            AppFeedback.showError(I18n.of(context).failed, context: context);
+            AppFeedback.showError(l10n?.failed ?? 'Failed', context: context);
           }
           return;
         }
@@ -113,11 +200,11 @@ class UploadedImageSpan extends WidgetSpan {
 
       await saveStore.saveToGalleryWithUser(data, 'novel', 0, 0, fileName);
       if (context.mounted) {
-        AppFeedback.showMessage(I18n.of(context).saved, context: context);
+        AppFeedback.showMessage(l10n?.saved ?? 'Saved', context: context);
       }
     } catch (e) {
       if (context.mounted) {
-        AppFeedback.showError(I18n.of(context).failed, context: context);
+        AppFeedback.showError(l10n?.failed ?? 'Failed', context: context);
       }
     }
   }
@@ -129,6 +216,9 @@ class PixivImageSpan extends WidgetSpan {
   final int targetIndex;
   final String actualText;
   final NovelIllusts? illusts;
+  final bool fade;
+  final double? maxWidth;
+  final double? maxHeight;
 
   static Future<Illusts?> _getData(int id) async {
     try {
@@ -141,48 +231,79 @@ class PixivImageSpan extends WidgetSpan {
     return null;
   }
 
-  PixivImageSpan(this.id, this.targetIndex, this.actualText, this.illusts)
-    : super(
-        child: Builder(
-          builder: (context) {
-            return (illusts != null)
-                ? Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: PixivImage(
-                      illusts.illust.images.medium ??
-                          illusts.illust.images.original ??
-                          illusts.illust.images.small!,
-                    ),
-                  )
-                : FutureBuilder(
-                    future: _getData(id),
-                    builder:
-                        (
-                          BuildContext context,
-                          AsyncSnapshot<Illusts?> snapshot,
-                        ) {
-                          if (snapshot.connectionState ==
-                                  ConnectionState.done &&
-                              snapshot.data != null) {
-                            return Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: targetIndex != 0
-                                  ? PixivImage(
-                                      snapshot
-                                          .data!
-                                          .metaPages[targetIndex]
-                                          .imageUrls!
-                                          .medium,
-                                    )
-                                  : PixivImage(snapshot.data!.imageUrls.medium),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                  );
-          },
-        ),
-      );
+  PixivImageSpan(
+    this.id,
+    this.targetIndex,
+    this.actualText,
+    this.illusts, {
+    this.fade = true,
+    this.maxWidth,
+    this.maxHeight,
+  }) : super(
+         child: Builder(
+           builder: (context) {
+             final constrainedMode = maxWidth != null || maxHeight != null;
+             final fit = constrainedMode ? BoxFit.contain : null;
+
+             Widget wrapImage(String imageUrl) {
+               final img = PixivImage(imageUrl, fade: fade, fit: fit);
+               final content = constrainedMode
+                   ? ConstrainedBox(
+                       constraints: BoxConstraints(
+                         maxWidth: maxWidth ?? double.infinity,
+                         maxHeight: maxHeight ?? double.infinity,
+                       ),
+                       child: img,
+                     )
+                   : Padding(
+                       padding: const EdgeInsets.all(16.0),
+                       child: img,
+                     );
+               return GestureDetector(
+                 onTap: () {
+                   Leader.push(
+                     context,
+                     IllustLightingPage(id: id),
+                     icon: const Icon(Icons.image_outlined),
+                     title: Text('Illust $id'),
+                   );
+                 },
+                 child: content,
+               );
+             }
+
+             final preloadedUrl =
+                 illusts?.illust.images.medium ??
+                 illusts?.illust.images.original ??
+                 illusts?.illust.images.small;
+
+             if (preloadedUrl != null) {
+               return wrapImage(preloadedUrl);
+             }
+
+             return FutureBuilder<Illusts?>(
+               future: _getData(id),
+               builder: (
+                 BuildContext context,
+                 AsyncSnapshot<Illusts?> snapshot,
+               ) {
+                 if (snapshot.connectionState == ConnectionState.done &&
+                     snapshot.data != null) {
+                   final data = snapshot.data!;
+                   String? url;
+                   if (targetIndex > 0 &&
+                       targetIndex < data.metaPages.length) {
+                     url = data.metaPages[targetIndex].imageUrls?.medium;
+                   }
+                   url ??= data.imageUrls.medium;
+                   return wrapImage(url);
+                 }
+                 return const SizedBox.shrink();
+               },
+             );
+           },
+         ),
+       );
 }
 
 // (newpage)
@@ -216,7 +337,9 @@ class NovelSpansGenerator {
             }
           }
         } else if (posStr == ']') {
-          if (nowStr.startsWith('[[')) {
+          if (!spanCollectStart) {
+            nowStr += posStr;
+          } else if (nowStr.startsWith('[[')) {
             if (nowStr.endsWith(']')) {
               spanCollectStart = false;
               nowStr += posStr;
@@ -231,8 +354,6 @@ class NovelSpansGenerator {
             result.add(_parseText(nowStr, webResponse));
             nowStr = '';
           }
-        } else if (spanCollectStart) {
-          nowStr += posStr;
         } else {
           nowStr += posStr;
         }
@@ -251,27 +372,49 @@ class NovelSpansGenerator {
 
   NovelSpansData _parseText(String spanStr, NovelWebResponse webResponse) {
     if (spanStr.startsWith('[newpage]')) {
-      return NovelSpansData(NovelSpansType.newPage, '');
+      return const NovelSpansData(NovelSpansType.newPage, '');
     } else if (spanStr.startsWith('[chapter:')) {
-      final title = spanStr.replaceAll('[chapter:', '').replaceAll(']', '');
-      return NovelSpansData(NovelSpansType.normal, title);
+      const flag = '[chapter:';
+      if (spanStr.endsWith(']') && spanStr.length > flag.length + 1) {
+        final title = spanStr.substring(flag.length, spanStr.length - 1);
+        if (title.trim().isNotEmpty) {
+          return NovelSpansData(NovelSpansType.chapter, title);
+        }
+      }
+      return NovelSpansData(NovelSpansType.normal, spanStr);
     } else if (spanStr.startsWith('[pixivimage:')) {
-      final String key = spanStr;
-      final flag = '[pixivimage:';
-      String now = key.substring(flag.length, key.indexOf(']'));
+      const flag = '[pixivimage:';
+      final endIndex = spanStr.indexOf(']', flag.length);
+      if (endIndex <= flag.length) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      final now = spanStr.substring(flag.length, endIndex).trim();
       int trueId = 0;
       int targetIndex = 0;
       if (now.contains('-')) {
-        trueId = int.tryParse(now.split('-').first)!;
-        targetIndex = int.tryParse(now.split('-').last)!;
+        final parts = now.split('-');
+        trueId = int.tryParse(parts.first.trim()) ?? 0;
+        targetIndex = int.tryParse(parts.last.trim()) ?? 0;
+      } else {
+        trueId = int.tryParse(now) ?? 0;
+        targetIndex = 0;
+      }
+      if (trueId <= 0) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      if (targetIndex < 0) {
+        targetIndex = 0;
       }
       final illust = webResponse.illusts?[now];
-      return PixivImageSpanData(trueId, targetIndex, key, illust!);
+      return PixivImageSpanData(trueId, targetIndex, spanStr, illust);
     } else if (spanStr.startsWith('[uploadedimage:')) {
-      final String key = spanStr.toString();
-      final flag = '[uploadedimage:';
-      LPrinter.d(key);
-      String now = key.substring(flag.length, key.indexOf(']'));
+      const flag = '[uploadedimage:';
+      final endIndex = spanStr.indexOf(']', flag.length);
+      if (endIndex <= flag.length) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      final now = spanStr.substring(flag.length, endIndex);
+      LPrinter.d(spanStr);
       final image = webResponse.images?[now];
       final url =
           image?.urls.the128X128 ??
@@ -283,11 +426,14 @@ class NovelSpansGenerator {
         return NovelSpansData(NovelSpansType.normal, now);
       }
     } else if (spanStr.startsWith('[[jumpuri:')) {
-      final String key = spanStr.toString();
-      final flag = '[[jumpuri:';
-      LPrinter.d(key);
-      String now = key.substring(flag.length, key.indexOf(']'));
-      Iterable<RegExpMatch> matches = linkRegex.allMatches(now);
+      const flag = '[[jumpuri:';
+      final endIndex = spanStr.indexOf(']', flag.length);
+      if (endIndex <= flag.length) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      final now = spanStr.substring(flag.length, endIndex);
+      LPrinter.d(spanStr);
+      final matches = linkRegex.allMatches(now);
       final matchLink = matches.firstOrNull;
       if (matchLink != null) {
         final link = matchLink.group(0);
@@ -302,16 +448,57 @@ class NovelSpansGenerator {
         return NovelSpansData(NovelSpansType.normal, now);
       }
     } else if (spanStr.startsWith('[[rb:')) {
-      final String key = spanStr.toString();
-      final flag = '[[rb:';
-      final contentText = key
-          .replaceAll(flag, '')
-          .replaceAll(']', '')
-          .split('>');
-      final resultText = '${contentText.first}(${contentText.last})';
-      return NovelSpansData(NovelSpansType.normal, resultText);
+      const flag = '[[rb:';
+      final endIndex = spanStr.indexOf(']', flag.length);
+      if (endIndex <= flag.length) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      final inner = spanStr.substring(flag.length, endIndex);
+      final parts = inner.split(RegExp(r'[>＞]'));
+      if (parts.length < 2) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      final base = parts.first.trim();
+      final ruby = parts.sublist(1).join('>').trim();
+      if (base.isEmpty || ruby.isEmpty) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      return RubySpanData(base, ruby);
     } else {
       return NovelSpansData(NovelSpansType.normal, spanStr);
+    }
+  }
+
+  static Future<void> openJumpUriDialog(
+    BuildContext hostContext,
+    String uriText,
+  ) async {
+    final open = await _showSafeViewerDialog<String>(
+      hostContext: hostContext,
+      builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext);
+        return AlertDialog(
+          title: const Text('External link'),
+          content: SelectionArea(child: Text(uriText)),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+              },
+              child: Text(l10n?.cancel ?? 'Cancel'),
+            ),
+            FilledButton.tonal(
+              onPressed: () {
+                Navigator.of(dialogContext).pop('open');
+              },
+              child: const Text('Open'),
+            ),
+          ],
+        );
+      },
+    );
+    if (open == 'open') {
+      await launchUrlString(uriText);
     }
   }
 
@@ -322,43 +509,17 @@ class NovelSpansGenerator {
     if (data.type == NovelSpansType.newPage) {
       return const WidgetSpan(child: SizedBox(height: 24));
     } else if (data.type == NovelSpansType.jumpUri) {
+      final theme = Theme.of(context);
       final linkColor =
-          (context.findAncestorWidgetOfExactType<Theme>() != null
-              ? Theme.of(context).colorScheme.primary
+          (theme.extension<AppTokens>() != null
+              ? theme.colorScheme.primary
               : null) ??
           const Color(0xFF6750A4);
       return TextSpan(
         text: data.text,
         style: TextStyle(color: linkColor, decoration: TextDecoration.underline),
         recognizer: TapGestureRecognizer()
-          ..onTap = () async {
-            final open = await showDialog<String>(
-              context: context,
-              builder: (context) {
-                return AlertDialog(
-                  title: const Text('External link'),
-                  content: SelectionArea(child: Text(data.text)),
-                  actions: [
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                      },
-                      child: Text(I18n.of(context).cancel),
-                    ),
-                    FilledButton.tonal(
-                      onPressed: () {
-                        Navigator.of(context).pop('open');
-                      },
-                      child: const Text('Open'),
-                    ),
-                  ],
-                );
-              },
-            );
-            if (open == 'open') {
-              launchUrlString(data.text);
-            }
-          },
+          ..onTap = () => openJumpUriDialog(context, data.text),
       );
     } else if (data is PixivImageSpanData) {
       final trueId = data.illustId;
@@ -370,7 +531,12 @@ class NovelSpansGenerator {
         children: [PixivImageSpan(trueId, targetIndex, key, illust)],
         recognizer: TapGestureRecognizer()
           ..onTap = () {
-            Leader.push(context, IllustLightingPage(id: trueId));
+            Leader.push(
+              context,
+              IllustLightingPage(id: trueId),
+              icon: const Icon(Icons.image_outlined),
+              title: Text('Illust $trueId'),
+            );
           },
       );
     } else if (data.type == NovelSpansType.uploadedImage) {
@@ -380,20 +546,77 @@ class NovelSpansGenerator {
   }
 }
 
-enum NovelSpansType { normal, newPage, pixivImage, uploadedImage, jumpUri, rb }
+enum NovelSpansType {
+  normal,
+  newPage,
+  chapter,
+  pixivImage,
+  uploadedImage,
+  jumpUri,
+  rb,
+}
 
+@immutable
 class NovelSpansData {
   final NovelSpansType type;
   final String text;
 
-  NovelSpansData(this.type, this.text);
+  const NovelSpansData(this.type, this.text);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is NovelSpansData &&
+        other.runtimeType == runtimeType &&
+        other.type == type &&
+        other.text == text;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, type, text);
 }
 
+@immutable
+class RubySpanData extends NovelSpansData {
+  final String base;
+  final String ruby;
+
+  const RubySpanData(this.base, this.ruby)
+    : super(NovelSpansType.rb, '$base($ruby)');
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is RubySpanData && other.base == base && other.ruby == ruby;
+  }
+
+  @override
+  int get hashCode => Object.hash(type, base, ruby);
+}
+
+@immutable
 class PixivImageSpanData extends NovelSpansData {
   final int illustId;
   final int targetIndex;
-  final NovelIllusts illust;
+  final NovelIllusts? illust;
 
-  PixivImageSpanData(this.illustId, this.targetIndex, String text, this.illust)
-    : super(NovelSpansType.pixivImage, text);
+  const PixivImageSpanData(
+    this.illustId,
+    this.targetIndex,
+    String text,
+    this.illust,
+  ) : super(NovelSpansType.pixivImage, text);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is PixivImageSpanData &&
+        other.illustId == illustId &&
+        other.targetIndex == targetIndex &&
+        other.text == text &&
+        other.illust == illust;
+  }
+
+  @override
+  int get hashCode => Object.hash(type, illustId, targetIndex, text, illust);
 }

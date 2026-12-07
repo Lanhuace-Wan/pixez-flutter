@@ -1,0 +1,1663 @@
+/*
+ * Copyright (C) 2020. by perol_notsf, All rights reserved
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import 'dart:math';
+import 'dart:ui' show DisplayFeature, DisplayFeatureType;
+
+import 'package:dio/dio.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/selectable_html.dart';
+import 'package:pixez/er/leader.dart';
+import 'package:pixez/er/lprinter.dart';
+import 'package:pixez/main.dart';
+import 'package:pixez/models/ban_tag.dart';
+import 'package:pixez/models/illust.dart';
+import 'package:pixez/models/novel_recom_response.dart';
+import 'package:pixez/models/novel_web_response.dart';
+import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/novel/search/novel_result_page.dart';
+import 'package:pixez/page/novel/series/novel_series_page.dart';
+import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/novel/viewer/image_text.dart';
+import 'package:pixez/page/novel/viewer/novel_page_curl.dart';
+import 'package:pixez/page/novel/viewer/novel_paginator.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
+import 'package:pixez/page/picture/illust_lighting_page.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
+
+/// Responsive single-page / two-page spread geometry for [NovelPagedView].
+@immutable
+class NovelSpreadLayoutSpec {
+  const NovelSpreadLayoutSpec({
+    required this.isTwoPageSpread,
+    required this.leftPaneWidth,
+    required this.rightPaneWidth,
+    required this.hingeGapWidth,
+    required this.pageContentWidth,
+    required this.pageContentHeight,
+    required this.horizontalPadding,
+    required this.verticalPadding,
+  });
+
+  final bool isTwoPageSpread;
+  final double leftPaneWidth;
+  final double? rightPaneWidth;
+  final double hingeGapWidth;
+  final double pageContentWidth;
+  final double pageContentHeight;
+  final double horizontalPadding;
+  final double verticalPadding;
+
+  int get step => isTwoPageSpread ? 2 : 1;
+
+  int alignedLeftIndex(int focusedPageIndex, int totalPages) {
+    if (totalPages <= 0) return 0;
+    final clamped = focusedPageIndex.clamp(0, totalPages - 1);
+    return isTwoPageSpread ? (clamped ~/ 2) * 2 : clamped;
+  }
+
+  static NovelSpreadLayoutSpec resolve(
+    Size viewportSize,
+    List<DisplayFeature> displayFeatures,
+    NovelSpreadLayoutMode spreadMode,
+    EdgeInsets safePadding,
+    AppTokens tokens,
+  ) {
+    final rawUsableWidth = max(0.0, viewportSize.width - safePadding.horizontal);
+    final rawUsableHeight = max(0.0, viewportSize.height - safePadding.vertical);
+
+    DisplayFeature? activeHinge;
+    var rawLeft = 0.0;
+    var rawHinge = 0.0;
+    var rawRight = 0.0;
+
+    for (final feature in displayFeatures) {
+      final isVerticalSplit =
+          (feature.type == DisplayFeatureType.hinge ||
+              feature.type == DisplayFeatureType.fold) &&
+          feature.bounds.height > feature.bounds.width;
+      if (!isVerticalSplit) continue;
+
+      final left = (feature.bounds.left - safePadding.left).clamp(
+        0.0,
+        rawUsableWidth,
+      );
+      final hinge = feature.bounds.width.clamp(0.0, 64.0);
+      final right =
+          (viewportSize.width - feature.bounds.right - safePadding.right).clamp(
+            0.0,
+            rawUsableWidth,
+          );
+      if (left >= 160.0 &&
+          right >= 160.0 &&
+          (left + hinge + right) <= rawUsableWidth + 0.5) {
+        activeHinge = feature;
+        rawLeft = left;
+        rawHinge = hinge;
+        rawRight = right;
+        break;
+      }
+    }
+
+    final useTwoPage = switch (spreadMode) {
+      NovelSpreadLayoutMode.single => false,
+      NovelSpreadLayoutMode.spread =>
+        activeHinge != null || viewportSize.width >= 600.0,
+      NovelSpreadLayoutMode.auto =>
+        activeHinge != null || viewportSize.width >= 840.0,
+    };
+
+    final baseVerticalPadding = viewportSize.height >= 720.0
+        ? tokens.spacingXl
+        : tokens.spacingLg;
+    final verticalPadding = min(baseVerticalPadding, rawUsableHeight * 0.15);
+    const footerReserve = 28.0;
+    final pageContentHeight = max(
+      1.0,
+      rawUsableHeight - verticalPadding * 2 - footerReserve,
+    );
+
+    if (useTwoPage) {
+      if (activeHinge != null) {
+        final hingeGapWidth = rawHinge;
+        final leftPaneWidth = rawLeft;
+        final rightPaneWidth = min(
+          rawRight,
+          max(0.0, rawUsableWidth - leftPaneWidth - hingeGapWidth),
+        );
+        final minPane = min(leftPaneWidth, rightPaneWidth);
+        final baseHorizontalPadding = minPane < 260.0
+            ? tokens.spacingMd
+            : tokens.spacingLg;
+        final horizontalPadding = min(baseHorizontalPadding, minPane * 0.15);
+        final rawContentWidth = max(1.0, minPane - horizontalPadding * 2);
+        final pageContentWidth = minPane >= 120.0 + horizontalPadding * 2
+            ? rawContentWidth.clamp(120.0, 560.0)
+            : min(rawContentWidth, 560.0);
+        return NovelSpreadLayoutSpec(
+          isTwoPageSpread: true,
+          leftPaneWidth: leftPaneWidth,
+          rightPaneWidth: rightPaneWidth,
+          hingeGapWidth: hingeGapWidth,
+          pageContentWidth: pageContentWidth,
+          pageContentHeight: pageContentHeight,
+          horizontalPadding: horizontalPadding,
+          verticalPadding: verticalPadding,
+        );
+      }
+
+      final hingeGapWidth = min(24.0, rawUsableWidth);
+      final paneWidth = max(0.0, (rawUsableWidth - hingeGapWidth) / 2);
+      final baseHorizontalPadding = paneWidth < 300.0
+          ? tokens.spacingLg
+          : tokens.spacingXl;
+      final horizontalPadding = min(baseHorizontalPadding, paneWidth * 0.15);
+      final rawContentWidth = max(1.0, paneWidth - horizontalPadding * 2);
+      final pageContentWidth = paneWidth >= 120.0 + horizontalPadding * 2
+          ? rawContentWidth.clamp(120.0, 560.0)
+          : min(rawContentWidth, 560.0);
+      return NovelSpreadLayoutSpec(
+        isTwoPageSpread: true,
+        leftPaneWidth: paneWidth,
+        rightPaneWidth: paneWidth,
+        hingeGapWidth: hingeGapWidth,
+        pageContentWidth: pageContentWidth,
+        pageContentHeight: pageContentHeight,
+        horizontalPadding: horizontalPadding,
+        verticalPadding: verticalPadding,
+      );
+    }
+
+    final effectivePaneWidth = min(rawUsableWidth, 680.0);
+    final baseHorizontalPadding = viewportSize.width >= 600.0
+        ? tokens.spacingXl
+        : tokens.spacingLg;
+    final horizontalPadding = min(
+      baseHorizontalPadding,
+      effectivePaneWidth * 0.15,
+    );
+    final rawContentWidth = max(1.0, effectivePaneWidth - horizontalPadding * 2);
+    final pageContentWidth = effectivePaneWidth >= 120.0 + horizontalPadding * 2
+        ? rawContentWidth.clamp(120.0, 632.0)
+        : min(rawContentWidth, 632.0);
+    return NovelSpreadLayoutSpec(
+      isTwoPageSpread: false,
+      leftPaneWidth: effectivePaneWidth,
+      rightPaneWidth: null,
+      hingeGapWidth: 0.0,
+      pageContentWidth: pageContentWidth,
+      pageContentHeight: pageContentHeight,
+      horizontalPadding: horizontalPadding,
+      verticalPadding: verticalPadding,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is NovelSpreadLayoutSpec &&
+        other.isTwoPageSpread == isTwoPageSpread &&
+        other.leftPaneWidth == leftPaneWidth &&
+        other.rightPaneWidth == rightPaneWidth &&
+        other.hingeGapWidth == hingeGapWidth &&
+        other.pageContentWidth == pageContentWidth &&
+        other.pageContentHeight == pageContentHeight &&
+        other.horizontalPadding == horizontalPadding &&
+        other.verticalPadding == verticalPadding;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    isTwoPageSpread,
+    leftPaneWidth,
+    rightPaneWidth,
+    hingeGapWidth,
+    pageContentWidth,
+    pageContentHeight,
+    horizontalPadding,
+    verticalPadding,
+  );
+}
+
+/// Paginated novel reading viewport supporting single-page and two-page spread
+/// layouts, cover/body/end pages, ruby annotations, inline images, and
+/// interactive page turns.
+class NovelPagedView extends StatefulWidget {
+  const NovelPagedView({
+    super.key,
+    required this.novelId,
+    required this.novelTextResponse,
+    required this.novel,
+    required this.spans,
+    required this.settings,
+    required this.palette,
+    required this.focusedPageIndex,
+    required this.onFocusedPageChanged,
+    required this.onToggleHud,
+    required this.onOpenChapter,
+    required this.onOpenComments,
+    this.onPaginationChanged,
+    this.onReachedEndPastLast,
+    this.onSelectionTextChanged,
+    this.selectionContextMenuBuilder,
+    this.contentSafePadding,
+    this.paginationRevision = 0,
+  });
+
+  final int novelId;
+  final NovelWebResponse novelTextResponse;
+  final Novel? novel;
+  final List<NovelSpansData> spans;
+  final NovelReaderSettings settings;
+  final NovelReaderPalette palette;
+  final int focusedPageIndex;
+  final ValueChanged<int> onFocusedPageChanged;
+  final VoidCallback onToggleHud;
+  final ValueChanged<PrevNovel> onOpenChapter;
+  final VoidCallback onOpenComments;
+  final void Function(
+    NovelPaginationResult result,
+    NovelSpreadLayoutSpec layout,
+  )?
+  onPaginationChanged;
+  final VoidCallback? onReachedEndPastLast;
+  final ValueChanged<String>? onSelectionTextChanged;
+  final SelectableRegionContextMenuBuilder? selectionContextMenuBuilder;
+  final EdgeInsets? contentSafePadding;
+  final int paginationRevision;
+
+  @override
+  State<NovelPagedView> createState() => _NovelPagedViewState();
+}
+
+class _NovelPagedViewState extends State<NovelPagedView> {
+  final Map<int, bool> _paneSelectionActive = <int, bool>{};
+  NovelPaginationResult? _lastNotifiedResult;
+  NovelSpreadLayoutSpec? _lastNotifiedLayout;
+  bool _pendingSelectionUpdateScheduled = false;
+
+  bool get _hasActiveSelection =>
+      _paneSelectionActive.values.any((active) => active);
+
+  @override
+  void didUpdateWidget(covariant NovelPagedView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.novelId != widget.novelId ||
+        oldWidget.focusedPageIndex != widget.focusedPageIndex ||
+        oldWidget.settings.spreadLayout != widget.settings.spreadLayout) {
+      _paneSelectionActive.clear();
+    }
+  }
+
+  void _handlePaneSelectionChanged(
+    int pageIndex,
+    bool hasSelection,
+    String plainText, {
+    bool fromDispose = false,
+  }) {
+    final prevHasAny = _hasActiveSelection;
+    final prevForPage = _paneSelectionActive[pageIndex] ?? false;
+    if (hasSelection) {
+      _paneSelectionActive[pageIndex] = true;
+    } else {
+      _paneSelectionActive.remove(pageIndex);
+    }
+
+    if (!fromDispose) {
+      widget.onSelectionTextChanged?.call(plainText);
+    }
+
+    final nextHasAny = _hasActiveSelection;
+    if (prevHasAny != nextHasAny || (!fromDispose && prevForPage != hasSelection)) {
+      if (fromDispose) {
+        if (!_pendingSelectionUpdateScheduled) {
+          _pendingSelectionUpdateScheduled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _pendingSelectionUpdateScheduled = false;
+            if (mounted) {
+              setState(() {});
+            }
+          });
+        }
+      } else if (mounted) {
+        setState(() {});
+      }
+    }
+  }
+
+  void _schedulePaginationNotify(
+    NovelPaginationResult result,
+    NovelSpreadLayoutSpec layout,
+  ) {
+    if (identical(_lastNotifiedResult, result) &&
+        _lastNotifiedLayout == layout) {
+      return;
+    }
+    _lastNotifiedResult = result;
+    _lastNotifiedLayout = layout;
+    final callback = widget.onPaginationChanged;
+    if (callback == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      callback(result, layout);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ensureMaterialViewerContext(
+      context,
+      Builder(
+        builder: (materialContext) {
+          final tokens = AppTokens.of(materialContext);
+          final safePadding =
+              widget.contentSafePadding ?? MediaQuery.paddingOf(materialContext);
+          final displayFeatures = MediaQuery.displayFeaturesOf(materialContext);
+          final textScaler = MediaQuery.textScalerOf(materialContext);
+          final locale = Localizations.maybeLocaleOf(materialContext);
+          final bodyStyle = widget.palette.buildBodyTextStyle(
+            materialContext,
+            fontSize: widget.settings.fontSize,
+            lineHeight: widget.settings.lineHeight,
+            fontPreset: widget.settings.fontPreset,
+          );
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final mediaSize = MediaQuery.sizeOf(context);
+              final viewportSize = Size(
+                constraints.maxWidth.isFinite
+                    ? constraints.maxWidth
+                    : mediaSize.width,
+                constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : mediaSize.height,
+              );
+
+              final layout = NovelSpreadLayoutSpec.resolve(
+                viewportSize,
+                displayFeatures,
+                widget.settings.spreadLayout,
+                safePadding,
+                tokens,
+              );
+
+              final result = NovelPaginator.paginate(
+                novelId: widget.novelId,
+                spans: widget.spans,
+                bodyStyle: bodyStyle,
+                pageContentWidth: layout.pageContentWidth,
+                pageContentHeight: layout.pageContentHeight,
+                textScaler: textScaler,
+                locale: locale,
+              );
+
+              _schedulePaginationNotify(result, layout);
+
+              final totalPages = result.pages.length;
+              final clampedFocused = totalPages > 0
+                  ? widget.focusedPageIndex.clamp(0, totalPages - 1)
+                  : 0;
+              final hasSelection = _hasActiveSelection;
+
+              return ColoredBox(
+                color: widget.palette.background,
+                child: Padding(
+                  padding: safePadding,
+                  child: NovelPageTurnContainer(
+                    currentIndex: clampedFocused,
+                    totalCount: totalPages,
+                    step: layout.step,
+                    transitionMode: widget.settings.pageTransition,
+                    paperColor: widget.palette.background,
+                    backfaceColor: widget.palette.backfaceColor,
+                    shadowColor: widget.palette.shadowColor,
+                    canDrag: !hasSelection,
+                    allowTapZoneTurn: !hasSelection,
+                    canTapTurnPage: (pageIndex) {
+                      if (pageIndex < 0 || pageIndex >= result.pages.length) {
+                        return false;
+                      }
+                      return result.pages[pageIndex].kind == NovelPageKind.body;
+                    },
+                    onCenterTap: () {
+                      if (!hasSelection) {
+                        widget.onToggleHud();
+                      }
+                    },
+                    onPageChanged: widget.onFocusedPageChanged,
+                    onReachedEndPastLast: widget.onReachedEndPastLast,
+                    paginationRevision: widget.paginationRevision,
+                    pageBuilder: (pageContext, startIndex) {
+                      return _buildSpreadOrSingle(
+                        pageContext,
+                        startIndex: startIndex,
+                        layout: layout,
+                        result: result,
+                        bodyStyle: bodyStyle,
+                        textScaler: textScaler,
+                        locale: locale,
+                      );
+                    },
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSpreadOrSingle(
+    BuildContext context, {
+    required int startIndex,
+    required NovelSpreadLayoutSpec layout,
+    required NovelPaginationResult result,
+    required TextStyle bodyStyle,
+    required TextScaler textScaler,
+    required Locale? locale,
+  }) {
+    if (!layout.isTwoPageSpread) {
+      return Center(
+        child: SizedBox(
+          width: layout.leftPaneWidth,
+          height: double.infinity,
+          child: _buildPane(
+            context,
+            pageIndex: startIndex,
+            paneWidth: layout.leftPaneWidth,
+            layout: layout,
+            result: result,
+            bodyStyle: bodyStyle,
+            textScaler: textScaler,
+            locale: locale,
+            footerAlignment: Alignment.center,
+          ),
+        ),
+      );
+    }
+
+    final leftIndex = layout.alignedLeftIndex(startIndex, result.pages.length);
+    final rightIndex = leftIndex + 1;
+    final rightPaneWidth = layout.rightPaneWidth ?? layout.leftPaneWidth;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: layout.leftPaneWidth,
+          child: _buildPane(
+            context,
+            pageIndex: leftIndex,
+            paneWidth: layout.leftPaneWidth,
+            layout: layout,
+            result: result,
+            bodyStyle: bodyStyle,
+            textScaler: textScaler,
+            locale: locale,
+            footerAlignment: Alignment.centerLeft,
+          ),
+        ),
+        SizedBox(
+          width: layout.hingeGapWidth,
+          child: Center(
+            child: Container(
+              width: 1.0,
+              height: double.infinity,
+              color: widget.palette.divider,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: rightPaneWidth,
+          child: rightIndex < result.pages.length
+              ? _buildPane(
+                  context,
+                  pageIndex: rightIndex,
+                  paneWidth: rightPaneWidth,
+                  layout: layout,
+                  result: result,
+                  bodyStyle: bodyStyle,
+                  textScaler: textScaler,
+                  locale: locale,
+                  footerAlignment: Alignment.centerRight,
+                )
+              : _buildBlankEndleaf(context, layout),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBlankEndleaf(
+    BuildContext context,
+    NovelSpreadLayoutSpec layout,
+  ) {
+    final bridge = NovelPageTurnContainer.gestureBridgeOf(context);
+    final child = ColoredBox(
+      color: widget.palette.background,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: layout.verticalPadding),
+        child: const SizedBox.expand(),
+      ),
+    );
+    if (_hasActiveSelection || bridge == null) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTapUp: bridge.onTapUp,
+      onHorizontalDragStart: bridge.onHorizontalDragStart,
+      onHorizontalDragUpdate: bridge.onHorizontalDragUpdate,
+      onHorizontalDragEnd: bridge.onHorizontalDragEnd,
+      onHorizontalDragCancel: bridge.onHorizontalDragCancel,
+      child: child,
+    );
+  }
+
+  Widget _buildPane(
+    BuildContext context, {
+    required int pageIndex,
+    required double paneWidth,
+    required NovelSpreadLayoutSpec layout,
+    required NovelPaginationResult result,
+    required TextStyle bodyStyle,
+    required TextScaler textScaler,
+    required Locale? locale,
+    required Alignment footerAlignment,
+  }) {
+    final page = result.pages[pageIndex];
+    final theme = Theme.of(context);
+    final labelSmall =
+        (theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11)).copyWith(
+          color: widget.palette.mutedForeground,
+        );
+    final effectiveContentWidth = min(layout.pageContentWidth, paneWidth);
+
+    final innerContent = switch (page.kind) {
+      NovelPageKind.cover => _buildCoverPage(
+        context,
+        contentWidth: effectiveContentWidth,
+        layout: layout,
+      ),
+      NovelPageKind.body => _buildBodyPage(
+        context,
+        page: page,
+        contentWidth: effectiveContentWidth,
+        layout: layout,
+        bodyStyle: bodyStyle,
+        textScaler: textScaler,
+        locale: locale,
+      ),
+      NovelPageKind.end => _buildEndPage(
+        context,
+        contentWidth: effectiveContentWidth,
+        layout: layout,
+      ),
+    };
+
+    final bridge = NovelPageTurnContainer.gestureBridgeOf(context);
+    final hasSelection = _hasActiveSelection;
+
+    final paneColumn = Padding(
+      padding: EdgeInsets.symmetric(vertical: layout.verticalPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: effectiveContentWidth,
+                child: innerContent,
+              ),
+            ),
+          ),
+          SizedBox(
+            width: effectiveContentWidth,
+            height: 28.0,
+            child: Align(
+              alignment: footerAlignment,
+              child: Text(
+                '${pageIndex + 1} / ${result.pages.length}',
+                style: labelSmall,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final gestureWrapped = (!hasSelection && bridge != null)
+        ? GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTapUp: bridge.onTapUp,
+            onHorizontalDragStart: bridge.onHorizontalDragStart,
+            onHorizontalDragUpdate: bridge.onHorizontalDragUpdate,
+            onHorizontalDragEnd: bridge.onHorizontalDragEnd,
+            onHorizontalDragCancel: bridge.onHorizontalDragCancel,
+            child: paneColumn,
+          )
+        : paneColumn;
+
+    return _PageSelectionScope(
+      pageIndex: pageIndex,
+      contextMenuBuilder: widget.selectionContextMenuBuilder,
+      onSelectionChanged: _handlePaneSelectionChanged,
+      child: gestureWrapped,
+    );
+  }
+
+  Widget _buildCoverPage(
+    BuildContext context, {
+    required double contentWidth,
+    required NovelSpreadLayoutSpec layout,
+  }) {
+    final theme = Theme.of(context);
+    final textTheme = theme.textTheme;
+    final tokens = AppTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    final novel = widget.novel;
+    final resp = widget.novelTextResponse;
+    final isEInk = widget.settings.isEInkMode;
+    final coverUrl = novel?.imageUrls.medium ?? resp.coverUrl;
+    final title = novel?.title ?? resp.title;
+    final caption = novel?.caption ?? resp.caption;
+    final totalComments = novel?.totalComments ?? 0;
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: tokens.spacingMd),
+      child: SizedBox(
+        width: contentWidth,
+        child: Column(
+          children: [
+            if (coverUrl.isNotEmpty)
+              Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  child: SizedBox(
+                    height: min(168.0, max(96.0, layout.pageContentHeight * 0.38)),
+                    child: AspectRatio(
+                      aspectRatio: 0.72,
+                      child: PixivImage(
+                        coverUrl,
+                        fit: BoxFit.cover,
+                        fade: !isEInk,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            SizedBox(height: tokens.spacingMd),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style:
+                  (textTheme.titleLarge ??
+                          const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ))
+                      .copyWith(color: widget.palette.foreground),
+            ),
+            if (novel != null) ...[
+              SizedBox(height: tokens.spacingXs),
+              InkWell(
+                borderRadius: BorderRadius.circular(tokens.radiusSm),
+                onTap: () {
+                  Leader.push(
+                    context,
+                    NovelUsersPage(id: novel.user.id),
+                    icon: const Icon(Icons.person_outline),
+                    title: Text(novel.user.name),
+                  );
+                },
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tokens.spacingSm,
+                    vertical: tokens.spacingXs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PainterAvatar(
+                        url: novel.user.profileImageUrls.medium,
+                        id: novel.user.id,
+                        size: const Size(24, 24),
+                        onTap: () {
+                          Leader.push(
+                            context,
+                            NovelUsersPage(id: novel.user.id),
+                            icon: const Icon(Icons.person_outline),
+                            title: Text(novel.user.name),
+                          );
+                        },
+                      ),
+                      SizedBox(width: tokens.spacingSm),
+                      Flexible(
+                        child: Text(
+                          novel.user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              (textTheme.labelLarge ??
+                                      const TextStyle(fontSize: 14))
+                                  .copyWith(color: widget.palette.accent),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (novel.series.id != null) ...[
+                SizedBox(height: tokens.spacingXs),
+                ActionChip(
+                  backgroundColor: widget.palette.cardSurface,
+                  side: BorderSide(color: widget.palette.divider),
+                  avatar: Icon(
+                    Icons.auto_stories_outlined,
+                    size: 16,
+                    color: widget.palette.accent,
+                  ),
+                  label: Text(
+                    novel.series.title ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: widget.palette.foreground),
+                  ),
+                  onPressed: () {
+                    Leader.push(
+                      context,
+                      NovelSeriesPage(novel.series.id!),
+                      icon: const Icon(Icons.auto_stories_outlined),
+                      title: Text(novel.series.title ?? ''),
+                    );
+                  },
+                ),
+              ],
+              SizedBox(height: tokens.spacingSm),
+              _buildCountsRow(
+                context,
+                bookmarks: novel.totalBookmarks,
+                views: novel.totalView,
+              ),
+              SizedBox(height: tokens.spacingXs),
+              Text(
+                '${novel.createDate}',
+                style:
+                    (textTheme.labelSmall ?? const TextStyle(fontSize: 11))
+                        .copyWith(color: widget.palette.mutedForeground),
+              ),
+              SizedBox(height: tokens.spacingMd),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  if (novel.NovelAIType == 2)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.aiBadge.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(tokens.radiusSm),
+                      ),
+                      child: Text(
+                        l10n?.ai_generated ?? 'AI-generated',
+                        style:
+                            (textTheme.labelSmall ??
+                                    const TextStyle(fontSize: 11))
+                                .copyWith(
+                                  color: tokens.aiBadge,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                      ),
+                    ),
+                  for (final tag in novel.tags) _buildTagChip(context, tag),
+                ],
+              ),
+            ] else ...[
+              SizedBox(height: tokens.spacingSm),
+              _buildCountsRow(
+                context,
+                bookmarks: resp.rating.bookmark,
+                views: resp.rating.view,
+              ),
+              SizedBox(height: tokens.spacingXs),
+              Text(
+                resp.cdate,
+                style:
+                    (textTheme.labelSmall ?? const TextStyle(fontSize: 11))
+                        .copyWith(color: widget.palette.mutedForeground),
+              ),
+              if (resp.tags.isNotEmpty) ...[
+                SizedBox(height: tokens.spacingMd),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final tagName in resp.tags)
+                      _buildTagChip(
+                        context,
+                        Tag(
+                          name: tagName,
+                          translatedName: null,
+                          addedByUploadedUser: false,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+            if (caption.trim().isNotEmpty) ...[
+              SizedBox(height: tokens.spacingMd),
+              Card(
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                color: widget.palette.cardSurface,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  side: isEInk
+                      ? BorderSide(color: widget.palette.divider)
+                      : BorderSide.none,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(tokens.spacingMd),
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(color: widget.palette.foreground),
+                    child: SelectableHtml(data: caption),
+                  ),
+                ),
+              ),
+            ],
+            SizedBox(height: tokens.spacingSm),
+            TextButton.icon(
+              onPressed: widget.onOpenComments,
+              icon: Icon(
+                Icons.comment_outlined,
+                size: 18,
+                color: widget.palette.accent,
+              ),
+              label: Text(
+                '${l10n?.view_comment ?? 'Comments'} ($totalComments)',
+                style: TextStyle(color: widget.palette.accent),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCountsRow(
+    BuildContext context, {
+    required int bookmarks,
+    required int views,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final labelStyle =
+        (textTheme.bodySmall ?? const TextStyle(fontSize: 12)).copyWith(
+          color: widget.palette.mutedForeground,
+        );
+    final valueStyle = labelStyle.copyWith(
+      color: widget.palette.accent,
+      fontWeight: FontWeight.w600,
+    );
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 4,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${l10n?.total_bookmark ?? 'Bookmarks'} ', style: labelStyle),
+            Text('$bookmarks', style: valueStyle),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('${l10n?.total_view ?? 'Views'} ', style: labelStyle),
+            Text('$views', style: valueStyle),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTagChip(BuildContext context, Tag tag) {
+    final tokens = AppTokens.of(context);
+    final labelStyle =
+        (Theme.of(context).textTheme.labelSmall ??
+                const TextStyle(fontSize: 12))
+            .copyWith(color: widget.palette.accent);
+
+    return GestureDetector(
+      onLongPress: () => _longPressTag(context, tag),
+      onTap: () {
+        Leader.push(
+          context,
+          NovelResultPage(
+            word: tag.name,
+            translatedName: tag.translatedName ?? '',
+          ),
+          icon: const Icon(Icons.tag),
+          title: Text('#${tag.name}'),
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: widget.palette.cardSurface,
+          borderRadius: BorderRadius.circular(tokens.radiusSm),
+          border: widget.settings.isEInkMode
+              ? Border.all(color: widget.palette.divider)
+              : null,
+        ),
+        child: RichText(
+          text: TextSpan(
+            text: '#${tag.name}',
+            style: labelStyle,
+            children: [
+              if (tag.translatedName != null && tag.translatedName!.isNotEmpty)
+                TextSpan(
+                  text: ' ${tag.translatedName}',
+                  style: labelStyle.copyWith(
+                    color: widget.palette.mutedForeground,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _longPressTag(BuildContext hostContext, Tag tag) async {
+    final l10n = AppLocalizations.of(hostContext);
+    final cancelLabel = l10n?.cancel ?? 'Cancel';
+    final banLabel = l10n?.ban ?? 'Ban';
+    final copyLabel = l10n?.copy ?? 'Copy';
+    final copiedLabel = l10n?.copied_to_clipboard ?? 'Copied';
+
+    Widget buildDialog(BuildContext innerContext) {
+      final colorScheme = Theme.of(innerContext).colorScheme;
+      final tokens = AppTokens.of(innerContext);
+      return AlertDialog(
+        title: Text(tag.name),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: tokens.spacingSm,
+          vertical: tokens.spacingMd,
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: Icon(
+                  Icons.block_outlined,
+                  color: colorScheme.error,
+                ),
+                title: Text(
+                  banLabel,
+                  style: TextStyle(color: colorScheme.error),
+                ),
+                onTap: () => Navigator.of(innerContext).pop(0),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.copy_outlined,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                title: Text(copyLabel),
+                onTap: () => Navigator.of(innerContext).pop(2),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(innerContext).pop(),
+            child: Text(cancelLabel),
+          ),
+        ],
+      );
+    }
+
+    final navigatorContext = Navigator.of(hostContext).context;
+    final navHasMaterialL10n =
+        Localizations.of<MaterialLocalizations>(
+          navigatorContext,
+          MaterialLocalizations,
+        ) !=
+        null;
+
+    final int? chosen;
+    if (navHasMaterialL10n) {
+      chosen = await showDialog<int>(
+        context: hostContext,
+        builder: (dialogContext) => ensureMaterialViewerContext(
+          dialogContext,
+          Builder(builder: buildDialog),
+          hintContext: hostContext,
+        ),
+      );
+    } else {
+      chosen = await showGeneralDialog<int>(
+        context: hostContext,
+        barrierDismissible: true,
+        barrierLabel: 'Dismiss',
+        pageBuilder: (dialogContext, _, _) => ensureMaterialViewerContext(
+          dialogContext,
+          Center(child: Builder(builder: buildDialog)),
+          hintContext: hostContext,
+        ),
+      );
+    }
+
+    if (!hostContext.mounted) return;
+    switch (chosen) {
+      case 0:
+        await muteStore.insertBanTag(
+          BanTagPersist(
+            name: tag.name,
+            translateName: tag.translatedName ?? '',
+          ),
+        );
+      case 2:
+        await Clipboard.setData(ClipboardData(text: tag.name));
+        AppFeedback.showMessage(
+          copiedLabel,
+          context: hostContext.mounted ? hostContext : null,
+          duration: const Duration(seconds: 1),
+        );
+    }
+  }
+
+  Widget _buildBodyPage(
+    BuildContext context, {
+    required NovelPageData page,
+    required double contentWidth,
+    required NovelSpreadLayoutSpec layout,
+    required TextStyle bodyStyle,
+    required TextScaler textScaler,
+    required Locale? locale,
+  }) {
+    final isEInk = widget.settings.isEInkMode;
+    return SizedBox(
+      width: contentWidth,
+      height: layout.pageContentHeight,
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final element in page.elements)
+              switch (element) {
+                NovelSpacerElement() => SizedBox(height: element.height),
+                NovelTextParagraphElement() => _BodyParagraphText(
+                  tokens: element.tokens,
+                  isChapterHeading: element.isChapterHeading,
+                  bodyStyle: bodyStyle,
+                  accentColor: widget.palette.accent,
+                  textScaler: textScaler,
+                  locale: locale,
+                ),
+                NovelPixivImageElement() => _FetchedPixivNovelImage(
+                  illustId: element.illustId,
+                  targetIndex: element.targetIndex,
+                  illust: element.illust,
+                  maxWidth: contentWidth,
+                  reservedHeight: element.reservedHeight,
+                  fade: !isEInk,
+                  mutedColor: widget.palette.mutedForeground,
+                ),
+                NovelUploadedImageElement() => Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: contentWidth,
+                      maxHeight: element.reservedHeight,
+                    ),
+                    child: GestureDetector(
+                      onLongPress: () =>
+                          UploadedImageSpan.showSaveUploadedImageDialog(
+                            context,
+                            element.imageUrl,
+                          ),
+                      child: PixivImage(
+                        element.imageUrl,
+                        fade: !isEInk,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              },
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEndPage(
+    BuildContext context, {
+    required double contentWidth,
+    required NovelSpreadLayoutSpec layout,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = AppTokens.of(context);
+    final nav = widget.novelTextResponse.seriesNavigation;
+    final hasSeriesNav = nav?.prevNovel != null || nav?.nextNovel != null;
+    final totalComments = widget.novel?.totalComments ?? 0;
+    final isEInk = widget.settings.isEInkMode;
+
+    return SingleChildScrollView(
+      child: SizedBox(
+        width: contentWidth,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: tokens.spacingLg),
+            if (hasSeriesNav) ...[
+              Card(
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                color: widget.palette.cardSurface,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  side: isEInk
+                      ? BorderSide(color: widget.palette.divider)
+                      : BorderSide.none,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (nav!.prevNovel != null)
+                      _buildEndChapterTile(
+                        context,
+                        label: l10n?.pre ?? 'Previous',
+                        chapter: nav.prevNovel!,
+                        icon: Icons.arrow_back_outlined,
+                      ),
+                    if (nav.prevNovel != null && nav.nextNovel != null)
+                      Divider(height: 1, color: widget.palette.divider),
+                    if (nav.nextNovel != null)
+                      _buildEndChapterTile(
+                        context,
+                        label: l10n?.next ?? 'Next',
+                        chapter: nav.nextNovel!,
+                        icon: Icons.arrow_forward_outlined,
+                      ),
+                  ],
+                ),
+              ),
+              SizedBox(height: tokens.spacingLg),
+            ],
+            Center(
+              child: FilledButton.tonalIcon(
+                onPressed: widget.onOpenComments,
+                icon: const Icon(Icons.comment_outlined, size: 18),
+                label: Text(
+                  '${l10n?.view_comment ?? 'Comments'} ($totalComments)',
+                ),
+              ),
+            ),
+            SizedBox(height: tokens.spacingLg),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEndChapterTile(
+    BuildContext context, {
+    required String label,
+    required PrevNovel chapter,
+    required IconData icon,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: widget.palette.accent),
+      title: Text(
+        chapter.title ?? chapter.contentOrder,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: widget.palette.foreground),
+      ),
+      subtitle: Text(
+        label,
+        style: TextStyle(color: widget.palette.mutedForeground),
+      ),
+      enabled: chapter.viewable,
+      onTap: chapter.viewable ? () => widget.onOpenChapter(chapter) : null,
+    );
+  }
+}
+
+class _PageSelectionScope extends StatefulWidget {
+  const _PageSelectionScope({
+    required this.pageIndex,
+    required this.onSelectionChanged,
+    required this.child,
+    this.contextMenuBuilder,
+  });
+
+  final int pageIndex;
+  final void Function(
+    int pageIndex,
+    bool hasSelection,
+    String plainText, {
+    bool fromDispose,
+  })
+  onSelectionChanged;
+  final Widget child;
+  final SelectableRegionContextMenuBuilder? contextMenuBuilder;
+
+  @override
+  State<_PageSelectionScope> createState() => _PageSelectionScopeState();
+}
+
+class _PageSelectionScopeState extends State<_PageSelectionScope> {
+  @override
+  void dispose() {
+    widget.onSelectionChanged(
+      widget.pageIndex,
+      false,
+      '',
+      fromDispose: true,
+    );
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SelectionArea(
+      onSelectionChanged: (content) {
+        final plainText = content?.plainText ?? '';
+        widget.onSelectionChanged(
+          widget.pageIndex,
+          plainText.isNotEmpty,
+          plainText,
+        );
+      },
+      contextMenuBuilder:
+          widget.contextMenuBuilder ??
+          (context, editableTextState) {
+            return AdaptiveTextSelectionToolbar.buttonItems(
+              anchors: editableTextState.contextMenuAnchors,
+              buttonItems: editableTextState.contextMenuButtonItems,
+            );
+          },
+      child: widget.child,
+    );
+  }
+}
+
+class _BodyParagraphText extends StatefulWidget {
+  const _BodyParagraphText({
+    required this.tokens,
+    required this.isChapterHeading,
+    required this.bodyStyle,
+    required this.accentColor,
+    required this.textScaler,
+    required this.locale,
+  });
+
+  final List<NovelInlineToken> tokens;
+  final bool isChapterHeading;
+  final TextStyle bodyStyle;
+  final Color accentColor;
+  final TextScaler textScaler;
+  final Locale? locale;
+
+  @override
+  State<_BodyParagraphText> createState() => _BodyParagraphTextState();
+}
+
+class _BodyParagraphTextState extends State<_BodyParagraphText> {
+  final List<TapGestureRecognizer> _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildRecognizers();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BodyParagraphText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tokens, widget.tokens)) {
+      _disposeRecognizers();
+      _rebuildRecognizers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  void _rebuildRecognizers() {
+    for (final token in widget.tokens) {
+      final uri = token.jumpUri;
+      if (uri != null) {
+        _recognizers.add(
+          TapGestureRecognizer()
+            ..onTap = () {
+              NovelSpansGenerator.openJumpUriDialog(context, uri);
+            },
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.isChapterHeading) {
+      final chapterStyle = widget.bodyStyle.copyWith(
+        fontSize: (widget.bodyStyle.fontSize ?? 16.0) * 1.25,
+        fontWeight: FontWeight.w700,
+        height: 1.35,
+      );
+      return Text.rich(
+        TextSpan(
+          text: widget.tokens.map((t) => t.text).join(),
+          style: chapterStyle,
+        ),
+        textHeightBehavior: const TextHeightBehavior(
+          applyHeightToLastDescent: true,
+        ),
+      );
+    }
+
+    var recognizerIndex = 0;
+    final rubyStyle = widget.bodyStyle.copyWith(
+      fontSize: (widget.bodyStyle.fontSize ?? 16.0) * 0.52,
+      height: 1.1,
+    );
+
+    final children = <InlineSpan>[];
+    for (final token in widget.tokens) {
+      if (token.rubyText != null) {
+        final rubyText = token.rubyText!;
+        final metrics = measureRubyDimensions(
+          base: token.text,
+          ruby: rubyText,
+          bodyStyle: widget.bodyStyle,
+          textScaler: widget.textScaler,
+          locale: widget.locale,
+        );
+        children.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Semantics(
+              label: '${token.text} ($rubyText)',
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  width: metrics.width,
+                  height: metrics.height,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.topCenter,
+                    children: [
+                      Positioned(
+                        top: 0,
+                        child: IgnoreBaseline(
+                          child: Text(
+                            rubyText,
+                            style: rubyStyle,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.visible,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: metrics.rubyHeight,
+                        child: Text(
+                          token.text,
+                          style: widget.bodyStyle,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.visible,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      } else if (token.jumpUri != null) {
+        final recognizer = _recognizers[recognizerIndex++];
+        children.add(
+          TextSpan(
+            text: token.text,
+            style: TextStyle(
+              color: widget.accentColor,
+              decoration: TextDecoration.underline,
+            ),
+            recognizer: recognizer,
+          ),
+        );
+      } else {
+        children.add(TextSpan(text: token.text));
+      }
+    }
+
+    return Text.rich(
+      TextSpan(style: widget.bodyStyle, children: children),
+      textHeightBehavior: const TextHeightBehavior(
+        applyHeightToLastDescent: true,
+      ),
+    );
+  }
+}
+
+class _FetchedPixivNovelImage extends StatefulWidget {
+  const _FetchedPixivNovelImage({
+    required this.illustId,
+    required this.targetIndex,
+    required this.illust,
+    required this.maxWidth,
+    required this.reservedHeight,
+    required this.fade,
+    required this.mutedColor,
+  });
+
+  final int illustId;
+  final int targetIndex;
+  final NovelIllusts? illust;
+  final double maxWidth;
+  final double reservedHeight;
+  final bool fade;
+  final Color mutedColor;
+
+  @override
+  State<_FetchedPixivNovelImage> createState() =>
+      _FetchedPixivNovelImageState();
+}
+
+class _FetchedPixivNovelImageState extends State<_FetchedPixivNovelImage> {
+  static const int _maxCacheEntries = 200;
+  static final Map<int, Illusts?> _illustCache = <int, Illusts?>{};
+  static final Map<int, Future<Illusts?>> _inFlight = <int, Future<Illusts?>>{};
+
+  Illusts? _fetchedIllust;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncOrFetch();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FetchedPixivNovelImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.illustId != widget.illustId ||
+        oldWidget.illust != widget.illust) {
+      if (oldWidget.illustId != widget.illustId) {
+        _fetchedIllust = _illustCache[widget.illustId];
+      }
+      _syncOrFetch();
+    }
+  }
+
+  void _syncOrFetch() {
+    if (_resolvePreloadedUrl() != null) {
+      _fetchedIllust = null;
+      _loading = false;
+      return;
+    }
+    final cached = _illustCache[widget.illustId];
+    if (cached != null) {
+      _fetchedIllust = cached;
+      _loading = false;
+      return;
+    }
+    _fetchedIllust = null;
+    _fetchDetail();
+  }
+
+  String? _resolvePreloadedUrl() {
+    return widget.illust?.illust.images.medium ??
+        widget.illust?.illust.images.original ??
+        widget.illust?.illust.images.small;
+  }
+
+  String? _resolveFetchedUrl(Illusts? data) {
+    if (data == null) return null;
+    if (widget.targetIndex > 0 && widget.targetIndex < data.metaPages.length) {
+      final pageUrl = data.metaPages[widget.targetIndex].imageUrls?.medium;
+      if (pageUrl != null && pageUrl.isNotEmpty) return pageUrl;
+    }
+    return data.imageUrls.medium;
+  }
+
+  Future<void> _fetchDetail() async {
+    if (widget.illustId <= 0) return;
+    _loading = true;
+    final id = widget.illustId;
+    final future = _inFlight.putIfAbsent(id, () async {
+      try {
+        final Response response = await apiClient.getIllustDetail(id);
+        final illust = Illusts.fromJson(response.data['illust']);
+        _rememberCache(id, illust);
+        return illust;
+      } catch (e) {
+        LPrinter.d(e);
+        return null;
+      } finally {
+        _inFlight.remove(id);
+      }
+    });
+
+    final result = await future;
+    if (!mounted || widget.illustId != id) return;
+    setState(() {
+      _fetchedIllust = result;
+      _loading = false;
+    });
+  }
+
+  static void _rememberCache(int id, Illusts? illust) {
+    _illustCache.remove(id);
+    if (_illustCache.length >= _maxCacheEntries) {
+      _illustCache.remove(_illustCache.keys.first);
+    }
+    _illustCache[id] = illust;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl =
+        _resolvePreloadedUrl() ?? _resolveFetchedUrl(_fetchedIllust);
+
+    final Widget content;
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      content = PixivImage(
+        imageUrl,
+        fade: widget.fade,
+        fit: BoxFit.contain,
+      );
+    } else {
+      content = SizedBox(
+        width: min(widget.maxWidth, widget.reservedHeight),
+        height: widget.reservedHeight,
+        child: Center(
+          child: _loading
+              ? const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2.0),
+                )
+              : Icon(
+                  Icons.image_outlined,
+                  size: 32,
+                  color: widget.mutedColor,
+                ),
+        ),
+      );
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: widget.maxWidth,
+          maxHeight: widget.reservedHeight,
+        ),
+        child: GestureDetector(
+          onTap: () {
+            Leader.push(
+              context,
+              IllustLightingPage(id: widget.illustId),
+              icon: const Icon(Icons.image_outlined),
+              title: Text('Illust ${widget.illustId}'),
+            );
+          },
+          child: content,
+        ),
+      ),
+    );
+  }
+}

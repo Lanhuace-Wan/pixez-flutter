@@ -1,0 +1,695 @@
+/*
+ * Copyright (C) 2020. by perol_notsf, All rights reserved
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation, either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/er/leader.dart';
+import 'package:pixez/models/novel_recom_response.dart';
+import 'package:pixez/models/novel_web_response.dart';
+import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/novel/viewer/novel_paginator.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/theme/app_tokens.dart';
+import 'package:share_plus/share_plus.dart';
+
+Future<T?> _showSafeNovelSheet<T>({
+  required BuildContext hostContext,
+  required WidgetBuilder builder,
+}) {
+  final navContext = Navigator.of(hostContext).context;
+  final navHasMaterialL10n =
+      Localizations.of<MaterialLocalizations>(
+        navContext,
+        MaterialLocalizations,
+      ) !=
+      null;
+
+  if (navHasMaterialL10n) {
+    return showAppModalSheet<T>(
+      context: hostContext,
+      builder: (sheetContext) => ensureMaterialViewerContext(
+        sheetContext,
+        Builder(builder: builder),
+        hintContext: hostContext,
+      ),
+    );
+  }
+
+  return showGeneralDialog<T>(
+    context: hostContext,
+    barrierDismissible: true,
+    barrierLabel: 'Dismiss',
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 200),
+    pageBuilder: (sheetContext, _, _) => ensureMaterialViewerContext(
+      sheetContext,
+      Builder(
+        builder: (materialContext) {
+          final theme = Theme.of(materialContext);
+          final colorScheme = theme.colorScheme;
+          final tokens = AppTokens.of(materialContext);
+          return SafeArea(
+            bottom: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Material(
+                  color: colorScheme.surfaceContainerLow,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(tokens.radiusXl),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Container(
+                            width: 32,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.4,
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        Flexible(child: builder(materialContext)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+      hintContext: hostContext,
+    ),
+  );
+}
+
+String _surfacePresetLabel(
+  BuildContext context,
+  ReaderSurfacePreset preset,
+) {
+  final l10n = AppLocalizations.of(context);
+  return switch (preset) {
+    ReaderSurfacePreset.system => l10n?.default_title ?? 'Default',
+    ReaderSurfacePreset.sepia => 'Sepia',
+    ReaderSurfacePreset.sage => 'Sage',
+    ReaderSurfacePreset.softDark => l10n?.dark ?? 'Dark',
+    ReaderSurfacePreset.amoled => 'AMOLED',
+  };
+}
+
+String _fontPresetLabel(BuildContext context, ReaderFontPreset preset) {
+  final l10n = AppLocalizations.of(context);
+  return switch (preset) {
+    ReaderFontPreset.system => l10n?.default_title ?? 'Default',
+    ReaderFontPreset.serif => 'Serif',
+    ReaderFontPreset.monospace => 'Mono',
+  };
+}
+
+/// MD3 Baseline reader settings modal bottom sheet.
+Future<void> showNovelSettingsSheet({
+  required BuildContext hostContext,
+  required NovelReaderSettings initialSettings,
+  required ValueChanged<NovelReaderSettings> onSettingsChanged,
+}) async {
+  var current = initialSettings;
+
+  await _showSafeNovelSheet<void>(
+    hostContext: hostContext,
+    builder: (sheetContext) {
+      return StatefulBuilder(
+        builder: (context, setSheetState) {
+          final theme = Theme.of(context);
+          final colorScheme = theme.colorScheme;
+          final textTheme = theme.textTheme;
+          final tokens = AppTokens.of(context);
+          final l10n = AppLocalizations.of(context);
+
+          void updateSettings(NovelReaderSettings next) {
+            setSheetState(() {
+              current = next;
+            });
+            onSettingsChanged(next);
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingLg,
+              0,
+              tokens.spacingLg,
+              tokens.spacingLg,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n?.setting ?? 'Settings',
+                    style: textTheme.titleMedium,
+                  ),
+                  SizedBox(height: tokens.spacingMd),
+                  Text(
+                    'Reading Mode',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<NovelReadingMode>(
+                      segments: const [
+                        ButtonSegment<NovelReadingMode>(
+                          value: NovelReadingMode.scroll,
+                          icon: Icon(Icons.view_day_outlined),
+                          label: Text('Scroll'),
+                        ),
+                        ButtonSegment<NovelReadingMode>(
+                          value: NovelReadingMode.paged,
+                          icon: Icon(Icons.auto_stories_outlined),
+                          label: Text('Paged'),
+                        ),
+                      ],
+                      selected: <NovelReadingMode>{current.readingMode},
+                      onSelectionChanged: (selection) {
+                        if (selection.isEmpty) return;
+                        final mode = selection.first;
+                        updateSettings(current.copyWith(readingMode: mode));
+                        NovelReaderPrefs.saveReadingMode(mode);
+                      },
+                    ),
+                  ),
+                  if (current.readingMode == NovelReadingMode.paged) ...[
+                    SizedBox(height: tokens.spacingMd),
+                    Text(
+                      'Page Turn',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(height: tokens.spacingSm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<NovelPageTransitionMode>(
+                        segments: const [
+                          ButtonSegment<NovelPageTransitionMode>(
+                            value: NovelPageTransitionMode.curl,
+                            label: Text('Curl'),
+                          ),
+                          ButtonSegment<NovelPageTransitionMode>(
+                            value: NovelPageTransitionMode.slide,
+                            label: Text('Slide'),
+                          ),
+                          ButtonSegment<NovelPageTransitionMode>(
+                            value: NovelPageTransitionMode.eInk,
+                            label: Text('E-Ink'),
+                          ),
+                        ],
+                        selected: <NovelPageTransitionMode>{
+                          current.pageTransition,
+                        },
+                        onSelectionChanged: (selection) {
+                          if (selection.isEmpty) return;
+                          final transition = selection.first;
+                          final lastAnimated =
+                              transition == NovelPageTransitionMode.eInk
+                              ? current.lastAnimatedTransition
+                              : transition;
+                          updateSettings(
+                            current.copyWith(
+                              pageTransition: transition,
+                              lastAnimatedTransition: lastAnimated,
+                            ),
+                          );
+                          NovelReaderPrefs.savePageTransition(transition);
+                        },
+                      ),
+                    ),
+                    SizedBox(height: tokens.spacingXs),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('E-Ink low-refresh'),
+                      subtitle: const Text(
+                        'Disable page turn & overlay animations',
+                      ),
+                      value: current.isEInkMode,
+                      onChanged: (enabled) {
+                        final targetTransition = enabled
+                            ? NovelPageTransitionMode.eInk
+                            : NovelReaderPrefs.loadLastAnimatedTransition();
+                        final lastAnimated = enabled
+                            ? current.lastAnimatedTransition
+                            : targetTransition;
+                        updateSettings(
+                          current.copyWith(
+                            pageTransition: targetTransition,
+                            lastAnimatedTransition: lastAnimated,
+                          ),
+                        );
+                        NovelReaderPrefs.savePageTransition(targetTransition);
+                      },
+                    ),
+                    SizedBox(height: tokens.spacingSm),
+                    Text(
+                      'Spread Layout',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    SizedBox(height: tokens.spacingSm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<NovelSpreadLayoutMode>(
+                        segments: const [
+                          ButtonSegment<NovelSpreadLayoutMode>(
+                            value: NovelSpreadLayoutMode.auto,
+                            label: Text('Auto'),
+                          ),
+                          ButtonSegment<NovelSpreadLayoutMode>(
+                            value: NovelSpreadLayoutMode.single,
+                            label: Text('Single'),
+                          ),
+                          ButtonSegment<NovelSpreadLayoutMode>(
+                            value: NovelSpreadLayoutMode.spread,
+                            label: Text('Two-Page'),
+                          ),
+                        ],
+                        selected: <NovelSpreadLayoutMode>{current.spreadLayout},
+                        onSelectionChanged: (selection) {
+                          if (selection.isEmpty) return;
+                          final layoutMode = selection.first;
+                          updateSettings(
+                            current.copyWith(spreadLayout: layoutMode),
+                          );
+                          NovelReaderPrefs.saveSpreadLayout(layoutMode);
+                        },
+                      ),
+                    ),
+                  ],
+                  SizedBox(height: tokens.spacingMd),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.format_size,
+                        size: 20,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      SizedBox(width: tokens.spacingSm),
+                      Text(
+                        '${current.fontSize.round()} pt',
+                        style: textTheme.labelLarge,
+                      ),
+                      Expanded(
+                        child: Slider(
+                          min: 12.0,
+                          max: 32.0,
+                          divisions: 20,
+                          label: '${current.fontSize.round()}',
+                          value: current.fontSize.clamp(12.0, 32.0),
+                          onChanged: (v) {
+                            updateSettings(current.copyWith(fontSize: v));
+                          },
+                          onChangeEnd: (v) {
+                            NovelReaderPrefs.saveFontSize(v);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.format_line_spacing,
+                        size: 20,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      SizedBox(width: tokens.spacingSm),
+                      Text(
+                        '${current.lineHeight.toStringAsFixed(1)}×',
+                        style: textTheme.labelLarge,
+                      ),
+                      Expanded(
+                        child: Slider(
+                          min: 1.2,
+                          max: 2.4,
+                          divisions: 12,
+                          label: current.lineHeight.toStringAsFixed(1),
+                          value: current.lineHeight.clamp(1.2, 2.4),
+                          onChanged: (v) {
+                            final rounded = (v * 10).round() / 10.0;
+                            updateSettings(
+                              current.copyWith(lineHeight: rounded),
+                            );
+                          },
+                          onChangeEnd: (v) {
+                            final rounded = (v * 10).round() / 10.0;
+                            NovelReaderPrefs.saveLineHeight(rounded);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: tokens.spacingMd),
+                  Text(
+                    l10n?.theme ?? 'Theme',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  Wrap(
+                    spacing: tokens.spacingSm,
+                    runSpacing: tokens.spacingSm,
+                    children: [
+                      for (final preset in ReaderSurfacePreset.values)
+                        ChoiceChip(
+                          label: Text(_surfacePresetLabel(context, preset)),
+                          selected: current.surfacePreset == preset,
+                          onSelected: (_) {
+                            updateSettings(
+                              current.copyWith(surfacePreset: preset),
+                            );
+                            NovelReaderPrefs.saveSurfacePreset(preset);
+                          },
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: tokens.spacingMd),
+                  Text(
+                    'Font',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                  Wrap(
+                    spacing: tokens.spacingSm,
+                    runSpacing: tokens.spacingSm,
+                    children: [
+                      for (final preset in ReaderFontPreset.values)
+                        ChoiceChip(
+                          label: Text(_fontPresetLabel(context, preset)),
+                          selected: current.fontPreset == preset,
+                          onSelected: (_) {
+                            updateSettings(
+                              current.copyWith(fontPreset: preset),
+                            );
+                            NovelReaderPrefs.saveFontPreset(preset);
+                          },
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: tokens.spacingSm),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  await NovelReaderPrefs.saveFontSize(current.fontSize);
+  await NovelReaderPrefs.saveLineHeight(current.lineHeight);
+}
+
+/// MD3 Baseline table-of-contents / chapters modal bottom sheet for Paged mode.
+Future<void> showNovelChaptersSheet({
+  required BuildContext hostContext,
+  required NovelPaginationResult pagination,
+  required int currentPageIndex,
+  required ValueChanged<int> onSelectPage,
+}) async {
+  final totalPages = pagination.pages.length;
+  if (totalPages == 0) return;
+
+  final endPageIndex = totalPages - 1;
+  int? activeChapterPageIndex;
+  if (currentPageIndex > 0 && currentPageIndex < endPageIndex) {
+    for (final chapter in pagination.chapters) {
+      if (chapter.pageIndex <= currentPageIndex) {
+        activeChapterPageIndex = chapter.pageIndex;
+      } else {
+        break;
+      }
+    }
+  }
+
+  await _showSafeNovelSheet<void>(
+    hostContext: hostContext,
+    builder: (sheetContext) {
+      final theme = Theme.of(sheetContext);
+      final colorScheme = theme.colorScheme;
+      final tokens = AppTokens.of(sheetContext);
+      final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.65;
+
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const AppSectionHeader(title: 'Chapters'),
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: const Text('Cover'),
+                trailing: Text(
+                  '1',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: currentPageIndex == 0
+                        ? colorScheme.onSecondaryContainer
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                selected: currentPageIndex == 0,
+                selectedTileColor: colorScheme.secondaryContainer,
+                selectedColor: colorScheme.onSecondaryContainer,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onSelectPage(0);
+                },
+              ),
+              for (final chapter in pagination.chapters)
+                ListTile(
+                  leading: const Icon(Icons.bookmark_outline),
+                  title: Text(
+                    chapter.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: Text(
+                    '${chapter.pageIndex + 1}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: activeChapterPageIndex == chapter.pageIndex
+                          ? colorScheme.onSecondaryContainer
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  selected: activeChapterPageIndex == chapter.pageIndex,
+                  selectedTileColor: colorScheme.secondaryContainer,
+                  selectedColor: colorScheme.onSecondaryContainer,
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    onSelectPage(chapter.pageIndex);
+                  },
+                ),
+              if (endPageIndex > 0)
+                ListTile(
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('End / Series Navigation'),
+                  trailing: Text(
+                    '${endPageIndex + 1}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: currentPageIndex == endPageIndex
+                          ? colorScheme.onSecondaryContainer
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  selected: currentPageIndex == endPageIndex,
+                  selectedTileColor: colorScheme.secondaryContainer,
+                  selectedColor: colorScheme.onSecondaryContainer,
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    onSelectPage(endPageIndex);
+                  },
+                ),
+              SizedBox(height: tokens.spacingSm),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// MD3 Baseline "More" actions modal bottom sheet.
+Future<void> showNovelMoreSheet({
+  required BuildContext hostContext,
+  required int novelId,
+  required Novel novel,
+  required SeriesNavigation? seriesNavigation,
+  required bool positionBooked,
+  required VoidCallback onToggleBookPosition,
+  required VoidCallback onOpenSettings,
+  required VoidCallback onExport,
+  required ValueChanged<PrevNovel> onOpenChapter,
+}) async {
+  await _showSafeNovelSheet<void>(
+    hostContext: hostContext,
+    builder: (sheetContext) {
+      final l10n = AppLocalizations.of(sheetContext);
+      final colorScheme = Theme.of(sheetContext).colorScheme;
+      final tokens = AppTokens.of(sheetContext);
+
+      void openAuthor() {
+        Navigator.of(sheetContext).pop();
+        Leader.push(
+          hostContext,
+          NovelUsersPage(id: novel.user.id),
+          icon: const Icon(Icons.person_outline),
+          title: Text(novel.user.name),
+        );
+      }
+
+      Widget buildChapterTile(PrevNovel? chapter) {
+        if (chapter == null) {
+          return ListTile(
+            enabled: false,
+            title: Text(l10n?.no_more ?? 'no more'),
+          );
+        }
+        return ListTile(
+          title: Text(
+            chapter.title ?? chapter.contentOrder,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          enabled: chapter.viewable,
+          trailing: chapter.viewable ? const Icon(Icons.chevron_right) : null,
+          onTap: chapter.viewable
+              ? () {
+                  Navigator.of(sheetContext).pop();
+                  onOpenChapter(chapter);
+                }
+              : null,
+        );
+      }
+
+      return SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            ListTile(
+              title: Text(
+                novel.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                novel.user.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              leading: PainterAvatar(
+                url: novel.user.profileImageUrls.medium,
+                id: novel.user.id,
+                size: const Size(40, 40),
+                onTap: openAuthor,
+              ),
+              onTap: openAuthor,
+            ),
+            Divider(height: 1, color: colorScheme.outlineVariant),
+            AppSectionHeader(title: l10n?.pre ?? 'Previous'),
+            buildChapterTile(seriesNavigation?.prevNovel),
+            AppSectionHeader(title: l10n?.next ?? 'Next'),
+            buildChapterTile(seriesNavigation?.nextNovel),
+            Divider(height: 1, color: colorScheme.outlineVariant),
+            if (Platform.isAndroid || Platform.isIOS)
+              ListTile(
+                title: Text(l10n?.export ?? 'Export'),
+                leading: const Icon(Icons.folder_zip_outlined),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onExport();
+                },
+              ),
+            ListTile(
+              title: Text(
+                positionBooked
+                    ? 'Remove reading bookmark'
+                    : 'Bookmark reading position',
+              ),
+              leading: Icon(
+                positionBooked ? Icons.bookmark_added : Icons.history_outlined,
+                color: positionBooked ? colorScheme.primary : null,
+              ),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onToggleBookPosition();
+              },
+            ),
+            ListTile(
+              title: Text(l10n?.setting ?? 'Settings'),
+              leading: const Icon(Icons.text_fields_rounded),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                onOpenSettings();
+              },
+            ),
+            Builder(
+              builder: (btnContext) {
+                return ListTile(
+                  title: Text(l10n?.share ?? 'Share'),
+                  leading: const Icon(Icons.share_outlined),
+                  onTap: () {
+                    final box = btnContext.findRenderObject() as RenderBox?;
+                    final pos = box != null
+                        ? box.localToGlobal(Offset.zero) & box.size
+                        : null;
+                    Navigator.of(sheetContext).pop();
+                    final link = 'https://www.pixiv.net/novel/show.php?id=$novelId';
+                    SharePlus.instance.share(
+                      ShareParams(text: link, sharePositionOrigin: pos),
+                    );
+                  },
+                );
+              },
+            ),
+            SizedBox(height: tokens.spacingSm),
+          ],
+        ),
+      );
+    },
+  );
+}
