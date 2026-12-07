@@ -981,8 +981,8 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               ? Border.all(color: widget.palette.divider)
               : null,
         ),
-        child: RichText(
-          text: TextSpan(
+        child: Text.rich(
+          TextSpan(
             text: '#${tag.name}',
             style: labelStyle,
             children: [
@@ -1429,6 +1429,7 @@ class _BodyParagraphTextState extends State<_BodyParagraphText> {
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
             child: Semantics(
+              container: true,
               label: '${token.text} ($rubyText)',
               child: ExcludeSemantics(
                 child: SizedBox(

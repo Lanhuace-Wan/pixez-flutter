@@ -75,7 +75,7 @@ class AppFeedback {
   }) {
     final messenger = _resolveMessenger(context);
     if (messenger == null) {
-      _showToastFallback(text, duration: duration);
+      _showToastFallback(text, duration: duration, context: context);
       return;
     }
 
@@ -104,7 +104,12 @@ class AppFeedback {
   }) {
     final messenger = _resolveMessenger(context);
     if (messenger == null) {
-      _showToastFallback(text, duration: duration, isError: true);
+      _showToastFallback(
+        text,
+        duration: duration,
+        context: context,
+        isError: true,
+      );
       return;
     }
 
@@ -146,12 +151,30 @@ class AppFeedback {
     return () => cancel();
   }
 
+  static bool _hasMountedBotToast(BuildContext context) {
+    var found = false;
+    context.visitAncestorElements((element) {
+      if (element.widget.runtimeType.toString() == 'BotToastManager') {
+        found = true;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
+
   static void _showToastFallback(
     String text, {
     required Duration duration,
+    BuildContext? context,
     bool isError = false,
   }) {
-    final colorScheme = _resolveColorScheme(null);
+    if (context != null && context.mounted && !_hasMountedBotToast(context)) {
+      // Avoid calling BotToast when BotToastInit is not mounted in the tree
+      // (BotToast schedules an internal Timer before checking botToastManager).
+      return;
+    }
+    final colorScheme = _resolveColorScheme(context);
     try {
       BotToast.showText(
         text: text,

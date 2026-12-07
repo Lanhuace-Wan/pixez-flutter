@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/constants.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/main.dart' show novelHistoryStore, userSetting;
 import 'package:pixez/models/novel_recom_response.dart';
@@ -294,6 +295,7 @@ void main() {
     userSetting.seedColor = const Color(0xFF42A5F5);
     userSetting.schemeVariantIndex = 0;
     Constants.type = 0;
+    Leader.debugOverrideIsFluent = false;
     NovelPaginator.clearCache();
     pixivCacheManager = _OfflineTestCacheManager();
     novelHistoryStore.data.clear();
@@ -303,6 +305,7 @@ void main() {
     NovelPaginator.clearCache();
     novelHistoryStore.data.clear();
     Constants.type = 0;
+    Leader.debugOverrideIsFluent = null;
     final prefs = await Prefer.getInstance();
     await prefs.clear();
   });
@@ -431,12 +434,15 @@ void main() {
         expect(find.text('Starlight Series'), findsOneWidget);
         expect(find.textContaining('1 / '), findsWidgets);
 
-        // Center tap hides HUD; second center tap restores HUD.
-        await tester.tapAt(const Offset(180, 400));
+        // Center tap on empty canvas below Cover metadata hides HUD; second tap restores HUD.
+        final emptyCoverY =
+            (tester.getBottomLeft(find.textContaining('Comments')).dy + 40.0)
+                .clamp(480.0, 680.0);
+        await tester.tapAt(Offset(180, emptyCoverY));
         await tester.pumpAndSettle();
         expect(find.byType(Slider), findsNothing);
 
-        await tester.tapAt(const Offset(180, 400));
+        await tester.tapAt(Offset(180, emptyCoverY));
         await tester.pumpAndSettle();
         expect(find.byType(Slider), findsOneWidget);
 
@@ -702,11 +708,31 @@ void main() {
         await tester.pumpAndSettle();
 
         // HUD overlays should no longer use AnimatedSwitcher, and PixivImage.fade must be false.
-        expect(find.byType(AnimatedSwitcher), findsNothing);
+        expect(
+          find.ancestor(
+            of: find.byType(Slider),
+            matching: find.byType(AnimatedSwitcher),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.ancestor(
+            of: find.byType(AppBar),
+            matching: find.byType(AnimatedSwitcher),
+          ),
+          findsNothing,
+        );
         final coverImg = tester.widget<PixivImage>(find.byType(PixivImage).first);
         expect(coverImg.fade, isFalse);
 
-        // Center tap toggles HUD in a single frame without animation.
+        // Move to body page 2: zero AnimatedSwitcher anywhere, no ClipPath curl,
+        // and center tap toggles HUD in a single frame without animation.
+        await tester.tap(find.byTooltip('Next page'));
+        await tester.pump();
+        expect(find.textContaining('2 / '), findsWidgets);
+        expect(find.byType(AnimatedSwitcher), findsNothing);
+        expect(find.byType(ClipPath), findsNothing);
+
         await tester.tapAt(const Offset(180, 400));
         await tester.pump();
         expect(find.byType(Slider), findsNothing);
@@ -714,12 +740,6 @@ void main() {
         await tester.tapAt(const Offset(180, 400));
         await tester.pump();
         expect(find.byType(Slider), findsOneWidget);
-
-        // Move to body page 2 and tap right zone: instant 1-frame swap, no ClipPath curl.
-        await tester.tap(find.byTooltip('Next page'));
-        await tester.pump();
-        expect(find.textContaining('2 / '), findsWidgets);
-        expect(find.byType(ClipPath), findsNothing);
 
         await tester.tapAt(const Offset(330, 400));
         await tester.pump();

@@ -434,6 +434,7 @@ void main() {
         await tester.pumpWidget(
           _wrapMaterial(
             MainShell(
+              key: const ValueKey('shell_with_top_bar'),
               initialIndex: 0,
               initialContentMode: ContentMode.novel,
               contentModeController: c1,
@@ -463,6 +464,7 @@ void main() {
         await tester.pumpWidget(
           _wrapMaterial(
             MainShell(
+              key: const ValueKey('shell_without_top_bar'),
               initialIndex: 0,
               initialContentMode: ContentMode.novel,
               contentModeController: c2,

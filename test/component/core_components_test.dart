@@ -129,6 +129,7 @@ void main() {
         // Dark FluentApp: unstarred icon should remain visible (high luminance).
         await tester.pumpWidget(
           fluent.FluentApp(
+            key: const ValueKey('fluent_dark'),
             themeMode: ThemeMode.dark,
             darkTheme: fluent.FluentThemeData.dark(),
             home: const Center(
@@ -155,6 +156,7 @@ void main() {
         // Light FluentApp
         await tester.pumpWidget(
           fluent.FluentApp(
+            key: const ValueKey('fluent_light'),
             themeMode: ThemeMode.light,
             theme: fluent.FluentThemeData.light(),
             home: const Center(child: StarIcon(state: 0)),
@@ -180,6 +182,7 @@ void main() {
       (tester) async {
         await tester.pumpWidget(
           fluent.FluentApp(
+            key: const ValueKey('fluent_dark'),
             themeMode: ThemeMode.dark,
             darkTheme: fluent.FluentThemeData.dark(),
             home: const Center(
@@ -244,6 +247,7 @@ void main() {
 
         await tester.pumpWidget(
           fluent.FluentApp(
+            key: const ValueKey('fluent_dark'),
             themeMode: ThemeMode.dark,
             darkTheme: fluent.FluentThemeData.dark(),
             home: Builder(
@@ -263,6 +267,7 @@ void main() {
 
         await tester.pumpWidget(
           fluent.FluentApp(
+            key: const ValueKey('fluent_light'),
             themeMode: ThemeMode.light,
             theme: fluent.FluentThemeData.light(),
             home: Builder(

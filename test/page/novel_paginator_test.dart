@@ -334,10 +334,10 @@ void main() {
     });
 
     test('[chapter:] registers TOC entries and prevents bottom-of-page orphans', () {
-      // Measure a 5-line paragraph so we can size pageContentHeight to fit the
-      // paragraph plus just under a heading+body line at the bottom.
+      // Measure a multi-line filler paragraph so we can size pageContentHeight
+      // to fit the paragraph plus just under a heading+body line at the bottom.
       final fillerParagraph = List<String>.filled(
-        18,
+        6,
         'Line filler text for testing chapter orphan prevention. ',
       ).join();
       final spans = <NovelSpansData>[
@@ -346,16 +346,6 @@ void main() {
         const NovelSpansData(NovelSpansType.normal, 'Opening body line.'),
       ];
 
-      // First measure filler height at width 280.
-      final probe = NovelPaginator.paginate(
-        novelId: 40,
-        spans: <NovelSpansData>[
-          NovelSpansData(NovelSpansType.normal, fillerParagraph),
-        ],
-        bodyStyle: bodyStyle,
-        pageContentWidth: 280,
-        pageContentHeight: 1000,
-      );
       final singleLinePainter = TextPainter(
         text: const TextSpan(text: 'あA', style: bodyStyle),
         textDirection: TextDirection.ltr,
@@ -367,8 +357,20 @@ void main() {
         text: TextSpan(text: fillerParagraph, style: bodyStyle),
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: 280);
+      final probeHeight = fillerPainter.height + lineHeight * 4;
       final tightHeight = fillerPainter.height + lineHeight * 0.8;
       fillerPainter.dispose();
+
+      // Verify filler alone fits on a single body page (Cover + 1 Body + End).
+      final probe = NovelPaginator.paginate(
+        novelId: 40,
+        spans: <NovelSpansData>[
+          NovelSpansData(NovelSpansType.normal, fillerParagraph),
+        ],
+        bodyStyle: bodyStyle,
+        pageContentWidth: 280,
+        pageContentHeight: probeHeight,
+      );
       expect(probe.pages, hasLength(3));
 
       final result = NovelPaginator.paginate(
