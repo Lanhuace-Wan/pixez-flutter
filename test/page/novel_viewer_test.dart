@@ -905,9 +905,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tapAt(const Offset(400, 400));
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.text('https://www.pixiv.net/novels/show.php?id=1'),
+        final linkFinder = find.text(
+          'https://www.pixiv.net/novels/show.php?id=1',
         );
+        expect(linkFinder, findsOneWidget);
+        await tester.tapAt(tester.getTopLeft(linkFinder) + const Offset(20, 10));
         await tester.pumpAndSettle();
 
         expect(find.byType(AlertDialog), findsOneWidget);

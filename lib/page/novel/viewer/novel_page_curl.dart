@@ -553,7 +553,9 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       key: ValueKey('page_${pageIndex}_rev_${widget.paginationRevision}'),
       child: ColoredBox(
         color: widget.paperColor,
-        child: widget.pageBuilder(context, pageIndex),
+        child: Builder(
+          builder: (paneContext) => widget.pageBuilder(paneContext, pageIndex),
+        ),
       ),
     );
   }
