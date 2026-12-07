@@ -436,7 +436,8 @@ void main() {
 
         // Center tap on empty canvas below Cover metadata hides HUD; second tap restores HUD.
         final emptyCoverY =
-            (tester.getBottomLeft(find.textContaining('Comments')).dy + 40.0)
+            (tester.getBottomLeft(find.byIcon(Icons.comment_outlined)).dy +
+                    40.0)
                 .clamp(480.0, 680.0);
         await tester.tapAt(Offset(180, emptyCoverY));
         await tester.pumpAndSettle();
@@ -577,6 +578,8 @@ void main() {
           await tester.tap(find.byTooltip('Settings'));
           await tester.pumpAndSettle();
 
+          await tester.ensureVisible(find.text('Serif'));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Serif'));
           await tester.pumpAndSettle();
           expect(
@@ -590,6 +593,8 @@ void main() {
             ('Dark', Color(0xFF18191D)),
             ('AMOLED', Color(0xFF000000)),
           ]) {
+            await tester.ensureVisible(find.text(label));
+            await tester.pumpAndSettle();
             await tester.tap(find.text(label));
             await tester.pumpAndSettle();
             final viewerScaffold = tester.widget<Scaffold>(
@@ -602,7 +607,14 @@ void main() {
           }
 
           // Adjust font size Slider in Settings sheet.
-          final fontSlider = find.byType(Slider).at(1);
+          final fontSlider = find
+              .descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(Slider),
+              )
+              .first;
+          await tester.ensureVisible(fontSlider);
+          await tester.pumpAndSettle();
           await tester.drag(fontSlider, const Offset(80, 0));
           await tester.pumpAndSettle();
 
@@ -888,8 +900,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing);
 
-        // Advance to body page and tap [[jumpuri:...]] link inside SelectionArea.
+        // Advance to body page, dismiss HUD so top line is unobstructed, and tap [[jumpuri:...]] link.
         await tester.tap(find.byTooltip('Next page'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(400, 400));
         await tester.pumpAndSettle();
         await tester.tap(
           find.text('https://www.pixiv.net/novels/show.php?id=1'),
