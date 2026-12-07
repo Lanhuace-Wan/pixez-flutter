@@ -12,7 +12,9 @@ import 'package:pixez/page/novel/history/novel_history_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:waterfall_flow/waterfall_flow.dart';
 
 Novel _makeTestNovel({
   int id = 2001,
@@ -491,5 +493,118 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  });
+
+  group('Foldable responsive novel grids', () {
+    test('novelResponsiveCrossAxisCount maps compact, medium/expanded, and desktop widths', () {
+      expect(novelResponsiveCrossAxisCount(360), equals(1));
+      expect(novelResponsiveCrossAxisCount(599), equals(1));
+      expect(novelResponsiveCrossAxisCount(600), equals(2));
+      expect(novelResponsiveCrossAxisCount(674), equals(2));
+      expect(novelResponsiveCrossAxisCount(840), equals(2));
+      expect(novelResponsiveCrossAxisCount(1079), equals(2));
+      expect(novelResponsiveCrossAxisCount(1080), equals(3));
+    });
+
+    for (final viewport in const [Size(840, 674), Size(674, 841)]) {
+      testWidgets(
+        'renders 2-column responsive NovelCard WaterfallFlow and NovelHistoryBody at ${viewport.width.toInt()}x${viewport.height.toInt()} with zero overflow',
+        (tester) async {
+          tester.view.physicalSize = viewport;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          final novels = [
+            _makeTestNovel(id: 6001, title: 'First Unfolded Chronicle'),
+            _makeTestNovel(id: 6002, title: 'Second Unfolded Chronicle'),
+          ];
+
+          await tester.pumpWidget(
+            _wrapMaterial(
+              Scaffold(
+                body: Builder(
+                  builder: (context) => buildResponsiveNovelListView(
+                    itemCount: novels.length,
+                    tokens: AppTokens.of(context),
+                    itemBuilder: (context, index, isGrid) => NovelCard(
+                      id: novels[index].id,
+                      novel: novels[index],
+                      coverOverride: const SizedBox.expand(),
+                      margin: isGrid ? EdgeInsets.zero : null,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(WaterfallFlow), findsOneWidget);
+          final firstCard = tester.getRect(find.byType(NovelCard).at(0));
+          final secondCard = tester.getRect(find.byType(NovelCard).at(1));
+          expect(secondCard.left, greaterThanOrEqualTo(firstCard.right));
+          expect(tester.takeException(), isNull);
+
+          // Also verify CustomScrollView sliver helper & NovelHistoryBody 2-col layout.
+          await tester.pumpWidget(
+            _wrapMaterial(
+              Scaffold(
+                body: Builder(
+                  builder: (context) => CustomScrollView(
+                    slivers: [
+                      buildResponsiveNovelSliver(
+                        itemCount: novels.length,
+                        tokens: AppTokens.of(context),
+                        itemBuilder: (context, index, isGrid) => NovelCard(
+                          id: novels[index].id,
+                          novel: novels[index],
+                          coverOverride: const SizedBox.expand(),
+                          margin: isGrid ? EdgeInsets.zero : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(SliverWaterfallFlow), findsOneWidget);
+          expect(tester.takeException(), isNull);
+
+          novelHistoryStore.data.addAll([
+            NovelPersist(
+              novelId: 7001,
+              userId: 101,
+              pictureUrl: '',
+              time: 1700000000000,
+              title: 'Unfolded History One',
+              userName: 'Author One',
+            ),
+            NovelPersist(
+              novelId: 7002,
+              userId: 102,
+              pictureUrl: '',
+              time: 1700000001000,
+              title: 'Unfolded History Two',
+              userName: 'Author Two',
+            ),
+          ]);
+          await tester.pumpWidget(
+            _wrapMaterial(
+              const Scaffold(body: NovelHistoryBody(autoFetch: false)),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(WaterfallFlow), findsOneWidget);
+          final h0 = tester.getRect(find.byType(Card).at(0));
+          final h1 = tester.getRect(find.byType(Card).at(1));
+          expect(h1.left, greaterThanOrEqualTo(h0.right));
+          expect(tester.takeException(), isNull);
+          novelHistoryStore.data.clear();
+        },
+      );
+    }
   });
 }

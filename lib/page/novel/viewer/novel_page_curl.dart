@@ -83,6 +83,7 @@ class NovelPageTurnContainer extends StatefulWidget {
     this.canDrag = true,
     this.allowTapZoneTurn = true,
     this.canTapTurnPage,
+    this.canTapTurnSide,
     this.paginationRevision = 0,
   });
 
@@ -100,6 +101,7 @@ class NovelPageTurnContainer extends StatefulWidget {
   final bool canDrag;
   final bool allowTapZoneTurn;
   final bool Function(int pageIndex)? canTapTurnPage;
+  final bool Function(int pageIndex, {required bool isNext})? canTapTurnSide;
   final int paginationRevision;
 
   static NovelPageTurnGestureBridge? gestureBridgeOf(BuildContext context) {
@@ -118,6 +120,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   late final AnimationController _curlController;
   PageController? _pageController;
   bool _isSyncingController = false;
+  int _slideTopologyGeneration = 0;
 
   // Curl state
   bool _isDraggingCurl = false;
@@ -177,9 +180,12 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     super.didUpdateWidget(oldWidget);
 
     final modeChanged = oldWidget.transitionMode != widget.transitionMode;
-    final topologyChanged =
+    final pageTopologyChanged =
         oldWidget.totalCount != widget.totalCount ||
         oldWidget.step != widget.step ||
+        oldWidget.paginationRevision != widget.paginationRevision;
+    final topologyChanged =
+        pageTopologyChanged ||
         oldWidget.currentIndex != widget.currentIndex ||
         modeChanged;
 
@@ -190,9 +196,10 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
     if (widget.transitionMode == NovelPageTransitionMode.slide) {
       final targetSlot = _currentSlot;
-      if (_pageController == null || modeChanged) {
+      if (_pageController == null || modeChanged || pageTopologyChanged) {
         _pageController?.dispose();
         _pageController = PageController(initialPage: targetSlot);
+        _slideTopologyGeneration++;
       } else if (_pageController!.hasClients) {
         final currentControllerPage = _pageController!.page?.round();
         if (currentControllerPage != targetSlot) {
@@ -201,6 +208,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       } else if (topologyChanged) {
         _pageController?.dispose();
         _pageController = PageController(initialPage: targetSlot);
+        _slideTopologyGeneration++;
       }
     } else if (modeChanged && _pageController != null) {
       _pageController!.dispose();
@@ -277,19 +285,19 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
   bool _canTurnAtSide({required bool isNext}) {
     if (!widget.allowTapZoneTurn) return false;
+    final sideFn = widget.canTapTurnSide;
     final fn = widget.canTapTurnPage;
-    if (fn == null) return true;
-    if (_effectiveStep == 1) {
-      return fn(_clampedCurrentIndex);
+    if (sideFn == null && fn == null) return true;
+    final targetCheckIndex = (_effectiveStep == 1 || !isNext)
+        ? _clampedCurrentIndex
+        : min(
+            max(0, widget.totalCount - 1),
+            _clampedCurrentIndex + _effectiveStep - 1,
+          );
+    if (sideFn != null) {
+      return sideFn(targetCheckIndex, isNext: isNext);
     }
-    if (isNext) {
-      final rightIndex = min(
-        max(0, widget.totalCount - 1),
-        _clampedCurrentIndex + _effectiveStep - 1,
-      );
-      return fn(rightIndex);
-    }
-    return fn(_clampedCurrentIndex);
+    return fn!(targetCheckIndex);
   }
 
   Offset _toContainerLocal(Offset globalPosition) {
@@ -341,6 +349,14 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     required int targetIndex,
     required int direction,
   }) {
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.transitionMode == NovelPageTransitionMode.eInk ||
+        disableAnimations) {
+      widget.onPageChanged(targetIndex);
+      return;
+    }
+
     switch (widget.transitionMode) {
       case NovelPageTransitionMode.eInk:
         widget.onPageChanged(targetIndex);
@@ -371,7 +387,12 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
           _dragTilt = 0.0;
           _pendingTurnCommit = true;
         });
-        _curlController.forward(from: 0.0);
+        _curlController.value = 0.0;
+        _curlController.animateTo(
+          1.0,
+          duration: _curlDuration,
+          curve: Curves.easeOutCubic,
+        );
     }
   }
 
@@ -433,7 +454,8 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
     final targetSlot = currentSlot + desiredDir;
     final targetIndex = _indexForSlot(targetSlot);
-    final rawProgress = (dxTotal.abs() / viewportSize.width).clamp(0.0, 1.0);
+    final dragSpan = min(viewportSize.width, 480.0);
+    final rawProgress = (dxTotal.abs() / dragSpan).clamp(0.0, 1.0);
     final height = max(1.0, viewportSize.height);
     final dyNorm = ((localPos.dy - _curlStartY) / (height * 0.5))
         .clamp(-1.0, 1.0);
@@ -470,18 +492,39 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         (_curlDirection == 1 && velocity <= -300.0) ||
         (_curlDirection == -1 && velocity >= 300.0);
 
+    final disableAnimations =
+        MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnimations) {
+      final target = _curlTargetIndex;
+      _resetCurlState();
+      if (shouldComplete && target != null) {
+        widget.onPageChanged(target);
+      }
+      return;
+    }
+
+    final remaining = shouldComplete ? (1.0 - progress) : progress;
+    final velocityBoost = (velocity.abs() / 1600.0).clamp(0.0, 0.55);
+    final scaledDuration = Duration(
+      milliseconds: (_curlDuration.inMilliseconds *
+              remaining.clamp(0.28, 1.0) *
+              (1.0 - velocityBoost))
+          .round()
+          .clamp(90, _curlDuration.inMilliseconds),
+    );
+
     if (shouldComplete) {
       _pendingTurnCommit = true;
       _curlController.animateTo(
         1.0,
-        duration: _curlDuration,
+        duration: scaledDuration,
         curve: Curves.easeOutCubic,
       );
     } else {
       _pendingTurnCommit = false;
       _curlController.animateTo(
         0.0,
-        duration: _curlDuration,
+        duration: scaledDuration,
         curve: Curves.easeOutCubic,
       );
     }
@@ -495,9 +538,15 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       return;
     }
     _pendingTurnCommit = false;
+    final scaledDuration = Duration(
+      milliseconds: (_curlDuration.inMilliseconds *
+              _curlController.value.clamp(0.28, 1.0))
+          .round()
+          .clamp(90, _curlDuration.inMilliseconds),
+    );
     _curlController.animateTo(
       0.0,
-      duration: _curlDuration,
+      duration: scaledDuration,
       curve: Curves.easeOutCubic,
     );
   }
@@ -671,6 +720,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         behavior: HitTestBehavior.translucent,
         onTapUp: bridge.onTapUp,
         child: PageView.builder(
+          key: ValueKey('slide_pv_${_effectiveStep}_$_slideTopologyGeneration'),
           controller: controller,
           physics: widget.canDrag
               ? const PageScrollPhysics()
@@ -694,6 +744,22 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     NovelPageTurnGestureBridge bridge,
   ) {
     final activeIndex = _clampedCurrentIndex;
+    final targetIndex = _curlTargetIndex;
+    final hasCurlTarget = _curlDirection != 0 && targetIndex != null;
+    final turningNext = _curlDirection == 1;
+    final isDarkPaper = widget.paperColor.computeLuminance() < 0.2;
+    final isTwoPageSpread = _effectiveStep > 1;
+
+    // Build page panes outside AnimatedBuilder so 60-120Hz curl ticks only
+    // update ClipPath & CustomPaint without rebuilding pageBuilder trees.
+    final activePane = _wrapPagePane(context, activeIndex);
+    final Widget? underPane = hasCurlTarget
+        ? (turningNext ? _wrapPagePane(context, targetIndex) : activePane)
+        : null;
+    final Widget? topPane = hasCurlTarget
+        ? (turningNext ? activePane : _wrapPagePane(context, targetIndex))
+        : null;
+
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTapUp: bridge.onTapUp,
@@ -705,29 +771,23 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         animation: _curlController,
         builder: (context, _) {
           final progress = _curlController.value;
-          final targetIndex = _curlTargetIndex;
-          final isCurling =
-              _curlDirection != 0 && targetIndex != null && progress > 0.0005;
+          final isCurling = hasCurlTarget && progress > 0.0005;
 
           if (!isCurling) {
-            return SizedBox.expand(child: _wrapPagePane(context, activeIndex));
+            return SizedBox.expand(child: activePane);
           }
-
-          final turningNext = _curlDirection == 1;
-          final underIndex = turningNext ? targetIndex : activeIndex;
-          final topIndex = turningNext ? activeIndex : targetIndex;
 
           return Stack(
             fit: StackFit.expand,
             children: [
-              _wrapPagePane(context, underIndex),
+              underPane!,
               ClipPath(
                 clipper: _GeometricCurlClipper(
                   progress: progress,
                   turningNext: turningNext,
                   tilt: _dragTilt,
                 ),
-                child: _wrapPagePane(context, topIndex),
+                child: topPane!,
               ),
               IgnorePointer(
                 child: CustomPaint(
@@ -738,6 +798,8 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
                     tilt: _dragTilt,
                     backfaceColor: widget.backfaceColor,
                     shadowColor: widget.shadowColor,
+                    isTwoPageSpread: isTwoPageSpread,
+                    isDarkPaper: isDarkPaper,
                   ),
                 ),
               ),
@@ -809,6 +871,8 @@ class _GeometricCurlPainter extends CustomPainter {
     required this.tilt,
     required this.backfaceColor,
     required this.shadowColor,
+    required this.isTwoPageSpread,
+    required this.isDarkPaper,
   });
 
   final double progress;
@@ -816,6 +880,8 @@ class _GeometricCurlPainter extends CustomPainter {
   final double tilt;
   final Color backfaceColor;
   final Color shadowColor;
+  final bool isTwoPageSpread;
+  final bool isDarkPaper;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -854,7 +920,7 @@ class _GeometricCurlPainter extends CustomPainter {
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
             colors: [
-              shadowColor.withValues(alpha: 0.22),
+              shadowColor.withValues(alpha: isDarkPaper ? 0.32 : 0.22),
               shadowColor.withValues(alpha: 0.0),
             ],
           ).createShader(Rect.fromLTRB(minX, 0, maxX, h));
@@ -864,9 +930,10 @@ class _GeometricCurlPainter extends CustomPainter {
 
     // 2. Curled backface flap on the left side of the fold crease.
     final availableLeft = min(g.xTop, g.xBottom);
+    final flapWidthCap = isTwoPageSpread ? min(180.0, w * 0.24) : w * 0.34;
     final maxFlap = turningNext
-        ? min(w * 0.34, (w - g.xFold) * 0.55)
-        : min(w * 0.34, g.xFold * 0.55);
+        ? min(flapWidthCap, (w - g.xFold) * 0.55)
+        : min(flapWidthCap, g.xFold * 0.55);
     final flapWidth = min(availableLeft, maxFlap * sin(clampedProgress * pi));
 
     if (flapWidth > 1.0) {
@@ -896,7 +963,7 @@ class _GeometricCurlPainter extends CustomPainter {
                 begin: Alignment.centerRight,
                 end: Alignment.centerLeft,
                 colors: [
-                  shadowColor.withValues(alpha: 0.14),
+                  shadowColor.withValues(alpha: isDarkPaper ? 0.24 : 0.14),
                   shadowColor.withValues(alpha: 0.0),
                 ],
               ).createShader(underRect),
@@ -917,12 +984,12 @@ class _GeometricCurlPainter extends CustomPainter {
       final darkenedBack = Color.lerp(
         backfaceColor,
         shadowColor,
-        0.08,
+        isDarkPaper ? 0.22 : 0.08,
       )!;
       final highlightedBack = Color.lerp(
         backfaceColor,
         Colors.white,
-        0.10,
+        isDarkPaper ? 0.04 : 0.10,
       )!;
 
       canvas.drawPath(
@@ -937,9 +1004,11 @@ class _GeometricCurlPainter extends CustomPainter {
       );
     }
 
-    // 3. Crisp fold crease line.
+    // 3. Crisp fold crease line (adds subtle rim on dark/AMOLED surfaces).
     final creasePaint = Paint()
-      ..color = shadowColor.withValues(alpha: 0.16)
+      ..color = isDarkPaper
+          ? Colors.white.withValues(alpha: 0.08)
+          : shadowColor.withValues(alpha: 0.16)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
     canvas.drawLine(Offset(g.xTop, 0), Offset(g.xBottom, h), creasePaint);
@@ -951,6 +1020,8 @@ class _GeometricCurlPainter extends CustomPainter {
         oldDelegate.turningNext != turningNext ||
         oldDelegate.tilt != tilt ||
         oldDelegate.backfaceColor != backfaceColor ||
-        oldDelegate.shadowColor != shadowColor;
+        oldDelegate.shadowColor != shadowColor ||
+        oldDelegate.isTwoPageSpread != isTwoPageSpread ||
+        oldDelegate.isDarkPaper != isDarkPaper;
   }
 }

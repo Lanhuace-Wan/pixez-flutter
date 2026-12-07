@@ -29,6 +29,7 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class WorksPage extends StatefulWidget {
@@ -104,78 +105,81 @@ class _WorksPageState extends State<WorksPage> {
         bottom: false,
         child: Builder(
           builder: (BuildContext context) {
-            return EasyRefresh.builder(
-                controller: _easyRefreshController,
-                onLoad: () {
-                  _store.fetchNext();
-                },
-                onRefresh: () {
-                  _store.fetch(force: true);
-                },
-                header: PixezDefault.header(
-                  context,
-                  position: IndicatorPosition.locator,
-                  safeArea: false,
-                ),
-                footer: PixezDefault.footer(
-                  context,
-                  position: IndicatorPosition.locator,
-                ),
-                childBuilder: (context, phy) {
-                  return Observer(builder: (_) {
-                    return CustomScrollView(
-                      physics: phy,
-                      key: PageStorageKey<String>(widget.portal),
-                      slivers: [
-                        SliverPinnedOverlapInjector(
-                          handle:
-                              NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                  context),
-                        ),
-                        const HeaderLocator.sliver(),
-                        SliverPersistentHeader(
-                          delegate: SliverChipDelegate(
-                            Material(
-                              color: Theme.of(context).colorScheme.surface,
-                              child: Center(child: _buildSortChip()),
-                            ),
-                            height: 52,
+            return LayoutBuilder(
+              builder: (context, constraints) => EasyRefresh.builder(
+                  controller: _easyRefreshController,
+                  onLoad: () {
+                    _store.fetchNext();
+                  },
+                  onRefresh: () {
+                    _store.fetch(force: true);
+                  },
+                  header: PixezDefault.header(
+                    context,
+                    position: IndicatorPosition.locator,
+                    safeArea: false,
+                  ),
+                  footer: PixezDefault.footer(
+                    context,
+                    position: IndicatorPosition.locator,
+                  ),
+                  childBuilder: (context, phy) {
+                    return Observer(builder: (_) {
+                      return CustomScrollView(
+                        physics: phy,
+                        key: PageStorageKey<String>(widget.portal),
+                        slivers: [
+                          SliverPinnedOverlapInjector(
+                            handle:
+                                NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                    context),
                           ),
-                          pinned: true,
-                        ),
-                        if (_store.refreshing && _store.iStores.isEmpty)
-                          SliverToBoxAdapter(
-                            child: Container(
-                              height: 200,
-                              child: Center(
-                                child: CircularProgressIndicator(),
+                          const HeaderLocator.sliver(),
+                          SliverPersistentHeader(
+                            delegate: SliverChipDelegate(
+                              Material(
+                                color: Theme.of(context).colorScheme.surface,
+                                child: Center(child: _buildSortChip()),
+                              ),
+                              height: 52,
+                            ),
+                            pinned: true,
+                          ),
+                          if (_store.refreshing && _store.iStores.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Container(
+                                height: 200,
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                               ),
                             ),
+                          SliverWaterfallFlow(
+                            gridDelegate:
+                                _buildGridDelegate(constraints.maxWidth),
+                            delegate: _buildSliverChildBuilderDelegate(context),
                           ),
-                        SliverWaterfallFlow(
-                          gridDelegate: _buildGridDelegate(),
-                          delegate: _buildSliverChildBuilderDelegate(context),
-                        ),
-                        const FooterLocator.sliver(),
-                      ],
-                    );
-                  });
-                });
+                          const FooterLocator.sliver(),
+                        ],
+                      );
+                    });
+                  }),
+            );
           },
         ));
   }
 
-  SliverWaterfallFlowDelegate _buildGridDelegate() {
-    var count = 2;
-    if (MediaQuery.of(context).orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue();
-    } else {
-      count = (MediaQuery.of(context).orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
+  SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
+    final bool isPortrait =
+        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
+    final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
+      availableWidth: availableWidth,
+      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
+      adaptWidth: isPortrait
+          ? userSetting.crossAdapterWidth
+          : userSetting.hCrossAdapterWidth,
+      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
+    );
     return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
       crossAxisCount: count,
     );
@@ -192,19 +196,6 @@ class _WorksPageState extends State<WorksPage> {
         iStores: _store.iStores,
       );
     }, childCount: _store.iStores.length);
-  }
-
-  int _buildSliderValue() {
-    final currentValue =
-        (MediaQuery.of(context).orientation == Orientation.portrait
-                ? userSetting.crossAdapterWidth
-                : userSetting.hCrossAdapterWidth)
-            .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
-    final screenWidth = MediaQuery.of(context).size.width;
-    final result = max(screenWidth / nowAdaptWidth, 1.0).toInt();
-    return result;
   }
 
   Widget _buildSortChip() {

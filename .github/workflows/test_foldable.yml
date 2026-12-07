@@ -1,0 +1,230 @@
+name: Test Android Foldable (KVM Emulator)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - 'feat/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foldable-emulator-test:
+    name: Pixel Fold KVM Posture & Smoke Verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm
+          ls -la /dev/kvm
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup mise (Flutter 3.47.9)
+        uses: jdx/mise-action@v5
+
+      - name: Setup Rust toolchain (with Android targets)
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Setup Android SDK (API 37 & NDK 28.2.13676358)
+        run: |
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses || true
+          "$SDKMGR" "ndk;28.2.13676358"
+          PLAT=$("$SDKMGR" --list --channel=3 2>/dev/null | grep -oE 'platforms;android-37[^[:space:]|]*' | head -n 1 || true)
+          if [ -n "$PLAT" ]; then
+            echo "Installing $PLAT"
+            yes | "$SDKMGR" --channel=3 "$PLAT"
+          else
+            echo "No platforms;android-37* found via sdkmanager; listing available 36+ platforms:"
+            "$SDKMGR" --list --channel=3 2>/dev/null | grep -E 'platforms;android-(36|37|[A-Za-z])' || true
+          fi
+
+      - name: Restore Flutter dependencies
+        run: flutter pub get --no-example --enforce-lockfile
+
+      - name: Generate code (rhttp)
+        working-directory: plugins/rhttp/rhttp
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Generate code (PixEz)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Cache persistent CI debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pixez-ci-debug-keystore-v1
+
+      - name: Build Android Debug APK (x86_64)
+        run: flutter build apk --debug --target-platform android-x64 --no-pub
+
+      - name: Run Pixel Fold KVM Emulator & Posture Verification
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_fold
+          ram-size: 4096M
+          heap-size: 512M
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            bash -euo pipefail <<'VERIFY_SCRIPT'
+            ART_DIR="foldable-artifacts"
+            PKG="com.perol.pixez.debug"
+            ACTIVITY="$PKG/com.perol.pixez.MainActivity"
+            mkdir -p "$ART_DIR"
+
+            APK_PATH="build/app/outputs/flutter-apk/app-x86_64-debug.apk"
+            if [ ! -f "$APK_PATH" ]; then
+              APK_PATH="build/app/outputs/flutter-apk/app-universal-debug.apk"
+            fi
+            if [ ! -f "$APK_PATH" ]; then
+              echo "ERROR: Could not locate x86_64 or universal debug APK:"
+              ls -la build/app/outputs/flutter-apk/ || true
+              exit 1
+            fi
+            echo "Installing $APK_PATH ..."
+
+            adb wait-for-device
+            adb shell input keyevent 82 || true
+            adb shell wm dismiss-keyguard || true
+            adb install -r -g "$APK_PATH"
+
+            adb logcat -c
+            adb shell am start -W -n "$ACTIVITY"
+            sleep 6
+
+            INITIAL_PID="$(adb shell pidof "$PKG" | tr -d '\r\n' || true)"
+            if [ -z "$INITIAL_PID" ]; then
+              echo "ERROR: $PKG failed to start!"
+              adb logcat -d > "$ART_DIR/logcat.txt" || true
+              exit 1
+            fi
+            echo "Launched $PKG (initial PID=$INITIAL_PID)"
+
+            run_emu_cmd() {
+              local out
+              if ! out="$(adb emu "$@" 2>&1)"; then
+                echo "adb emu $* exited non-zero: $out"
+                return 1
+              fi
+              echo "$out"
+              if printf '%s\n' "$out" | grep -qiE '(^|[[:space:]])KO:'; then
+                return 1
+              fi
+              return 0
+            }
+
+            set_posture() {
+              local label="$1"
+              local primary_cmd="$2"
+              local fallback_angle="$3"
+              echo "=== Posture [$label]: primary='adb emu $primary_cmd', fallback='hinge-angle0 $fallback_angle' ==="
+              # shellcheck disable=SC2086
+              if ! run_emu_cmd $primary_cmd; then
+                echo "Primary posture command '$primary_cmd' returned error/KO; falling back to sensor hinge-angle0 $fallback_angle"
+                run_emu_cmd sensor set hinge-angle0 "$fallback_angle"
+              fi
+            }
+
+            check_alive() {
+              local stage="$1"
+              local pid
+              pid="$(adb shell pidof "$PKG" | tr -d '\r\n' || true)"
+              if [ -z "$pid" ]; then
+                echo "ERROR: $PKG is NOT running after stage '$stage'!"
+                adb logcat -d > "$ART_DIR/logcat.txt" || true
+                exit 1
+              fi
+              if [ "$pid" != "$INITIAL_PID" ]; then
+                echo "ERROR: $PKG PID changed ($INITIAL_PID -> $pid) during stage '$stage' (app crashed/restarted)!"
+                adb logcat -d > "$ART_DIR/logcat.txt" || true
+                exit 1
+              fi
+              echo "OK [$stage]: $PKG alive (PID=$pid), wm size=$(adb shell wm size | tr '\r\n' ' ')"
+            }
+
+            capture_screen() {
+              local filename="$1"
+              adb exec-out screencap -p > "$ART_DIR/$filename"
+              if [ ! -s "$ART_DIR/$filename" ]; then
+                echo "ERROR: Screenshot $filename is empty!"
+                exit 1
+              fi
+              ls -lh "$ART_DIR/$filename"
+            }
+
+            echo "=== Supported emulator postures ==="
+            adb emu posture || true
+
+            set_posture "unfolded" "unfold" "180"
+            sleep 4
+            check_alive "unfolded"
+            capture_screen "unfolded.png"
+
+            set_posture "folded" "fold" "0"
+            sleep 4
+            check_alive "folded"
+            capture_screen "folded.png"
+
+            set_posture "unfold-before-half-opened" "unfold" "180"
+            sleep 2
+            set_posture "half_opened" "posture 2" "90"
+            sleep 4
+            check_alive "half_opened"
+            capture_screen "half_opened.png"
+
+            set_posture "flat_return" "posture 3" "180"
+            sleep 3
+            check_alive "flat_return"
+            capture_screen "flat.png"
+
+            echo "=== Checking logcat for $PKG crashes & Flutter assertions ==="
+            adb logcat -d > "$ART_DIR/logcat.txt"
+            adb logcat -d --pid="$INITIAL_PID" > "$ART_DIR/app_logcat.txt" || true
+
+            FAILED=0
+            if grep -E "Process: $PKG(,| |$)|FATAL EXCEPTION.*$PKG" "$ART_DIR/logcat.txt"; then
+              echo "ERROR: Detected AndroidRuntime fatal crash for $PKG!"
+              FAILED=1
+            fi
+            if grep -E "Failed assertion|The following assertion was thrown|EXCEPTION CAUGHT BY" "$ART_DIR/app_logcat.txt"; then
+              echo "ERROR: Detected Flutter assertion/exception in $PKG (PID=$INITIAL_PID)!"
+              FAILED=1
+            fi
+            if grep -E "flutter.*(Failed assertion|The following assertion was thrown|EXCEPTION CAUGHT BY)" "$ART_DIR/logcat.txt"; then
+              echo "ERROR: Detected Flutter assertion/exception in logcat!"
+              FAILED=1
+            fi
+            if [ "$FAILED" -ne 0 ]; then
+              exit 1
+            fi
+            echo "All foldable posture checks passed with zero $PKG crashes or Flutter assertions."
+            VERIFY_SCRIPT
+
+      - name: Upload Foldable Screenshots & Logcat
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pixez-foldable-emulator-artifacts
+          path: foldable-artifacts/
+          if-no-files-found: warn

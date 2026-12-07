@@ -14,6 +14,7 @@
  */
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
@@ -43,6 +44,7 @@ import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -132,6 +134,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
       body: Observer(
         builder: (_) {
           return NestedScrollView(
+            controller: _scrollController,
             headerSliverBuilder:
                 (BuildContext context, bool? innerBoxIsScrolled) {
                   return _HeaderSlivers(innerBoxIsScrolled, context);
@@ -157,6 +160,12 @@ class _NovelUsersPageState extends State<NovelUsersPage>
 
   List<Widget> _HeaderSlivers(bool? innerBoxIsScrolled, BuildContext context) {
     final surfaceColor = _surfaceColor(context);
+    final viewportHeight = MediaQuery.maybeSizeOf(context)?.height ?? 800.0;
+    final double expandedHeight = math.min(
+      280.0,
+      math.max(220.0, viewportHeight * 0.48),
+    );
+    final double commentHeight = expandedHeight < 250.0 ? 44.0 : 60.0;
     return [
       SliverOverlapAbsorber(
         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -164,7 +173,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
           pinned: true,
           elevation: 0.0,
           forceElevated: innerBoxIsScrolled ?? false,
-          expandedHeight: 280,
+          expandedHeight: expandedHeight,
           actions: <Widget>[
             Builder(
               builder: (context) {
@@ -191,8 +200,8 @@ class _NovelUsersPageState extends State<NovelUsersPage>
               color: surfaceColor,
               child: Stack(
                 children: <Widget>[
-                  _buildBackground(context),
-                  _buildFakeBg(context),
+                  _buildBackground(context, expandedHeight),
+                  _buildFakeBg(context, commentHeight),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: Column(
@@ -205,7 +214,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
-                              _buildComment(context),
+                              _buildComment(context, commentHeight),
                               const Tab(text: ' '),
                             ],
                           ),
@@ -245,11 +254,13 @@ class _NovelUsersPageState extends State<NovelUsersPage>
     ];
   }
 
-  Widget _buildBackground(BuildContext context) {
+  Widget _buildBackground(BuildContext context, double expandedHeight) {
     final bgUrl = userStore.userDetail?.profile.background_image_url;
+    final topInset = MediaQuery.maybePaddingOf(context)?.top ?? 0.0;
+    final bannerHeight = math.min(topInset + 160.0, expandedHeight * 0.62);
     return SizedBox(
-      width: MediaQuery.sizeOf(context).width,
-      height: MediaQuery.paddingOf(context).top + 160,
+      width: double.infinity,
+      height: bannerHeight,
       child: userStore.userDetail != null
           ? bgUrl != null
                 ? InkWell(
@@ -280,7 +291,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                     },
                     child: CachedNetworkImage(
                       imageUrl: bgUrl,
-                      fit: BoxFit.fitWidth,
+                      fit: BoxFit.cover,
                       cacheManager: pixivCacheManager,
                       httpHeaders: Hoster.header(url: bgUrl),
                     ),
@@ -484,26 +495,29 @@ class _NovelUsersPageState extends State<NovelUsersPage>
   Widget _buildFakeNameFollow(BuildContext context) {
     final textTheme = _maybeThemeOf(context)?.textTheme;
     final tokens = AppTokens.of(context);
-    return SizedBox(
-      width: MediaQuery.sizeOf(context).width,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              userStore.user?.name ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme?.titleLarge,
-            ),
-            Text(
-              userStore.userDetail == null
-                  ? ''
-                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-              style: textTheme?.bodySmall,
-            ),
-          ],
+    return AppReadableContainer(
+      maxWidth: 840,
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                userStore.user?.name ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme?.titleLarge,
+              ),
+              Text(
+                userStore.userDetail == null
+                    ? ''
+                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                style: textTheme?.bodySmall,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -514,75 +528,85 @@ class _NovelUsersPageState extends State<NovelUsersPage>
     final textTheme = theme?.textTheme;
     final tokens = AppTokens.of(context);
 
-    return Container(
+    return ColoredBox(
       color: _surfaceColor(context),
-      width: MediaQuery.sizeOf(context).width,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            NullHero(
-              tag: (userStore.user?.name ?? '') + widget.heroTag.toString(),
-              child: SelectionArea(
-                child: Text(
-                  userStore.user?.name ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme?.titleLarge,
-                ),
-              ),
-            ),
-            InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (BuildContext context) {
-                      return Scaffold(
-                        appBar: AppBar(title: Text(I18n.of(context).followed)),
-                        body: FollowList(id: widget.id, isNovel: true),
-                      );
-                    },
+      child: AppReadableContainer(
+        maxWidth: 840,
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                NullHero(
+                  tag: (userStore.user?.name ?? '') + widget.heroTag.toString(),
+                  child: SelectionArea(
+                    child: Text(
+                      userStore.user?.name ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme?.titleLarge,
+                    ),
                   ),
-                );
-              },
-              child: Text(
-                userStore.userDetail == null
-                    ? ''
-                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                style: textTheme?.bodySmall?.copyWith(
-                  color: theme?.colorScheme.onSurfaceVariant,
                 ),
-              ),
+                InkWell(
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (BuildContext context) {
+                          return Scaffold(
+                            appBar: AppBar(title: Text(I18n.of(context).followed)),
+                            body: FollowList(id: widget.id, isNovel: true),
+                          );
+                        },
+                      ),
+                    );
+                  },
+                  child: Text(
+                    userStore.userDetail == null
+                        ? ''
+                        : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                    style: textTheme?.bodySmall?.copyWith(
+                      color: theme?.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildComment(BuildContext context) {
+  Widget _buildComment(BuildContext context, double commentHeight) {
     final theme = _maybeThemeOf(context);
     final tokens = AppTokens.of(context);
-    return Container(
+    return ColoredBox(
       color: _surfaceColor(context),
-      width: MediaQuery.sizeOf(context).width,
-      height: 60,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          vertical: tokens.spacingXs,
-          horizontal: tokens.spacingLg,
-        ),
-        child: SelectionContainer.disabled(
-          child: SingleChildScrollView(
-            child: Text(
-              userStore.userDetail == null
-                  ? ''
-                  : '${userStore.userDetail!.user.comment}',
-              style: theme?.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      child: AppReadableContainer(
+        maxWidth: 840,
+        child: SizedBox(
+          width: double.infinity,
+          height: commentHeight,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: tokens.spacingXs,
+              horizontal: tokens.spacingLg,
+            ),
+            child: SelectionContainer.disabled(
+              child: SingleChildScrollView(
+                child: Text(
+                  userStore.userDetail == null
+                      ? ''
+                      : '${userStore.userDetail!.user.comment}',
+                  style: theme?.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ),
@@ -597,13 +621,17 @@ class _NovelUsersPageState extends State<NovelUsersPage>
           padding: const EdgeInsets.only(top: 25),
           alignment: Alignment.bottomCenter,
           child: SizedBox(
+            width: double.infinity,
             height: 55.0,
             child: ColoredBox(color: _surfaceColor(context)),
           ),
         ),
         Align(
           alignment: Alignment.bottomCenter,
-          child: _buildAvatarFollow(context),
+          child: AppReadableContainer(
+            maxWidth: 840,
+            child: _buildAvatarFollow(context),
+          ),
         ),
       ],
     );
@@ -701,7 +729,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
     );
   }
 
-  Widget _buildFakeBg(BuildContext context) {
+  Widget _buildFakeBg(BuildContext context, double commentHeight) {
     final surfaceColor = _surfaceColor(context);
     return Align(
       alignment: Alignment.bottomCenter,
@@ -715,7 +743,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
             child: Column(
               children: <Widget>[
                 _buildFakeNameFollow(context),
-                const SizedBox(height: 60),
+                SizedBox(height: commentHeight),
                 const Tab(text: ' '),
               ],
             ),

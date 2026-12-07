@@ -25,6 +25,7 @@ import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
 import 'package:pixez/page/hello/ranking/ranking_mode/rank_mode_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class RankPage extends StatefulWidget {
@@ -88,13 +89,13 @@ class _RankPageState extends State<RankPage>
   int tapCount = 0;
 
   bool _shellShowsModeSwitcher(BuildContext context) {
+    final scoped = MainShellScope.maybeChromeShowsModeSwitcher(context);
+    if (scoped != null) return scoped;
     final shell = context.findAncestorWidgetOfExactType<MainShell>();
     if (shell == null) return false;
-    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
-    if (sizeClass != AppWindowSizeClass.compact) {
-      return true;
-    }
-    return shell.showCompactTopSwitcher;
+    if (shell.showCompactTopSwitcher) return true;
+    final width = MediaQuery.maybeSizeOf(context)?.width ?? 0.0;
+    return windowSizeClassForWidth(width) != AppWindowSizeClass.compact;
   }
 
   @override
@@ -170,8 +171,8 @@ class _RankPageState extends State<RankPage>
           child: Column(
             children: <Widget>[
               AnimatedSize(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOutCubic,
+                duration: AppMotion.resolve(context, AppMotion.medium1),
+                curve: AppMotion.emphasized,
                 child: fullScreenStore.fullscreen
                     ? const SizedBox.shrink()
                     : AppBar(
@@ -239,27 +240,33 @@ class _RankPageState extends State<RankPage>
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.all(tokens.spacingLg),
-            child: Wrap(
-              spacing: tokens.spacingSm,
-              runSpacing: tokens.spacingSm,
-              children: [
-                for (var e in rankListMean)
-                  FilterChip(
-                    label: Text(e),
-                    selected: _rankFilters.contains(e),
-                    onSelected: (v) {
-                      boolList[rankListMean.indexOf(e)] = v;
-                      setState(() {
-                        if (v) {
-                          _rankFilters.add(e);
-                        } else {
-                          _rankFilters.remove(e);
-                        }
-                      });
-                    },
-                  ),
-              ],
+            child: AppReadableContainer(
+              maxWidth: 720,
+              padding: EdgeInsets.all(tokens.spacingLg),
+              child: SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: tokens.spacingSm,
+                  runSpacing: tokens.spacingSm,
+                  children: [
+                    for (var e in rankListMean)
+                      FilterChip(
+                        label: Text(e),
+                        selected: _rankFilters.contains(e),
+                        onSelected: (v) {
+                          boolList[rankListMean.indexOf(e)] = v;
+                          setState(() {
+                            if (v) {
+                              _rankFilters.add(e);
+                            } else {
+                              _rankFilters.remove(e);
+                            }
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -277,7 +284,8 @@ class _RankPageState extends State<RankPage>
         locale: userSetting.locale,
         firstDate: DateTime(2007, 8),
         //pixiv于2007年9月10日由上谷隆宏等人首次推出第一个测试版...
-        lastDate: nowdate);
+        lastDate: nowdate,
+        anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint);
     if (date != null && mounted) {
       nowDateTime = date;
       setState(() {

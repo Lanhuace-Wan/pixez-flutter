@@ -1123,5 +1123,128 @@ void main() {
         lessThanOrEqualTo(spec.leftPaneWidth + 0.01),
       );
     });
+
+    test('adapts SM_F971B 475x751 flat vs Book mode and 751x475 landscape accurately', () {
+      const flatFold = DisplayFeature(
+        bounds: Rect.fromLTWH(237.5, 0, 0, 751),
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureFlat,
+      );
+      final portraitFlat = NovelSpreadLayoutSpec.resolve(
+        const Size(475, 751),
+        const <DisplayFeature>[flatFold],
+        NovelSpreadLayoutMode.auto,
+        EdgeInsets.zero,
+        tokens,
+      );
+      expect(portraitFlat.isTwoPageSpread, isFalse);
+      expect(portraitFlat.step, equals(1));
+      expect(portraitFlat.isTabletopMode, isFalse);
+
+      const bookFold = DisplayFeature(
+        bounds: Rect.fromLTWH(237.5, 0, 0, 751),
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+      final portraitBook = NovelSpreadLayoutSpec.resolve(
+        const Size(475, 751),
+        const <DisplayFeature>[bookFold],
+        NovelSpreadLayoutMode.auto,
+        EdgeInsets.zero,
+        tokens,
+      );
+      expect(portraitBook.isTwoPageSpread, isTrue);
+      expect(portraitBook.hingeGapWidth, equals(20.0));
+      expect(portraitBook.leftPaneWidth, closeTo(227.5, 0.01));
+      expect(portraitBook.rightPaneWidth, closeTo(227.5, 0.01));
+
+      const horizontalFlatFold = DisplayFeature(
+        bounds: Rect.fromLTWH(0, 237.5, 751, 0),
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureFlat,
+      );
+      final landscapeFlat = NovelSpreadLayoutSpec.resolve(
+        const Size(751, 475),
+        const <DisplayFeature>[horizontalFlatFold],
+        NovelSpreadLayoutMode.auto,
+        EdgeInsets.zero,
+        tokens,
+      );
+      expect(landscapeFlat.isTwoPageSpread, isTrue);
+      expect(landscapeFlat.step, equals(2));
+      expect(landscapeFlat.isTabletopMode, isFalse);
+      expect(
+        landscapeFlat.leftPaneWidth +
+            landscapeFlat.hingeGapWidth +
+            landscapeFlat.rightPaneWidth!,
+        lessThanOrEqualTo(751.0),
+      );
+    });
+
+    test('reserves symmetric 20dp visual crease gutter for 0-width Z Fold 674x841 vertical fold', () {
+      const zeroWidthFold = DisplayFeature(
+        bounds: Rect.fromLTWH(337, 0, 0, 841),
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureFlat,
+      );
+      final spec = NovelSpreadLayoutSpec.resolve(
+        const Size(674, 841),
+        const <DisplayFeature>[zeroWidthFold],
+        NovelSpreadLayoutMode.auto,
+        EdgeInsets.zero,
+        tokens,
+      );
+
+      expect(spec.isTwoPageSpread, isTrue);
+      expect(spec.hingeGapWidth, equals(20.0));
+      expect(spec.leftPaneWidth, equals(327.0));
+      expect(spec.rightPaneWidth, equals(327.0));
+      expect(
+        spec.leftPaneWidth + spec.hingeGapWidth + spec.rightPaneWidth!,
+        equals(674.0),
+      );
+    });
+
+    test('resolves Tabletop mode for horizontal postureHalfOpened fold without crossing crease', () {
+      const tabletopFold = DisplayFeature(
+        bounds: Rect.fromLTWH(0, 420, 674, 0),
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+      final portraitTabletop = NovelSpreadLayoutSpec.resolve(
+        const Size(674, 840),
+        const <DisplayFeature>[tabletopFold],
+        NovelSpreadLayoutMode.auto,
+        EdgeInsets.zero,
+        tokens,
+      );
+
+      expect(portraitTabletop.isTabletopMode, isTrue);
+      expect(portraitTabletop.isTwoPageSpread, isFalse);
+      expect(portraitTabletop.tabletopHingeGapHeight, equals(16.0));
+      expect(portraitTabletop.tabletopTopPaneHeight, equals(412.0));
+      expect(portraitTabletop.tabletopBottomPaneHeight, equals(412.0));
+      expect(
+        portraitTabletop.pageContentHeight,
+        lessThan(portraitTabletop.tabletopTopPaneHeight!),
+      );
+
+      const wideTabletopFold = DisplayFeature(
+        bounds: Rect.fromLTWH(0, 337, 841, 0),
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+      final wideTabletop = NovelSpreadLayoutSpec.resolve(
+        const Size(841, 674),
+        const <DisplayFeature>[wideTabletopFold],
+        NovelSpreadLayoutMode.auto,
+        EdgeInsets.zero,
+        tokens,
+      );
+      expect(wideTabletop.isTabletopMode, isTrue);
+      expect(wideTabletop.isTwoPageSpread, isTrue);
+      expect(wideTabletop.tabletopTopPaneHeight, equals(329.0));
+      expect(wideTabletop.tabletopBottomPaneHeight, equals(329.0));
+    });
   });
 }

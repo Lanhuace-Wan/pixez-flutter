@@ -22,8 +22,13 @@ import 'package:pixez/utils/haptic_util.dart';
 
 class NovelBookmarkButton extends StatefulWidget {
   final Novel novel;
+  final bool animate;
 
-  const NovelBookmarkButton({super.key, required this.novel});
+  const NovelBookmarkButton({
+    super.key,
+    required this.novel,
+    this.animate = true,
+  });
 
   @override
   State<NovelBookmarkButton> createState() => _NovelBookmarkButtonState();
@@ -73,14 +78,39 @@ class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
         theme?.colorScheme.onSurfaceVariant ??
         (isDark ? const Color(0xFFCAC4D0) : const Color(0xFF49454F));
 
+    final shouldAnimate =
+        widget.animate &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final iconWidget = Icon(
+      widget.novel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+      key: ValueKey<bool>(widget.novel.isBookmarked),
+      color: widget.novel.isBookmarked ? activeColor : inactiveColor,
+    );
+
     return GestureDetector(
       onLongPress: () => _toggleBookmark(forcePrivate: true),
       child: IconButton(
         visualDensity: VisualDensity.compact,
-        icon: Icon(
-          widget.novel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
-          color: widget.novel.isBookmarked ? activeColor : inactiveColor,
-        ),
+        icon: shouldAnimate
+            ? AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.78,
+                        end: 1.0,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: iconWidget,
+              )
+            : iconWidget,
         onPressed: () => _toggleBookmark(forcePrivate: false),
       ),
     );

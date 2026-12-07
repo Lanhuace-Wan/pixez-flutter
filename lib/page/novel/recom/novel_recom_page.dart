@@ -125,22 +125,19 @@ class _NovelRecomPageState extends State<NovelRecomPage>
                     ),
                   )
                 else if (visibleNovels.isNotEmpty)
-                  SliverPadding(
-                    padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((
-                        BuildContext context,
-                        int index,
-                      ) {
-                        final store = visibleNovels[index];
-                        final novel = store.novel!;
-                        return NovelCard(
-                          id: novel.id,
-                          novel: novel,
-                          novelStore: store,
-                        );
-                      }, childCount: visibleNovels.length),
-                    ),
+                  buildResponsiveNovelSliver(
+                    itemCount: visibleNovels.length,
+                    tokens: tokens,
+                    itemBuilder: (BuildContext context, int index, bool isGrid) {
+                      final store = visibleNovels[index];
+                      final novel = store.novel!;
+                      return NovelCard(
+                        id: novel.id,
+                        novel: novel,
+                        novelStore: store,
+                        margin: isGrid ? EdgeInsets.zero : null,
+                      );
+                    },
                   ),
               ],
             );

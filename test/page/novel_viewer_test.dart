@@ -686,6 +686,165 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'keeps SM_F971B 475x751 flat single-page, switches 751x475 landscape to spread, and separates Z Fold 674x841 0-width fold panes',
+      (tester) async {
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+        final store = _makeRichStore();
+
+        // SM_F971B 475x751 flat portrait -> single-page.
+        await _setViewport(tester, const Size(475, 751));
+        await tester.pumpWidget(
+          _wrapMaterial(
+            NovelViewerPage(id: 2001, novelStore: store),
+            mediaSize: const Size(475, 751),
+            displayFeatures: const <DisplayFeature>[
+              DisplayFeature(
+                bounds: Rect.fromLTWH(237.5, 0, 0, 751),
+                type: DisplayFeatureType.fold,
+                state: DisplayFeatureState.postureFlat,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1–2 / '), findsNothing);
+        expect(find.textContaining(RegExp(r'^1 / \d+$')), findsWidgets);
+        expect(tester.takeException(), isNull);
+
+        // SM_F971B 751x475 landscape -> two-page spread with zero overflow.
+        await _setViewport(tester, const Size(751, 475));
+        await tester.pumpWidget(
+          _wrapMaterial(
+            NovelViewerPage(id: 2001, novelStore: store),
+            mediaSize: const Size(751, 475),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1–2 / '), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Z Fold 674x841 with 0-width vertical fold -> 20dp symmetric gutter around x=337.
+        await _setViewport(tester, const Size(674, 841));
+        await tester.pumpWidget(
+          _wrapMaterial(
+            NovelViewerPage(id: 2001, novelStore: store),
+            mediaSize: const Size(674, 841),
+            displayFeatures: const <DisplayFeature>[
+              DisplayFeature(
+                bounds: Rect.fromLTWH(337, 0, 0, 841),
+                type: DisplayFeatureType.fold,
+                state: DisplayFeatureState.postureFlat,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('1–2 / '), findsOneWidget);
+        final leftRect = tester.getRect(
+          find.textContaining(RegExp(r'^1 / \d+$')),
+        );
+        final rightRect = tester.getRect(
+          find.textContaining(RegExp(r'^2 / \d+$')),
+        );
+        expect(leftRect.right, lessThanOrEqualTo(327.0));
+        expect(rightRect.left, greaterThanOrEqualTo(347.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders Tabletop mode with reading pane above horizontal fold and control deck below',
+      (tester) async {
+        await _setViewport(tester, const Size(674, 840));
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+        final store = _makeRichStore();
+
+        const tabletopFold = DisplayFeature(
+          bounds: Rect.fromLTWH(0, 420, 674, 0),
+          type: DisplayFeatureType.fold,
+          state: DisplayFeatureState.postureHalfOpened,
+        );
+
+        await tester.pumpWidget(
+          _wrapMaterial(
+            NovelViewerPage(id: 2001, novelStore: store),
+            mediaSize: const Size(674, 840),
+            displayFeatures: const <DisplayFeature>[tabletopFold],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final turnRect = tester.getRect(find.byType(NovelPageTurnContainer));
+        final sliderRect = tester.getRect(find.byType(Slider));
+        expect(turnRect.bottom, lessThanOrEqualTo(420.0));
+        expect(sliderRect.top, greaterThanOrEqualTo(420.0));
+        expect(find.byType(Slider), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    for (final mode in const [
+      NovelPageTransitionMode.curl,
+      NovelPageTransitionMode.slide,
+    ]) {
+      testWidgets(
+        'preserves reading anchor across live fold <-> unfold transitions in ${mode.name} mode',
+        (tester) async {
+          await _setViewport(tester, const Size(360, 800));
+          await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+          await NovelReaderPrefs.savePageTransition(mode);
+          final store = _makeRichStore();
+
+          await tester.pumpWidget(
+            _wrapMaterial(NovelViewerPage(id: 2001, novelStore: store)),
+          );
+          await tester.pumpAndSettle();
+
+          // Jump to Chapter Two via TOC sheet so we are deep in body content.
+          await tester.tap(find.byTooltip('Chapters'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Chapter Two'));
+          await tester.pumpAndSettle();
+          expect(find.text('Chapter Two'), findsOneWidget);
+
+          // Live unfold: 360x800 (single) -> 900x768 (two-page spread).
+          tester.view.physicalSize = const Size(900, 768);
+          await tester.pumpAndSettle();
+          expect(find.text('Chapter Two'), findsOneWidget);
+          expect(find.textContaining('–'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+
+          // Live fold back: 900x768 (spread) -> 360x800 (single).
+          tester.view.physicalSize = const Size(360, 800);
+          await tester.pumpAndSettle();
+          expect(find.text('Chapter Two'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets(
+      'constrains Scroll mode body to a centered 680dp reading column on wide unfolded screens',
+      (tester) async {
+        await _setViewport(tester, const Size(960, 800));
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.scroll);
+        final store = _makeRichStore();
+
+        await tester.pumpWidget(
+          _wrapMaterial(NovelViewerPage(id: 2001, novelStore: store)),
+        );
+        await tester.pumpAndSettle();
+
+        final headerRect = tester.getRect(find.text('Test Chronicle of Stars'));
+        final captionCardRect = tester.getRect(find.byType(Card).first);
+        expect(headerRect.width, lessThanOrEqualTo(680.0));
+        expect(captionCardRect.width, lessThanOrEqualTo(680.0));
+        expect(captionCardRect.left, greaterThanOrEqualTo(140.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('E-Ink low-refresh mode', () {

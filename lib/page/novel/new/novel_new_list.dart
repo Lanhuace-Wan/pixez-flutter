@@ -60,7 +60,8 @@ class _NovelNewListState extends State<NovelNewList> {
             horizontal: tokens.spacingMd,
             vertical: tokens.spacingXs,
           ),
-          child: Center(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
             child: SortGroup(
               initIndex: _restrict == 'private' ? 1 : 0,
               children: [l10n.public, l10n.private],

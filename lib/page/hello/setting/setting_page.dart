@@ -43,6 +43,7 @@ import 'package:pixez/page/shield/shield_page.dart';
 import 'package:pixez/page/task/job_page.dart';
 import 'package:pixez/page/theme/theme_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
@@ -56,9 +57,13 @@ class _SettingPageState extends State<SettingPage> {
   bool _needBoardSection = false;
   List<BoardInfo> _boardList = [];
 
-  bool get _effectiveHasNewVersion =>
-      Updater.result == Result.yes &&
-      Updater.latestVersion != userSetting.ignoreUpdateVersion;
+  bool get _effectiveHasNewVersion {
+    // Always read the MobX observable before short-circuiting so the Observer
+    // widget tracks userSetting.ignoreUpdateVersion cleanly.
+    final String? ignoredVersion = userSetting.ignoreUpdateVersion;
+    return Updater.result == Result.yes &&
+        Updater.latestVersion != ignoredVersion;
+  }
 
   @override
   void initState() {
@@ -82,202 +87,250 @@ class _SettingPageState extends State<SettingPage> {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
+    final EdgeInsets listPadding = EdgeInsets.fromLTRB(
+      tokens.spacingLg,
+      tokens.spacingSm,
+      tokens.spacingLg,
+      tokens.spacingXl,
+    );
+
+    final List<Widget> primarySections = <Widget>[
+      // 1. Account Card
+      Observer(
+        builder: (context) {
+          final account = accountStore.now;
+          if (account != null) {
+            return _buildAccountCard(context, account);
+          }
+          return _buildGuestAccountCard(context);
+        },
+      ),
+
+      // 2. My Content
+      AppSectionHeader(
+        title: l10n.personal,
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingXs,
+          tokens.spacingLg,
+          tokens.spacingXs,
+          tokens.spacingSm,
+        ),
+      ),
+      _buildSectionCard(
+        context,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(l10n.history_record),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (BuildContext context) => HistoryPage(
+                    initialTabIndex: Constants.type == 1 ? 1 : 0,
+                  ),
+                ),
+              );
+            },
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.bookmark_outline),
+            title: Text(l10n.favorited_tag),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(context, BookTagPage()),
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.download_outlined),
+            title: Text(l10n.task_progress),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(context, JobPage()),
+          ),
+        ],
+      ),
+    ];
+
+    final List<Widget> secondarySections = <Widget>[
+      // 3. App Settings
+      AppSectionHeader(
+        title: l10n.setting,
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingXs,
+          tokens.spacingLg,
+          tokens.spacingXs,
+          tokens.spacingSm,
+        ),
+      ),
+      _buildSectionCard(
+        context,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: Text(l10n.theme),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => ThemePage()),
+              );
+            },
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.tune_outlined),
+            title: Text(l10n.quality_setting),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (BuildContext context) => SettingQualityPage(),
+                ),
+              );
+            },
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.network_check_outlined),
+            title: Text(l10n.network),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(
+              context,
+              const NetworkPage(automaticallyImplyLeading: true),
+            ),
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.block_outlined),
+            title: Text(l10n.shielding_settings),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(context, ShieldPage()),
+          ),
+        ],
+      ),
+
+      // 4. Data & About
+      AppSectionHeader(
+        title: l10n.more,
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingXs,
+          tokens.spacingLg,
+          tokens.spacingXs,
+          tokens.spacingSm,
+        ),
+      ),
+      _buildSectionCard(
+        context,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.folder_open_outlined),
+            title: Text(l10n.app_data),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(context, const DataExportPage()),
+          ),
+          if (_needBoardSection) ...[
+            _buildDivider(colorScheme),
+            ListTile(
+              leading: const Icon(Icons.campaign_outlined),
+              title: Text(l10n.bulletin_board),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Leader.push(
+                context,
+                BoardPage(boardList: _boardList),
+              ),
+            ),
+          ],
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(l10n.about),
+            trailing: Observer(
+              builder: (context) {
+                if (_effectiveHasNewVersion) {
+                  return NewVersionChip();
+                }
+                return const Icon(Icons.chevron_right);
+              },
+            ),
+            onTap: () => Leader.push(
+              context,
+              AboutPage(newVersion: _effectiveHasNewVersion),
+            ),
+          ),
+          Observer(
+            builder: (context) {
+              if (accountStore.now == null) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildDivider(colorScheme),
+                  ListTile(
+                    leading: Icon(Icons.logout, color: colorScheme.error),
+                    title: Text(
+                      l10n.logout,
+                      style: TextStyle(color: colorScheme.error),
+                    ),
+                    onTap: () => _showLogoutDialog(context),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: Text(l10n.my),
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          tokens.spacingLg,
-          tokens.spacingSm,
-          tokens.spacingLg,
-          tokens.spacingXl,
-        ),
-        children: [
-          // 1. Account Card
-          Observer(
-            builder: (context) {
-              final account = accountStore.now;
-              if (account != null) {
-                return _buildAccountCard(context, account);
-              }
-              return _buildGuestAccountCard(context);
-            },
-          ),
-
-          // 2. My Content
-          AppSectionHeader(
-            title: l10n.personal,
-            padding: EdgeInsets.fromLTRB(
-              tokens.spacingXs,
-              tokens.spacingLg,
-              tokens.spacingXs,
-              tokens.spacingSm,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final MediaQueryData? mq = MediaQuery.maybeOf(context);
+          final AppFoldableSpec spec = AppFoldableSpec.resolve(
+            Size(
+              constraints.maxWidth,
+              constraints.maxHeight.isFinite
+                  ? constraints.maxHeight
+                  : (mq?.size.height ??
+                        AppFoldableSpec.fallback.viewportSize.height),
             ),
-          ),
-          _buildSectionCard(
-            context,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.history),
-                title: Text(l10n.history_record),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (BuildContext context) => HistoryPage(
-                        initialTabIndex: Constants.type == 1 ? 1 : 0,
-                      ),
-                    ),
-                  );
-                },
-              ),
-              _buildDivider(colorScheme),
-              ListTile(
-                leading: const Icon(Icons.bookmark_outline),
-                title: Text(l10n.favorited_tag),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(context, BookTagPage()),
-              ),
-              _buildDivider(colorScheme),
-              ListTile(
-                leading: const Icon(Icons.download_outlined),
-                title: Text(l10n.task_progress),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(context, JobPage()),
-              ),
-            ],
-          ),
+            mq?.displayFeatures ?? const [],
+            mq?.padding ?? EdgeInsets.zero,
+            Directionality.maybeOf(context) ?? TextDirection.ltr,
+          );
+          final bool useTwoPane =
+              spec.preferTwoPane && constraints.maxWidth >= 720.0;
 
-          // 3. App Settings
-          AppSectionHeader(
-            title: l10n.setting,
-            padding: EdgeInsets.fromLTRB(
-              tokens.spacingXs,
-              tokens.spacingLg,
-              tokens.spacingXs,
-              tokens.spacingSm,
-            ),
-          ),
-          _buildSectionCard(
-            context,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: Text(l10n.theme),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(builder: (context) => ThemePage()),
-                  );
-                },
+          if (!useTwoPane) {
+            return AppReadableContainer(
+              maxWidth: 720.0,
+              child: ListView(
+                padding: listPadding,
+                children: <Widget>[
+                  ...primarySections,
+                  ...secondarySections,
+                ],
               ),
-              _buildDivider(colorScheme),
-              ListTile(
-                leading: const Icon(Icons.tune_outlined),
-                title: Text(l10n.quality_setting),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (BuildContext context) => SettingQualityPage(),
-                    ),
-                  );
-                },
-              ),
-              _buildDivider(colorScheme),
-              ListTile(
-                leading: const Icon(Icons.network_check_outlined),
-                title: Text(l10n.network),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(
-                  context,
-                  const NetworkPage(automaticallyImplyLeading: true),
-                ),
-              ),
-              _buildDivider(colorScheme),
-              ListTile(
-                leading: const Icon(Icons.block_outlined),
-                title: Text(l10n.shielding_settings),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(context, ShieldPage()),
-              ),
-            ],
-          ),
+            );
+          }
 
-          // 4. Data & About
-          AppSectionHeader(
-            title: l10n.more,
-            padding: EdgeInsets.fromLTRB(
-              tokens.spacingXs,
-              tokens.spacingLg,
-              tokens.spacingXs,
-              tokens.spacingSm,
+          return AppAdaptiveTwoPane(
+            spec: spec,
+            primaryRatio: 0.48,
+            allowTabletop: false,
+            primary: ListView(
+              padding: listPadding,
+              children: primarySections,
             ),
-          ),
-          _buildSectionCard(
-            context,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.folder_open_outlined),
-                title: Text(l10n.app_data),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(context, const DataExportPage()),
-              ),
-              if (_needBoardSection) ...[
-                _buildDivider(colorScheme),
-                ListTile(
-                  leading: const Icon(Icons.campaign_outlined),
-                  title: Text(l10n.bulletin_board),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Leader.push(
-                    context,
-                    BoardPage(boardList: _boardList),
-                  ),
-                ),
-              ],
-              _buildDivider(colorScheme),
-              ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: Text(l10n.about),
-                trailing: Observer(
-                  builder: (context) {
-                    if (_effectiveHasNewVersion) {
-                      return NewVersionChip();
-                    }
-                    return const Icon(Icons.chevron_right);
-                  },
-                ),
-                onTap: () => Leader.push(
-                  context,
-                  AboutPage(newVersion: _effectiveHasNewVersion),
-                ),
-              ),
-              Observer(
-                builder: (context) {
-                  if (accountStore.now == null) {
-                    return const SizedBox.shrink();
-                  }
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildDivider(colorScheme),
-                      ListTile(
-                        leading: Icon(Icons.logout, color: colorScheme.error),
-                        title: Text(
-                          l10n.logout,
-                          style: TextStyle(color: colorScheme.error),
-                        ),
-                        onTap: () => _showLogoutDialog(context),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ],
+            secondary: ListView(
+              padding: listPadding,
+              children: secondarySections,
+            ),
+          );
+        },
       ),
     );
   }
@@ -488,6 +541,7 @@ class _SettingPageState extends State<SettingPage> {
     final l10n = I18n.of(context);
     final result = await showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(l10n.logout),

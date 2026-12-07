@@ -23,6 +23,7 @@ import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/novel_watch_list_model.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/new/novel_watch_list_notifier.dart';
 import 'package:pixez/page/novel/series/novel_series_page.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
@@ -65,13 +66,15 @@ class _State extends ConsumerState<NovelWatchList> {
         return CustomScrollView(
           physics: physics,
           slivers: [
-            SliverPadding(
-              padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  return NovelSeriesItem(data: series[index]);
-                }, childCount: series.length),
-              ),
+            buildResponsiveNovelSliver(
+              itemCount: series.length,
+              tokens: tokens,
+              itemBuilder: (context, index, isGrid) {
+                return NovelSeriesItem(
+                  data: series[index],
+                  margin: isGrid ? EdgeInsets.zero : null,
+                );
+              },
             ),
           ],
         );
@@ -82,8 +85,9 @@ class _State extends ConsumerState<NovelWatchList> {
 
 class NovelSeriesItem extends StatelessWidget {
   final NovelSeriesModel data;
+  final EdgeInsetsGeometry? margin;
 
-  const NovelSeriesItem({super.key, required this.data});
+  const NovelSeriesItem({super.key, required this.data, this.margin});
 
   @override
   Widget build(BuildContext context) {
@@ -93,10 +97,12 @@ class NovelSeriesItem extends StatelessWidget {
     final tokens = AppTokens.of(context);
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.spacingMd,
-        vertical: tokens.spacingXs,
-      ),
+      padding:
+          margin ??
+          EdgeInsets.symmetric(
+            horizontal: tokens.spacingMd,
+            vertical: tokens.spacingXs,
+          ),
       child: Card(
         elevation: 0,
         margin: EdgeInsets.zero,

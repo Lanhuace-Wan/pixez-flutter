@@ -15,11 +15,13 @@
 
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobx/mobx.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class BookTagPage extends StatefulWidget {
@@ -32,46 +34,56 @@ class BookTagPage extends StatefulWidget {
 class _BookTagPageState extends State<BookTagPage>
     with TickerProviderStateMixin {
   bool _edit = false;
-  TabController? _tabController;
+  late TabController _tabController;
+  final List<TabController> _pendingDisposals = <TabController>[];
+  ReactionDisposer? _tagLengthReaction;
 
   @override
   void initState() {
     super.initState();
-    _syncTabController(bookTagStore.bookTagList.length);
+    _tabController = TabController(
+      length: bookTagStore.bookTagList.length,
+      vsync: this,
+    );
+    _tagLengthReaction = reaction<int>(
+      (_) => bookTagStore.bookTagList.length,
+      _handleTagCountChanged,
+    );
   }
 
   @override
   void dispose() {
-    _tabController?.dispose();
+    _tagLengthReaction?.call();
+    _tabController.dispose();
+    for (final TabController old in _pendingDisposals) {
+      old.dispose();
+    }
+    _pendingDisposals.clear();
     super.dispose();
   }
 
-  TabController _syncTabController(int length) {
-    final current = _tabController;
-    if (current != null && current.length == length) {
-      return current;
+  void _handleTagCountChanged(int nextLength) {
+    if (!mounted || _tabController.length == nextLength) {
+      return;
     }
-    int initialIndex = current?.index ?? 0;
-    if (length == 0) {
-      initialIndex = 0;
-    } else if (initialIndex >= length) {
-      initialIndex = length - 1;
-    } else if (initialIndex < 0) {
-      initialIndex = 0;
-    }
-
-    final next = TabController(
-      initialIndex: initialIndex,
-      length: length,
+    final TabController previous = _tabController;
+    final int nextIndex = nextLength == 0
+        ? 0
+        : previous.index.clamp(0, nextLength - 1);
+    final TabController next = TabController(
+      initialIndex: nextIndex,
+      length: nextLength,
       vsync: this,
     );
-    _tabController = next;
-    if (current != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        current.dispose();
-      });
-    }
-    return next;
+    _pendingDisposals.add(previous);
+    setState(() {
+      _tabController = next;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_pendingDisposals.remove(previous)) {
+        previous.dispose();
+      }
+    });
   }
 
   @override
@@ -82,12 +94,11 @@ class _BookTagPageState extends State<BookTagPage>
     return Observer(
       builder: (_) {
         final tags = bookTagStore.bookTagList;
+        final bool hasSyncedTabs =
+            !_edit && tags.isNotEmpty && _tabController.length == tags.length;
 
-        if (_edit) {
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(l10n.favorited_tag),
-              actions: [
+        final List<Widget> actions = _edit
+            ? <Widget>[
                 IconButton(
                   icon: const Icon(Icons.check),
                   tooltip: l10n.save,
@@ -97,67 +108,69 @@ class _BookTagPageState extends State<BookTagPage>
                     });
                   },
                 ),
-              ],
-            ),
-            body: tags.isEmpty
-                ? AppEmptyState(
-                    icon: Icons.bookmark_outline,
-                    title: l10n.favorited_tag,
-                    subtitle: l10n.favorited_tag_empty_hint,
-                  )
-                : _buildTagReorderList(context, colorScheme),
-          );
-        }
+              ]
+            : hasSyncedTabs
+            ? <Widget>[
+                IconButton(
+                  icon: const Icon(Icons.list_outlined),
+                  tooltip: l10n.choice_you_like,
+                  onPressed: () => _showTagJumpSheet(context, _tabController),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: l10n.setting,
+                  onPressed: () {
+                    setState(() {
+                      _edit = true;
+                    });
+                  },
+                ),
+              ]
+            : const <Widget>[];
 
-        final tabController = _syncTabController(tags.length);
+        final PreferredSizeWidget? bottomTabBar = hasSyncedTabs
+            ? TabBar(
+                onTap: (_) {
+                  HapticUtil.selectionClick();
+                },
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                controller: _tabController,
+                indicatorSize: TabBarIndicatorSize.label,
+                tabs: [for (final tag in tags) Tab(text: tag)],
+              )
+            : null;
 
+        final Widget body;
         if (tags.isEmpty) {
           // Tags are added from the tag long-press menu on the detail page;
           // without a hint the empty page looks broken.
-          return Scaffold(
-            appBar: AppBar(title: Text(l10n.favorited_tag)),
-            body: AppEmptyState(
-              icon: Icons.bookmark_outline,
-              title: l10n.favorited_tag,
-              subtitle: l10n.favorited_tag_empty_hint,
-            ),
+          body = AppEmptyState(
+            icon: Icons.bookmark_outline,
+            title: l10n.favorited_tag,
+            subtitle: l10n.favorited_tag_empty_hint,
           );
+        } else if (_edit) {
+          body = AppReadableContainer(
+            maxWidth: 720.0,
+            child: _buildTagReorderList(context, colorScheme),
+          );
+        } else if (hasSyncedTabs) {
+          body = TabBarView(
+            controller: _tabController,
+            children: [for (final tag in tags) ResultIllustList(word: tag)],
+          );
+        } else {
+          body = const Center(child: CircularProgressIndicator());
         }
 
         return Scaffold(
           appBar: AppBar(
             title: Text(l10n.favorited_tag),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.list_outlined),
-                tooltip: l10n.choice_you_like,
-                onPressed: () => _showTagJumpSheet(context, tabController),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                tooltip: l10n.setting,
-                onPressed: () {
-                  setState(() {
-                    _edit = true;
-                  });
-                },
-              ),
-            ],
-            bottom: TabBar(
-              onTap: (_) {
-                HapticUtil.selectionClick();
-              },
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              controller: tabController,
-              indicatorSize: TabBarIndicatorSize.label,
-              tabs: [for (final tag in tags) Tab(text: tag)],
-            ),
+            actions: actions,
+            bottom: bottomTabBar,
           ),
-          body: TabBarView(
-            controller: tabController,
-            children: [for (final tag in tags) ResultIllustList(word: tag)],
-          ),
+          body: body,
         );
       },
     );
@@ -230,11 +243,8 @@ class _BookTagPageState extends State<BookTagPage>
   Widget _buildTagReorderList(BuildContext context, ColorScheme colorScheme) {
     final items = bookTagStore.bookTagList;
     return ReorderableListView(
-      onReorder: (int oldIndex, int newIndex) {
+      onReorderItem: (int oldIndex, int newIndex) {
         setState(() {
-          if (oldIndex < newIndex) {
-            newIndex -= 1;
-          }
           final item = items.removeAt(oldIndex);
           items.insert(newIndex, item);
           bookTagStore.adjustBookTag(items);
@@ -283,6 +293,7 @@ class _BookTagPageState extends State<BookTagPage>
     final l10n = I18n.of(context);
     return showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text('${l10n.delete} $tag?'),

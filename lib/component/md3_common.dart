@@ -16,6 +16,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 ThemeData? _maybeMaterialTheme(BuildContext context) {
   return context.findAncestorWidgetOfExactType<Theme>() != null
@@ -352,7 +353,7 @@ class AppChoiceOption<T> {
 }
 
 /// Shows a canonical MD3 Baseline modal bottom sheet (`surfaceContainerLow`,
-/// 28dp top corners, drag handle, safe area).
+/// 28dp top corners, drag handle, safe area, hinge-safe anchor & constraints).
 Future<T?> showAppModalSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -363,9 +364,13 @@ Future<T?> showAppModalSheet<T>({
   bool enableDrag = true,
   BoxConstraints? constraints,
   Color? backgroundColor,
+  Offset? anchorPoint,
+  AnimationStyle? sheetAnimationStyle,
+  double defaultMaxWidth = 640.0,
 }) {
   final tokens = AppTokens.of(context);
   final colorScheme = _maybeMaterialTheme(context)?.colorScheme;
+  final foldableSpec = AppFoldableSpec.of(context);
 
   return showModalBottomSheet<T>(
     context: context,
@@ -379,25 +384,37 @@ Future<T?> showAppModalSheet<T>({
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.radiusXl)),
     ),
-    constraints: constraints,
+    constraints:
+        constraints ??
+        foldableSpec.modalSheetConstraints(maxWidth: defaultMaxWidth),
+    anchorPoint: anchorPoint ?? foldableSpec.dialogAnchorPoint,
+    sheetAnimationStyle:
+        sheetAnimationStyle ?? AppMotion.sheetAnimationStyle(context),
     builder: builder,
   );
 }
 
-/// Shows an MD3 Baseline choice dialog replacing legacy `SimpleDialog` usages.
+/// Shows an MD3 Baseline choice dialog replacing legacy `SimpleDialog` usages,
+/// anchored away from foldable hinges when present.
 Future<T?> showAppChoiceDialog<T>({
   required BuildContext context,
   String? title,
   required List<AppChoiceOption<T>> options,
   T? selectedValue,
   String? cancelLabel,
+  Offset? anchorPoint,
 }) {
+  final foldableSpec = AppFoldableSpec.of(context);
   return showDialog<T>(
     context: context,
+    anchorPoint: anchorPoint ?? foldableSpec.dialogAnchorPoint,
     builder: (dialogContext) {
-      final theme = Theme.of(dialogContext);
-      final colorScheme = theme.colorScheme;
+      final theme = _maybeMaterialTheme(dialogContext);
+      final colorScheme = theme?.colorScheme;
       final tokens = AppTokens.of(dialogContext);
+      final maxDialogWidth = foldableSpec
+          .modalSheetConstraints(maxWidth: 360.0)
+          .maxWidth;
 
       return AlertDialog(
         title: title != null ? Text(title) : null,
@@ -406,7 +423,7 @@ Future<T?> showAppChoiceDialog<T>({
           vertical: tokens.spacingMd,
         ),
         content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: BoxConstraints(maxWidth: maxDialogWidth),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -440,23 +457,23 @@ Widget _buildChoiceTile<T>({
   required BuildContext dialogContext,
   required AppChoiceOption<T> option,
   required bool isSelected,
-  required ColorScheme colorScheme,
+  required ColorScheme? colorScheme,
 }) {
   final Color? fgColor = option.isDestructive
-      ? colorScheme.error
+      ? colorScheme?.error
       : isSelected
-      ? colorScheme.onSecondaryContainer
-      : colorScheme.onSurface;
+      ? colorScheme?.onSecondaryContainer
+      : colorScheme?.onSurface;
 
   final Color? iconColor = option.isDestructive
-      ? colorScheme.error
+      ? colorScheme?.error
       : isSelected
-      ? colorScheme.onSecondaryContainer
-      : colorScheme.onSurfaceVariant;
+      ? colorScheme?.onSecondaryContainer
+      : colorScheme?.onSurfaceVariant;
 
   return ListTile(
     selected: isSelected,
-    selectedTileColor: colorScheme.secondaryContainer,
+    selectedTileColor: colorScheme?.secondaryContainer,
     leading: option.icon != null ? Icon(option.icon, color: iconColor) : null,
     title: Text(
       option.label,
@@ -468,11 +485,11 @@ Widget _buildChoiceTile<T>({
     subtitle: option.subtitle != null
         ? Text(
             option.subtitle!,
-            style: TextStyle(color: colorScheme.onSurfaceVariant),
+            style: TextStyle(color: colorScheme?.onSurfaceVariant),
           )
         : null,
     trailing: isSelected
-        ? Icon(Icons.check, color: colorScheme.onSecondaryContainer, size: 20)
+        ? Icon(Icons.check, color: colorScheme?.onSecondaryContainer, size: 20)
         : null,
     onTap: () => Navigator.of(dialogContext).pop(option.value),
   );

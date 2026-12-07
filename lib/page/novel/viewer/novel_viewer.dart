@@ -291,6 +291,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     NovelSpreadLayoutSpec layout,
   ) {
     final prevResult = _latestPagination;
+    final prevLayout = _latestLayout;
     int nextFocused = _focusedPageIndex;
 
     if (_pendingAnchorRestore != null) {
@@ -335,10 +336,19 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       nextFocused = 0;
     }
 
+    final topologyChanged =
+        (prevResult != null && !identical(prevResult, result)) ||
+        (prevLayout != null &&
+            (prevLayout.isTwoPageSpread != layout.isTwoPageSpread ||
+                prevLayout.isTabletopMode != layout.isTabletopMode));
+
     setState(() {
       _latestPagination = result;
       _latestLayout = layout;
       _focusedPageIndex = nextFocused;
+      if (topologyChanged) {
+        _paginationRevision++;
+      }
     });
   }
 
@@ -605,11 +615,14 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     NovelReaderPalette palette,
   ) {
     final isEInk = _settings.isEInkMode;
+    final disableAnimations =
+        isEInk || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     final l10n = AppLocalizations.of(context);
     final pagination = _latestPagination;
     final layout = _latestLayout;
     final totalPages = pagination?.pages.length ?? 0;
     final isSpread = layout?.isTwoPageSpread ?? false;
+    final isTabletop = layout?.isTabletopMode ?? false;
     final step = layout?.step ?? 1;
 
     final clampedFocused = totalPages > 0
@@ -634,12 +647,28 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     Widget wrapOverlay({
       required Key key,
       required Widget child,
+      required bool fromTop,
     }) {
-      if (isEInk) {
+      if (disableAnimations) {
         return _hudVisible ? child : const SizedBox.shrink();
       }
       return AnimatedSwitcher(
-        duration: const Duration(milliseconds: 160),
+        duration: const Duration(milliseconds: 200),
+        reverseDuration: const Duration(milliseconds: 160),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (overlayChild, animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(0.0, fromTop ? -0.25 : 0.25),
+                end: Offset.zero,
+              ).animate(animation),
+              child: overlayChild,
+            ),
+          );
+        },
         child: _hudVisible
             ? KeyedSubtree(key: key, child: child)
             : const SizedBox.shrink(),
@@ -688,6 +717,16 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 },
                 selectionContextMenuBuilder: (ctx, editableTextState) =>
                     _buildSelectionMenu(editableTextState, ctx),
+                tabletopBottomBuilder:
+                    (deckContext, deckLayout, deckResult, deckFocused) =>
+                        _buildTabletopControlDeck(
+                          deckContext,
+                          palette: palette,
+                          layout: deckLayout,
+                          pagination: deckResult,
+                          focusedPageIndex: deckFocused,
+                          l10n: l10n,
+                        ),
               ),
             ),
             Positioned(
@@ -697,18 +736,120 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               child: wrapOverlay(
                 key: const ValueKey('paged_top_hud'),
                 child: topOverlay,
+                fromTop: true,
               ),
             ),
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: wrapOverlay(
-                key: const ValueKey('paged_bottom_hud'),
-                child: bottomOverlay,
+            if (!isTabletop)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: wrapOverlay(
+                  key: const ValueKey('paged_bottom_hud'),
+                  child: bottomOverlay,
+                  fromTop: false,
+                ),
               ),
-            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabletopControlDeck(
+    BuildContext context, {
+    required NovelReaderPalette palette,
+    required NovelSpreadLayoutSpec layout,
+    required NovelPaginationResult pagination,
+    required int focusedPageIndex,
+    required AppLocalizations? l10n,
+  }) {
+    final tokens = AppTokens.of(context);
+    final totalPages = pagination.pages.length;
+    final isSpread = layout.isTwoPageSpread;
+    final step = layout.step;
+    final displayLeftIndex = totalPages > 0
+        ? layout.alignedLeftIndex(focusedPageIndex, totalPages)
+        : 0;
+    final displayRightIndex = displayLeftIndex + 1;
+    final activeChapterTitle =
+        totalPages > 0 && displayLeftIndex < totalPages
+            ? pagination.pages[displayLeftIndex].activeChapterTitle
+            : null;
+    final labelMedium =
+        (Theme.of(context).textTheme.labelMedium ??
+                const TextStyle(fontSize: 12))
+            .copyWith(color: palette.mutedForeground);
+
+    return Material(
+      color: palette.cardSurface,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spacingLg,
+              vertical: tokens.spacingSm,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (activeChapterTitle != null &&
+                    activeChapterTitle.isNotEmpty) ...[
+                  Text(
+                    activeChapterTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: labelMedium.copyWith(color: palette.foreground),
+                  ),
+                  SizedBox(height: tokens.spacingXs),
+                ],
+                _buildScrubberRow(
+                  context,
+                  palette: palette,
+                  totalPages: totalPages,
+                  isSpread: isSpread,
+                  step: step,
+                  displayLeftIndex: displayLeftIndex,
+                  displayRightIndex: displayRightIndex,
+                ),
+                SizedBox(height: tokens.spacingXs),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: tokens.spacingSm,
+                  runSpacing: tokens.spacingXs,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _showChapters(context),
+                      icon: Icon(
+                        Icons.toc_outlined,
+                        size: 18,
+                        color: palette.foreground,
+                      ),
+                      label: Text(
+                        'Chapters',
+                        style: TextStyle(color: palette.foreground),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _showSettings(context),
+                      icon: Icon(
+                        Icons.text_fields_rounded,
+                        size: 18,
+                        color: palette.foreground,
+                      ),
+                      label: Text(
+                        l10n?.setting ?? 'Settings',
+                        style: TextStyle(color: palette.foreground),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -720,6 +861,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     AppLocalizations? l10n,
   ) {
     final textTheme = Theme.of(context).textTheme;
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 480.0;
+    final actionDensity = isCompactWidth ? VisualDensity.compact : null;
+    final isEInk = _settings.isEInkMode;
     final novelTitle =
         _novelStore.novel?.title ??
         _novelStore.novelTextResponse?.title ??
@@ -756,13 +900,18 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                   .copyWith(color: palette.foreground),
             ),
             actions: <Widget>[
-              NovelBookmarkButton(novel: _novelStore.novel!),
+              NovelBookmarkButton(
+                novel: _novelStore.novel!,
+                animate: !isEInk,
+              ),
               IconButton(
+                visualDensity: actionDensity,
                 tooltip: 'Scroll mode',
                 icon: Icon(Icons.view_day_outlined, color: palette.foreground),
                 onPressed: () => _toggleReadingMode(context),
               ),
               IconButton(
+                visualDensity: actionDensity,
                 tooltip: 'Chapters',
                 icon: Icon(Icons.toc_outlined, color: palette.foreground),
                 onPressed: _latestPagination == null
@@ -770,6 +919,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     : () => _showChapters(context),
               ),
               IconButton(
+                visualDensity: actionDensity,
                 onPressed: () => _toggleBookPosition(context),
                 icon: Icon(
                   _novelStore.positionBooked
@@ -781,6 +931,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     : palette.mutedForeground,
               ),
               IconButton(
+                visualDensity: actionDensity,
                 tooltip: l10n?.setting ?? 'Settings',
                 icon: Icon(
                   Icons.text_fields_rounded,
@@ -789,6 +940,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 onPressed: () => _showSettings(context),
               ),
               IconButton(
+                visualDensity: actionDensity,
                 icon: Icon(Icons.more_vert, color: palette.foreground),
                 onPressed: () => _showMessage(context),
               ),
@@ -799,7 +951,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
-  Widget _buildPagedBottomHud(
+  Widget _buildScrubberRow(
     BuildContext context, {
     required NovelReaderPalette palette,
     required int totalPages,
@@ -851,6 +1003,56 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           }
         : null;
 
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Previous page',
+          onPressed: canGoPrev ? () => _turnRelative(-1) : null,
+          icon: Icon(
+            Icons.chevron_left,
+            color: canGoPrev
+                ? palette.foreground
+                : palette.mutedForeground.withValues(alpha: 0.4),
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            min: 0.0,
+            max: sliderMax,
+            divisions: sliderDivisions,
+            value: sliderValue.clamp(0.0, sliderMax),
+            onChanged: onSliderChanged,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Next page',
+          onPressed: canGoNext ? () => _turnRelative(1) : null,
+          icon: Icon(
+            Icons.chevron_right,
+            color: canGoNext
+                ? palette.foreground
+                : palette.mutedForeground.withValues(alpha: 0.4),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(right: tokens.spacingSm),
+          child: Text(counterText, style: labelMedium),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPagedBottomHud(
+    BuildContext context, {
+    required NovelReaderPalette palette,
+    required int totalPages,
+    required bool isSpread,
+    required int step,
+    required int displayLeftIndex,
+    required int displayRightIndex,
+  }) {
+    final tokens = AppTokens.of(context);
+
     return Material(
       color: palette.cardSurface,
       elevation: 0,
@@ -861,47 +1063,24 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ),
         child: SafeArea(
           top: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spacingSm,
-              vertical: tokens.spacingXs,
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  tooltip: 'Previous page',
-                  onPressed: canGoPrev ? () => _turnRelative(-1) : null,
-                  icon: Icon(
-                    Icons.chevron_left,
-                    color: canGoPrev
-                        ? palette.foreground
-                        : palette.mutedForeground.withValues(alpha: 0.4),
-                  ),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spacingSm,
+                  vertical: tokens.spacingXs,
                 ),
-                Expanded(
-                  child: Slider(
-                    min: 0.0,
-                    max: sliderMax,
-                    divisions: sliderDivisions,
-                    value: sliderValue.clamp(0.0, sliderMax),
-                    onChanged: onSliderChanged,
-                  ),
+                child: _buildScrubberRow(
+                  context,
+                  palette: palette,
+                  totalPages: totalPages,
+                  isSpread: isSpread,
+                  step: step,
+                  displayLeftIndex: displayLeftIndex,
+                  displayRightIndex: displayRightIndex,
                 ),
-                IconButton(
-                  tooltip: 'Next page',
-                  onPressed: canGoNext ? () => _turnRelative(1) : null,
-                  icon: Icon(
-                    Icons.chevron_right,
-                    color: canGoNext
-                        ? palette.foreground
-                        : palette.mutedForeground.withValues(alpha: 0.4),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(right: tokens.spacingSm),
-                  child: Text(counterText, style: labelMedium),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -931,6 +1110,19 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
+  Widget _wrapScrollReadingWidth(Widget child) {
+    return SafeArea(
+      top: false,
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBody(
     BuildContext context,
     NovelReaderPalette palette,
@@ -945,24 +1137,28 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       itemCount: 3 + _novelStore.spans.length + (hasSeriesNav ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == 0) {
-          return _buildHeader(context, palette);
+          return _wrapScrollReadingWidth(_buildHeader(context, palette));
         }
         final spanEnd = _novelStore.spans.length;
         if (index <= spanEnd) {
-          return _buildSpanText(
-            context,
-            index - 1,
-            _novelStore.spans,
-            textStyle,
+          return _wrapScrollReadingWidth(
+            _buildSpanText(
+              context,
+              index - 1,
+              _novelStore.spans,
+              textStyle,
+            ),
           );
         }
         final footerIndex = index - spanEnd - 1;
         if (hasSeriesNav && footerIndex == 0) {
-          return _buildSeriesNavigationFooter(context, palette, nav!);
+          return _wrapScrollReadingWidth(
+            _buildSeriesNavigationFooter(context, palette, nav!),
+          );
         }
         final commentOffset = hasSeriesNav ? 1 : 0;
         if (footerIndex == commentOffset) {
-          return _buildCommentButton(context);
+          return _wrapScrollReadingWidth(_buildCommentButton(context));
         }
         return SizedBox(height: 24 + MediaQuery.of(context).padding.bottom);
       },
@@ -990,7 +1186,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             .copyWith(color: palette.foreground),
       ),
       actions: <Widget>[
-        NovelBookmarkButton(novel: _novelStore.novel!),
+        NovelBookmarkButton(
+          novel: _novelStore.novel!,
+          animate: !_settings.isEInkMode,
+        ),
         IconButton(
           tooltip: 'Paged mode',
           icon: Icon(Icons.auto_stories_outlined, color: palette.foreground),
@@ -1245,6 +1444,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           if (novel.series.id != null) ...[
             SizedBox(height: tokens.spacingXs),
             ActionChip(
+              backgroundColor: palette.cardSurface,
+              side: BorderSide(color: palette.divider),
               avatar: Icon(
                 Icons.auto_stories_outlined,
                 size: 16,
@@ -1254,6 +1455,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 novel.series.title ?? '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: palette.foreground),
               ),
               onPressed: () {
                 Leader.push(
@@ -1340,9 +1542,14 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 title: Text(l10n?.view_comment ?? 'Comments'),
               );
             },
-            icon: const Icon(Icons.comment_outlined, size: 18),
+            icon: Icon(
+              Icons.comment_outlined,
+              size: 18,
+              color: palette.accent,
+            ),
             label: Text(
               '${l10n?.view_comment ?? 'Comments'} (${novel.totalComments})',
+              style: TextStyle(color: palette.accent),
             ),
           ),
           Divider(height: tokens.spacingXl, color: palette.divider),
@@ -1406,6 +1613,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       pagination: pagination,
       currentPageIndex: _focusedPageIndex,
       onSelectPage: _jumpToPage,
+      isEInk: _settings.isEInkMode,
     );
   }
 
@@ -1608,6 +1816,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       onOpenSettings: () => _showSettings(context),
       onExport: _export,
       onOpenChapter: (chapter) => _openChapter(context, chapter),
+      isEInk: _settings.isEInkMode,
     );
   }
 

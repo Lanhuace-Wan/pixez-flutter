@@ -23,6 +23,106 @@ import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:waterfall_flow/waterfall_flow.dart';
+
+/// Responsive column count for variable-height novel cards based on the actual
+/// available content width (post-NavigationRail when hosted inside [MainShell]).
+int novelResponsiveCrossAxisCount(double availableWidth) {
+  if (availableWidth >= 1080.0) return 3;
+  if (availableWidth >= 600.0) return 2;
+  return 1;
+}
+
+/// Builds a responsive novel sliver: single-column [SliverList] on compact
+/// widths (`< 600dp`) and multi-column [SliverWaterfallFlow] on medium/expanded
+/// unfolded & tablet widths (`>= 600dp`).
+Widget buildResponsiveNovelSliver({
+  required int itemCount,
+  required Widget Function(BuildContext context, int index, bool isGrid)
+  itemBuilder,
+  required AppTokens tokens,
+}) {
+  return SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final crossAxisCount = novelResponsiveCrossAxisCount(
+        constraints.crossAxisExtent,
+      );
+      if (crossAxisCount <= 1) {
+        return SliverPadding(
+          padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => itemBuilder(context, index, false),
+              childCount: itemCount,
+            ),
+          ),
+        );
+      }
+      return SliverPadding(
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spacingMd,
+          vertical: tokens.spacingSm,
+        ),
+        sliver: SliverWaterfallFlow(
+          gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: tokens.spacingMd,
+            mainAxisSpacing: tokens.spacingSm,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => itemBuilder(context, index, true),
+            childCount: itemCount,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Builds a responsive scrollable novel list: single-column [ListView.builder]
+/// on compact widths (`< 600dp`) and multi-column [WaterfallFlow.builder] on
+/// medium/expanded unfolded & tablet widths (`>= 600dp`).
+Widget buildResponsiveNovelListView({
+  required int itemCount,
+  required Widget Function(BuildContext context, int index, bool isGrid)
+  itemBuilder,
+  required AppTokens tokens,
+  ScrollPhysics? physics,
+  ScrollController? controller,
+}) {
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final availableWidth = constraints.maxWidth.isFinite
+          ? constraints.maxWidth
+          : (MediaQuery.maybeSizeOf(context)?.width ?? 360.0);
+      final crossAxisCount = novelResponsiveCrossAxisCount(availableWidth);
+      if (crossAxisCount <= 1) {
+        return ListView.builder(
+          controller: controller,
+          physics: physics,
+          padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+          itemCount: itemCount,
+          itemBuilder: (context, index) => itemBuilder(context, index, false),
+        );
+      }
+      return WaterfallFlow.builder(
+        controller: controller,
+        physics: physics,
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spacingMd,
+          vertical: tokens.spacingSm,
+        ),
+        gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: tokens.spacingMd,
+          mainAxisSpacing: tokens.spacingSm,
+        ),
+        itemCount: itemCount,
+        itemBuilder: (context, index) => itemBuilder(context, index, true),
+      );
+    },
+  );
+}
 
 /// Determines whether a top-level Novel tab should render an inline
 /// [ContentModeSwitcher] inside its own AppBar.
@@ -35,6 +135,10 @@ import 'package:pixez/utils/haptic_util.dart';
 /// `showCompactTopSwitcher == false`), the page embeds [ContentModeSwitcher]
 /// directly in its AppBar so switching Illust <-> Novel remains 1-tap.
 bool shouldShowNovelInlineModeSwitcher(BuildContext context) {
+  final chromeShows = MainShellScope.maybeChromeShowsModeSwitcher(context);
+  if (chromeShows != null) {
+    return !chromeShows;
+  }
   final shell = context.findAncestorWidgetOfExactType<MainShell>();
   if (shell == null) {
     return true;
@@ -59,6 +163,7 @@ class NovelCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onAuthorTap;
   final Widget? coverOverride;
+  final EdgeInsetsGeometry? margin;
 
   const NovelCard({
     super.key,
@@ -69,6 +174,7 @@ class NovelCard extends StatelessWidget {
     this.onTap,
     this.onAuthorTap,
     this.coverOverride,
+    this.margin,
   });
 
   String _formatCount(int count) {
@@ -147,10 +253,12 @@ class NovelCard extends StatelessWidget {
         novel.series.title != null && novel.series.title!.trim().isNotEmpty;
 
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: tokens.spacingMd,
-        vertical: tokens.spacingXs,
-      ),
+      padding:
+          margin ??
+          EdgeInsets.symmetric(
+            horizontal: tokens.spacingMd,
+            vertical: tokens.spacingXs,
+          ),
       child: Card(
         elevation: 0,
         margin: EdgeInsets.zero,

@@ -31,7 +31,10 @@ import 'package:share_plus/share_plus.dart';
 Future<T?> _showSafeNovelSheet<T>({
   required BuildContext hostContext,
   required WidgetBuilder builder,
+  bool isEInk = false,
 }) {
+  final disableAnimations =
+      isEInk || (MediaQuery.maybeDisableAnimationsOf(hostContext) ?? false);
   final navContext = Navigator.of(hostContext).context;
   final navHasMaterialL10n =
       Localizations.of<MaterialLocalizations>(
@@ -56,7 +59,29 @@ Future<T?> _showSafeNovelSheet<T>({
     barrierDismissible: true,
     barrierLabel: 'Dismiss',
     barrierColor: Colors.black54,
-    transitionDuration: const Duration(milliseconds: 200),
+    transitionDuration: disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+      if (disableAnimations) {
+        return child;
+      }
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.0, 0.16),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
     pageBuilder: (sheetContext, _, _) => ensureMaterialViewerContext(
       sheetContext,
       Builder(
@@ -144,6 +169,7 @@ Future<void> showNovelSettingsSheet({
 
   await _showSafeNovelSheet<void>(
     hostContext: hostContext,
+    isEInk: initialSettings.isEInkMode,
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setSheetState) {
@@ -208,113 +234,141 @@ Future<void> showNovelSettingsSheet({
                       },
                     ),
                   ),
-                  if (current.readingMode == NovelReadingMode.paged) ...[
-                    SizedBox(height: tokens.spacingMd),
-                    Text(
-                      'Page Turn',
-                      style: textTheme.labelLarge?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    SizedBox(height: tokens.spacingSm),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<NovelPageTransitionMode>(
-                        segments: const [
-                          ButtonSegment<NovelPageTransitionMode>(
-                            value: NovelPageTransitionMode.curl,
-                            label: Text('Curl'),
-                          ),
-                          ButtonSegment<NovelPageTransitionMode>(
-                            value: NovelPageTransitionMode.slide,
-                            label: Text('Slide'),
-                          ),
-                          ButtonSegment<NovelPageTransitionMode>(
-                            value: NovelPageTransitionMode.eInk,
-                            label: Text('E-Ink'),
-                          ),
-                        ],
-                        selected: <NovelPageTransitionMode>{
-                          current.pageTransition,
-                        },
-                        onSelectionChanged: (selection) {
-                          if (selection.isEmpty) return;
-                          final transition = selection.first;
-                          final lastAnimated =
-                              transition == NovelPageTransitionMode.eInk
-                              ? current.lastAnimatedTransition
-                              : transition;
-                          updateSettings(
-                            current.copyWith(
-                              pageTransition: transition,
-                              lastAnimatedTransition: lastAnimated,
-                            ),
-                          );
-                          NovelReaderPrefs.savePageTransition(transition);
-                        },
-                      ),
-                    ),
-                    SizedBox(height: tokens.spacingXs),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('E-Ink low-refresh'),
-                      subtitle: const Text(
-                        'Disable page turn & overlay animations',
-                      ),
-                      value: current.isEInkMode,
-                      onChanged: (enabled) {
-                        final targetTransition = enabled
-                            ? NovelPageTransitionMode.eInk
-                            : NovelReaderPrefs.loadLastAnimatedTransition();
-                        final lastAnimated = enabled
-                            ? current.lastAnimatedTransition
-                            : targetTransition;
-                        updateSettings(
-                          current.copyWith(
-                            pageTransition: targetTransition,
-                            lastAnimatedTransition: lastAnimated,
-                          ),
-                        );
-                        NovelReaderPrefs.savePageTransition(targetTransition);
-                      },
-                    ),
-                    SizedBox(height: tokens.spacingSm),
-                    Text(
-                      'Spread Layout',
-                      style: textTheme.labelLarge?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    SizedBox(height: tokens.spacingSm),
-                    SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<NovelSpreadLayoutMode>(
-                        segments: const [
-                          ButtonSegment<NovelSpreadLayoutMode>(
-                            value: NovelSpreadLayoutMode.auto,
-                            label: Text('Auto'),
-                          ),
-                          ButtonSegment<NovelSpreadLayoutMode>(
-                            value: NovelSpreadLayoutMode.single,
-                            label: Text('Single'),
-                          ),
-                          ButtonSegment<NovelSpreadLayoutMode>(
-                            value: NovelSpreadLayoutMode.spread,
-                            label: Text('Two-Page'),
-                          ),
-                        ],
-                        selected: <NovelSpreadLayoutMode>{current.spreadLayout},
-                        onSelectionChanged: (selection) {
-                          if (selection.isEmpty) return;
-                          final layoutMode = selection.first;
-                          updateSettings(
-                            current.copyWith(spreadLayout: layoutMode),
-                          );
-                          NovelReaderPrefs.saveSpreadLayout(layoutMode);
-                        },
-                      ),
-                    ),
-                  ],
+                  AnimatedSize(
+                    duration:
+                        (current.isEInkMode ||
+                            (MediaQuery.maybeDisableAnimationsOf(context) ??
+                                false))
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: current.readingMode == NovelReadingMode.paged
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(height: tokens.spacingMd),
+                              Text(
+                                'Page Turn',
+                                style: textTheme.labelLarge?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              SizedBox(height: tokens.spacingSm),
+                              SizedBox(
+                                width: double.infinity,
+                                child: SegmentedButton<NovelPageTransitionMode>(
+                                  segments: const [
+                                    ButtonSegment<NovelPageTransitionMode>(
+                                      value: NovelPageTransitionMode.curl,
+                                      label: Text('Curl'),
+                                    ),
+                                    ButtonSegment<NovelPageTransitionMode>(
+                                      value: NovelPageTransitionMode.slide,
+                                      label: Text('Slide'),
+                                    ),
+                                    ButtonSegment<NovelPageTransitionMode>(
+                                      value: NovelPageTransitionMode.eInk,
+                                      label: Text('E-Ink'),
+                                    ),
+                                  ],
+                                  selected: <NovelPageTransitionMode>{
+                                    current.pageTransition,
+                                  },
+                                  onSelectionChanged: (selection) {
+                                    if (selection.isEmpty) return;
+                                    final transition = selection.first;
+                                    final lastAnimated =
+                                        transition ==
+                                            NovelPageTransitionMode.eInk
+                                        ? current.lastAnimatedTransition
+                                        : transition;
+                                    updateSettings(
+                                      current.copyWith(
+                                        pageTransition: transition,
+                                        lastAnimatedTransition: lastAnimated,
+                                      ),
+                                    );
+                                    NovelReaderPrefs.savePageTransition(
+                                      transition,
+                                    );
+                                  },
+                                ),
+                              ),
+                              SizedBox(height: tokens.spacingXs),
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('E-Ink low-refresh'),
+                                subtitle: const Text(
+                                  'Disable page turn & overlay animations',
+                                ),
+                                value: current.isEInkMode,
+                                onChanged: (enabled) {
+                                  final targetTransition = enabled
+                                      ? NovelPageTransitionMode.eInk
+                                      : NovelReaderPrefs
+                                            .loadLastAnimatedTransition();
+                                  final lastAnimated = enabled
+                                      ? current.lastAnimatedTransition
+                                      : targetTransition;
+                                  updateSettings(
+                                    current.copyWith(
+                                      pageTransition: targetTransition,
+                                      lastAnimatedTransition: lastAnimated,
+                                    ),
+                                  );
+                                  NovelReaderPrefs.savePageTransition(
+                                    targetTransition,
+                                  );
+                                },
+                              ),
+                              SizedBox(height: tokens.spacingSm),
+                              Text(
+                                'Spread Layout',
+                                style: textTheme.labelLarge?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              SizedBox(height: tokens.spacingSm),
+                              SizedBox(
+                                width: double.infinity,
+                                child: SegmentedButton<NovelSpreadLayoutMode>(
+                                  segments: const [
+                                    ButtonSegment<NovelSpreadLayoutMode>(
+                                      value: NovelSpreadLayoutMode.auto,
+                                      label: Text('Auto'),
+                                    ),
+                                    ButtonSegment<NovelSpreadLayoutMode>(
+                                      value: NovelSpreadLayoutMode.single,
+                                      label: Text('Single'),
+                                    ),
+                                    ButtonSegment<NovelSpreadLayoutMode>(
+                                      value: NovelSpreadLayoutMode.spread,
+                                      label: Text('Two-Page'),
+                                    ),
+                                  ],
+                                  selected: <NovelSpreadLayoutMode>{
+                                    current.spreadLayout,
+                                  },
+                                  onSelectionChanged: (selection) {
+                                    if (selection.isEmpty) return;
+                                    final layoutMode = selection.first;
+                                    updateSettings(
+                                      current.copyWith(
+                                        spreadLayout: layoutMode,
+                                      ),
+                                    );
+                                    NovelReaderPrefs.saveSpreadLayout(
+                                      layoutMode,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
                   SizedBox(height: tokens.spacingMd),
                   Row(
                     children: [
@@ -448,6 +502,7 @@ Future<void> showNovelChaptersSheet({
   required NovelPaginationResult pagination,
   required int currentPageIndex,
   required ValueChanged<int> onSelectPage,
+  bool isEInk = false,
 }) async {
   final totalPages = pagination.pages.length;
   if (totalPages == 0) return;
@@ -466,6 +521,7 @@ Future<void> showNovelChaptersSheet({
 
   await _showSafeNovelSheet<void>(
     hostContext: hostContext,
+    isEInk: isEInk,
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final colorScheme = theme.colorScheme;
@@ -563,9 +619,11 @@ Future<void> showNovelMoreSheet({
   required VoidCallback onOpenSettings,
   required VoidCallback onExport,
   required ValueChanged<PrevNovel> onOpenChapter,
+  bool isEInk = false,
 }) async {
   await _showSafeNovelSheet<void>(
     hostContext: hostContext,
+    isEInk: isEInk,
     builder: (sheetContext) {
       final l10n = AppLocalizations.of(sheetContext);
       final colorScheme = Theme.of(sheetContext).colorScheme;

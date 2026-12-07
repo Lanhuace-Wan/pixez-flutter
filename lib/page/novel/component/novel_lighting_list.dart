@@ -82,13 +82,18 @@ class _NovelLightingListState extends State<NovelLightingList> {
         .where((element) => element.novel != null && !element.novel!.hateByUser())
         .toList(growable: false);
 
-    return ListView.builder(
-      padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+    return buildResponsiveNovelListView(
       itemCount: visibleNovels.length,
-      itemBuilder: (context, index) {
+      tokens: tokens,
+      itemBuilder: (context, index, isGrid) {
         final store = visibleNovels[index];
         final novel = store.novel!;
-        return NovelCard(id: novel.id, novel: novel, novelStore: store);
+        return NovelCard(
+          id: novel.id,
+          novel: novel,
+          novelStore: store,
+          margin: isGrid ? EdgeInsets.zero : null,
+        );
       },
     );
   }

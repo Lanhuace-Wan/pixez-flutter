@@ -21,6 +21,7 @@ import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_persist.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
@@ -95,16 +96,18 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
           );
         }
 
-        return ListView.builder(
-          padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+        return buildResponsiveNovelListView(
           itemCount: items.length,
-          itemBuilder: (context, index) {
+          tokens: tokens,
+          itemBuilder: (context, index, isGrid) {
             final NovelPersist novel = items[index];
             return Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: tokens.spacingMd,
-                vertical: tokens.spacingXs,
-              ),
+              padding: isGrid
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(
+                      horizontal: tokens.spacingMd,
+                      vertical: tokens.spacingXs,
+                    ),
               child: Card(
                 elevation: 0,
                 margin: EdgeInsets.zero,

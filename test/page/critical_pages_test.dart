@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/page/book/tag/book_tag_page.dart';
 import 'package:pixez/page/directory/save_mode_choice_page.dart';
 import 'package:pixez/page/hello/setting/setting_page.dart';
+import 'package:pixez/page/hello/setting/setting_quality_page.dart';
 import 'package:pixez/page/history/history_page.dart';
 import 'package:pixez/page/network/network_page.dart';
 import 'package:pixez/page/novel/history/novel_history_page.dart';
@@ -18,6 +21,7 @@ import 'package:pixez/page/theme/theme_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -278,6 +282,104 @@ void main() {
         );
         expect(legacyFab.backgroundColor, equals(colorScheme.errorContainer));
         expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('WP-5 foldable two-pane & readable container checks', () {
+    testWidgets(
+      'SettingPage uses AppReadableContainer on Compact/Medium and AppAdaptiveTwoPane on Expanded & Book hinge',
+      (tester) async {
+        await setViewport(tester, const Size(360, 800));
+        await tester.pumpWidget(wrapMaterial(const SettingPage()));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppReadableContainer), findsOneWidget);
+        expect(find.byType(AppAdaptiveTwoPane), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        await setViewport(tester, const Size(1024, 768));
+        await tester.pumpWidget(wrapMaterial(const SettingPage()));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppAdaptiveTwoPane), findsOneWidget);
+        expect(find.text('Theme'), findsOneWidget);
+        expect(find.text('Browsing history'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await setViewport(tester, const Size(840, 700));
+        await tester.pumpWidget(
+          wrapMaterial(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(840, 700),
+                displayFeatures: <DisplayFeature>[
+                  DisplayFeature(
+                    bounds: Rect.fromLTWH(420, 0, 0, 700),
+                    type: DisplayFeatureType.fold,
+                    state: DisplayFeatureState.postureHalfOpened,
+                  ),
+                ],
+              ),
+              child: const SettingPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppAdaptiveTwoPane), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ThemePage uses AppReadableContainer on Compact and AppAdaptiveTwoPane on Expanded & Book hinge',
+      (tester) async {
+        await setViewport(tester, const Size(360, 800));
+        await tester.pumpWidget(wrapMaterial(const ThemePage()));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppReadableContainer), findsOneWidget);
+        expect(find.byType(AppAdaptiveTwoPane), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        await setViewport(tester, const Size(1024, 768));
+        await tester.pumpWidget(wrapMaterial(const ThemePage()));
+        await tester.pumpAndSettle();
+        expect(find.byType(AppAdaptiveTwoPane), findsOneWidget);
+        expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await setViewport(tester, const Size(840, 700));
+        await tester.pumpWidget(
+          wrapMaterial(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(840, 700),
+                displayFeatures: <DisplayFeature>[
+                  DisplayFeature(
+                    bounds: Rect.fromLTWH(420, 0, 0, 700),
+                    type: DisplayFeatureType.fold,
+                    state: DisplayFeatureState.postureHalfOpened,
+                  ),
+                ],
+              ),
+              child: const ThemePage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(AppAdaptiveTwoPane), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'SettingQualityPage renders inside AppReadableContainer with zero overflow',
+      (tester) async {
+        for (final entry in viewports.entries) {
+          await setViewport(tester, entry.value);
+          await tester.pumpWidget(wrapMaterial(const SettingQualityPage()));
+          await tester.pumpAndSettle();
+          expect(find.byType(AppReadableContainer), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

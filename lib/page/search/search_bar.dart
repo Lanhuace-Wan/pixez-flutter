@@ -2,6 +2,40 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
+
+/// Canonical MD3 Baseline vertical fade-through route transition for opening
+/// search and suggestion views, collapsing cleanly under reduced motion.
+Route<T> buildSearchTransitionRoute<T>(
+  BuildContext context,
+  WidgetBuilder builder,
+) {
+  final bool reducedMotion = AppMotion.isReducedMotion(context);
+  return PageRouteBuilder<T>(
+    transitionDuration: AppMotion.resolve(context, AppMotion.medium2),
+    reverseTransitionDuration: AppMotion.resolve(context, AppMotion.short4),
+    pageBuilder: (routeContext, animation, secondaryAnimation) =>
+        builder(routeContext),
+    transitionsBuilder: (routeContext, animation, secondaryAnimation, child) {
+      if (reducedMotion || AppMotion.isReducedMotion(routeContext)) {
+        return child;
+      }
+      final Animation<double> fade = animation.drive(
+        CurveTween(curve: AppMotion.emphasizedDecelerate),
+      );
+      final Animation<Offset> slide = animation.drive(
+        Tween<Offset>(
+          begin: const Offset(0, 0.04),
+          end: Offset.zero,
+        ).chain(CurveTween(curve: AppMotion.emphasizedDecelerate)),
+      );
+      return FadeTransition(
+        opacity: fade,
+        child: SlideTransition(position: slide, child: child),
+      );
+    },
+  );
+}
 
 class SearchBar extends StatelessWidget {
   final VoidCallback? onSaucenao;
@@ -28,13 +62,15 @@ class SearchBar extends StatelessWidget {
       }
       Navigator.push(
         context,
-        PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const SearchSuggestionPage(),
+        buildSearchTransitionRoute(
+          context,
+          (_) => const SearchSuggestionPage(),
         ),
       );
     }
 
-    return Padding(
+    return AppReadableContainer(
+      maxWidth: 720,
       padding: EdgeInsets.symmetric(
         vertical: tokens.spacingSm,
         horizontal: tokens.spacingLg,

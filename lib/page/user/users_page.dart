@@ -15,6 +15,7 @@
  */
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
@@ -46,6 +47,7 @@ import 'package:pixez/page/user/detail/user_detail.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/works/works_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -239,7 +241,41 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     );
   }
 
+  ({double bannerHeight, double commentHeight, double expandedHeight})
+  _resolveHeaderMetrics(BuildContext context) {
+    final MediaQueryData? mq = MediaQuery.maybeOf(context);
+    final Size viewportSize = mq?.size ?? const Size(360.0, 800.0);
+    final double topPadding = mq?.padding.top ?? 0.0;
+    final bool hasBackground =
+        userStore.userDetail?.profile.background_image_url != null;
+    final bool isShortViewport = viewportSize.height < 540.0;
+    final double commentHeight = isShortViewport ? 40.0 : 56.0;
+    final double infoSectionHeight = 55.0 + 54.0 + commentHeight + 48.0;
+    final double minBannerHeight = topPadding + 88.0;
+    final double maxBannerFromViewport = math.max(
+      minBannerHeight,
+      math.min(220.0, viewportSize.height * 0.65 - infoSectionHeight),
+    );
+    final double targetBannerHeight = hasBackground
+        ? (viewportSize.width * 0.42).clamp(minBannerHeight, 220.0)
+        : (topPadding + 132.0);
+    final double bannerHeight = targetBannerHeight.clamp(
+      minBannerHeight,
+      maxBannerFromViewport,
+    );
+    final double expandedHeight = math.max(
+      kToolbarHeight + kTextTabBarHeight,
+      bannerHeight + infoSectionHeight - topPadding,
+    );
+    return (
+      bannerHeight: bannerHeight,
+      commentHeight: commentHeight,
+      expandedHeight: expandedHeight,
+    );
+  }
+
   List<Widget> _HeaderSlivers(bool? innerBoxIsScrolled, BuildContext context) {
+    final metrics = _resolveHeaderMetrics(context);
     return [
       SliverOverlapAbsorber(
         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -247,12 +283,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           pinned: true,
           elevation: 0.0,
           forceElevated: innerBoxIsScrolled ?? false,
-          expandedHeight:
-              userStore.userDetail?.profile.background_image_url != null
-              ? MediaQuery.of(context).size.width / 2 +
-                    205 -
-                    MediaQuery.of(context).padding.top
-              : 300,
+          expandedHeight: metrics.expandedHeight,
           leading: CommonBackArea(),
           actions: <Widget>[
             Builder(
@@ -280,22 +311,23 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               color: Theme.of(context).colorScheme.surface,
               child: Stack(
                 children: <Widget>[
-                  _buildBackground(context),
-                  _buildFakeBg(context),
+                  _buildBackground(context, metrics.bannerHeight),
+                  _buildFakeBg(context, metrics.commentHeight),
                   Align(
                     alignment: Alignment.bottomCenter,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         _buildHeader(context),
                         Container(
+                          width: double.infinity,
                           color: Theme.of(context).colorScheme.surface,
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
-                              _buildComment(context),
-                              Tab(text: " "),
+                              _buildComment(context, metrics.commentHeight),
+                              const Tab(text: " "),
                             ],
                           ),
                         ),
@@ -315,11 +347,19 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                 HapticUtil.selectionClick();
                 if (_tabController.index == index &&
                     _scrollController.hasClients) {
-                  _scrollController.animateTo(
-                    0,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOut,
+                  final duration = AppMotion.resolve(
+                    context,
+                    AppMotion.medium2,
                   );
+                  if (duration == Duration.zero) {
+                    _scrollController.jumpTo(0);
+                  } else {
+                    _scrollController.animateTo(
+                      0,
+                      duration: duration,
+                      curve: AppMotion.emphasizedDecelerate,
+                    );
+                  }
                 }
               },
               tabs: [
@@ -379,13 +419,13 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   }
 
   // 防止真机上外部 Column 子元素间出现像素缝隙，使用 surface 底色无缝拼接
-  Widget _buildFakeBg(BuildContext context) {
+  Widget _buildFakeBg(BuildContext context, double commentHeight) {
     final surface = Theme.of(context).colorScheme.surface;
     return Align(
       alignment: Alignment.bottomCenter,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Container(height: 55, color: surface),
           Container(
@@ -393,7 +433,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             child: Column(
               children: <Widget>[
                 _buildFakeNameFollow(context),
-                const SizedBox(height: 60),
+                SizedBox(height: commentHeight),
                 const Tab(text: " "),
               ],
             ),
@@ -403,18 +443,19 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildBackground(BuildContext context) {
-    return Container(
-      width: MediaQuery.of(context).size.width,
-      height: userStore.userDetail?.profile.background_image_url != null
-          ? MediaQuery.of(context).size.width / 2
-          : MediaQuery.of(context).padding.top + 160,
+  Widget _buildBackground(BuildContext context, double bannerHeight) {
+    return SizedBox(
+      width: double.infinity,
+      height: bannerHeight,
       child: userStore.userDetail != null
           ? userStore.userDetail!.profile.background_image_url != null
                 ? InkWell(
                     onLongPress: () {
                       showDialog(
                         context: context,
+                        anchorPoint: AppFoldableSpec.of(
+                          context,
+                        ).dialogAnchorPoint,
                         builder: (context) {
                           return AlertDialog(
                             title: Text(I18n.of(context).save),
@@ -462,7 +503,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                     child: CachedNetworkImage(
                       imageUrl:
                           userStore.userDetail!.profile.background_image_url!,
-                      fit: BoxFit.fitWidth,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.cover,
                       cacheManager: pixivCacheManager,
                       httpHeaders: Hoster.header(
                         url: userStore.userDetail!.profile.background_image_url,
@@ -485,6 +528,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             {
               final result = await showDialog(
                 context: context,
+                anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
                 builder: (context) {
                   return AlertDialog(
                     title: Text('${I18n.of(context).block_user}?'),
@@ -510,7 +554,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                   widget.id.toString(),
                   userStore.userDetail!.user.name,
                 );
-                Navigator.of(context).pop();
+                if (context.mounted) {
+                  Navigator.of(context).pop();
+                }
               }
             }
             break;
@@ -595,24 +641,32 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   }
 
   Widget _buildFakeNameFollow(BuildContext context) {
-    return Container(
-      width: MediaQuery.of(context).size.width,
-      child: Padding(
+    return SizedBox(
+      width: double.infinity,
+      child: AppReadableContainer(
+        maxWidth: 720,
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              userStore.user?.name ?? "",
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              userStore.userDetail == null
-                  ? ""
-                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                userStore.user?.name ?? "",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Text(
+                userStore.userDetail == null
+                    ? ""
+                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -621,64 +675,78 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   Widget _buildNameFollow(BuildContext context) {
     return Container(
       color: Theme.of(context).colorScheme.surface,
-      width: MediaQuery.of(context).size.width,
-      child: Padding(
+      width: double.infinity,
+      child: AppReadableContainer(
+        maxWidth: 720,
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            NullHero(
-              tag: userStore.user?.name ?? "" + widget.heroTag.toString(),
-              child: Text(
-                userStore.user?.name ?? "",
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (BuildContext context) {
-                      return Scaffold(
-                        appBar: AppBar(title: Text(I18n.of(context).followed)),
-                        body: FollowList(id: widget.id),
-                      );
-                    },
-                  ),
-                );
-              },
-              child: Text(
-                userStore.userDetail == null
-                    ? ""
-                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              NullHero(
+                tag: userStore.user?.name ?? "" + widget.heroTag.toString(),
+                child: Text(
+                  userStore.user?.name ?? "",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-            ),
-          ],
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (BuildContext context) {
+                        return Scaffold(
+                          appBar: AppBar(
+                            title: Text(I18n.of(context).followed),
+                          ),
+                          body: FollowList(id: widget.id),
+                        );
+                      },
+                    ),
+                  );
+                },
+                child: Text(
+                  userStore.userDetail == null
+                      ? ""
+                      : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildComment(BuildContext context) {
+  Widget _buildComment(BuildContext context, double commentHeight) {
     return Container(
       color: Theme.of(context).colorScheme.surface,
-      width: MediaQuery.of(context).size.width,
-      height: 60,
-      child: Padding(
+      width: double.infinity,
+      height: commentHeight,
+      child: AppReadableContainer(
+        maxWidth: 720,
         padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
-        child: SelectionArea(
-          child: SingleChildScrollView(
-            child: Text(
-              userStore.userDetail == null
-                  ? ""
-                  : '${userStore.userDetail!.user.comment}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: SizedBox(
+          width: double.infinity,
+          child: SelectionArea(
+            child: SingleChildScrollView(
+              child: Text(
+                userStore.userDetail == null
+                    ? ""
+                    : '${userStore.userDetail!.user.comment}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
         ),
@@ -698,95 +766,97 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             child: Container(color: Theme.of(context).colorScheme.surface),
           ),
         ),
-        Align(alignment: Alignment.bottomCenter, child: w),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: AppReadableContainer(maxWidth: 720, child: w),
+        ),
       ],
     );
   }
 
-  Container _buildAvatarFollow(BuildContext context) {
-    return Container(
-      child: Observer(
-        builder: (_) => Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 0.0,
-              ),
-              child: NullHero(
-                tag:
-                    userStore.user!.profileImageUrls.medium +
-                    widget.heroTag.toString(),
-                child: PainterAvatar(
-                  url: userStore.user!.profileImageUrls.medium,
-                  size: Size(80, 80),
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        return AlertDialog(
-                          title: Text(I18n.of(context).save_painter_avatar),
-                          content: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: CachedNetworkImage(
-                              imageUrl: userStore.user!.profileImageUrls.medium,
-                              fit: BoxFit.cover,
-                              cacheManager: pixivCacheManager,
-                              httpHeaders: Hoster.header(
-                                url: userStore.user!.profileImageUrls.medium,
-                              ),
+  Widget _buildAvatarFollow(BuildContext context) {
+    return Observer(
+      builder: (_) => Row(
+        mainAxisSize: MainAxisSize.max,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16.0,
+              vertical: 0.0,
+            ),
+            child: NullHero(
+              tag:
+                  userStore.user!.profileImageUrls.medium +
+                  widget.heroTag.toString(),
+              child: PainterAvatar(
+                url: userStore.user!.profileImageUrls.medium,
+                size: Size(80, 80),
+                onTap: () {
+                  showDialog(
+                    context: context,
+                    anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
+                    builder: (context) {
+                      return AlertDialog(
+                        title: Text(I18n.of(context).save_painter_avatar),
+                        content: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: CachedNetworkImage(
+                            imageUrl: userStore.user!.profileImageUrls.medium,
+                            fit: BoxFit.cover,
+                            cacheManager: pixivCacheManager,
+                            httpHeaders: Hoster.header(
+                              url: userStore.user!.profileImageUrls.medium,
                             ),
                           ),
-                          actions: [
-                            TextButton(
-                              onPressed: () async {
-                                Navigator.of(context).pop();
-                              },
-                              child: Text(I18n.of(context).cancel),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                Navigator.of(context).pop();
-                                await _saveUserC();
-                              },
-                              child: Text(I18n.of(context).ok),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                  id: userStore.user!.id,
-                ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.of(context).pop();
+                            },
+                            child: Text(I18n.of(context).cancel),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.of(context).pop();
+                              await _saveUserC();
+                            },
+                            child: Text(I18n.of(context).ok),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+                id: userStore.user!.id,
               ),
             ),
-            Container(
-              child: userStore.userDetail == null
-                  ? Container(
-                      padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                      child: CircularProgressIndicator(
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                      child: UserFollowButton(
-                        id: widget.id,
-                        followed: userStore.isFollow,
-                        onPressed: () async {
-                          await userStore.follow(needPrivate: false);
-                        },
-                        onConfirm: (follow, restrict) {
-                          userStore.followWithRestrict(follow, restrict);
-                        },
-                      ),
+          ),
+          Container(
+            child: userStore.userDetail == null
+                ? Container(
+                    padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
+                    child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.secondary,
                     ),
-            ),
-          ],
-        ),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
+                    child: UserFollowButton(
+                      id: widget.id,
+                      followed: userStore.isFollow,
+                      onPressed: () async {
+                        await userStore.follow(needPrivate: false);
+                      },
+                      onConfirm: (follow, restrict) {
+                        userStore.followWithRestrict(follow, restrict);
+                      },
+                    ),
+                  ),
+          ),
+        ],
       ),
     );
   }

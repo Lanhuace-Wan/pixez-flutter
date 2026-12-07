@@ -83,20 +83,24 @@ class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
                   horizontal: tokens.spacingMd,
                   vertical: tokens.spacingXs,
                 ),
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      label: Text(l10n.public),
-                      selected: restrict == 'public',
-                      onSelected: (_) => _selectRestrict('public'),
-                    ),
-                    SizedBox(width: tokens.spacingSm),
-                    ChoiceChip(
-                      label: Text(l10n.private),
-                      selected: restrict == 'private',
-                      onSelected: (_) => _selectRestrict('private'),
-                    ),
-                  ],
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: tokens.spacingSm,
+                    runSpacing: tokens.spacingXs,
+                    children: [
+                      ChoiceChip(
+                        label: Text(l10n.public),
+                        selected: restrict == 'public',
+                        onSelected: (_) => _selectRestrict('public'),
+                      ),
+                      ChoiceChip(
+                        label: Text(l10n.private),
+                        selected: restrict == 'private',
+                        onSelected: (_) => _selectRestrict('private'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(child: NovelLightingList(futureGet: activeFuture)),

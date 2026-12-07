@@ -24,6 +24,7 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/theme/app_theme.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ColorPickPage extends StatefulWidget {
@@ -47,6 +48,7 @@ class _ColorPickPageState extends State<ColorPickPage> {
   Future<void> _openHexDialog() async {
     final Color? result = await showDialog<Color>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) => _HexColorDialog(initialColor: pickerColor),
     );
     if (!mounted || result == null) return;
@@ -79,55 +81,110 @@ class _ColorPickPageState extends State<ColorPickPage> {
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final crossAxisCount = max(4, (constraints.maxWidth / 96).floor());
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(tokens.spacingLg),
-                  child: ColorPicker(
-                    enableAlpha: false,
-                    pickerColor: pickerColor,
-                    onColorChanged: (Color color) {
-                      setState(() {
-                        pickerColor = color;
-                      });
-                    },
-                    pickerAreaHeightPercent: 0.75,
-                    pickerAreaBorderRadius: BorderRadius.circular(
-                      tokens.radiusMd,
-                    ),
+          final MediaQueryData? mq = MediaQuery.maybeOf(context);
+          final AppFoldableSpec spec = AppFoldableSpec.resolve(
+            Size(
+              constraints.maxWidth,
+              constraints.maxHeight.isFinite
+                  ? constraints.maxHeight
+                  : (mq?.size.height ??
+                        AppFoldableSpec.fallback.viewportSize.height),
+            ),
+            mq?.displayFeatures ?? const [],
+            mq?.padding ?? EdgeInsets.zero,
+            Directionality.maybeOf(context) ?? TextDirection.ltr,
+          );
+
+          final Widget pickerWidget = Padding(
+            padding: EdgeInsets.all(tokens.spacingLg),
+            child: ColorPicker(
+              enableAlpha: false,
+              pickerColor: pickerColor,
+              onColorChanged: (Color color) {
+                setState(() {
+                  pickerColor = color;
+                });
+              },
+              pickerAreaHeightPercent: 0.75,
+              pickerAreaBorderRadius: BorderRadius.circular(tokens.radiusMd),
+            ),
+          );
+
+          if (spec.preferTwoPane && constraints.maxWidth >= 720.0) {
+            return AppAdaptiveTwoPane(
+              spec: spec,
+              primaryRatio: 0.52,
+              allowTabletop: false,
+              primary: SingleChildScrollView(child: pickerWidget),
+              secondary: LayoutBuilder(
+                builder: (paneContext, paneConstraints) {
+                  final int paneColumns = max(
+                    3,
+                    (paneConstraints.maxWidth / 96).floor(),
+                  );
+                  return GridView.count(
+                    padding: EdgeInsets.all(tokens.spacingLg),
+                    crossAxisCount: paneColumns,
+                    mainAxisSpacing: tokens.spacingMd,
+                    crossAxisSpacing: tokens.spacingMd,
+                    children: [
+                      for (final preset in AppThemeBuilder.seedColorPresets)
+                        _ColorSwatchTile(
+                          color: preset,
+                          selected: preset.toInt() == pickerColor.toInt(),
+                          outlineColor: colorScheme.outlineVariant,
+                          onTap: () {
+                            HapticUtil.selectionClick();
+                            setState(() {
+                              pickerColor = preset;
+                            });
+                          },
+                        ),
+                    ],
+                  );
+                },
+              ),
+            );
+          }
+
+          final int crossAxisCount = max(
+            4,
+            (min(constraints.maxWidth, 720.0) / 96).floor(),
+          );
+          return AppReadableContainer(
+            maxWidth: 720.0,
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(child: pickerWidget),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spacingLg,
+                    0,
+                    tokens.spacingLg,
+                    tokens.spacingXl,
+                  ),
+                  sliver: SliverGrid.count(
+                    crossAxisCount: crossAxisCount,
+                    mainAxisSpacing: tokens.spacingMd,
+                    crossAxisSpacing: tokens.spacingMd,
+                    children: [
+                      for (final preset in AppThemeBuilder.seedColorPresets)
+                        _ColorSwatchTile(
+                          color: preset,
+                          selected: preset.toInt() == pickerColor.toInt(),
+                          outlineColor: colorScheme.outlineVariant,
+                          onTap: () {
+                            HapticUtil.selectionClick();
+                            setState(() {
+                              pickerColor = preset;
+                            });
+                          },
+                        ),
+                    ],
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  tokens.spacingLg,
-                  0,
-                  tokens.spacingLg,
-                  tokens.spacingXl,
-                ),
-                sliver: SliverGrid.count(
-                  crossAxisCount: crossAxisCount,
-                  mainAxisSpacing: tokens.spacingMd,
-                  crossAxisSpacing: tokens.spacingMd,
-                  children: [
-                    for (final preset in AppThemeBuilder.seedColorPresets)
-                      _ColorSwatchTile(
-                        color: preset,
-                        selected: preset.toInt() == pickerColor.toInt(),
-                        outlineColor: colorScheme.outlineVariant,
-                        onTap: () {
-                          HapticUtil.selectionClick();
-                          setState(() {
-                            pickerColor = preset;
-                          });
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -319,186 +376,231 @@ class _ThemePageState extends State<ThemePage> {
             ? colorScheme.primary
             : userSetting.seedColor;
 
-        return Scaffold(
-          appBar: AppBar(title: Text(I18n.of(context).theme)),
-          body: ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spacingLg,
-              vertical: tokens.spacingMd,
-            ),
-            children: [
-              _ThemePreviewCard(
-                colorScheme: colorScheme,
-                tokens: tokens,
-                variantLabel: AppThemeBuilder.schemeVariantLabel(activeVariant),
-                isAmoledActive: isDark && userSetting.isAMOLED,
-              ),
-              SizedBox(height: tokens.spacingLg),
-              _SectionTitle(I18n.of(context).theme_mode),
-              SizedBox(height: tokens.spacingSm),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ThemeMode>(
-                  showSelectedIcon: false,
-                  segments: <ButtonSegment<ThemeMode>>[
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.system,
-                      icon: const Icon(Icons.brightness_auto_outlined, size: 18),
-                      label: Text(
-                        I18n.of(context).system,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.light,
-                      icon: const Icon(Icons.light_mode_outlined, size: 18),
-                      label: Text(
-                        I18n.of(context).light,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ButtonSegment<ThemeMode>(
-                      value: ThemeMode.dark,
-                      icon: const Icon(Icons.dark_mode_outlined, size: 18),
-                      label: Text(
-                        I18n.of(context).dark,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                  selected: <ThemeMode>{userSetting.themeMode},
-                  onSelectionChanged: (Set<ThemeMode> selection) {
-                    if (selection.isEmpty) return;
-                    HapticUtil.selectionClick();
-                    userSetting.setThemeMode(selection.first.index);
-                  },
-                ),
-              ),
-              SizedBox(height: tokens.spacingLg),
-              Card(
-                margin: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      value: userSetting.isAMOLED,
-                      onChanged: (v) {
-                        HapticUtil.light();
-                        userSetting.setIsAMOLED(v);
-                      },
-                      title: const Text('AMOLED'),
-                      subtitle: Text('${I18n.of(context).dark} · #000000'),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    SwitchListTile(
-                      value: userSetting.useDynamicColor,
-                      onChanged: (v) async {
-                        HapticUtil.light();
-                        await userSetting.setUseDynamicColor(v);
-                        topStore.setTop("main");
-                      },
-                      title: Text(I18n.of(context).dynamic_color),
-                      subtitle: const Text('Material You / Monet'),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: tokens.spacingLg),
-              _SectionTitle('${I18n.of(context).theme} · MD3'),
-              SizedBox(height: tokens.spacingSm),
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: EdgeInsets.all(tokens.spacingMd),
-                  child: Wrap(
-                    spacing: tokens.spacingSm,
-                    runSpacing: tokens.spacingSm,
-                    children: [
-                      for (
-                        int i = 0;
-                        i < AppThemeBuilder.supportedSchemeVariants.length;
-                        i++
-                      )
-                        _buildVariantChip(
-                          context: context,
-                          index: i,
-                          variant: AppThemeBuilder.supportedSchemeVariants[i],
-                          selected: activeVariant ==
-                              AppThemeBuilder.supportedSchemeVariants[i],
-                          seedColor: previewSeed,
-                          brightness: theme.brightness,
-                        ),
-                    ],
+        final List<Widget> previewAndModeChildren = <Widget>[
+          _ThemePreviewCard(
+            colorScheme: colorScheme,
+            tokens: tokens,
+            variantLabel: AppThemeBuilder.schemeVariantLabel(activeVariant),
+            isAmoledActive: isDark && userSetting.isAMOLED,
+          ),
+          SizedBox(height: tokens.spacingLg),
+          _SectionTitle(I18n.of(context).theme_mode),
+          SizedBox(height: tokens.spacingSm),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: <ButtonSegment<ThemeMode>>[
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system,
+                  icon: const Icon(Icons.brightness_auto_outlined, size: 18),
+                  label: Text(
+                    I18n.of(context).system,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
-              if (!userSetting.useDynamicColor) ...[
-                SizedBox(height: tokens.spacingLg),
-                _SectionTitle(I18n.of(context).seed_color),
-                SizedBox(height: tokens.spacingSm),
-                Card(
-                  margin: EdgeInsets.zero,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.all(tokens.spacingLg),
-                        child: Wrap(
-                          spacing: tokens.spacingMd,
-                          runSpacing: tokens.spacingMd,
-                          children: [
-                            for (final color
-                                in AppThemeBuilder.seedColorPresets)
-                              _SeedColorDot(
-                                color: color,
-                                selected:
-                                    color.toInt() ==
-                                    userSetting.seedColor.toInt(),
-                                outlineColor: colorScheme.outlineVariant,
-                                onTap: () async {
-                                  HapticUtil.selectionClick();
-                                  await userSetting.setThemeData(color);
-                                  topStore.setTop("main");
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1, indent: 16, endIndent: 16),
-                      ListTile(
-                        leading: Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            color: userSetting.seedColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colorScheme.outlineVariant,
-                            ),
-                          ),
-                        ),
-                        title: Text(I18n.of(context).pick_a_color),
-                        subtitle: Text(
-                          userSetting.seedColor.toHexString(
-                            includeHashSign: true,
-                            enableAlpha: false,
-                            toUpperCase: true,
-                          ),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: _pickColor,
-                      ),
-                    ],
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light,
+                  icon: const Icon(Icons.light_mode_outlined, size: 18),
+                  label: Text(
+                    I18n.of(context).light,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark,
+                  icon: const Icon(Icons.dark_mode_outlined, size: 18),
+                  label: Text(
+                    I18n.of(context).dark,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
-              SizedBox(height: tokens.spacingXl),
-            ],
+              selected: <ThemeMode>{userSetting.themeMode},
+              onSelectionChanged: (Set<ThemeMode> selection) {
+                if (selection.isEmpty) return;
+                HapticUtil.selectionClick();
+                userSetting.setThemeMode(selection.first.index);
+              },
+            ),
+          ),
+          SizedBox(height: tokens.spacingLg),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  value: userSetting.isAMOLED,
+                  onChanged: (v) {
+                    HapticUtil.light();
+                    userSetting.setIsAMOLED(v);
+                  },
+                  title: const Text('AMOLED'),
+                  subtitle: Text('${I18n.of(context).dark} · #000000'),
+                ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  value: userSetting.useDynamicColor,
+                  onChanged: (v) async {
+                    HapticUtil.light();
+                    await userSetting.setUseDynamicColor(v);
+                    topStore.setTop("main");
+                  },
+                  title: Text(I18n.of(context).dynamic_color),
+                  subtitle: const Text('Material You / Monet'),
+                ),
+              ],
+            ),
+          ),
+        ];
+
+        final List<Widget> paletteControlsChildren = <Widget>[
+          _SectionTitle('${I18n.of(context).theme} · MD3'),
+          SizedBox(height: tokens.spacingSm),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: EdgeInsets.all(tokens.spacingMd),
+              child: Wrap(
+                spacing: tokens.spacingSm,
+                runSpacing: tokens.spacingSm,
+                children: [
+                  for (
+                    int i = 0;
+                    i < AppThemeBuilder.supportedSchemeVariants.length;
+                    i++
+                  )
+                    _buildVariantChip(
+                      context: context,
+                      index: i,
+                      variant: AppThemeBuilder.supportedSchemeVariants[i],
+                      selected: activeVariant ==
+                          AppThemeBuilder.supportedSchemeVariants[i],
+                      seedColor: previewSeed,
+                      brightness: theme.brightness,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (!userSetting.useDynamicColor) ...[
+            SizedBox(height: tokens.spacingLg),
+            _SectionTitle(I18n.of(context).seed_color),
+            SizedBox(height: tokens.spacingSm),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(tokens.spacingLg),
+                    child: Wrap(
+                      spacing: tokens.spacingMd,
+                      runSpacing: tokens.spacingMd,
+                      children: [
+                        for (final color in AppThemeBuilder.seedColorPresets)
+                          _SeedColorDot(
+                            color: color,
+                            selected:
+                                color.toInt() == userSetting.seedColor.toInt(),
+                            outlineColor: colorScheme.outlineVariant,
+                            onTap: () async {
+                              HapticUtil.selectionClick();
+                              await userSetting.setThemeData(color);
+                              topStore.setTop("main");
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: userSetting.seedColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: colorScheme.outlineVariant,
+                        ),
+                      ),
+                    ),
+                    title: Text(I18n.of(context).pick_a_color),
+                    subtitle: Text(
+                      userSetting.seedColor.toHexString(
+                        includeHashSign: true,
+                        enableAlpha: false,
+                        toUpperCase: true,
+                      ),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _pickColor,
+                  ),
+                ],
+              ),
+            ),
+          ],
+          SizedBox(height: tokens.spacingXl),
+        ];
+
+        final EdgeInsets panePadding = EdgeInsets.symmetric(
+          horizontal: tokens.spacingLg,
+          vertical: tokens.spacingMd,
+        );
+
+        return Scaffold(
+          appBar: AppBar(title: Text(I18n.of(context).theme)),
+          body: LayoutBuilder(
+            builder: (context, constraints) {
+              final MediaQueryData? mq = MediaQuery.maybeOf(context);
+              final AppFoldableSpec spec = AppFoldableSpec.resolve(
+                Size(
+                  constraints.maxWidth,
+                  constraints.maxHeight.isFinite
+                      ? constraints.maxHeight
+                      : (mq?.size.height ??
+                            AppFoldableSpec.fallback.viewportSize.height),
+                ),
+                mq?.displayFeatures ?? const [],
+                mq?.padding ?? EdgeInsets.zero,
+                Directionality.maybeOf(context) ?? TextDirection.ltr,
+              );
+
+              if (spec.preferTwoPane && constraints.maxWidth >= 720.0) {
+                return AppAdaptiveTwoPane(
+                  spec: spec,
+                  primaryRatio: 0.46,
+                  allowTabletop: false,
+                  primary: ListView(
+                    padding: panePadding,
+                    children: previewAndModeChildren,
+                  ),
+                  secondary: ListView(
+                    padding: panePadding,
+                    children: paletteControlsChildren,
+                  ),
+                );
+              }
+
+              return AppReadableContainer(
+                maxWidth: 720.0,
+                child: ListView(
+                  padding: panePadding,
+                  children: <Widget>[
+                    ...previewAndModeChildren,
+                    SizedBox(height: tokens.spacingLg),
+                    ...paletteControlsChildren,
+                  ],
+                ),
+              );
+            },
           ),
         );
       },

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class SettingCrossAdpaterPage extends StatefulWidget {
@@ -51,50 +52,68 @@ class _SettingCrossAdpaterPageState extends State<SettingCrossAdpaterPage> {
       appBar: AppBar(
         title: const Text('Cross Adapter'),
       ),
-      body: Builder(builder: (_) {
-        final screenWidth = MediaQuery.of(context).size.width;
-        return Container(
-          child: CustomScrollView(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final double paneWidth = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : (MediaQuery.maybeSizeOf(context)?.width ?? 360.0);
+          final int count = AppFoldableSpec.waterfallCrossAxisCount(
+            paneWidth,
+            adapt: true,
+            adaptWidth: _sliderValue.toInt(),
+          );
+          return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
-                child: Slider(
-                  value: _sliderValue,
-                  min: 50,
-                  max: 2160,
-                  onChanged: (value) {
-                    setState(() {
-                      _sliderValue = value;
-                    });
-                  },
-                  onChangeEnd: (value) async {},
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text(
-                      "current:${_sliderValue} screen width:$screenWidth count:${screenWidth ~/ _sliderValue}"),
+                child: AppReadableContainer(
+                  maxWidth: 720.0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Slider(
+                        value: _sliderValue.clamp(50.0, 2160.0),
+                        min: 50,
+                        max: 2160,
+                        onChanged: (value) {
+                          setState(() {
+                            _sliderValue = value;
+                          });
+                        },
+                        onChangeEnd: (value) async {},
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Text(
+                          'current:${_sliderValue.toInt()} pane width:${paneWidth.toStringAsFixed(0)} count:$count',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               SliverWaterfallFlow(
-                gridDelegate: _buildGridDelegate(_sliderValue),
+                gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: count,
+                ),
                 delegate: SliverChildBuilderDelegate((context, index) {
                   return AspectRatio(
                     aspectRatio: 1.0,
                     child: Card(
                       margin: const EdgeInsets.all(12),
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                       child: Center(
                         child: Text(index.toString()),
                       ),
                     ),
                   );
                 }, childCount: 100),
-              )
+              ),
             ],
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 
@@ -104,14 +123,7 @@ class _SettingCrossAdpaterPageState extends State<SettingCrossAdpaterPage> {
             : userSetting.hCrossAdapterWidth)
         .toDouble();
     var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 4096);
+    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
     return nowAdaptWidth;
-  }
-
-  _buildGridDelegate(double value) {
-    final count = max((MediaQuery.of(context).size.width / value), 1.0).toInt();
-    return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-      crossAxisCount: count,
-    );
   }
 }

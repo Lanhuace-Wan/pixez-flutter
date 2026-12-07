@@ -14,7 +14,7 @@
  */
 
 import 'dart:math';
-import 'dart:ui' show DisplayFeature, DisplayFeatureType;
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
@@ -55,6 +55,10 @@ class NovelSpreadLayoutSpec {
     required this.pageContentHeight,
     required this.horizontalPadding,
     required this.verticalPadding,
+    this.isTabletopMode = false,
+    this.tabletopTopPaneHeight,
+    this.tabletopHingeGapHeight = 0.0,
+    this.tabletopBottomPaneHeight,
   });
 
   final bool isTwoPageSpread;
@@ -65,6 +69,10 @@ class NovelSpreadLayoutSpec {
   final double pageContentHeight;
   final double horizontalPadding;
   final double verticalPadding;
+  final bool isTabletopMode;
+  final double? tabletopTopPaneHeight;
+  final double tabletopHingeGapHeight;
+  final double? tabletopBottomPaneHeight;
 
   int get step => isTwoPageSpread ? 2 : 1;
 
@@ -84,6 +92,56 @@ class NovelSpreadLayoutSpec {
     final rawUsableWidth = max(0.0, viewportSize.width - safePadding.horizontal);
     final rawUsableHeight = max(0.0, viewportSize.height - safePadding.vertical);
 
+    // 1. Detect horizontal half-opened fold / separating hinge (Tabletop mode).
+    bool isTabletopMode = false;
+    double? tabletopTopPaneHeight;
+    double tabletopHingeGapHeight = 0.0;
+    double? tabletopBottomPaneHeight;
+
+    for (final feature in displayFeatures) {
+      final isHorizontalSplit =
+          ((feature.type == DisplayFeatureType.hinge &&
+                  feature.bounds.height > 0) ||
+              (feature.type == DisplayFeatureType.fold &&
+                  feature.state == DisplayFeatureState.postureHalfOpened)) &&
+          feature.bounds.width > feature.bounds.height;
+      if (!isHorizontalSplit) continue;
+
+      final rawTop = (feature.bounds.top - safePadding.top).clamp(
+        0.0,
+        rawUsableHeight,
+      );
+      final rawHorizHinge = feature.bounds.height.clamp(0.0, 64.0);
+      final rawBottom =
+          (viewportSize.height - feature.bounds.bottom - safePadding.bottom)
+              .clamp(0.0, rawUsableHeight);
+      if (rawTop >= 180.0 &&
+          rawBottom >= 100.0 &&
+          (rawTop + rawHorizHinge + rawBottom) <= rawUsableHeight + 0.5) {
+        final double effectiveHorizGap = rawHorizHinge >= 16.0
+            ? rawHorizHinge
+            : min(16.0, rawUsableHeight * 0.04)
+                .clamp(rawHorizHinge, max(rawHorizHinge, rawUsableHeight))
+                .toDouble();
+        final extraGap = max(0.0, effectiveHorizGap - rawHorizHinge);
+        final trimTop = min(rawTop, extraGap / 2.0);
+        final trimBottom = min(rawBottom, extraGap - trimTop);
+        final topPane = rawTop - trimTop;
+        final bottomPane = min(
+          rawBottom - trimBottom,
+          max(0.0, rawUsableHeight - topPane - effectiveHorizGap),
+        );
+        if (topPane >= 160.0 && bottomPane >= 96.0) {
+          isTabletopMode = true;
+          tabletopTopPaneHeight = topPane;
+          tabletopHingeGapHeight = effectiveHorizGap;
+          tabletopBottomPaneHeight = bottomPane;
+          break;
+        }
+      }
+    }
+
+    // 2. Detect vertical fold / hinge (Book mode or flat wide foldable).
     DisplayFeature? activeHinge;
     var rawLeft = 0.0;
     var rawHinge = 0.0;
@@ -106,8 +164,12 @@ class NovelSpreadLayoutSpec {
             0.0,
             rawUsableWidth,
           );
-      if (left >= 160.0 &&
-          right >= 160.0 &&
+      final isPhysicalHingeOrBook =
+          feature.type == DisplayFeatureType.hinge ||
+          feature.state == DisplayFeatureState.postureHalfOpened;
+      final minRequiredPane = isPhysicalHingeOrBook ? 220.0 : 260.0;
+      if (left >= minRequiredPane &&
+          right >= minRequiredPane &&
           (left + hinge + right) <= rawUsableWidth + 0.5) {
         activeHinge = feature;
         rawLeft = left;
@@ -117,32 +179,61 @@ class NovelSpreadLayoutSpec {
       }
     }
 
+    final isWideLandscape =
+        viewportSize.width >= 720.0 &&
+        viewportSize.width > viewportSize.height * 1.15;
+
     final useTwoPage = switch (spreadMode) {
       NovelSpreadLayoutMode.single => false,
       NovelSpreadLayoutMode.spread =>
         activeHinge != null || viewportSize.width >= 600.0,
       NovelSpreadLayoutMode.auto =>
-        activeHinge != null || viewportSize.width >= 840.0,
+        activeHinge != null || viewportSize.width >= 840.0 || isWideLandscape,
     };
 
-    final baseVerticalPadding = viewportSize.height >= 720.0
-        ? tokens.spacingXl
-        : tokens.spacingLg;
-    final verticalPadding = min(baseVerticalPadding, rawUsableHeight * 0.15);
+    final effectiveAreaHeight = isTabletopMode
+        ? tabletopTopPaneHeight!
+        : rawUsableHeight;
+    final baseVerticalPadding = isTabletopMode
+        ? (effectiveAreaHeight >= 480.0 ? tokens.spacingLg : tokens.spacingMd)
+        : (viewportSize.height >= 720.0 ? tokens.spacingXl : tokens.spacingLg);
+    final verticalPadding = min(
+      baseVerticalPadding,
+      effectiveAreaHeight * (isTabletopMode ? 0.12 : 0.15),
+    );
     const footerReserve = 28.0;
     final pageContentHeight = max(
       1.0,
-      rawUsableHeight - verticalPadding * 2 - footerReserve,
+      effectiveAreaHeight - verticalPadding * 2 - footerReserve,
     );
 
     if (useTwoPage) {
       if (activeHinge != null) {
-        final hingeGapWidth = rawHinge;
-        final leftPaneWidth = rawLeft;
-        final rightPaneWidth = min(
-          rawRight,
-          max(0.0, rawUsableWidth - leftPaneWidth - hingeGapWidth),
-        );
+        final double hingeGapWidth;
+        final double leftPaneWidth;
+        final double rightPaneWidth;
+        if (rawHinge >= 16.0) {
+          hingeGapWidth = rawHinge;
+          leftPaneWidth = rawLeft;
+          rightPaneWidth = min(
+            rawRight,
+            max(0.0, rawUsableWidth - leftPaneWidth - hingeGapWidth),
+          );
+        } else {
+          // Reserve a symmetric visual crease gutter for 0-width OLED folds so
+          // text never hugs the physical crease and the 1dp spine stays visible.
+          hingeGapWidth = min(20.0, rawUsableWidth * 0.05)
+              .clamp(rawHinge, max(rawHinge, rawUsableWidth))
+              .toDouble();
+          final extra = max(0.0, hingeGapWidth - rawHinge);
+          final trimLeft = min(rawLeft, extra / 2.0);
+          final trimRight = min(rawRight, extra - trimLeft);
+          leftPaneWidth = rawLeft - trimLeft;
+          rightPaneWidth = min(
+            rawRight - trimRight,
+            max(0.0, rawUsableWidth - leftPaneWidth - hingeGapWidth),
+          );
+        }
         final minPane = min(leftPaneWidth, rightPaneWidth);
         final baseHorizontalPadding = minPane < 260.0
             ? tokens.spacingMd
@@ -161,6 +252,10 @@ class NovelSpreadLayoutSpec {
           pageContentHeight: pageContentHeight,
           horizontalPadding: horizontalPadding,
           verticalPadding: verticalPadding,
+          isTabletopMode: isTabletopMode,
+          tabletopTopPaneHeight: tabletopTopPaneHeight,
+          tabletopHingeGapHeight: tabletopHingeGapHeight,
+          tabletopBottomPaneHeight: tabletopBottomPaneHeight,
         );
       }
 
@@ -183,6 +278,10 @@ class NovelSpreadLayoutSpec {
         pageContentHeight: pageContentHeight,
         horizontalPadding: horizontalPadding,
         verticalPadding: verticalPadding,
+        isTabletopMode: isTabletopMode,
+        tabletopTopPaneHeight: tabletopTopPaneHeight,
+        tabletopHingeGapHeight: tabletopHingeGapHeight,
+        tabletopBottomPaneHeight: tabletopBottomPaneHeight,
       );
     }
 
@@ -207,6 +306,10 @@ class NovelSpreadLayoutSpec {
       pageContentHeight: pageContentHeight,
       horizontalPadding: horizontalPadding,
       verticalPadding: verticalPadding,
+      isTabletopMode: isTabletopMode,
+      tabletopTopPaneHeight: tabletopTopPaneHeight,
+      tabletopHingeGapHeight: tabletopHingeGapHeight,
+      tabletopBottomPaneHeight: tabletopBottomPaneHeight,
     );
   }
 
@@ -221,7 +324,11 @@ class NovelSpreadLayoutSpec {
         other.pageContentWidth == pageContentWidth &&
         other.pageContentHeight == pageContentHeight &&
         other.horizontalPadding == horizontalPadding &&
-        other.verticalPadding == verticalPadding;
+        other.verticalPadding == verticalPadding &&
+        other.isTabletopMode == isTabletopMode &&
+        other.tabletopTopPaneHeight == tabletopTopPaneHeight &&
+        other.tabletopHingeGapHeight == tabletopHingeGapHeight &&
+        other.tabletopBottomPaneHeight == tabletopBottomPaneHeight;
   }
 
   @override
@@ -234,6 +341,10 @@ class NovelSpreadLayoutSpec {
     pageContentHeight,
     horizontalPadding,
     verticalPadding,
+    isTabletopMode,
+    tabletopTopPaneHeight,
+    tabletopHingeGapHeight,
+    tabletopBottomPaneHeight,
   );
 }
 
@@ -260,6 +371,7 @@ class NovelPagedView extends StatefulWidget {
     this.selectionContextMenuBuilder,
     this.contentSafePadding,
     this.paginationRevision = 0,
+    this.tabletopBottomBuilder,
   });
 
   final int novelId;
@@ -283,6 +395,13 @@ class NovelPagedView extends StatefulWidget {
   final SelectableRegionContextMenuBuilder? selectionContextMenuBuilder;
   final EdgeInsets? contentSafePadding;
   final int paginationRevision;
+  final Widget Function(
+    BuildContext context,
+    NovelSpreadLayoutSpec layout,
+    NovelPaginationResult result,
+    int focusedPageIndex,
+  )?
+  tabletopBottomBuilder;
 
   @override
   State<NovelPagedView> createState() => _NovelPagedViewState();
@@ -292,7 +411,14 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   final Map<int, bool> _paneSelectionActive = <int, bool>{};
   NovelPaginationResult? _lastNotifiedResult;
   NovelSpreadLayoutSpec? _lastNotifiedLayout;
+  NovelPaginationResult? _lastBuiltResult;
+  NovelSpreadLayoutSpec? _lastBuiltLayout;
+  int? _pendingAnchorFocus;
+  NovelPaginationResult? _pendingAnchorResult;
+  int? _staleFocusedWhenAnchored;
+  int _localLayoutRevision = 0;
   bool _pendingSelectionUpdateScheduled = false;
+  bool _pendingContextMenuDismissScheduled = false;
 
   bool get _hasActiveSelection =>
       _paneSelectionActive.values.any((active) => active);
@@ -300,11 +426,31 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   @override
   void didUpdateWidget(covariant NovelPagedView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.novelId != widget.novelId ||
-        oldWidget.focusedPageIndex != widget.focusedPageIndex ||
+    if (oldWidget.novelId != widget.novelId) {
+      _paneSelectionActive.clear();
+      _lastBuiltResult = null;
+      _lastBuiltLayout = null;
+      _pendingAnchorFocus = null;
+      _pendingAnchorResult = null;
+      _staleFocusedWhenAnchored = null;
+    } else if (oldWidget.focusedPageIndex != widget.focusedPageIndex ||
         oldWidget.settings.spreadLayout != widget.settings.spreadLayout) {
       _paneSelectionActive.clear();
+      if (oldWidget.focusedPageIndex != widget.focusedPageIndex) {
+        _pendingAnchorFocus = null;
+        _pendingAnchorResult = null;
+        _staleFocusedWhenAnchored = null;
+      }
     }
+  }
+
+  void _scheduleDismissContextMenu() {
+    if (_pendingContextMenuDismissScheduled) return;
+    _pendingContextMenuDismissScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pendingContextMenuDismissScheduled = false;
+      ContextMenuController.removeAny();
+    });
   }
 
   void _handlePaneSelectionChanged(
@@ -410,54 +556,136 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 locale: locale,
               );
 
+              final prevResult = _lastBuiltResult;
+              final prevLayout = _lastBuiltLayout;
+              final bool resultChanged =
+                  prevResult != null && !identical(prevResult, result);
+              final bool topologyFlipped =
+                  prevLayout != null &&
+                  (prevLayout.isTwoPageSpread != layout.isTwoPageSpread ||
+                      prevLayout.isTabletopMode != layout.isTabletopMode);
+
+              if (resultChanged || topologyFlipped) {
+                if (resultChanged && prevResult.pages.isNotEmpty) {
+                  final prevIdx = widget.focusedPageIndex.clamp(
+                    0,
+                    prevResult.pages.length - 1,
+                  );
+                  _pendingAnchorFocus = result.pageIndexForAnchor(
+                    prevResult.pages[prevIdx].anchor,
+                  );
+                  _pendingAnchorResult = result;
+                  _staleFocusedWhenAnchored = widget.focusedPageIndex;
+                }
+                _localLayoutRevision++;
+                if (_paneSelectionActive.isNotEmpty) {
+                  _paneSelectionActive.clear();
+                }
+                _scheduleDismissContextMenu();
+              }
+              _lastBuiltResult = result;
+              _lastBuiltLayout = layout;
+
               _schedulePaginationNotify(result, layout);
 
               final totalPages = result.pages.length;
+              final rawFocused =
+                  (_pendingAnchorFocus != null &&
+                      identical(_pendingAnchorResult, result) &&
+                      _staleFocusedWhenAnchored == widget.focusedPageIndex)
+                  ? _pendingAnchorFocus!
+                  : widget.focusedPageIndex;
               final clampedFocused = totalPages > 0
-                  ? widget.focusedPageIndex.clamp(0, totalPages - 1)
+                  ? rawFocused.clamp(0, totalPages - 1)
                   : 0;
               final hasSelection = _hasActiveSelection;
+              final effectiveRevision =
+                  widget.paginationRevision + _localLayoutRevision;
+
+              final turnContainer = NovelPageTurnContainer(
+                currentIndex: clampedFocused,
+                totalCount: totalPages,
+                step: layout.step,
+                transitionMode: widget.settings.pageTransition,
+                paperColor: widget.palette.background,
+                backfaceColor: widget.palette.backfaceColor,
+                shadowColor: widget.palette.shadowColor,
+                canDrag: !hasSelection,
+                allowTapZoneTurn: !hasSelection,
+                canTapTurnSide: (pageIndex, {required bool isNext}) {
+                  if (pageIndex < 0 || pageIndex >= result.pages.length) {
+                    return false;
+                  }
+                  final kind = result.pages[pageIndex].kind;
+                  if (kind == NovelPageKind.body) return true;
+                  // Allow left-edge tap on End page to return to last body page.
+                  if (kind == NovelPageKind.end) return !isNext;
+                  return false;
+                },
+                onCenterTap: () {
+                  if (!hasSelection) {
+                    widget.onToggleHud();
+                  }
+                },
+                onPageChanged: widget.onFocusedPageChanged,
+                onReachedEndPastLast: widget.onReachedEndPastLast,
+                paginationRevision: effectiveRevision,
+                pageBuilder: (pageContext, startIndex) {
+                  return _buildSpreadOrSingle(
+                    pageContext,
+                    startIndex: startIndex,
+                    layout: layout,
+                    result: result,
+                    bodyStyle: bodyStyle,
+                    textScaler: textScaler,
+                    locale: locale,
+                  );
+                },
+              );
+
+              final Widget contentChild;
+              if (layout.isTabletopMode &&
+                  layout.tabletopTopPaneHeight != null &&
+                  layout.tabletopBottomPaneHeight != null) {
+                contentChild = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: layout.tabletopTopPaneHeight,
+                      child: turnContainer,
+                    ),
+                    SizedBox(
+                      height: layout.tabletopHingeGapHeight,
+                      child: Center(
+                        child: Divider(
+                          height: 1.0,
+                          thickness: 1.0,
+                          color: widget.palette.divider,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      height: layout.tabletopBottomPaneHeight,
+                      child:
+                          widget.tabletopBottomBuilder?.call(
+                            context,
+                            layout,
+                            result,
+                            clampedFocused,
+                          ) ??
+                          ColoredBox(color: widget.palette.cardSurface),
+                    ),
+                  ],
+                );
+              } else {
+                contentChild = turnContainer;
+              }
 
               return ColoredBox(
                 color: widget.palette.background,
                 child: Padding(
                   padding: safePadding,
-                  child: NovelPageTurnContainer(
-                    currentIndex: clampedFocused,
-                    totalCount: totalPages,
-                    step: layout.step,
-                    transitionMode: widget.settings.pageTransition,
-                    paperColor: widget.palette.background,
-                    backfaceColor: widget.palette.backfaceColor,
-                    shadowColor: widget.palette.shadowColor,
-                    canDrag: !hasSelection,
-                    allowTapZoneTurn: !hasSelection,
-                    canTapTurnPage: (pageIndex) {
-                      if (pageIndex < 0 || pageIndex >= result.pages.length) {
-                        return false;
-                      }
-                      return result.pages[pageIndex].kind == NovelPageKind.body;
-                    },
-                    onCenterTap: () {
-                      if (!hasSelection) {
-                        widget.onToggleHud();
-                      }
-                    },
-                    onPageChanged: widget.onFocusedPageChanged,
-                    onReachedEndPastLast: widget.onReachedEndPastLast,
-                    paginationRevision: widget.paginationRevision,
-                    pageBuilder: (pageContext, startIndex) {
-                      return _buildSpreadOrSingle(
-                        pageContext,
-                        startIndex: startIndex,
-                        layout: layout,
-                        result: result,
-                        bodyStyle: bodyStyle,
-                        textScaler: textScaler,
-                        locale: locale,
-                      );
-                    },
-                  ),
+                  child: contentChild,
                 ),
               );
             },
@@ -1180,60 +1408,69 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final isEInk = widget.settings.isEInkMode;
 
     return SingleChildScrollView(
-      child: SizedBox(
-        width: contentWidth,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: tokens.spacingLg),
-            if (hasSeriesNav) ...[
-              Card(
-                elevation: 0,
-                margin: EdgeInsets.zero,
-                color: widget.palette.cardSurface,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                  side: isEInk
-                      ? BorderSide(color: widget.palette.divider)
-                      : BorderSide.none,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: contentWidth,
+          maxWidth: contentWidth,
+          minHeight: layout.pageContentHeight,
+        ),
+        child: Center(
+          child: SizedBox(
+            width: contentWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: tokens.spacingLg),
+                if (hasSeriesNav) ...[
+                  Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    color: widget.palette.cardSurface,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      side: isEInk
+                          ? BorderSide(color: widget.palette.divider)
+                          : BorderSide.none,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (nav!.prevNovel != null)
+                          _buildEndChapterTile(
+                            context,
+                            label: l10n?.pre ?? 'Previous',
+                            chapter: nav.prevNovel!,
+                            icon: Icons.arrow_back_outlined,
+                          ),
+                        if (nav.prevNovel != null && nav.nextNovel != null)
+                          Divider(height: 1, color: widget.palette.divider),
+                        if (nav.nextNovel != null)
+                          _buildEndChapterTile(
+                            context,
+                            label: l10n?.next ?? 'Next',
+                            chapter: nav.nextNovel!,
+                            icon: Icons.arrow_forward_outlined,
+                          ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: tokens.spacingLg),
+                ],
+                Center(
+                  child: FilledButton.tonalIcon(
+                    onPressed: widget.onOpenComments,
+                    icon: const Icon(Icons.comment_outlined, size: 18),
+                    label: Text(
+                      '${l10n?.view_comment ?? 'Comments'} ($totalComments)',
+                    ),
+                  ),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (nav!.prevNovel != null)
-                      _buildEndChapterTile(
-                        context,
-                        label: l10n?.pre ?? 'Previous',
-                        chapter: nav.prevNovel!,
-                        icon: Icons.arrow_back_outlined,
-                      ),
-                    if (nav.prevNovel != null && nav.nextNovel != null)
-                      Divider(height: 1, color: widget.palette.divider),
-                    if (nav.nextNovel != null)
-                      _buildEndChapterTile(
-                        context,
-                        label: l10n?.next ?? 'Next',
-                        chapter: nav.nextNovel!,
-                        icon: Icons.arrow_forward_outlined,
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(height: tokens.spacingLg),
-            ],
-            Center(
-              child: FilledButton.tonalIcon(
-                onPressed: widget.onOpenComments,
-                icon: const Icon(Icons.comment_outlined, size: 18),
-                label: Text(
-                  '${l10n?.view_comment ?? 'Comments'} ($totalComments)',
-                ),
-              ),
+                SizedBox(height: tokens.spacingLg),
+              ],
             ),
-            SizedBox(height: tokens.spacingLg),
-          ],
+          ),
         ),
       ),
     );

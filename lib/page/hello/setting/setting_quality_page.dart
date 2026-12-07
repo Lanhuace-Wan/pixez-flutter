@@ -34,6 +34,7 @@ import 'package:pixez/page/platform/platform_page.dart';
 import 'package:pixez/store/welcome_page_type.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez_app_widget/pixez_app_widget.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -114,9 +115,11 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
           final crossCountItems = ['2', '3', '4', 'Adapt'];
           final taskCountItems = List<String>.generate(10, (i) => '${i + 1}');
 
-          return ListView(
-            padding: EdgeInsets.only(bottom: tokens.spacingXl),
-            children: [
+          return AppReadableContainer(
+            maxWidth: 720.0,
+            child: ListView(
+              padding: EdgeInsets.only(bottom: tokens.spacingXl),
+              children: [
               AppSectionHeader(title: l10n.setting),
               if (Platform.isAndroid)
                 ListTile(
@@ -219,11 +222,6 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                   }
                   await userSetting.setCrossAdapt(false);
                   await userSetting.setCrossCount(index + 2);
-                  if (!context.mounted) return;
-                  AppFeedback.showMessage(
-                    l10n.need_to_restart_app,
-                    context: context,
-                  );
                 },
               ),
               _buildChoiceListTile(
@@ -246,11 +244,6 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                   }
                   await userSetting.setHCrossAdapt(false);
                   userSetting.setHCrossCount(index + 2);
-                  if (!context.mounted) return;
-                  AppFeedback.showMessage(
-                    l10n.need_to_restart_app,
-                    context: context,
-                  );
                 },
               ),
               _buildChoiceListTile(
@@ -440,6 +433,7 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                 },
               ),
             ],
+            ),
           );
         },
       ),

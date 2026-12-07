@@ -103,12 +103,7 @@ class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
                           ),
                         )
                       else
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(
-                            vertical: tokens.spacingSm,
-                          ),
-                          sliver: _buildListBody(),
-                        ),
+                        _buildListBody(tokens),
                       const FooterLocator.sliver(),
                     ],
                   );
@@ -121,17 +116,24 @@ class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
     );
   }
 
-  SliverList _buildListBody() {
+  Widget _buildListBody(AppTokens tokens) {
     final visibleNovels = _store.novels
         .where((element) => element.novel != null && !element.novel!.hateByUser())
         .toList(growable: false);
 
-    return SliverList(
-      delegate: SliverChildBuilderDelegate((context, index) {
+    return buildResponsiveNovelSliver(
+      itemCount: visibleNovels.length,
+      tokens: tokens,
+      itemBuilder: (context, index, isGrid) {
         final store = visibleNovels[index];
         final novel = store.novel!;
-        return NovelCard(id: novel.id, novel: novel, novelStore: store);
-      }, childCount: visibleNovels.length),
+        return NovelCard(
+          id: novel.id,
+          novel: novel,
+          novelStore: store,
+          margin: isGrid ? EdgeInsets.zero : null,
+        );
+      },
     );
   }
 }

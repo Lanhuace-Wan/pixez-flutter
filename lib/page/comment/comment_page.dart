@@ -15,6 +15,7 @@
  */
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,7 @@ import 'package:pixez/page/comment/comment_store.dart';
 import 'package:pixez/page/report/report_items_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
@@ -104,40 +106,48 @@ class _CommentPageState extends State<CommentPage> {
   bool _emojiPanelShow = false;
 
   Widget _buildEmojiPanel(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: 200,
-      child: GridView.count(
-        crossAxisCount: 5,
-        children: [
-          for (var i in emojisMap.keys)
-            Padding(
-              padding: const EdgeInsets.all(4.0),
-              child: InkWell(
-                onTap: () {
-                  String key = i;
-                  String text = _editController.text;
-                  TextSelection textSelection = _editController.selection;
-                  if (!textSelection.isValid) {
-                    _editController.text = "${_editController.text}${key}";
-                    return;
-                  }
-                  String newText = text.replaceRange(
-                      textSelection.start, textSelection.end, key);
-                  final emojiLength = key.length;
-                  _editController.text = newText;
-                  _editController.selection = textSelection.copyWith(
-                    baseOffset: textSelection.start + emojiLength,
-                    extentOffset: textSelection.start + emojiLength,
-                  );
-                },
-                child: Image.asset(
-                  'assets/emojis/${emojisMap[i]}',
-                  width: 32,
-                  height: 32,
-                ),
-              ),
-            )
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final double width = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : 360.0;
+          final int columns = math.max(5, (width / 56.0).floor());
+          return GridView.count(
+            crossAxisCount: columns,
+            children: [
+              for (var i in emojisMap.keys)
+                Padding(
+                  padding: const EdgeInsets.all(4.0),
+                  child: InkWell(
+                    onTap: () {
+                      String key = i;
+                      String text = _editController.text;
+                      TextSelection textSelection = _editController.selection;
+                      if (!textSelection.isValid) {
+                        _editController.text = "${_editController.text}${key}";
+                        return;
+                      }
+                      String newText = text.replaceRange(
+                          textSelection.start, textSelection.end, key);
+                      final emojiLength = key.length;
+                      _editController.text = newText;
+                      _editController.selection = textSelection.copyWith(
+                        baseOffset: textSelection.start + emojiLength,
+                        extentOffset: textSelection.start + emojiLength,
+                      );
+                    },
+                    child: Image.asset(
+                      'assets/emojis/${emojisMap[i]}',
+                      width: 32,
+                      height: 32,
+                    ),
+                  ),
+                )
+            ],
+          );
+        },
       ),
     );
   }
@@ -177,8 +187,10 @@ class _CommentPageState extends State<CommentPage> {
           title: Text('${I18n.of(context).view_comment}'),
         ),
         body: SafeArea(
-          child: Column(
-            children: <Widget>[
+          child: AppReadableContainer(
+            maxWidth: 760.0,
+            child: Column(
+              children: <Widget>[
               Expanded(
                 child: EasyRefresh(
                   header: PixezDefault.header(context),
@@ -465,13 +477,15 @@ class _CommentPageState extends State<CommentPage> {
                         ],
                       ),
                     ),
-                    if (MediaQuery.of(context).viewInsets.bottom == 0 &&
+                    if ((MediaQuery.maybeViewInsetsOf(context)?.bottom ?? 0.0) ==
+                            0 &&
                         _emojiPanelShow)
                       _buildEmojiPanel(context),
                   ],
                 ),
               )
             ],
+            ),
           ),
         ),
       ),

@@ -15,6 +15,7 @@
  */
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,7 @@ import 'package:pixez/page/picture/tag_for_illust_page.dart';
 import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class IllustCard extends StatefulWidget {
@@ -112,6 +114,7 @@ class _IllustCardState extends State<IllustCard> {
     if (userSetting.longPressSaveConfirm) {
       final result = await showDialog<bool>(
         context: context,
+        anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
         builder: (dialogContext) {
           return AlertDialog(
             title: Text(I18n.of(dialogContext).save),
@@ -348,6 +351,7 @@ class _IllustCardState extends State<IllustCard> {
         if (!mounted) return;
         await showDialog<void>(
           context: context,
+          anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
           builder: (dialogContext) {
             return AlertDialog(
               title: Text(I18n.of(dialogContext).save),
@@ -478,13 +482,24 @@ class _IllustCardState extends State<IllustCard> {
           },
           onLongPress: () async {
             HapticUtil.heavy();
+            final foldableSpec = AppFoldableSpec.of(context);
+            final baseConstraints = foldableSpec.modalSheetConstraints();
+            final double preferredHeight =
+                foldableSpec.viewportSize.height * 0.618;
+            final double maxHeight = baseConstraints.maxHeight.isFinite
+                ? math.min(preferredHeight, baseConstraints.maxHeight)
+                : preferredHeight;
             final result = await showAppModalSheet<dynamic>(
               context: context,
               showDragHandle: false,
-              constraints: BoxConstraints.expand(
-                height: MediaQuery.of(context).size.height * .618,
+              constraints: BoxConstraints(
+                maxWidth: baseConstraints.maxWidth,
+                maxHeight: maxHeight,
               ),
-              builder: (_) => TagForIllustPage(id: store.illusts!.id),
+              builder: (_) => SizedBox(
+                height: maxHeight,
+                child: TagForIllustPage(id: store.illusts!.id),
+              ),
             );
             if (result is Map && result.isNotEmpty) {
               LPrinter.d(result);

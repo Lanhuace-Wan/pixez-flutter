@@ -16,7 +16,6 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -39,6 +38,7 @@ import 'package:pixez/page/hello/recom/spotlight_store.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/spotlight/spotlight_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomSpolightPage extends StatefulWidget {
@@ -91,13 +91,13 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   }
 
   bool _shellShowsModeSwitcher(BuildContext context) {
+    final scoped = MainShellScope.maybeChromeShowsModeSwitcher(context);
+    if (scoped != null) return scoped;
     final shell = context.findAncestorWidgetOfExactType<MainShell>();
     if (shell == null) return false;
-    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
-    if (sizeClass != AppWindowSizeClass.compact) {
-      return true;
-    }
-    return shell.showCompactTopSwitcher;
+    if (shell.showCompactTopSwitcher) return true;
+    final width = MediaQuery.maybeSizeOf(context)?.width ?? 0.0;
+    return windowSizeClassForWidth(width) != AppWindowSizeClass.compact;
   }
 
   @override
@@ -138,20 +138,26 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       children: [
         _buildTopBar(context),
         Expanded(
-          child: EasyRefresh.builder(
-            controller: _easyRefreshController,
-            callLoadOverOffset: Platform.isIOS ? 2 : 5,
-            header: PixezDefault.header(context),
-            footer: PixezDefault.footer(context),
-            onRefresh: () async {
-              await fetchT();
-            },
-            refreshOnStart: true,
-            onLoad: () async {
-              await _lightingStore.fetchNext();
-            },
-            childBuilder: (context, physics) => Observer(
-              builder: (context) => _buildWaterFall(context, physics),
+          child: LayoutBuilder(
+            builder: (context, constraints) => EasyRefresh.builder(
+              controller: _easyRefreshController,
+              callLoadOverOffset: Platform.isIOS ? 2 : 5,
+              header: PixezDefault.header(context),
+              footer: PixezDefault.footer(context),
+              onRefresh: () async {
+                await fetchT();
+              },
+              refreshOnStart: true,
+              onLoad: () async {
+                await _lightingStore.fetchNext();
+              },
+              childBuilder: (context, physics) => Observer(
+                builder: (context) => _buildWaterFall(
+                  context,
+                  physics,
+                  constraints.maxWidth,
+                ),
+              ),
             ),
           ),
         ),
@@ -159,7 +165,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     );
   }
 
-  Widget _buildWaterFall(BuildContext context, ScrollPhysics physics) {
+  Widget _buildWaterFall(
+    BuildContext context,
+    ScrollPhysics physics,
+    double availableWidth,
+  ) {
     _lightingStore.iStores
         .removeWhere((element) => element.illusts!.hateByUser());
     return NotificationListener<ScrollNotification>(
@@ -180,39 +190,28 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             child: _buildFirstRow(context),
           ),
           SliverToBoxAdapter(
-            child: _buidTagSpotlightRow(context),
+            child: _buidTagSpotlightRow(context, availableWidth),
           ),
           SliverToBoxAdapter(
             child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
           ),
-          _buildWaterfall(context, MediaQuery.of(context).orientation)
+          _buildWaterfall(context, availableWidth)
         ],
       ),
     );
   }
 
-  int _buildSliderValue(BuildContext context, Orientation orientation) {
-    final currentValue = (orientation == Orientation.portrait
-            ? userSetting.crossAdapterWidth
-            : userSetting.hCrossAdapterWidth)
-        .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160);
-    return max((MediaQuery.of(context).size.width / nowAdaptWidth), 1.0)
-        .toInt();
-  }
-
-  Widget _buildWaterfall(BuildContext context, Orientation orientation) {
-    var count = 2;
-    if (orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue(context, orientation);
-    } else {
-      count = (orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
+  Widget _buildWaterfall(BuildContext context, double availableWidth) {
+    final bool isPortrait =
+        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
+    final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
+      availableWidth: availableWidth,
+      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
+      adaptWidth: isPortrait
+          ? userSetting.crossAdapterWidth
+          : userSetting.hCrossAdapterWidth,
+      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
+    );
     return _lightingStore.iStores.isNotEmpty
         ? SliverWaterfallFlow(
             gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
@@ -243,13 +242,14 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               ));
   }
 
-  Widget _buidTagSpotlightRow(BuildContext context) {
+  Widget _buidTagSpotlightRow(BuildContext context, double availableWidth) {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    var expectCardWidget = MediaQuery.of(context).size.width * 0.7;
-    expectCardWidget = expectCardWidget > 260 ? 260 : expectCardWidget;
-    final expectCardHeight = expectCardWidget * 0.54;
+    final double maxCardWidth = availableWidth >= 600.0 ? 300.0 : 260.0;
+    final double expectCardWidget =
+        (availableWidth * 0.7).clamp(180.0, maxCardWidth);
+    final double expectCardHeight = expectCardWidget * 0.54;
 
     if (spotlightStore.articles.isEmpty) {
       return const SizedBox.shrink();
@@ -385,10 +385,13 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Text(
-            title,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            ),
           ),
           Expanded(child: RecomUserRoad()),
         ],

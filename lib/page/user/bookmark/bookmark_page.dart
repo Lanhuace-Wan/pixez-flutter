@@ -15,7 +15,6 @@
  */
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -32,6 +31,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/user/bookmark/tag/user_bookmark_tag_page.dart';
 import 'package:pixez/page/user/works/works_page.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class BookmarkPage extends StatefulWidget {
@@ -108,66 +108,77 @@ class _BookmarkPageState extends State<BookmarkPage> {
   Widget buildTopChip(BuildContext context) {
     return Align(
       alignment: Alignment.topCenter,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SortGroup(
-            children: [I18n.of(context).public, I18n.of(context).private],
-            onChange: (index) {
-              if (index == 0)
-                setState(() {
-                  futureGet = ApiForceSource(
-                    futureGet: (bool e) => apiClient.getBookmarksIllust(
-                      widget.id,
-                      restrict = 'public',
-                      currentTag,
-                    ),
-                  );
-                });
-              if (index == 1)
-                setState(() {
-                  futureGet = ApiForceSource(
-                    futureGet: (bool e) => apiClient.getBookmarksIllust(
-                      widget.id,
-                      restrict = 'private',
-                      currentTag,
-                    ),
-                  );
-                });
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: FilterChip(
-              avatar: const Icon(Icons.tag, size: 18),
-              label: Text(currentTag ?? I18n.of(context).tag),
-              selected: currentTag != null,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) async {
-                final result = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
-                  ),
-                );
-                if (result != null) {
-                  String? tag = result['tag'];
-                  String restrict = result['restrict'];
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SortGroup(
+              children: [I18n.of(context).public, I18n.of(context).private],
+              onChange: (index) {
+                if (index == 0)
                   setState(() {
-                    currentTag = tag;
                     futureGet = ApiForceSource(
                       futureGet: (bool e) => apiClient.getBookmarksIllust(
                         widget.id,
-                        restrict,
-                        tag,
+                        restrict = 'public',
+                        currentTag,
                       ),
                     );
                   });
-                }
+                if (index == 1)
+                  setState(() {
+                    futureGet = ApiForceSource(
+                      futureGet: (bool e) => apiClient.getBookmarksIllust(
+                        widget.id,
+                        restrict = 'private',
+                        currentTag,
+                      ),
+                    );
+                  });
               },
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: FilterChip(
+                avatar: const Icon(Icons.tag, size: 18),
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    currentTag ?? I18n.of(context).tag,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                selected: currentTag != null,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) async {
+                  final result = await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          UserBookmarkTagPage(currentTag: currentTag),
+                    ),
+                  );
+                  if (result != null) {
+                    String? tag = result['tag'];
+                    String restrict = result['restrict'];
+                    setState(() {
+                      currentTag = tag;
+                      futureGet = ApiForceSource(
+                        futureGet: (bool e) => apiClient.getBookmarksIllust(
+                          widget.id,
+                          restrict,
+                          tag,
+                        ),
+                      );
+                    });
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -222,75 +233,79 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
       bottom: false,
       child: Builder(
         builder: (BuildContext context) {
-          return EasyRefresh.builder(
-            controller: _easyRefreshController,
-            onLoad: () {
-              _store.fetchNext();
-            },
-            onRefresh: () {
-              _store.fetch(force: true);
-            },
-            header: PixezDefault.header(
-              context,
-              position: IndicatorPosition.locator,
-              safeArea: false,
-            ),
-            footer: PixezDefault.footer(
-              context,
-              position: IndicatorPosition.locator,
-            ),
-            childBuilder: (context, phy) {
-              return Observer(
-                builder: (_) {
-                  final userIsMe =
-                      accountStore.now != null &&
-                      accountStore.now!.userId == widget.id.toString();
-                  return CustomScrollView(
-                    physics: phy,
-                    key: PageStorageKey<String>(widget.portal),
-                    slivers: [
-                      userIsMe
-                          ? SliverPinnedOverlapInjector(
-                              handle:
-                                  NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                    context,
-                                  ),
-                            )
-                          : SliverOverlapInjector(
-                              handle:
-                                  NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                    context,
-                                  ),
+          return LayoutBuilder(
+            builder: (context, constraints) => EasyRefresh.builder(
+              controller: _easyRefreshController,
+              onLoad: () {
+                _store.fetchNext();
+              },
+              onRefresh: () {
+                _store.fetch(force: true);
+              },
+              header: PixezDefault.header(
+                context,
+                position: IndicatorPosition.locator,
+                safeArea: false,
+              ),
+              footer: PixezDefault.footer(
+                context,
+                position: IndicatorPosition.locator,
+              ),
+              childBuilder: (context, phy) {
+                return Observer(
+                  builder: (_) {
+                    final userIsMe =
+                        accountStore.now != null &&
+                        accountStore.now!.userId == widget.id.toString();
+                    return CustomScrollView(
+                      physics: phy,
+                      key: PageStorageKey<String>(widget.portal),
+                      slivers: [
+                        userIsMe
+                            ? SliverPinnedOverlapInjector(
+                                handle:
+                                    NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                      context,
+                                    ),
+                              )
+                            : SliverOverlapInjector(
+                                handle:
+                                    NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                      context,
+                                    ),
+                              ),
+                        if (userIsMe)
+                          SliverPersistentHeader(
+                            delegate: SliverChipDelegate(
+                              Material(
+                                color: Theme.of(context).colorScheme.surface,
+                                child: Center(child: buildTopChip(context)),
+                              ),
+                              height: 52,
                             ),
-                      if (userIsMe)
-                        SliverPersistentHeader(
-                          delegate: SliverChipDelegate(
-                            Material(
-                              color: Theme.of(context).colorScheme.surface,
-                              child: Center(child: buildTopChip(context)),
+                            pinned: true,
+                          ),
+                        const HeaderLocator.sliver(),
+                        if (_store.refreshing && _store.iStores.isEmpty)
+                          SliverToBoxAdapter(
+                            child: Container(
+                              height: 200,
+                              child: Center(child: CircularProgressIndicator()),
                             ),
-                            height: 52,
                           ),
-                          pinned: true,
-                        ),
-                      const HeaderLocator.sliver(),
-                      if (_store.refreshing && _store.iStores.isEmpty)
-                        SliverToBoxAdapter(
-                          child: Container(
-                            height: 200,
-                            child: Center(child: CircularProgressIndicator()),
+                        SliverWaterfallFlow(
+                          gridDelegate: _buildGridDelegate(
+                            constraints.maxWidth,
                           ),
+                          delegate: _buildSliverChildBuilderDelegate(context),
                         ),
-                      SliverWaterfallFlow(
-                        gridDelegate: _buildGridDelegate(),
-                        delegate: _buildSliverChildBuilderDelegate(context),
-                      ),
-                      const FooterLocator.sliver(),
-                    ],
-                  );
-                },
-              );
-            },
+                        const FooterLocator.sliver(),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           );
         },
       ),
@@ -323,17 +338,17 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     );
   }
 
-  SliverWaterfallFlowDelegate _buildGridDelegate() {
-    var count = 2;
-    if (MediaQuery.of(context).orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue();
-    } else {
-      count = (MediaQuery.of(context).orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
+  SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
+    final bool isPortrait =
+        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
+    final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
+      availableWidth: availableWidth,
+      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
+      adaptWidth: isPortrait
+          ? userSetting.crossAdapterWidth
+          : userSetting.hCrossAdapterWidth,
+      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
+    );
     return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
       crossAxisCount: count,
     );
@@ -354,82 +369,80 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     }, childCount: _store.iStores.length);
   }
 
-  int _buildSliderValue() {
-    final currentValue =
-        (MediaQuery.of(context).orientation == Orientation.portrait
-                ? userSetting.crossAdapterWidth
-                : userSetting.hCrossAdapterWidth)
-            .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
-    final screenWidth = MediaQuery.of(context).size.width;
-    final result = max(screenWidth / nowAdaptWidth, 1.0).toInt();
-    return result;
-  }
-
   Widget buildTopChip(BuildContext context) {
     return Align(
       alignment: Alignment.topCenter,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SortGroup(
-            children: [I18n.of(context).public, I18n.of(context).private],
-            onChange: (index) {
-              if (index == 0) {
-                _store.source = ApiForceSource(
-                  futureGet: (bool e) => apiClient.getBookmarksIllust(
-                    widget.id,
-                    restrict = 'public',
-                    currentTag,
-                  ),
-                );
-                _store.fetch();
-              } else if (index == 1) {
-                _store.source = ApiForceSource(
-                  futureGet: (bool e) => apiClient.getBookmarksIllust(
-                    widget.id,
-                    restrict = 'private',
-                    currentTag,
-                  ),
-                );
-                _store.fetch();
-              }
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: FilterChip(
-              avatar: const Icon(Icons.tag, size: 18),
-              label: Text(currentTag ?? I18n.of(context).all),
-              selected: currentTag != null,
-              visualDensity: VisualDensity.compact,
-              onSelected: (_) async {
-                final result = await Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
-                  ),
-                );
-                if (result != null) {
-                  String? tag = result['tag'];
-                  String restrict = result['restrict'];
-                  setState(() {
-                    currentTag = tag;
-                    _store.source = ApiForceSource(
-                      futureGet: (bool e) => apiClient.getBookmarksIllust(
-                        widget.id,
-                        restrict,
-                        tag,
-                      ),
-                    );
-                    _store.fetch();
-                  });
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SortGroup(
+              children: [I18n.of(context).public, I18n.of(context).private],
+              onChange: (index) {
+                if (index == 0) {
+                  _store.source = ApiForceSource(
+                    futureGet: (bool e) => apiClient.getBookmarksIllust(
+                      widget.id,
+                      restrict = 'public',
+                      currentTag,
+                    ),
+                  );
+                  _store.fetch();
+                } else if (index == 1) {
+                  _store.source = ApiForceSource(
+                    futureGet: (bool e) => apiClient.getBookmarksIllust(
+                      widget.id,
+                      restrict = 'private',
+                      currentTag,
+                    ),
+                  );
+                  _store.fetch();
                 }
               },
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: FilterChip(
+                avatar: const Icon(Icons.tag, size: 18),
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    currentTag ?? I18n.of(context).all,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                selected: currentTag != null,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) async {
+                  final result = await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          UserBookmarkTagPage(currentTag: currentTag),
+                    ),
+                  );
+                  if (result != null) {
+                    String? tag = result['tag'];
+                    String restrict = result['restrict'];
+                    setState(() {
+                      currentTag = tag;
+                      _store.source = ApiForceSource(
+                        futureGet: (bool e) => apiClient.getBookmarksIllust(
+                          widget.id,
+                          restrict,
+                          tag,
+                        ),
+                      );
+                      _store.fetch();
+                    });
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

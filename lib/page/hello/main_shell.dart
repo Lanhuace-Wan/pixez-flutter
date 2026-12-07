@@ -43,6 +43,7 @@ import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/page/webview/saucenao_webview_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez_deep_link/pixez_deep_link.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -115,6 +116,46 @@ AppWindowSizeClass windowSizeClassForWidth(double width) {
   if (width >= 840) return AppWindowSizeClass.expanded;
   if (width >= 600) return AppWindowSizeClass.medium;
   return AppWindowSizeClass.compact;
+}
+
+/// Inherited shell layout contract shared by [MainShell] with its child tabs.
+///
+/// Stably mounted above the tab [IndexedStack] so descendant tabs stay in sync
+/// with [MainShell]'s actual [LayoutBuilder] constraints (even in split-screen
+/// or multi-window) without ever unmounting on breakpoint or tab transitions.
+class MainShellScope extends InheritedWidget {
+  const MainShellScope({
+    super.key,
+    required this.sizeClass,
+    required this.foldableSpec,
+    required this.chromeShowsModeSwitcher,
+    required super.child,
+  });
+
+  final AppWindowSizeClass sizeClass;
+  final AppFoldableSpec foldableSpec;
+
+  /// Whether [MainShell]'s own chrome (either the [NavigationRail] or the
+  /// compact top bar) already surfaces [ContentModeSwitcher].
+  final bool chromeShowsModeSwitcher;
+
+  /// Fluent- and standalone-safe lookup for the enclosing [MainShellScope].
+  static MainShellScope? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<MainShellScope>();
+  }
+
+  /// Convenience accessor returning whether the enclosing [MainShell] chrome
+  /// surfaces [ContentModeSwitcher], or `null` when rendered standalone.
+  static bool? maybeChromeShowsModeSwitcher(BuildContext context) {
+    return maybeOf(context)?.chromeShowsModeSwitcher;
+  }
+
+  @override
+  bool updateShouldNotify(MainShellScope oldWidget) {
+    return sizeClass != oldWidget.sizeClass ||
+        foldableSpec != oldWidget.foldableSpec ||
+        chromeShowsModeSwitcher != oldWidget.chromeShowsModeSwitcher;
+  }
 }
 
 /// Visual density variant for [ContentModeSwitcher].
@@ -692,109 +733,140 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildAdaptiveShell(BuildContext context) {
-    return LayoutBuilder(
+    final Widget shellBody = LayoutBuilder(
       builder: (context, constraints) {
+        final MediaQueryData? mq = MediaQuery.maybeOf(context);
+        final Size layoutSize = Size(
+          constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : (mq?.size.width ?? AppFoldableSpec.fallback.viewportSize.width),
+          constraints.maxHeight.isFinite
+              ? constraints.maxHeight
+              : (mq?.size.height ??
+                    AppFoldableSpec.fallback.viewportSize.height),
+        );
         final AppWindowSizeClass sizeClass = windowSizeClassForWidth(
-          constraints.maxWidth,
+          layoutSize.width,
+        );
+        final AppFoldableSpec foldableSpec = AppFoldableSpec.resolve(
+          layoutSize,
+          mq?.displayFeatures ?? const [],
+          mq?.padding ?? EdgeInsets.zero,
+          Directionality.maybeOf(context) ?? TextDirection.ltr,
         );
         final bool isCompact = sizeClass == AppWindowSizeClass.compact;
-        final bool isExpanded = sizeClass == AppWindowSizeClass.expanded;
+        final bool isExtendedRail =
+            sizeClass == AppWindowSizeClass.expanded &&
+            foldableSpec.allowExtendedRail;
+        final bool chromeShowsModeSwitcher =
+            !isCompact || widget.showCompactTopSwitcher;
 
-        final Widget shellContent = Observer(
-          builder: (context) {
-            final bool isFullscreen = fullScreenStore.fullscreen;
-            return Scaffold(
-              body: isCompact
-                  ? _buildBodyWithFullscreenOverlay(
-                      context,
-                      sizeClass: sizeClass,
-                      isFullscreen: isFullscreen,
-                    )
-                  : Row(
-                      children: [
-                        if (!isFullscreen)
-                          ..._buildNavigationRail(
-                            context,
-                            extended: isExpanded,
-                          ),
-                        Expanded(
-                          child: _buildBodyWithFullscreenOverlay(
-                            context,
-                            sizeClass: sizeClass,
-                            isFullscreen: isFullscreen,
-                          ),
-                        ),
-                      ],
-                    ),
-              bottomNavigationBar: isCompact
-                  ? _buildAnimatedNavigationBar(
-                      context,
-                      isFullscreen: isFullscreen,
-                    )
-                  : null,
-            );
-          },
-        );
-
-        if (_delegate.enableDoubleBackToExit) {
-          return Observer(
+        return MainShellScope(
+          sizeClass: sizeClass,
+          foldableSpec: foldableSpec,
+          chromeShowsModeSwitcher: chromeShowsModeSwitcher,
+          child: Observer(
             builder: (context) {
-              return PopScope(
-                canPop: _canPopNow,
-                onPopInvokedWithResult: _handlePopInvoked,
-                child: shellContent,
+              final bool isFullscreen = fullScreenStore.fullscreen;
+              final bool showRail = !isCompact && !isFullscreen;
+              final bool showNavBar = isCompact && !isFullscreen;
+              final bool showTopModeBar =
+                  isCompact &&
+                  _selectedIndex < 4 &&
+                  !isFullscreen &&
+                  widget.showCompactTopSwitcher;
+              final ContentMode mode = _modeController.value;
+              final Widget indexedContent = _buildLazyIndexedStack(
+                context,
+                mode,
+              );
+
+              return Scaffold(
+                // Invariant element ancestry: Row -> Expanded -> Column ->
+                // Expanded -> MediaQuery.removePadding -> Stack -> IndexedStack
+                // NEVER changes depth across breakpoints, tabs, or fullscreen,
+                // eliminating live fold/unfold state loss & reparenting crashes.
+                body: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _AnimatedChromeReveal(
+                      visible: showRail,
+                      axis: Axis.horizontal,
+                      alignment: AlignmentDirectional.centerStart,
+                      builder: (railContext) => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _buildNavigationRail(
+                          railContext,
+                          extended: isExtendedRail,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        children: <Widget>[
+                          _AnimatedChromeReveal(
+                            visible: showTopModeBar,
+                            axis: Axis.vertical,
+                            alignment: Alignment.bottomCenter,
+                            builder: (_) =>
+                                _CompactModeBar(controller: _modeController),
+                          ),
+                          Expanded(
+                            child: MediaQuery.removePadding(
+                              context: context,
+                              removeTop: showTopModeBar,
+                              child: Stack(
+                                children: <Widget>[
+                                  indexedContent,
+                                  Positioned(
+                                    bottom:
+                                        (MediaQuery.maybePaddingOf(
+                                              context,
+                                            )?.bottom ??
+                                            0.0) +
+                                        16,
+                                    right: 16,
+                                    child: AnimatedToggleFullscreenFAB(
+                                      isFullscreen: isFullscreen,
+                                      toggleFullscreen: _toggleFullscreen,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                bottomNavigationBar: _AnimatedChromeReveal(
+                  visible: showNavBar,
+                  axis: Axis.vertical,
+                  alignment: Alignment.topCenter,
+                  builder: (barContext) => _buildNavigationBar(barContext),
+                ),
               );
             },
-          );
-        }
-
-        return shellContent;
+          ),
+        );
       },
     );
-  }
 
-  Widget _buildBodyWithFullscreenOverlay(
-    BuildContext context, {
-    required AppWindowSizeClass sizeClass,
-    required bool isFullscreen,
-  }) {
-    final ContentMode mode = _modeController.value;
-    final bool showTopModeBar =
-        sizeClass == AppWindowSizeClass.compact &&
-        _selectedIndex < 4 &&
-        !isFullscreen &&
-        widget.showCompactTopSwitcher;
+    if (_delegate.enableDoubleBackToExit) {
+      return Observer(
+        builder: (context) {
+          return PopScope(
+            canPop: _canPopNow,
+            onPopInvokedWithResult: _handlePopInvoked,
+            child: shellBody,
+          );
+        },
+      );
+    }
 
-    final Widget indexedContent = _buildLazyIndexedStack(context, mode);
-
-    final Widget mainContent = showTopModeBar
-        ? Column(
-            children: [
-              _CompactModeBar(controller: _modeController),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: indexedContent,
-                ),
-              ),
-            ],
-          )
-        : indexedContent;
-
-    return Stack(
-      children: [
-        mainContent,
-        Positioned(
-          bottom: MediaQuery.of(context).padding.bottom + 16,
-          right: 16,
-          child: AnimatedToggleFullscreenFAB(
-            isFullscreen: isFullscreen,
-            toggleFullscreen: _toggleFullscreen,
-          ),
-        ),
-      ],
-    );
+    return shellBody;
   }
 
   Widget _buildLazyIndexedStack(BuildContext context, ContentMode mode) {
@@ -810,12 +882,9 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildAnimatedNavigationBar(
-    BuildContext context, {
-    required bool isFullscreen,
-  }) {
+  Widget _buildNavigationBar(BuildContext context) {
     final l10n = I18n.of(context);
-    final Widget bar = NavigationBar(
+    return NavigationBar(
       selectedIndex: _selectedIndex,
       onDestinationSelected: _onDestinationSelected,
       destinations: <NavigationDestination>[
@@ -846,16 +915,6 @@ class _MainShellState extends State<MainShell> {
         ),
       ],
     );
-
-    return ClipRect(
-      child: AnimatedAlign(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOutCubic,
-        alignment: Alignment.topCenter,
-        heightFactor: isFullscreen ? 0.0 : 1.0,
-        child: IgnorePointer(ignoring: isFullscreen, child: bar),
-      ),
-    );
   }
 
   List<Widget> _buildNavigationRail(
@@ -884,18 +943,25 @@ class _MainShellState extends State<MainShell> {
             extended ? tokens.spacingMd : tokens.spacingXs,
             tokens.spacingLg,
           ),
-          child: extended
-              ? SizedBox(
-                  width: 196,
-                  child: ContentModeSwitcher(
+          child: AnimatedSwitcher(
+            duration: AppMotion.resolve(context, AppMotion.short4),
+            switchInCurve: AppMotion.emphasizedDecelerate,
+            switchOutCurve: AppMotion.emphasizedAccelerate,
+            child: extended
+                ? SizedBox(
+                    key: const ValueKey<String>('rail-mode-expanded'),
+                    width: 196,
+                    child: ContentModeSwitcher(
+                      controller: _modeController,
+                      layout: ContentModeSwitcherLayout.expanded,
+                    ),
+                  )
+                : ContentModeSwitcher(
+                    key: const ValueKey<String>('rail-mode-icon'),
                     controller: _modeController,
-                    layout: ContentModeSwitcherLayout.expanded,
+                    layout: ContentModeSwitcherLayout.iconOnly,
                   ),
-                )
-              : ContentModeSwitcher(
-                  controller: _modeController,
-                  layout: ContentModeSwitcherLayout.iconOnly,
-                ),
+          ),
         ),
         trailing: Expanded(
           child: Align(
@@ -960,6 +1026,108 @@ class _MainShellState extends State<MainShell> {
             child: PainterAvatar(
               url: account.userImage,
               id: int.tryParse(account.userId) ?? 0,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Smoothly reveals/collapses shell navigation chrome (`NavigationRail`,
+/// `NavigationBar`, `_CompactModeBar`) with MD3 Baseline motion while
+/// unmounting inactive chrome once dismissed.
+class _AnimatedChromeReveal extends StatefulWidget {
+  const _AnimatedChromeReveal({
+    required this.visible,
+    required this.axis,
+    required this.alignment,
+    required this.builder,
+  });
+
+  final bool visible;
+  final Axis axis;
+  final AlignmentGeometry alignment;
+  final WidgetBuilder builder;
+
+  @override
+  State<_AnimatedChromeReveal> createState() => _AnimatedChromeRevealState();
+}
+
+class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: AppMotion.medium1,
+      reverseDuration: AppMotion.short4,
+      vsync: this,
+      value: widget.visible ? 1.0 : 0.0,
+    );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: AppMotion.emphasizedDecelerate,
+      reverseCurve: AppMotion.emphasizedAccelerate,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = AppMotion.resolve(context, AppMotion.medium1);
+    _controller.reverseDuration = AppMotion.resolve(context, AppMotion.short4);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedChromeReveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visible != widget.visible) {
+      if (widget.visible) {
+        if (_controller.duration == Duration.zero) {
+          _controller.value = 1.0;
+        } else {
+          _controller.forward();
+        }
+      } else {
+        if (_controller.reverseDuration == Duration.zero) {
+          _controller.value = 0.0;
+        } else {
+          _controller.reverse();
+        }
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        if (!widget.visible && _controller.isDismissed) {
+          return const SizedBox.shrink();
+        }
+        final double factor = _curved.value.clamp(0.0, 1.0);
+        return ClipRect(
+          child: Align(
+            alignment: widget.alignment,
+            widthFactor: widget.axis == Axis.horizontal ? factor : null,
+            heightFactor: widget.axis == Axis.vertical ? factor : null,
+            child: Opacity(
+              opacity: factor,
+              child: IgnorePointer(
+                ignoring: !widget.visible,
+                child: widget.builder(context),
+              ),
             ),
           ),
         );
@@ -1035,14 +1203,28 @@ class _AnimatedToggleFullscreenFABState
   void initState() {
     super.initState();
     _controller = AnimationController(
-      duration: const Duration(milliseconds: 300),
+      duration: AppMotion.medium2,
+      reverseDuration: AppMotion.short4,
       vsync: this,
       value: widget.isFullscreen ? 1.0 : 0.0,
     );
     _offsetAnimation = Tween<Offset>(
       begin: const Offset(0.0, 2.0),
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: AppMotion.emphasizedDecelerate,
+        reverseCurve: AppMotion.emphasizedAccelerate,
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = AppMotion.resolve(context, AppMotion.medium2);
+    _controller.reverseDuration = AppMotion.resolve(context, AppMotion.short4);
   }
 
   @override
@@ -1050,9 +1232,17 @@ class _AnimatedToggleFullscreenFABState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isFullscreen != widget.isFullscreen) {
       if (widget.isFullscreen) {
-        _controller.forward();
+        if (_controller.duration == Duration.zero) {
+          _controller.value = 1.0;
+        } else {
+          _controller.forward();
+        }
       } else {
-        _controller.reverse();
+        if (_controller.reverseDuration == Duration.zero) {
+          _controller.value = 0.0;
+        } else {
+          _controller.reverse();
+        }
       }
     }
   }

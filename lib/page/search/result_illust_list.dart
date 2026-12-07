@@ -26,9 +26,12 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/search/result_illust_store.dart';
+import 'package:pixez/page/search/search_bar.dart'
+    show buildSearchTransitionRoute;
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 enum UgoiraFilter {
   all,
@@ -200,7 +203,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
 
     return Column(
       children: <Widget>[
-        Padding(
+        AppReadableContainer(
+          maxWidth: 720,
           padding: EdgeInsets.fromLTRB(
             tokens.spacingLg,
             tokens.spacingSm,
@@ -217,10 +221,9 @@ class _ResultIllustListState extends State<ResultIllustList> {
             child: InkWell(
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (context) => SearchSuggestionPage(
-                      preword: widget.word,
-                    ),
+                  buildSearchTransitionRoute(
+                    context,
+                    (_) => SearchSuggestionPage(preword: widget.word),
                   ),
                 );
               },
@@ -256,79 +259,82 @@ class _ResultIllustListState extends State<ResultIllustList> {
             ),
           ),
         ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
-            children: [
-              Padding(
-                padding: EdgeInsets.only(right: tokens.spacingSm),
-                child: FilterChip(
-                  avatar: const Icon(Icons.tune, size: 16),
-                  label: Text(_getSortLabel(context)),
-                  selected: selectSort != 'date_desc' ||
-                      searchTarget != search_target[0] ||
-                      ugoiraFilter != UgoiraFilter.all,
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (_) => _buildShowBottomSheet(context),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(right: tokens.spacingSm),
-                child: FilterChip(
-                  avatar: const Icon(Icons.date_range_outlined, size: 16),
-                  label: Text(
-                    _dateTimeRange != null
-                        ? _getDatePresetLabel(context, _selectedDatePreset)
-                        : I18n.of(context).date_preset_none,
-                  ),
-                  selected: _dateTimeRange != null,
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (_) => _showDatePresetSheet(context),
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.only(right: tokens.spacingSm),
-                child: FilterChip(
-                  avatar: const Icon(Icons.bookmark_border, size: 16),
-                  label: Text(
-                    _starValue > 0
-                        ? '${_starValue}users入り'
-                        : I18n.of(context).default_title,
-                  ),
-                  selected: _starValue > 0,
-                  visualDensity: VisualDensity.compact,
-                  onSelected: (_) => _showStarSheet(context),
-                ),
-              ),
-              if (accountStore.now?.isPremium == 1)
+        AppReadableContainer(
+          maxWidth: 720,
+          child: SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+              children: [
                 Padding(
                   padding: EdgeInsets.only(right: tokens.spacingSm),
                   child: FilterChip(
-                    avatar: const Icon(Icons.format_list_numbered, size: 16),
-                    label: Text(_getPremiumBookmarkLabel(context)),
-                    selected: _bookmarkNumList.isNotEmpty,
+                    avatar: const Icon(Icons.tune, size: 16),
+                    label: Text(_getSortLabel(context)),
+                    selected: selectSort != 'date_desc' ||
+                        searchTarget != search_target[0] ||
+                        ugoiraFilter != UgoiraFilter.all,
                     visualDensity: VisualDensity.compact,
-                    onSelected: (_) => _showPremiumStarSheet(context),
+                    onSelected: (_) => _buildShowBottomSheet(context),
                   ),
                 ),
-              FilterChip(
-                avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
-                label: Text(I18n.of(context).ai_generated),
-                selected: searchAIType != 1,
-                visualDensity: VisualDensity.compact,
-                onSelected: (showAi) {
-                  setState(() {
-                    searchAIType = showAi ? 0 : 1;
-                    _changeQueryParams();
-                  });
-                  if (recordRememberCurrentSelection) {
-                    record();
-                  }
-                },
-              ),
-            ],
+                Padding(
+                  padding: EdgeInsets.only(right: tokens.spacingSm),
+                  child: FilterChip(
+                    avatar: const Icon(Icons.date_range_outlined, size: 16),
+                    label: Text(
+                      _dateTimeRange != null
+                          ? _getDatePresetLabel(context, _selectedDatePreset)
+                          : I18n.of(context).date_preset_none,
+                    ),
+                    selected: _dateTimeRange != null,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => _showDatePresetSheet(context),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.only(right: tokens.spacingSm),
+                  child: FilterChip(
+                    avatar: const Icon(Icons.bookmark_border, size: 16),
+                    label: Text(
+                      _starValue > 0
+                          ? '${_starValue}users入り'
+                          : I18n.of(context).default_title,
+                    ),
+                    selected: _starValue > 0,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => _showStarSheet(context),
+                  ),
+                ),
+                if (accountStore.now?.isPremium == 1)
+                  Padding(
+                    padding: EdgeInsets.only(right: tokens.spacingSm),
+                    child: FilterChip(
+                      avatar: const Icon(Icons.format_list_numbered, size: 16),
+                      label: Text(_getPremiumBookmarkLabel(context)),
+                      selected: _bookmarkNumList.isNotEmpty,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) => _showPremiumStarSheet(context),
+                    ),
+                  ),
+                FilterChip(
+                  avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
+                  label: Text(I18n.of(context).ai_generated),
+                  selected: searchAIType != 1,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (showAi) {
+                    setState(() {
+                      searchAIType = showAi ? 0 : 1;
+                      _changeQueryParams();
+                    });
+                    if (recordRememberCurrentSelection) {
+                      record();
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -434,6 +440,7 @@ class _ResultIllustListState extends State<ResultIllustList> {
       initialDateRange: _dateTimeRange,
       firstDate: DateTime(2007, 8),
       lastDate: DateTime.now(),
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
     );
     if (dateTimeRange != null && mounted) {
       _dateTimeRange = dateTimeRange;
@@ -683,7 +690,7 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
     };
     return SafeArea(
       child: SizedBox(
-        width: MediaQuery.of(context).size.width,
+        width: double.infinity,
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -694,12 +701,17 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    Text(
-                      I18n.of(context).filter,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        I18n.of(context).filter,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
+                    SizedBox(width: tokens.spacingSm),
                     FilledButton(
                       onPressed: () {
                         widget.onSateChange(
@@ -731,7 +743,11 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
                   children: [
                     for (final (index, data) in searchTargetMap.entries.indexed)
                       ChoiceChip(
-                        label: Text(data.value),
+                        label: Text(
+                          data.value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         selected: search_target.indexOf(searchTarget) == index,
                         onSelected: (_) {
                           setState(() {
@@ -754,7 +770,11 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
                   children: [
                     for (final (index, data) in selectSortMap.entries.indexed)
                       ChoiceChip(
-                        label: Text(data.value),
+                        label: Text(
+                          data.value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         selected: selectSort == sort[index],
                         onSelected: (_) {
                           if (accountStore.now != null && index == 2) {
@@ -781,6 +801,13 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
                 ),
                 child: SegmentedButton<UgoiraFilter>(
                   showSelectedIcon: false,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                      EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                  ),
                   segments: [
                     for (final entry in ugoiraFilterMap.entries)
                       ButtonSegment<UgoiraFilter>(

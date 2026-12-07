@@ -10,6 +10,8 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
+import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomMangaPage extends StatefulWidget {
   const RecomMangaPage({Key? key}) : super(key: key);
@@ -80,61 +82,77 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
                           title: I18n.of(context).no_result,
                         ),
                 )
-              : ListView.separated(
-                  padding: EdgeInsets.all(tokens.spacingMd),
-                  itemCount: _store.iStores.length,
-                  separatorBuilder: (_, __) => SizedBox(height: tokens.spacingMd),
-                  itemBuilder: (context, index) {
-                    final illust = _store.iStores[index].illusts;
-                    if (illust == null) return const SizedBox.shrink();
-                    return Card(
-                      elevation: 0,
-                      color: colorScheme.surfaceContainerLow,
-                      clipBehavior: Clip.antiAlias,
-                      margin: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(tokens.radiusMd),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final int crossAxisCount =
+                        AppFoldableSpec.waterfallCrossAxisCount(
+                      constraints.maxWidth,
+                      minColumns: 2,
+                    );
+                    return WaterfallFlow.builder(
+                      padding: EdgeInsets.all(tokens.spacingMd),
+                      itemCount: _store.iStores.length,
+                      gridDelegate:
+                          SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        mainAxisSpacing: tokens.spacingMd,
+                        crossAxisSpacing: tokens.spacingMd,
                       ),
-                      child: InkWell(
-                        onTap: () {
-                          Leader.push(
-                            context,
-                            IllustLightingPage(id: illust.id),
-                          );
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            PixivImage(
-                              illust.imageUrls.medium,
-                              fit: BoxFit.cover,
-                            ),
-                            Padding(
-                              padding: EdgeInsets.all(tokens.spacingMd),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    illust.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleSmall,
+                      itemBuilder: (context, index) {
+                        final illust = _store.iStores[index].illusts;
+                        if (illust == null) return const SizedBox.shrink();
+                        return Card(
+                          elevation: 0,
+                          color: colorScheme.surfaceContainerLow,
+                          clipBehavior: Clip.antiAlias,
+                          margin: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(tokens.radiusMd),
+                          ),
+                          child: InkWell(
+                            onTap: () {
+                              Leader.push(
+                                context,
+                                IllustLightingPage(id: illust.id),
+                              );
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                PixivImage(
+                                  illust.imageUrls.medium,
+                                  fit: BoxFit.cover,
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.all(tokens.spacingMd),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        illust.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.titleSmall,
+                                      ),
+                                      SizedBox(height: tokens.spacingXs),
+                                      Text(
+                                        illust.user.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.bodySmall?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  SizedBox(height: tokens.spacingXs),
-                                  Text(
-                                    illust.user.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),

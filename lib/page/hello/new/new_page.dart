@@ -68,13 +68,18 @@ class _NewPageState extends State<NewPage>
   }
 
   bool _shellShowsModeSwitcher(BuildContext context) {
+    final scoped = MainShellScope.maybeChromeShowsModeSwitcher(context);
+    if (scoped != null) return scoped;
     final shell = context.findAncestorWidgetOfExactType<MainShell>();
     if (shell == null) return false;
-    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
-    if (sizeClass != AppWindowSizeClass.compact) {
-      return true;
-    }
-    return shell.showCompactTopSwitcher;
+    if (shell.showCompactTopSwitcher) return true;
+    final width = MediaQuery.maybeSizeOf(context)?.width ?? 0.0;
+    return windowSizeClassForWidth(width) != AppWindowSizeClass.compact;
+  }
+
+  bool _railShowsAvatar(BuildContext context) {
+    final scope = MainShellScope.maybeOf(context);
+    return scope != null && scope.sizeClass != AppWindowSizeClass.compact;
   }
 
   @override
@@ -82,6 +87,7 @@ class _NewPageState extends State<NewPage>
     super.build(context);
     final colorScheme = Theme.of(context).colorScheme;
     final showInlineSwitcher = !_shellShowsModeSwitcher(context);
+    final showAvatarAction = !_railShowsAvatar(context);
 
     return Observer(builder: (context) {
       if (accountStore.now != null) {
@@ -128,26 +134,28 @@ class _NewPageState extends State<NewPage>
                         color: colorScheme.outlineVariant,
                       ),
                     ),
-              actions: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: Container(
-                    height: 28,
-                    width: 28,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: colorScheme.outlineVariant,
-                        width: 1.5,
+              actions: showAvatarAction
+                  ? <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                        child: Container(
+                          height: 28,
+                          width: 28,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colorScheme.outlineVariant,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: PainterAvatar(
+                            url: accountStore.now!.userImage,
+                            id: int.parse(accountStore.now!.userId),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: PainterAvatar(
-                      url: accountStore.now!.userImage,
-                      id: int.parse(accountStore.now!.userId),
-                    ),
-                  ),
-                ),
-              ],
+                    ]
+                  : null,
             ),
             Expanded(
               child: TabBarView(

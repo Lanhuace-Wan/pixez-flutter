@@ -127,6 +127,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   late StreamSubscription<String> subscription;
   late final TransitionBuilder _botToastBuilder;
+  final BotToastNavigatorObserver _botToastNavigatorObserver =
+      BotToastNavigatorObserver();
 
   @override
   void initState() {
@@ -208,7 +210,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             }
             return MaterialApp(
               scaffoldMessengerKey: rootScaffoldMessengerKey,
-              navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
+              navigatorObservers: [_botToastNavigatorObserver, routeObserver],
               locale: userSetting.locale,
               home: SplashPage(),
               title: 'PixEz',

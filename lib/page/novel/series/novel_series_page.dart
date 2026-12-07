@@ -31,6 +31,7 @@ import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:share_plus/share_plus.dart';
 
 final novelSeriesProvider =
@@ -230,7 +231,8 @@ class NovelSeriesPage extends HookConsumerWidget {
             return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
-                  child: Padding(
+                  child: AppReadableContainer(
+                    maxWidth: 720,
                     padding: EdgeInsets.fromLTRB(
                       tokens.spacingLg,
                       tokens.spacingLg,
@@ -316,31 +318,31 @@ class NovelSeriesPage extends HookConsumerWidget {
                     color: colorScheme.outlineVariant,
                   ),
                 ),
-                SliverPadding(
-                  padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final novel = data.novels[index];
-                      final novelStore = data.novelStores[index];
-                      return NovelCard(
-                        id: novel.id,
-                        novel: novel,
-                        novelStore: novelStore,
-                        titlePrefix: '#${index + 1} ',
-                        onTap: () async {
-                          await Navigator.of(context, rootNavigator: true).push(
-                            MaterialPageRoute(
-                              builder: (BuildContext context) => NovelViewerPage(
-                                id: novel.id,
-                                novelStore: novelStore,
-                              ),
+                buildResponsiveNovelSliver(
+                  itemCount: data.novels.length,
+                  tokens: tokens,
+                  itemBuilder: (context, index, isGrid) {
+                    final novel = data.novels[index];
+                    final novelStore = data.novelStores[index];
+                    return NovelCard(
+                      id: novel.id,
+                      novel: novel,
+                      novelStore: novelStore,
+                      titlePrefix: '#${index + 1} ',
+                      margin: isGrid ? EdgeInsets.zero : null,
+                      onTap: () async {
+                        await Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(
+                            builder: (BuildContext context) => NovelViewerPage(
+                              id: novel.id,
+                              novelStore: novelStore,
                             ),
-                          );
-                          refreshState.value = refreshState.value + 1;
-                        },
-                      );
-                    }, childCount: data.novels.length),
-                  ),
+                          ),
+                        );
+                        refreshState.value = refreshState.value + 1;
+                      },
+                    );
+                  },
                 ),
               ],
             );

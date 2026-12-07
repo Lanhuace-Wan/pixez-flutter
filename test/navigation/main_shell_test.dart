@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
@@ -505,6 +507,268 @@ void main() {
       expect(ancestorScaffolds, findsOneWidget);
     });
   });
+
+  group('Foldable posture & live fold/unfold state preservation', () {
+    testWidgets(
+      'preserves tab State, scroll offset, and zero initState re-runs across 360 -> 700 -> 1024 -> 360, Tab 4, and fullscreen',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final controller = ContentModeController();
+        addTearDown(controller.dispose);
+
+        final probeTracker = _ProbeLifecycleTracker();
+        final scrollController = ScrollController();
+        addTearDown(scrollController.dispose);
+
+        await tester.pumpWidget(
+          wrapMaterial(
+            MainShell(
+              initialIndex: 0,
+              contentModeController: controller,
+              platformDelegate: const PlatformShellDelegate.test(),
+              illustTabBuilders: [
+                (_) => _StatefulFoldProbe(
+                  tracker: probeTracker,
+                  scrollController: scrollController,
+                ),
+                (_) => const Center(child: Text('illust-1')),
+                (_) => const Center(child: Text('illust-2')),
+                (_) => const Center(child: Text('illust-3')),
+              ],
+              novelTabBuilders: makeStubTabs('novel'),
+              settingsTabBuilder: (_) => const Center(child: Text('settings')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+        expect(find.text('probe-count:0'), findsOneWidget);
+        expect(probeTracker.lastChromeShowsSwitcher, isTrue);
+
+        // Mutate internal tab state and scroll position.
+        await tester.tap(find.text('probe-inc'));
+        await tester.pump();
+        scrollController.jumpTo(260);
+        await tester.pump();
+        expect(find.text('probe-count:1'), findsOneWidget);
+        expect(scrollController.offset, closeTo(260, 1.0));
+
+        // Unfold Compact (360) -> Medium (700).
+        tester.view.physicalSize = const Size(700, 800);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+        expect(find.text('probe-count:1'), findsOneWidget);
+        expect(scrollController.offset, closeTo(260, 1.0));
+
+        // Unfold Medium (700) -> Expanded (1024).
+        tester.view.physicalSize = const Size(1024, 768);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+          isTrue,
+        );
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+        expect(find.text('probe-count:1'), findsOneWidget);
+        expect(scrollController.offset, closeTo(260, 1.0));
+
+        // Fold Expanded (1024) -> Compact (360).
+        tester.view.physicalSize = const Size(360, 800);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(NavigationRail), findsNothing);
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+        expect(find.text('probe-count:1'), findsOneWidget);
+        expect(scrollController.offset, closeTo(260, 1.0));
+
+        // Switch Compact Tab 0 -> Tab 4 (hides compact top bar) -> Tab 0.
+        await tester.tap(find.text('More'));
+        await tester.pumpAndSettle();
+        expect(find.text('settings'), findsOneWidget);
+        expect(find.byType(SegmentedButton<ContentMode>), findsNothing);
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+
+        await tester.tap(find.text('Home'));
+        await tester.pumpAndSettle();
+        expect(find.text('probe-count:1'), findsOneWidget);
+        expect(scrollController.offset, closeTo(260, 1.0));
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+
+        // Toggle fullscreen on and off -> IndexedStack stays mounted.
+        fullScreenStore.toggle();
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+
+        fullScreenStore.toggle();
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.text('probe-count:1'), findsOneWidget);
+        expect(scrollController.offset, closeTo(260, 1.0));
+        expect(probeTracker.initCount, equals(1));
+        expect(probeTracker.disposeCount, equals(0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'keeps NavigationRail collapsed at 840dp when a vertical hinge separates the viewport',
+      (tester) async {
+        tester.view.physicalSize = const Size(840, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final controller = ContentModeController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          wrapMaterial(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(840, 700),
+                displayFeatures: <DisplayFeature>[
+                  DisplayFeature(
+                    bounds: Rect.fromLTWH(420, 0, 0, 700),
+                    type: DisplayFeatureType.fold,
+                    state: DisplayFeatureState.postureHalfOpened,
+                  ),
+                ],
+              ),
+              child: MainShell(
+                initialIndex: 0,
+                contentModeController: controller,
+                platformDelegate: const PlatformShellDelegate.test(),
+                illustTabBuilders: makeStubTabs('illust'),
+                novelTabBuilders: makeStubTabs('novel'),
+                settingsTabBuilder: (_) => const Center(child: Text('settings')),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NavigationRail), findsOneWidget);
+        final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+        expect(rail.extended, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'respects reduced motion during fold/unfold transitions without exception',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          wrapMaterial(
+            Builder(
+              builder: (context) {
+                return MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(disableAnimations: true),
+                  child: MainShell(
+                    initialIndex: 0,
+                    platformDelegate: const PlatformShellDelegate.test(),
+                    illustTabBuilders: makeStubTabs('illust'),
+                    novelTabBuilders: makeStubTabs('novel'),
+                    settingsTabBuilder: (_) => const SizedBox.shrink(),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.byType(NavigationBar), findsOneWidget);
+
+        tester.view.physicalSize = const Size(700, 800);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+}
+
+class _ProbeLifecycleTracker {
+  int initCount = 0;
+  int disposeCount = 0;
+  bool? lastChromeShowsSwitcher;
+}
+
+class _StatefulFoldProbe extends StatefulWidget {
+  const _StatefulFoldProbe({
+    required this.tracker,
+    required this.scrollController,
+  });
+
+  final _ProbeLifecycleTracker tracker;
+  final ScrollController scrollController;
+
+  @override
+  State<_StatefulFoldProbe> createState() => _StatefulFoldProbeState();
+}
+
+class _StatefulFoldProbeState extends State<_StatefulFoldProbe> {
+  int _counter = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tracker.initCount++;
+  }
+
+  @override
+  void dispose() {
+    widget.tracker.disposeCount++;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    widget.tracker.lastChromeShowsSwitcher =
+        MainShellScope.maybeChromeShowsModeSwitcher(context);
+    return Column(
+      children: [
+        TextButton(
+          onPressed: () {
+            setState(() {
+              _counter++;
+            });
+          },
+          child: const Text('probe-inc'),
+        ),
+        Text('probe-count:$_counter'),
+        Expanded(
+          child: ListView.builder(
+            controller: widget.scrollController,
+            itemCount: 40,
+            itemBuilder: (_, int index) => ListTile(title: Text('Row $index')),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _TargetWithOwnScaffold extends StatelessWidget {

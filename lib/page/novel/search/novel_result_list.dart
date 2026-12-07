@@ -253,7 +253,7 @@ class _NovelResultListState extends State<NovelResultList> {
 
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return Padding(
+            return SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 tokens.spacingLg,
                 0,

@@ -33,6 +33,7 @@ import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class NovelSearchPage extends StatefulWidget {
   final String? initialQuery;
@@ -246,7 +247,8 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   ],
                   bottom: PreferredSize(
                     preferredSize: const Size.fromHeight(60),
-                    child: Padding(
+                    child: AppReadableContainer(
+                      maxWidth: 720,
                       padding: EdgeInsets.fromLTRB(
                         tokens.spacingLg,
                         0,
@@ -264,12 +266,16 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   titleSpacing: canPop ? 0 : tokens.spacingLg,
                   title: Padding(
                     padding: EdgeInsetsDirectional.only(end: tokens.spacingMd),
-                    child: _buildSearchInput(context),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: _buildSearchInput(context),
+                    ),
                   ),
                 ),
               if (_id != null)
                 SliverToBoxAdapter(
-                  child: Padding(
+                  child: AppReadableContainer(
+                    maxWidth: 720,
                     padding: EdgeInsets.fromLTRB(
                       tokens.spacingMd,
                       tokens.spacingSm,
@@ -370,10 +376,11 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                     delegate: SliverChildBuilderDelegate((context, index) {
                       return _buildTagItem(context, _tags[index]);
                     }, childCount: _tags.length),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 180,
                       crossAxisSpacing: tokens.spacingSm,
                       mainAxisSpacing: tokens.spacingSm,
+                      childAspectRatio: 1.0,
                     ),
                   ),
                 ),

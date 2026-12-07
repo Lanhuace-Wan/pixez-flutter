@@ -14,8 +14,6 @@
  *
  */
 
-import 'dart:math';
-
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +27,7 @@ import 'package:pixez/page/novel/history/novel_history_page.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class HistoryPage extends HookConsumerWidget {
@@ -49,7 +48,8 @@ class HistoryPage extends HookConsumerWidget {
 
     return Column(
       children: [
-        Padding(
+        AppReadableContainer(
+          maxWidth: 720,
           padding: EdgeInsets.fromLTRB(
             tokens.spacingLg,
             tokens.spacingMd,
@@ -110,7 +110,10 @@ class HistoryPage extends HookConsumerWidget {
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
-                    final rowCount = max(2, (constraints.maxWidth / 200).floor());
+                    final rowCount = AppFoldableSpec.waterfallCrossAxisCount(
+                      constraints.maxWidth,
+                      minColumns: 2,
+                    );
                     return GridView.builder(
                       padding: EdgeInsets.all(tokens.spacingSm),
                       itemCount: reIllust.length,
@@ -142,6 +145,9 @@ class HistoryPage extends HookConsumerWidget {
                               HapticUtil.heavy();
                               final result = await showDialog<bool>(
                                 context: context,
+                                anchorPoint: AppFoldableSpec.of(
+                                  context,
+                                ).dialogAnchorPoint,
                                 builder: (dialogContext) {
                                   return AlertDialog(
                                     title: Text('${I18n.of(dialogContext).delete}?'),
@@ -251,6 +257,7 @@ class HistoryPage extends HookConsumerWidget {
     final l10n = I18n.of(context);
     final result = await showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(l10n.clean_history),

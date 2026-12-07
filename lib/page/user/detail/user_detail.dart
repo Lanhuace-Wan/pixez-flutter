@@ -24,6 +24,7 @@ import 'package:pixez/models/user_detail.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -300,7 +301,8 @@ class _UserDetailPageState extends State<UserDetailPage> {
             handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
           ),
         SliverToBoxAdapter(
-          child: Padding(
+          child: AppReadableContainer(
+            maxWidth: 720.0,
             padding: EdgeInsets.fromLTRB(
               tokens.spacingLg,
               tokens.spacingMd,
@@ -327,7 +329,8 @@ class _UserDetailPageState extends State<UserDetailPage> {
           ),
         ),
         SliverToBoxAdapter(
-          child: Padding(
+          child: AppReadableContainer(
+            maxWidth: 720.0,
             padding: EdgeInsets.symmetric(
               horizontal: tokens.spacingLg,
               vertical: tokens.spacingSm,

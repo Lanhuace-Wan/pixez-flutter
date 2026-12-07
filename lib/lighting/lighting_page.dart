@@ -14,8 +14,6 @@
  *
  */
 
-import 'dart:math';
-
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,6 +28,7 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class WaterFallLoading extends StatefulWidget {
@@ -153,26 +152,28 @@ class _LightingListState extends State<LightingList> {
         }
         return true;
       },
-      child: EasyRefresh.builder(
-        controller: _refreshController,
-        header: PixezDefault.header(context),
-        footer: PixezDefault.footer(context),
-        scrollController: _scrollController,
-        onRefresh: () {
-          _store.fetch(force: true);
-        },
-        onLoad: () {
-          _store.fetchNext();
-        },
-        childBuilder: (context, physics) => WaterfallFlow.builder(
-          physics: physics,
-          controller: widget.isNested ?? false ? null : _scrollController,
-          padding: EdgeInsets.all(tokens.spacingXs),
-          itemCount: _store.iStores.length,
-          itemBuilder: (context, index) {
-            return _buildItem(index);
+      child: LayoutBuilder(
+        builder: (context, constraints) => EasyRefresh.builder(
+          controller: _refreshController,
+          header: PixezDefault.header(context),
+          footer: PixezDefault.footer(context),
+          scrollController: _scrollController,
+          onRefresh: () {
+            _store.fetch(force: true);
           },
-          gridDelegate: _buildGridDelegate(),
+          onLoad: () {
+            _store.fetchNext();
+          },
+          childBuilder: (context, physics) => WaterfallFlow.builder(
+            physics: physics,
+            controller: widget.isNested ?? false ? null : _scrollController,
+            padding: EdgeInsets.all(tokens.spacingXs),
+            itemCount: _store.iStores.length,
+            itemBuilder: (context, index) {
+              return _buildItem(index);
+            },
+            gridDelegate: _buildGridDelegate(constraints.maxWidth),
+          ),
         ),
       ),
     );
@@ -245,37 +246,39 @@ class _LightingListState extends State<LightingList> {
         }
         return true;
       },
-      child: EasyRefresh.builder(
-        controller: _refreshController,
-        scrollController: _scrollController,
-        header: PixezDefault.header(context),
-        footer: PixezDefault.footer(
-          context,
-          position: IndicatorPosition.locator,
-        ),
-        onRefresh: () {
-          _store.fetch(force: true);
-        },
-        onLoad: () {
-          _store.fetchNext();
-        },
-        childBuilder: (context, physics) {
-          return CustomScrollView(
-            physics: physics,
-            controller: widget.isNested ?? false ? null : _scrollController,
-            slivers: [
-              SliverToBoxAdapter(child: widget.header),
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: tokens.spacingXs),
-                sliver: SliverWaterfallFlow(
-                  gridDelegate: _buildGridDelegate(),
-                  delegate: _buildSliverChildBuilderDelegate(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) => EasyRefresh.builder(
+          controller: _refreshController,
+          scrollController: _scrollController,
+          header: PixezDefault.header(context),
+          footer: PixezDefault.footer(
+            context,
+            position: IndicatorPosition.locator,
+          ),
+          onRefresh: () {
+            _store.fetch(force: true);
+          },
+          onLoad: () {
+            _store.fetchNext();
+          },
+          childBuilder: (context, physics) {
+            return CustomScrollView(
+              physics: physics,
+              controller: widget.isNested ?? false ? null : _scrollController,
+              slivers: [
+                SliverToBoxAdapter(child: widget.header),
+                SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: tokens.spacingXs),
+                  sliver: SliverWaterfallFlow(
+                    gridDelegate: _buildGridDelegate(constraints.maxWidth),
+                    delegate: _buildSliverChildBuilderDelegate(context),
+                  ),
                 ),
-              ),
-              const FooterLocator.sliver(),
-            ],
-          );
-        },
+                const FooterLocator.sliver(),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -299,33 +302,20 @@ class _LightingListState extends State<LightingList> {
     }, childCount: _store.iStores.length);
   }
 
-  SliverWaterfallFlowDelegate _buildGridDelegate() {
-    var count = 2;
-    if (MediaQuery.of(context).orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue();
-    } else {
-      count = (MediaQuery.of(context).orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
+  SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
+    final bool isPortrait =
+        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
+    final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
+      availableWidth: availableWidth,
+      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
+      adaptWidth: isPortrait
+          ? userSetting.crossAdapterWidth
+          : userSetting.hCrossAdapterWidth,
+      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
+    );
     return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
       crossAxisCount: count,
     );
-  }
-
-  int _buildSliderValue() {
-    final currentValue =
-        (MediaQuery.of(context).orientation == Orientation.portrait
-                ? userSetting.crossAdapterWidth
-                : userSetting.hCrossAdapterWidth)
-            .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
-    final screenWidth = MediaQuery.of(context).size.width;
-    final result = max(screenWidth / nowAdaptWidth, 1.0).toInt();
-    return result;
   }
 
   Widget _buildItem(int index) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -12,6 +13,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
@@ -23,6 +25,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/saucenao/sauce_nao_result.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 enum _SauceNaoPhase { idle, loading, done, error }
@@ -31,10 +34,11 @@ class SauceNaoModal extends StatefulWidget {
   const SauceNaoModal({super.key});
 
   static Future<void> show(BuildContext context) async {
-    final result = await showModalBottomSheet<SauceNaoResult>(
+    final result = await showAppModalSheet<SauceNaoResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
       builder: (context) => const SauceNaoModal(),
     );
     if (result == null || !context.mounted) return;
@@ -325,6 +329,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     if (skipAlert) return;
     await showDialog(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (context) {
         return AlertDialog(
           contentPadding: EdgeInsets.only(top: 10.0, bottom: 10.0),
@@ -373,39 +378,41 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.of(context).size.height * 0.75;
+    final spec = AppFoldableSpec.of(context);
+    final double targetHeight = spec.isTabletop
+        ? math.max(220.0, spec.bottomPaneHeight - spec.safePadding.bottom - 56)
+        : MediaQuery.sizeOf(context).height * 0.75;
     return PopScope(
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) _cancelRequest();
       },
       child: SafeArea(
-        child: SizedBox(
-          height: height,
-          child: Column(
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double resolvedHeight = constraints.maxHeight.isFinite
+                ? math.min(targetHeight, constraints.maxHeight)
+                : targetHeight;
+            return SizedBox(
+              height: resolvedHeight,
+              child: Column(
+                children: [
+                  ListTile(
+                    title: const Text("SauceNAO"),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _cancelRequest();
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(child: _buildBody(context)),
+                ],
               ),
-              ListTile(
-                title: Text("SauceNAO"),
-                trailing: IconButton(
-                  icon: Icon(Icons.close),
-                  onPressed: () {
-                    _cancelRequest();
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(child: _buildBody(context)),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

@@ -15,7 +15,6 @@
  */
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart' hide SearchBar;
@@ -34,6 +33,7 @@ import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/page/search/trend_tags_store.dart';
 import 'package:pixez/page/webview/saucenao_webview_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class SearchPage extends StatefulWidget {
@@ -66,20 +66,18 @@ class _SearchPageState extends State<SearchPage>
     if (!mounted) return;
     Navigator.push(
       context,
-      PageRouteBuilder(
-        pageBuilder: (_, __, ___) => const SearchSuggestionPage(),
-      ),
+      buildSearchTransitionRoute(context, (_) => const SearchSuggestionPage()),
     );
   }
 
   bool _shellShowsModeSwitcher(BuildContext context) {
+    final scoped = MainShellScope.maybeChromeShowsModeSwitcher(context);
+    if (scoped != null) return scoped;
     final shell = context.findAncestorWidgetOfExactType<MainShell>();
     if (shell == null) return false;
-    final sizeClass = windowSizeClassForWidth(MediaQuery.sizeOf(context).width);
-    if (sizeClass != AppWindowSizeClass.compact) {
-      return true;
-    }
-    return shell.showCompactTopSwitcher;
+    if (shell.showCompactTopSwitcher) return true;
+    final width = MediaQuery.maybeSizeOf(context)?.width ?? 0.0;
+    return windowSizeClassForWidth(width) != AppWindowSizeClass.compact;
   }
 
   @override
@@ -167,6 +165,7 @@ class _SearchPageState extends State<SearchPage>
     HapticUtil.heavy();
     showDialog<void>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(I18n.of(dialogContext).clean_history),
@@ -192,7 +191,13 @@ class _SearchPageState extends State<SearchPage>
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final rowCount = max(3, (snapshot.maxWidth / 200).floor());
+    final rowCount = AppFoldableSpec.waterfallCrossAxisCount(
+      snapshot.maxWidth,
+      adapt: true,
+      adaptWidth: 180,
+      minColumns: 3,
+      maxColumns: 6,
+    );
 
     return RefreshIndicator(
       onRefresh: () {
@@ -382,6 +387,7 @@ class _SearchPageState extends State<SearchPage>
     HapticUtil.heavy();
     showDialog<void>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text('${I18n.of(dialogContext).delete}?'),
