@@ -141,28 +141,29 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
     final l10n = I18n.of(context);
 
     return Container(
-      height: 44,
+      height: 52,
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(tokens.radiusFull),
       ),
+      alignment: Alignment.center,
       child: TextField(
         controller: _textEditingController,
         textInputAction: TextInputAction.search,
         style: theme.textTheme.bodyLarge?.copyWith(color: colorScheme.onSurface),
         decoration: InputDecoration(
           hintText: l10n.search_word_or_paste_link,
-          hintStyle: theme.textTheme.bodyMedium?.copyWith(
+          hintStyle: theme.textTheme.bodyLarge?.copyWith(
             color: colorScheme.onSurfaceVariant,
           ),
           filled: false,
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
           prefixIcon: Icon(
             Icons.search,
-            size: 20,
+            size: 24,
             color: colorScheme.onSurfaceVariant,
           ),
           suffixIcon: ValueListenableBuilder<TextEditingValue>(

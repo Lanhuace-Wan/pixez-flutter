@@ -152,20 +152,24 @@ class AppFeedback {
     bool isError = false,
   }) {
     final colorScheme = _resolveColorScheme(null);
-    BotToast.showText(
-      text: text,
-      duration: duration,
-      contentColor: isError
-          ? (colorScheme?.errorContainer ?? const Color(0xFFB3261E))
-          : (colorScheme?.inverseSurface ?? const Color(0xFF313033)),
-      textStyle: TextStyle(
-        fontSize: 14,
-        color: isError
-            ? (colorScheme?.onErrorContainer ?? Colors.white)
-            : (colorScheme?.onInverseSurface ?? Colors.white),
-      ),
-      borderRadius: const BorderRadius.all(Radius.circular(8)),
-    );
+    try {
+      BotToast.showText(
+        text: text,
+        duration: duration,
+        contentColor: isError
+            ? (colorScheme?.errorContainer ?? const Color(0xFFB3261E))
+            : (colorScheme?.inverseSurface ?? const Color(0xFF313033)),
+        textStyle: TextStyle(
+          fontSize: 14,
+          color: isError
+              ? (colorScheme?.onErrorContainer ?? Colors.white)
+              : (colorScheme?.onInverseSurface ?? Colors.white),
+        ),
+        borderRadius: const BorderRadius.all(Radius.circular(8)),
+      );
+    } catch (_) {
+      // BotToastInit may not be mounted in isolated tests or early startup.
+    }
   }
 }
 

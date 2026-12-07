@@ -108,7 +108,7 @@ class _SettingPageState extends State<SettingPage> {
 
           // 2. My Content
           AppSectionHeader(
-            title: l10n.my,
+            title: l10n.personal,
             padding: EdgeInsets.fromLTRB(
               tokens.spacingXs,
               tokens.spacingLg,

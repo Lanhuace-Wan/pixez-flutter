@@ -72,6 +72,20 @@ class HistoryPage extends HookConsumerWidget {
                   prefixIcon: const Icon(Icons.search),
                   hintText: l10n.search_word_hint,
                   isDense: true,
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    borderSide: BorderSide.none,
+                  ),
                   suffixIcon: value.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.close),
@@ -92,6 +106,7 @@ class HistoryPage extends HookConsumerWidget {
               ? AppEmptyState(
                   icon: Icons.history,
                   title: l10n.history_record,
+                  subtitle: l10n.no_more_data,
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {

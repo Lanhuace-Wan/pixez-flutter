@@ -44,57 +44,52 @@ class _PainterAvatarState extends State<PainterAvatar> {
 
   @override
   Widget build(BuildContext context) {
+    final double w = widget.size?.width ?? 60.0;
+    final double h = widget.size?.height ?? 60.0;
+    final Widget fallbackAvatar = Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.person_outline,
+        size: w * 0.5,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+
     return GestureDetector(
-        onTap: () {
-          if (widget.onTap == null) {
-            pushToUserPage();
-          } else
-            widget.onTap!();
-        },
-        child: widget.size == null
-            ? CachedNetworkImage(
-                imageUrl: widget.url,
-                imageBuilder: (context, imageProvider) => Container(
-                  width: 60.0,
-                  height: 60.0,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    image: DecorationImage(
-                        image: imageProvider, fit: BoxFit.cover),
+      onTap: () {
+        if (widget.onTap == null) {
+          pushToUserPage();
+        } else {
+          widget.onTap!();
+        }
+      },
+      child: widget.url.isEmpty
+          ? fallbackAvatar
+          : CachedNetworkImage(
+              imageUrl: widget.url,
+              httpHeaders: Hoster.header(url: widget.url),
+              cacheManager: pixivCacheManager,
+              width: widget.size?.width,
+              height: widget.size?.height,
+              errorWidget: (context, url, error) => fallbackAvatar,
+              imageBuilder: (context, imageProvider) => Container(
+                width: w,
+                height: h,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  image: DecorationImage(
+                    image: imageProvider,
+                    fit: BoxFit.cover,
                   ),
                 ),
-                httpHeaders: Hoster.header(url: widget.url),
-                cacheManager: pixivCacheManager,
-                errorWidget: (context, url, error) => Container(
-                  width: 60.0,
-                  height: 60.0,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(context).colorScheme.surfaceContainerLow),
-                ),
-              )
-            : CachedNetworkImage(
-                imageUrl: widget.url,
-                cacheManager: pixivCacheManager,
-                errorWidget: (context, url, error) => Container(
-                  width: widget.size!.width,
-                  height: widget.size!.height,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(context).colorScheme.surfaceContainerLow),
-                ),
-                imageBuilder: (context, imageProvider) => Container(
-                  width: widget.size!.width,
-                  height: widget.size!.height,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    image: DecorationImage(
-                        image: imageProvider, fit: BoxFit.cover),
-                  ),
-                ),
-                width: widget.size!.width,
-                height: widget.size!.height,
-                httpHeaders: Hoster.header(url: widget.url),
-              ));
+              ),
+            ),
+    );
   }
 }

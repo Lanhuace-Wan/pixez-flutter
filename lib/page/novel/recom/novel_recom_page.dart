@@ -98,24 +98,24 @@ class _NovelRecomPageState extends State<NovelRecomPage>
               controller: _scrollController,
               physics: physics,
               slivers: [
-                SliverAppBar(
-                  pinned: true,
-                  automaticallyImplyLeading: false,
-                  title: Text(
-                    I18n.of(context).recommend,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  actions: [
-                    if (showSwitcher)
+                if (showSwitcher)
+                  SliverAppBar(
+                    pinned: true,
+                    automaticallyImplyLeading: false,
+                    title: Text(
+                      I18n.of(context).recommend,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    actions: [
                       Padding(
                         padding: EdgeInsetsDirectional.only(
                           end: tokens.spacingMd,
                         ),
                         child: const ContentModeSwitcher(),
                       ),
-                  ],
-                ),
+                    ],
+                  ),
                 if (_store.errorMessage != null)
                   SliverFillRemaining(
                     hasScrollBody: false,

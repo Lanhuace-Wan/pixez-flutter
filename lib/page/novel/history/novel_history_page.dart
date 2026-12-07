@@ -132,13 +132,11 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
                             ),
                             child: ColoredBox(
                               color: placeholderColor,
-                              child: SizedBox(
+                              child: PixivImage(
+                                novel.pictureUrl,
                                 width: 48,
                                 height: 64,
-                                child: PixivImage(
-                                  novel.pictureUrl,
-                                  fit: BoxFit.cover,
-                                ),
+                                fit: BoxFit.cover,
                               ),
                             ),
                           ),

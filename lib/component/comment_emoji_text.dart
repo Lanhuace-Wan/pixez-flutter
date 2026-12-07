@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/page/comment/comment_store.dart';
 
 class CommentEmojiText extends StatefulWidget {
@@ -73,7 +74,9 @@ class _CommentEmojiTextState extends State<CommentEmojiText> {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = context.findAncestorWidgetOfExactType<Theme>() != null
+    final hasAppMaterialTheme =
+        Theme.of(context).extension<AppTokens>() != null;
+    final textStyle = hasAppMaterialTheme
         ? Theme.of(context).textTheme.bodyMedium
         : null;
     return Text.rich(

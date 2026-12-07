@@ -94,6 +94,7 @@ class _NovelRankPageState extends State<NovelRankPage>
     final tokens = AppTokens.of(context);
     final showSwitcher = shouldShowNovelInlineModeSwitcher(context);
     final labels = I18n.of(context).novel_mode_list.split(' ');
+    final colorScheme = Theme.of(context).colorScheme;
     final tabBar = TabBar(
       onTap: (i) {
         HapticUtil.selectionClick();
@@ -101,6 +102,9 @@ class _NovelRankPageState extends State<NovelRankPage>
       indicatorSize: TabBarIndicatorSize.label,
       isScrollable: true,
       tabAlignment: TabAlignment.start,
+      dividerColor: showSwitcher
+          ? colorScheme.outlineVariant
+          : Colors.transparent,
       tabs: [for (final label in labels) Tab(text: label)],
     );
 
@@ -129,6 +133,14 @@ class _NovelRankPageState extends State<NovelRankPage>
                 titleSpacing: 0,
                 title: tabBar,
                 actions: [_buildDateButton(context)],
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(1),
+                  child: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: colorScheme.outlineVariant,
+                  ),
+                ),
               ),
         body: TabBarView(
           children: [

@@ -221,7 +221,7 @@ class _PixivImageState extends State<PixivImage> {
 
   @override
   Widget build(BuildContext context) {
-    final size = min(min(width ?? 60, height ?? 60), 60.0);
+    final size = min(min(width ?? 36, height ?? 36), 36.0);
     return CachedNetworkImage(
       key: ValueKey('$url:$_attempt'),
       errorListener: (error) {
@@ -232,15 +232,16 @@ class _PixivImageState extends State<PixivImage> {
       },
       placeholder: (context, url) =>
           widget.placeWidget ??
-          Container(
+          SizedBox(
+            width: width,
             height: height,
             child: Center(
               child: SizedBox(
                 width: size,
                 height: size,
                 child: const Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: const CircularProgressIndicator(),
+                  padding: EdgeInsets.all(6.0),
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
                 ),
               ),
             ),

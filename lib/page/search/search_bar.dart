@@ -41,11 +41,7 @@ class SearchBar extends StatelessWidget {
       ),
       child: Material(
         color: colorScheme.surfaceContainerHigh,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-          ),
-        ),
+        shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: openSearch,

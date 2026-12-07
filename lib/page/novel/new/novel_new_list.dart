@@ -14,6 +14,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/network/api_client.dart';
@@ -59,20 +60,14 @@ class _NovelNewListState extends State<NovelNewList> {
             horizontal: tokens.spacingMd,
             vertical: tokens.spacingXs,
           ),
-          child: Row(
-            children: [
-              ChoiceChip(
-                label: Text(l10n.public),
-                selected: _restrict == 'public',
-                onSelected: (_) => _selectRestrict('public'),
-              ),
-              SizedBox(width: tokens.spacingSm),
-              ChoiceChip(
-                label: Text(l10n.private),
-                selected: _restrict == 'private',
-                onSelected: (_) => _selectRestrict('private'),
-              ),
-            ],
+          child: Center(
+            child: SortGroup(
+              initIndex: _restrict == 'private' ? 1 : 0,
+              children: [l10n.public, l10n.private],
+              onChange: (index) {
+                _selectRestrict(index == 1 ? 'private' : 'public');
+              },
+            ),
           ),
         ),
         Expanded(child: NovelLightingList(futureGet: futureGet)),

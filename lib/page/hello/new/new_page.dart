@@ -88,7 +88,9 @@ class _NewPageState extends State<NewPage>
         final tabBar = TabBar(
           indicatorSize: TabBarIndicatorSize.label,
           tabAlignment: TabAlignment.start,
-          dividerColor: colorScheme.outlineVariant,
+          dividerColor: showInlineSwitcher
+              ? colorScheme.outlineVariant
+              : Colors.transparent,
           controller: _tabController,
           isScrollable: true,
           onTap: (i) {
@@ -116,7 +118,16 @@ class _NewPageState extends State<NewPage>
                       layout: ContentModeSwitcherLayout.compact,
                     )
                   : tabBar,
-              bottom: showInlineSwitcher ? tabBar : null,
+              bottom: showInlineSwitcher
+                  ? tabBar
+                  : PreferredSize(
+                      preferredSize: const Size.fromHeight(1),
+                      child: Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: colorScheme.outlineVariant,
+                      ),
+                    ),
               actions: <Widget>[
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12.0),
@@ -162,7 +173,9 @@ class _NewPageState extends State<NewPage>
         isScrollable: true,
         tabAlignment: TabAlignment.start,
         indicatorSize: TabBarIndicatorSize.label,
-        dividerColor: colorScheme.outlineVariant,
+        dividerColor: showInlineSwitcher
+            ? colorScheme.outlineVariant
+            : Colors.transparent,
         onTap: (i) {
           HapticUtil.selectionClick();
         },

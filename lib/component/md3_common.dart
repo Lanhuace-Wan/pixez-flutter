@@ -224,12 +224,11 @@ class AppErrorState extends StatelessWidget {
               ),
               if (message != null && message!.isNotEmpty) ...[
                 SizedBox(height: tokens.spacingSm),
-                Text(
-                  message!,
-                  textAlign: TextAlign.center,
-                  style:
-                      (textTheme?.bodyMedium ?? const TextStyle(fontSize: 14))
-                          .copyWith(color: colorScheme?.onSurfaceVariant),
+                _ErrorMessageBlock(
+                  message: message!,
+                  colorScheme: colorScheme,
+                  textTheme: textTheme,
+                  tokens: tokens,
                 ),
               ],
               if (onRetry != null) ...[
@@ -240,6 +239,92 @@ class AppErrorState extends StatelessWidget {
                   label: Text(resolvedRetryLabel),
                 ),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorMessageBlock extends StatefulWidget {
+  const _ErrorMessageBlock({
+    required this.message,
+    required this.colorScheme,
+    required this.textTheme,
+    required this.tokens,
+  });
+
+  final String message;
+  final ColorScheme? colorScheme;
+  final TextTheme? textTheme;
+  final AppTokens tokens;
+
+  @override
+  State<_ErrorMessageBlock> createState() => _ErrorMessageBlockState();
+}
+
+class _ErrorMessageBlockState extends State<_ErrorMessageBlock> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isVerbose = widget.message.length > 96 || widget.message.contains('\n');
+    if (!isVerbose) {
+      return Text(
+        widget.message,
+        textAlign: TextAlign.center,
+        style: (widget.textTheme?.bodyMedium ?? const TextStyle(fontSize: 14))
+            .copyWith(color: widget.colorScheme?.onSurfaceVariant),
+      );
+    }
+
+    final surface =
+        widget.colorScheme?.surfaceContainerLow ?? const Color(0xFFF5F3F7);
+    final outline =
+        widget.colorScheme?.outlineVariant ?? const Color(0xFFCAC4D0);
+    final fg = widget.colorScheme?.onSurfaceVariant ?? const Color(0xFF49454F);
+
+    return Material(
+      color: surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(widget.tokens.radiusMd),
+        side: BorderSide(color: outline.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _expanded = !_expanded;
+          });
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.tokens.spacingMd,
+            vertical: widget.tokens.spacingSm,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  widget.message,
+                  maxLines: _expanded ? null : 3,
+                  overflow: _expanded
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  style:
+                      (widget.textTheme?.bodySmall ??
+                              const TextStyle(fontSize: 12))
+                          .copyWith(color: fg, height: 1.4),
+                ),
+              ),
+              SizedBox(width: widget.tokens.spacingXs),
+              Icon(
+                _expanded ? Icons.expand_less : Icons.expand_more,
+                size: 18,
+                color: fg,
+              ),
             ],
           ),
         ),

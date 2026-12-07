@@ -327,6 +327,7 @@ void main() {
               body: Center(
                 child: SizedBox(
                   width: 180,
+                  height: 180,
                   child: IllustCard(
                     store: illustStore,
                     lightingStore: lightingStore,

@@ -338,6 +338,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   }
 
   Widget _buildFirstRow(BuildContext context) {
+    if (spotlightStore.articles.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final tokens = AppTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
     return Padding(

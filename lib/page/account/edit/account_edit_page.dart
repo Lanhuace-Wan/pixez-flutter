@@ -149,37 +149,34 @@ class _AccountEditPageState extends State<AccountEditPage> {
         child: Column(
           children: [
             Card(
-              margin: EdgeInsets.symmetric(horizontal: 8.0),
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _accountController,
-                          enabled: false,
-                          decoration: InputDecoration(
-                            hintText: I18n.of(context).account,
-                            labelText: I18n.of(context).account,
-                          ),
-                        ),
-                        TextFormField(
-                          controller: _emailController,
-                          decoration: const InputDecoration(
-                            hintText: 'Email',
-                            labelText: 'Email',
-                          ),
-                        ),
-                      ],
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: _accountController,
+                      enabled: false,
+                      decoration: InputDecoration(
+                        hintText: I18n.of(context).account,
+                        labelText: I18n.of(context).account,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _emailController,
+                      decoration: const InputDecoration(
+                        hintText: 'Email',
+                        labelText: 'Email',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             if (showTokenExport)
               Card(
-                margin: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+                margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: ListTile(
                   leading: Icon(Icons.vpn_key_outlined),
                   title: Text(I18n.of(context).export + " Token"),
@@ -196,7 +193,7 @@ class _AccountEditPageState extends State<AccountEditPage> {
                 ),
               ),
             Card(
-              margin: const EdgeInsets.fromLTRB(8, 16, 8, 0),
+              margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: ListTile(
                 leading: Icon(Icons.lock_outline),
                 title: Text(I18n.of(context).change_password),
@@ -206,7 +203,7 @@ class _AccountEditPageState extends State<AccountEditPage> {
             ),
             const SizedBox(height: 24),
             Card(
-              margin: EdgeInsets.symmetric(horizontal: 8.0),
+              margin: const EdgeInsets.symmetric(horizontal: 16.0),
               child: ListTile(
                 leading: Icon(Icons.delete_outline, color: errorColor),
                 title: Text(

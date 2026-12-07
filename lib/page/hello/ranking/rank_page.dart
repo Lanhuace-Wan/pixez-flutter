@@ -124,7 +124,9 @@ class _RankPageState extends State<RankPage>
           },
           tabAlignment: TabAlignment.start,
           indicatorSize: TabBarIndicatorSize.label,
-          dividerColor: colorScheme.outlineVariant,
+          dividerColor: showInlineSwitcher
+              ? colorScheme.outlineVariant
+              : Colors.transparent,
           isScrollable: true,
           tabs: <Widget>[
             for (var i in titles)
@@ -181,7 +183,18 @@ class _RankPageState extends State<RankPage>
                               )
                             : tabBar,
                         actions: actions,
-                        bottom: showInlineSwitcher ? tabBar : null,
+                        bottom: showInlineSwitcher
+                            ? tabBar
+                            : PreferredSize(
+                                preferredSize: const Size.fromHeight(1),
+                                child: Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                              ),
                       ),
               ),
               Expanded(

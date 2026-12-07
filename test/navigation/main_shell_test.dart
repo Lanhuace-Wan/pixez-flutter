@@ -373,7 +373,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(PopScope), findsOneWidget);
+        expect(find.byWidgetPredicate((w) => w is PopScope), findsOneWidget);
         expect(find.byType(NavigationBar), findsOneWidget);
         expect(find.text('illust-tab-0'), findsOneWidget);
         expect(tester.takeException(), isNull);

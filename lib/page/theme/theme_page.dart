@@ -406,7 +406,7 @@ class _ThemePageState extends State<ThemePage> {
                 ),
               ),
               SizedBox(height: tokens.spacingLg),
-              _SectionTitle('Material 3 Scheme'),
+              _SectionTitle('${I18n.of(context).theme} · MD3'),
               SizedBox(height: tokens.spacingSm),
               Card(
                 margin: EdgeInsets.zero,
@@ -519,17 +519,24 @@ class _ThemePageState extends State<ThemePage> {
       dynamicSchemeVariant: variant,
     );
     return ChoiceChip(
+      showCheckmark: false,
       avatar: Container(
-        width: 14,
-        height: 14,
+        width: 16,
+        height: 16,
         decoration: BoxDecoration(
           color: previewScheme.primary,
           shape: BoxShape.circle,
           border: Border.all(
-            color: previewScheme.outlineVariant,
-            width: 1,
+            color: selected
+                ? previewScheme.onPrimary
+                : previewScheme.outlineVariant,
+            width: selected ? 1.5 : 1,
           ),
         ),
+        alignment: Alignment.center,
+        child: selected
+            ? Icon(Icons.check, size: 10, color: previewScheme.onPrimary)
+            : null,
       ),
       label: Text(AppThemeBuilder.schemeVariantLabel(variant)),
       selected: selected,

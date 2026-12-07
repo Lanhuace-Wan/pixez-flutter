@@ -360,34 +360,37 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
         horizontal: tokens.spacingLg,
         vertical: tokens.spacingSm,
       ),
-      child: SortGroup(
-        children: [l10n.all, l10n.running, l10n.complete, l10n.failed],
-        onChange: (index) {
-          if (_scrollController.hasClients) {
-            _scrollController.jumpTo(0);
-          }
-          setState(() {
-            currentIndex = index;
-            if (currentIndex == 1) {
-              _list = fetcher.queue
-                  .where((element) => fetcher.urlPool.contains(element.url))
-                  .map(
-                    (e) => TaskPersist(
-                      userName: e.illusts?.user.name ?? '',
-                      title: e.illusts?.title ?? '',
-                      url: e.url ?? '',
-                      userId: e.illusts?.user.id ?? 0,
-                      illustId: e.illusts?.id ?? 0,
-                      fileName: e.fileName ?? '',
-                      status: 1,
-                    ),
-                  )
-                  .toList();
-            } else {
-              _refresh();
+      child: SizedBox(
+        width: double.infinity,
+        child: SortGroup(
+          children: [l10n.all, l10n.running, l10n.complete, l10n.failed],
+          onChange: (index) {
+            if (_scrollController.hasClients) {
+              _scrollController.jumpTo(0);
             }
-          });
-        },
+            setState(() {
+              currentIndex = index;
+              if (currentIndex == 1) {
+                _list = fetcher.queue
+                    .where((element) => fetcher.urlPool.contains(element.url))
+                    .map(
+                      (e) => TaskPersist(
+                        userName: e.illusts?.user.name ?? '',
+                        title: e.illusts?.title ?? '',
+                        url: e.url ?? '',
+                        userId: e.illusts?.user.id ?? 0,
+                        illustId: e.illusts?.id ?? 0,
+                        fileName: e.fileName ?? '',
+                        status: 1,
+                      ),
+                    )
+                    .toList();
+              } else {
+                _refresh();
+              }
+            });
+          },
+        ),
       ),
     );
   }

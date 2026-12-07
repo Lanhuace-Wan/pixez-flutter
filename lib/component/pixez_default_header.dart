@@ -1,6 +1,7 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/theme/app_tokens.dart';
 
 class PixezDefault {
   static bool _isDarkWithoutMaterialTheme(BuildContext context) {
@@ -18,9 +19,8 @@ class PixezDefault {
     IndicatorPosition position = IndicatorPosition.above,
     bool safeArea = true,
   }) {
-    final theme = context.findAncestorWidgetOfExactType<Theme>() != null
-        ? Theme.of(context)
-        : null;
+    final rawTheme = Theme.of(context);
+    final theme = rawTheme.extension<AppTokens>() != null ? rawTheme : null;
     final Color indicatorColor;
     final Color surfaceColor;
 

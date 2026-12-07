@@ -435,6 +435,7 @@ void main() {
           _wrapMaterial(
             MainShell(
               initialIndex: 0,
+              initialContentMode: ContentMode.novel,
               contentModeController: c1,
               showCompactTopSwitcher: true,
               platformDelegate: const PlatformShellDelegate.test(),
@@ -463,6 +464,7 @@ void main() {
           _wrapMaterial(
             MainShell(
               initialIndex: 0,
+              initialContentMode: ContentMode.novel,
               contentModeController: c2,
               showCompactTopSwitcher: false,
               platformDelegate: const PlatformShellDelegate.test(),

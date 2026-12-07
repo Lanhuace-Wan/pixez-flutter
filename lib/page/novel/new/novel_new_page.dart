@@ -98,6 +98,7 @@ class _NovelNewPageState extends State<NovelNewPage>
     final l10n = I18n.of(context);
     final tokens = AppTokens.of(context);
     final showSwitcher = shouldShowNovelInlineModeSwitcher(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final tabBar = TabBar(
       onTap: (i) {
         HapticUtil.selectionClick();
@@ -106,6 +107,9 @@ class _NovelNewPageState extends State<NovelNewPage>
       isScrollable: true,
       tabAlignment: TabAlignment.start,
       indicatorSize: TabBarIndicatorSize.label,
+      dividerColor: showSwitcher
+          ? colorScheme.outlineVariant
+          : Colors.transparent,
       tabs: [
         Tab(text: l10n.news),
         Tab(text: l10n.bookmark),
@@ -137,6 +141,14 @@ class _NovelNewPageState extends State<NovelNewPage>
               titleSpacing: 0,
               title: tabBar,
               actions: [_buildAvatarAction(context)],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: colorScheme.outlineVariant,
+                ),
+              ),
             ),
       body: Observer(
         builder: (context) {
