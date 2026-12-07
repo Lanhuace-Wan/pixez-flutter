@@ -2,6 +2,12 @@ name: Test Android Foldable (KVM Emulator)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'feat/**'
+    paths:
+      - '.github/workflows/test_foldable.yml'
+      - 'lib/theme/foldable_layout.dart'
   pull_request:
     branches:
       - 'feat/**'
