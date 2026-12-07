@@ -245,23 +245,28 @@ void main() {
         late Duration capturedDuration;
 
         await tester.pumpWidget(
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Builder(
-              builder: (context) {
-                capturedSpec = AppFoldableSpec.of(context);
-                capturedDuration = AppMotion.resolve(
-                  context,
-                  AppMotion.medium2,
-                );
-                return AppReadableContainer(
-                  child: AppAdaptiveTwoPane(
-                    primary: const Text('primary'),
-                    secondary: const Text('secondary'),
+          wrapWithView: false,
+          Builder(
+            builder: (context) {
+              expect(MediaQuery.maybeOf(context), isNull);
+              capturedSpec = AppFoldableSpec.of(context);
+              capturedDuration = AppMotion.resolve(
+                context,
+                AppMotion.medium2,
+              );
+              return View(
+                view: tester.view,
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: AppReadableContainer(
+                    child: AppAdaptiveTwoPane(
+                      primary: const Text('primary'),
+                      secondary: const Text('secondary'),
+                    ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         );
 

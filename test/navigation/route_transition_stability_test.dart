@@ -181,66 +181,68 @@ void main() {
       'Android route push + IME inset resize + back pop + theme rebuild + second push/pop triggers zero framework assertions',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        try {
+          tester.view.physicalSize = const Size(932, 704);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetViewInsets);
 
-        tester.view.physicalSize = const Size(932, 704);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetViewInsets);
+          final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+          final seedColor = ValueNotifier<Color>(const Color(0xFF42A5F5));
+          addTearDown(themeMode.dispose);
+          addTearDown(seedColor.dispose);
 
-        final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
-        final seedColor = ValueNotifier<Color>(const Color(0xFF42A5F5));
-        addTearDown(themeMode.dispose);
-        addTearDown(seedColor.dispose);
+          await tester.pumpWidget(
+            _RouteStabilityHarness(
+              themeModeNotifier: themeMode,
+              seedColorNotifier: seedColor,
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        await tester.pumpWidget(
-          _RouteStabilityHarness(
-            themeModeNotifier: themeMode,
-            seedColorNotifier: seedColor,
-          ),
-        );
-        await tester.pumpAndSettle();
+          // 1. Push detail route containing a TextField + Scaffold.
+          await tester.tap(find.text('push-detail'));
+          await tester.pumpAndSettle();
+          expect(find.text('Detail Form'), findsOneWidget);
 
-        // 1. Push detail route containing a TextField + Scaffold.
-        await tester.tap(find.text('push-detail'));
-        await tester.pumpAndSettle();
-        expect(find.text('Detail Form'), findsOneWidget);
+          // 2. Focus TextField and simulate IME opening & closing viewInsets frames.
+          await tester.tap(find.byType(TextField));
+          await tester.pump();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          tester.view.viewInsets = FakeViewPadding.zero;
+          await tester.pump();
 
-        // 2. Focus TextField and simulate IME opening & closing viewInsets frames.
-        await tester.tap(find.byType(TextField));
-        await tester.pump();
-        tester.view.viewInsets = const FakeViewPadding(bottom: 320);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        tester.view.viewInsets = FakeViewPadding.zero;
-        await tester.pump();
+          // 3. Pop route immediately while viewInsets settle.
+          await tester.tap(find.text('pop-detail'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pumpAndSettle();
+          expect(find.text('Settings Stub'), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        // 3. Pop route immediately while viewInsets settle.
-        await tester.tap(find.text('pop-detail'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pumpAndSettle();
-        expect(find.text('Settings Stub'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          // 4. Rebuild MaterialApp with themeMode & seedColor mutations.
+          themeMode.value = ThemeMode.dark;
+          seedColor.value = const Color(0xFFE91E63);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
 
-        // 4. Rebuild MaterialApp with themeMode & seedColor mutations.
-        themeMode.value = ThemeMode.dark;
-        seedColor.value = const Color(0xFFE91E63);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
+          // 5. Push route a second time, mutate theme mid-route, and pop cleanly.
+          await tester.tap(find.text('push-detail'));
+          await tester.pumpAndSettle();
+          expect(find.text('Detail Form'), findsOneWidget);
 
-        // 5. Push route a second time, mutate theme mid-route, and pop cleanly.
-        await tester.tap(find.text('push-detail'));
-        await tester.pumpAndSettle();
-        expect(find.text('Detail Form'), findsOneWidget);
-
-        themeMode.value = ThemeMode.light;
-        await tester.pump();
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text('Settings Stub'), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          themeMode.value = ThemeMode.light;
+          await tester.pump();
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('Settings Stub'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       },
     );
 
@@ -248,52 +250,54 @@ void main() {
       'Modal sheet survives live fold <-> unfold transition with zero framework assertions',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        try {
+          tester.view.physicalSize = const Size(360, 800);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetDisplayFeatures);
 
-        tester.view.physicalSize = const Size(360, 800);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.view.resetDisplayFeatures);
+          final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+          final seedColor = ValueNotifier<Color>(const Color(0xFF42A5F5));
+          addTearDown(themeMode.dispose);
+          addTearDown(seedColor.dispose);
 
-        final themeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
-        final seedColor = ValueNotifier<Color>(const Color(0xFF42A5F5));
-        addTearDown(themeMode.dispose);
-        addTearDown(seedColor.dispose);
+          await tester.pumpWidget(
+            _RouteStabilityHarness(
+              themeModeNotifier: themeMode,
+              seedColorNotifier: seedColor,
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        await tester.pumpWidget(
-          _RouteStabilityHarness(
-            themeModeNotifier: themeMode,
-            seedColorNotifier: seedColor,
-          ),
-        );
-        await tester.pumpAndSettle();
+          await tester.tap(find.text('open-sheet'));
+          await tester.pumpAndSettle();
+          expect(find.text('modal-sheet-body'), findsOneWidget);
 
-        await tester.tap(find.text('open-sheet'));
-        await tester.pumpAndSettle();
-        expect(find.text('modal-sheet-body'), findsOneWidget);
+          // Unfold into Book posture while sheet is open.
+          tester.view.physicalSize = const Size(884, 768);
+          tester.view.displayFeatures = const [
+            DisplayFeature(
+              bounds: Rect.fromLTWH(432, 0, 20, 768),
+              type: DisplayFeatureType.hinge,
+              state: DisplayFeatureState.postureFlat,
+            ),
+          ];
+          await tester.pumpAndSettle();
+          expect(find.text('modal-sheet-body'), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        // Unfold into Book posture while sheet is open.
-        tester.view.physicalSize = const Size(884, 768);
-        tester.view.displayFeatures = const [
-          DisplayFeature(
-            bounds: Rect.fromLTWH(432, 0, 20, 768),
-            type: DisplayFeatureType.hinge,
-            state: DisplayFeatureState.postureFlat,
-          ),
-        ];
-        await tester.pumpAndSettle();
-        expect(find.text('modal-sheet-body'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-
-        // Fold back to compact and dismiss.
-        tester.view.physicalSize = const Size(360, 800);
-        tester.view.displayFeatures = const <DisplayFeature>[];
-        await tester.pumpAndSettle();
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.text('modal-sheet-body'), findsNothing);
-        expect(tester.takeException(), isNull);
+          // Fold back to compact and dismiss.
+          tester.view.physicalSize = const Size(360, 800);
+          tester.view.displayFeatures = const <DisplayFeature>[];
+          await tester.pumpAndSettle();
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('modal-sheet-body'), findsNothing);
+          expect(tester.takeException(), isNull);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       },
     );
   });

@@ -92,7 +92,7 @@ jobs:
         run: flutter build apk --release --target-platform android-arm64 --no-pub
 
       - name: Cache persistent CI debug keystore
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/debug.keystore
           key: pixez-ci-debug-keystore-v1

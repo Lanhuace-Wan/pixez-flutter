@@ -331,7 +331,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
             SizedBox(
               key: const Key('photo_zoom_tabletop_bottom_pane'),
               height: bottomPaneHeight,
-              child: ColoredBox(
+              child: Material(
                 color: const Color(0xFF141218),
                 child: SafeArea(
                   top: false,

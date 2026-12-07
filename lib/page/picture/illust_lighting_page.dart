@@ -707,7 +707,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             SizedBox(
               key: const Key('illust_side_detail_pane'),
               width: detailPaneWidth,
-              child: ColoredBox(
+              child: Material(
                 color: colorScheme.surfaceContainerLow,
                 child: EasyRefresh(
                   controller: _refreshController,
@@ -825,7 +825,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           key: const Key('illust_tabletop_top_pane'),
           height: topPaneHeight,
           width: totalWidth,
-          child: ColoredBox(
+          child: Material(
             color: colorScheme.surface,
             child: Padding(
               padding: EdgeInsets.only(top: padding.top),
@@ -853,7 +853,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           key: const Key('illust_tabletop_bottom_pane'),
           height: bottomPaneHeight,
           width: totalWidth,
-          child: ColoredBox(
+          child: Material(
             color: colorScheme.surfaceContainerLow,
             child: EasyRefresh(
               controller: _refreshController,

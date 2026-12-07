@@ -234,16 +234,12 @@ Future<void> showNovelSettingsSheet({
                       },
                     ),
                   ),
-                  AnimatedSize(
-                    duration:
-                        (current.isEInkMode ||
-                            (MediaQuery.maybeDisableAnimationsOf(context) ??
-                                false))
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    child: current.readingMode == NovelReadingMode.paged
+                  () {
+                    final disableSizeAnimation =
+                        current.isEInkMode ||
+                        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+                    final Widget pagedSection =
+                        current.readingMode == NovelReadingMode.paged
                         ? Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,8 +363,17 @@ Future<void> showNovelSettingsSheet({
                               ),
                             ],
                           )
-                        : const SizedBox(width: double.infinity),
-                  ),
+                        : const SizedBox(width: double.infinity);
+                    if (disableSizeAnimation) {
+                      return pagedSection;
+                    }
+                    return AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: pagedSection,
+                    );
+                  }(),
                   SizedBox(height: tokens.spacingMd),
                   Row(
                     children: [

@@ -49,11 +49,12 @@ jobs:
         with:
           target: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
-      - name: Setup Android SDK (API 37 & NDK 28.2.13676358)
+      - name: Setup Android SDK (API 37, NDK 28.2.13676358 & latest cmdline-tools)
         run: |
           SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMGR" --licenses || true
-          "$SDKMGR" "ndk;28.2.13676358"
+          "$SDKMGR" "cmdline-tools;latest" "ndk;28.2.13676358"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           PLAT=$("$SDKMGR" --list --channel=3 2>/dev/null | grep -oE 'platforms;android-37[^[:space:]|]*' | head -n 1 || true)
           if [ -n "$PLAT" ]; then
             echo "Installing $PLAT"
@@ -74,7 +75,7 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Cache persistent CI debug keystore
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ~/.android/debug.keystore
           key: pixez-ci-debug-keystore-v1
@@ -82,13 +83,35 @@ jobs:
       - name: Build Android Debug APK (x86_64)
         run: flutter build apk --debug --target-platform android-x64 --no-pub
 
+      - name: Resolve available foldable AVD profile
+        id: foldable-profile
+        run: |
+          AVDMGR="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          DEVICES="$("$AVDMGR" list device -c)"
+          echo "=== Foldable device profiles available in avdmanager ==="
+          printf '%s\n' "$DEVICES" | grep -iE 'fold|pixel' || true
+          PROFILE=""
+          for candidate in "pixel_fold" "pixel_9_pro_fold" "7.6in Foldable" "6.7in Foldable"; do
+            if printf '%s\n' "$DEVICES" | grep -Fxq "$candidate"; then
+              PROFILE="$candidate"
+              break
+            fi
+          done
+          if [ -z "$PROFILE" ]; then
+            echo "ERROR: No foldable AVD profile found in avdmanager!"
+            printf '%s\n' "$DEVICES"
+            exit 1
+          fi
+          echo "Selected foldable profile: $PROFILE"
+          echo "profile=$PROFILE" >> "$GITHUB_OUTPUT"
+
       - name: Run Pixel Fold KVM Emulator & Posture Verification
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
-          profile: pixel_fold
+          profile: ${{ steps.foldable-profile.outputs.profile }}
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none

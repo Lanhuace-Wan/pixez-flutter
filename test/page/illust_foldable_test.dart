@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:dio/dio.dart';
+import 'package:file/file.dart' show File;
+import 'package:file/memory.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:material_ui/material_ui.dart';
@@ -21,7 +23,84 @@ import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const List<int> _kTransparent1x1Png = <int>[
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
+];
+
 class _OfflineTestCacheManager implements CacheManager {
+  _OfflineTestCacheManager() {
+    final fs = MemoryFileSystem();
+    _pngFile = fs.file('/test_1x1.png')..writeAsBytesSync(_kTransparent1x1Png);
+  }
+
+  late final File _pngFile;
+
   @override
   Stream<FileResponse> getFileStream(
     String url, {
@@ -29,7 +108,14 @@ class _OfflineTestCacheManager implements CacheManager {
     Map<String, String>? headers,
     bool withProgress = false,
   }) {
-    return Stream<FileResponse>.error(Exception('offline test'));
+    return Stream<FileResponse>.value(
+      FileInfo(
+        _pngFile,
+        FileSource.Cache,
+        DateTime.now().add(const Duration(days: 1)),
+        url,
+      ),
+    );
   }
 
   @override
@@ -37,7 +123,12 @@ class _OfflineTestCacheManager implements CacheManager {
     String key, {
     bool ignoreMemCache = false,
   }) async {
-    return null;
+    return FileInfo(
+      _pngFile,
+      FileSource.Cache,
+      DateTime.now().add(const Duration(days: 1)),
+      key,
+    );
   }
 
   @override
