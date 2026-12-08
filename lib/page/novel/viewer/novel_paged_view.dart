@@ -606,11 +606,18 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   ? layout.leftPaneWidth + (layout.hingeGapWidth / 2.0)
                   : null;
 
+              final bool globalDisableAnimations =
+                  MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+              final NovelPageTransitionMode effectiveTransitionMode =
+                  globalDisableAnimations
+                  ? NovelPageTransitionMode.eInk
+                  : widget.settings.pageTransition;
+
               final turnContainer = NovelPageTurnContainer(
                 currentIndex: clampedFocused,
                 totalCount: totalPages,
                 step: layout.step,
-                transitionMode: widget.settings.pageTransition,
+                transitionMode: effectiveTransitionMode,
                 paperColor: widget.palette.background,
                 backfaceColor: widget.palette.backfaceColor,
                 shadowColor: widget.palette.shadowColor,

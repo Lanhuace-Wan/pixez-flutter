@@ -109,6 +109,9 @@ abstract class _UserSetting with Store {
   static const String AUTO_TAG_WHEN_STAR_KEY = "auto_tag_when_star";
   static const String HAPTIC_FEEDBACK_KEY = "haptic_feedback";
   static const String MINIMIZE_ON_EXIT_KEY = "minimize_on_exit";
+  static const String IS_EINK_MODE_KEY = "is_eink_mode";
+  static const String DISABLE_ANIMATIONS_KEY = "disable_animations";
+  static const String NOVEL_READING_MODE_KEY = "novel_reader_mode";
 
   @observable
   bool minimizeOnExit = true;
@@ -139,6 +142,12 @@ abstract class _UserSetting with Store {
   int saveMode = 0;
   @observable
   bool isAMOLED = false;
+  @observable
+  bool isEInkMode = false;
+  @observable
+  bool disableAnimations = false;
+  @observable
+  int novelReadingMode = 0;
   // fluent ui
   @observable
   bool isTopMode = false;
@@ -385,6 +394,25 @@ abstract class _UserSetting with Store {
   }
 
   @action
+  Future<void> setIsEInkMode(bool v) async {
+    await prefs.setBool(IS_EINK_MODE_KEY, v);
+    isEInkMode = v;
+  }
+
+  @action
+  Future<void> setDisableAnimations(bool v) async {
+    await prefs.setBool(DISABLE_ANIMATIONS_KEY, v);
+    disableAnimations = v;
+  }
+
+  @action
+  Future<void> setNovelReadingMode(int v) async {
+    final normalized = v == 1 ? 1 : 0;
+    await prefs.setInt(NOVEL_READING_MODE_KEY, normalized);
+    novelReadingMode = normalized;
+  }
+
+  @action
   setIsTopMode(bool v) async {
     await prefs.setBool(IS_TOPMODE_KEY, v);
     isTopMode = v;
@@ -490,6 +518,9 @@ abstract class _UserSetting with Store {
       }
     }
     isAMOLED = prefs.getBool(IS_AMOLED_KEY) ?? false;
+    isEInkMode = prefs.getBool(IS_EINK_MODE_KEY) ?? false;
+    disableAnimations = prefs.getBool(DISABLE_ANIMATIONS_KEY) ?? false;
+    novelReadingMode = (prefs.getInt(NOVEL_READING_MODE_KEY) ?? 0) == 1 ? 1 : 0;
     schemeVariantIndex = AppThemeBuilder.normalizeSchemeVariantIndex(
       prefs.getInt(SCHEME_VARIANT_KEY) ?? 0,
     );

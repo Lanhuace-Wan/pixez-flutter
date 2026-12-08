@@ -175,6 +175,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         return Observer(
           builder: (context) {
             final variant = userSetting.schemeVariant;
+            final isEInk = userSetting.isEInkMode;
+            final disableAnimations = userSetting.disableAnimations;
             final lightTheme = AppThemeBuilder.build(
               brightness: Brightness.light,
               seedColor: userSetting.seedColor,
@@ -182,6 +184,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               dynamicScheme: lightDynamic,
               isAmoled: false,
               variant: variant,
+              isEInk: isEInk,
+              disableAnimations: disableAnimations,
             );
             final darkTheme = AppThemeBuilder.build(
               brightness: Brightness.dark,
@@ -190,6 +194,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               dynamicScheme: darkDynamic,
               isAmoled: userSetting.isAMOLED,
               variant: variant,
+              isEInk: isEInk,
+              disableAnimations: disableAnimations,
             );
             final brightness =
                 SchedulerBinding.instance.platformDispatcher.platformBrightness;
@@ -214,10 +220,20 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               locale: userSetting.locale,
               home: SplashPage(),
               title: 'PixEz',
+              themeAnimationDuration: disableAnimations
+                  ? Duration.zero
+                  : kThemeAnimationDuration,
               builder: (context, child) {
                 if (Platform.isIOS) child = _buildMaskBuilder(context, child);
                 child = _botToastBuilder(context, child);
                 I18n.context = context;
+                if (disableAnimations) {
+                  final mq = MediaQuery.of(context);
+                  child = MediaQuery(
+                    data: mq.copyWith(disableAnimations: true),
+                    child: child,
+                  );
+                }
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: AppThemeBuilder.systemOverlayStyle(
                     Theme.of(context).colorScheme,

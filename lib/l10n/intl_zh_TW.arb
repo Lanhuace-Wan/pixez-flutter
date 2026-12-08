@@ -406,5 +406,10 @@
   "novel_marker_added": "已新增書籤（第 {page} 頁）",
   "novel_marker_removed": "已移除書籤",
   "novel_markers_empty": "尚無小說書籤",
-  "novel_markers_empty_hint": "閱讀小說時點擊頂欄書籤圖示，即可同步至 Pixiv 書籤列表"
+  "novel_markers_empty_hint": "閱讀小說時點擊頂欄書籤圖示，即可同步至 Pixiv 書籤列表",
+  "novel_default_reading_mode": "預設小說閱讀模式",
+  "eink_color_mode": "電子紙色彩模式",
+  "eink_color_mode_subtitle": "高對比黑白灰階配色，適配黑白電子紙螢幕",
+  "disable_animations_mode": "無過渡動畫",
+  "disable_animations_mode_subtitle": "關閉頁面切換、彈窗與翻頁過渡動畫，減少電子紙殘影"
 }

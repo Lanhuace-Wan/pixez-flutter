@@ -271,6 +271,38 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                 ),
               Divider(color: colorScheme.outlineVariant),
 
+              AppSectionHeader(title: l10n.novel),
+              _buildChoiceListTile(
+                context,
+                icon: Icons.menu_book_outlined,
+                title: l10n.novel_default_reading_mode,
+                index: userSetting.novelReadingMode,
+                items: [
+                  l10n.novel_reader_mode_scroll,
+                  l10n.novel_reader_mode_paged,
+                ],
+                onChange: (index) => userSetting.setNovelReadingMode(index),
+              ),
+              SwitchListTile(
+                value: userSetting.isEInkMode,
+                title: Text(l10n.eink_color_mode),
+                subtitle: Text(l10n.eink_color_mode_subtitle),
+                onChanged: (value) async {
+                  HapticUtil.light();
+                  await userSetting.setIsEInkMode(value);
+                },
+              ),
+              SwitchListTile(
+                value: userSetting.disableAnimations,
+                title: Text(l10n.disable_animations_mode),
+                subtitle: Text(l10n.disable_animations_mode_subtitle),
+                onChanged: (value) async {
+                  HapticUtil.light();
+                  await userSetting.setDisableAnimations(value);
+                },
+              ),
+              Divider(color: colorScheme.outlineVariant),
+
               AppSectionHeader(title: l10n.more),
               SwitchListTile(
                 value: userSetting.isBangs,

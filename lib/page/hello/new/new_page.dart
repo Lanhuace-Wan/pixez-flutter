@@ -113,67 +113,62 @@ class _NewPageState extends State<NewPage>
           ],
         );
 
-        return Column(
-          mainAxisSize: MainAxisSize.max,
-          children: <Widget>[
-            AppBar(
-              automaticallyImplyLeading: false,
-              titleSpacing: showInlineSwitcher ? null : 0,
-              title: showInlineSwitcher
-                  ? const ContentModeSwitcher(
-                      layout: ContentModeSwitcherLayout.compact,
-                    )
-                  : tabBar,
-              bottom: showInlineSwitcher
-                  ? tabBar
-                  : PreferredSize(
-                      preferredSize: const Size.fromHeight(1),
-                      child: Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: colorScheme.outlineVariant,
-                      ),
+        return Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            titleSpacing: showInlineSwitcher ? null : 0,
+            title: showInlineSwitcher
+                ? const ContentModeSwitcher(
+                    layout: ContentModeSwitcherLayout.compact,
+                  )
+                : tabBar,
+            bottom: showInlineSwitcher
+                ? tabBar
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: colorScheme.outlineVariant,
                     ),
-              actions: showAvatarAction
-                  ? <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                        child: Container(
-                          height: 28,
-                          width: 28,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colorScheme.outlineVariant,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: PainterAvatar(
-                            url: accountStore.now!.userImage,
-                            id: int.parse(accountStore.now!.userId),
+                  ),
+            actions: showAvatarAction
+                ? <Widget>[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Container(
+                        height: 28,
+                        width: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: colorScheme.outlineVariant,
+                            width: 1.5,
                           ),
                         ),
+                        child: PainterAvatar(
+                          url: accountStore.now!.userImage,
+                          id: int.parse(accountStore.now!.userId),
+                        ),
                       ),
-                    ]
-                  : null,
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: <Widget>[
-                  const NewIllustPage(),
-                  BookmarkPage(
-                    isNested: false,
-                    id: int.parse(accountStore.now!.userId),
-                  ),
-                  WatchlistPage(),
-                  FollowList(
-                    id: int.parse(accountStore.now!.userId),
-                  ),
-                ],
+                    ),
+                  ]
+                : null,
+          ),
+          body: TabBarView(
+            controller: _tabController,
+            children: <Widget>[
+              const NewIllustPage(),
+              BookmarkPage(
+                isNested: false,
+                id: int.parse(accountStore.now!.userId),
               ),
-            ),
-          ],
+              WatchlistPage(),
+              FollowList(
+                id: int.parse(accountStore.now!.userId),
+              ),
+            ],
+          ),
         );
       }
 
@@ -211,7 +206,16 @@ class _NewPageState extends State<NewPage>
                     layout: ContentModeSwitcherLayout.compact,
                   )
                 : guestTabBar,
-            bottom: showInlineSwitcher ? guestTabBar : null,
+            bottom: showInlineSwitcher
+                ? guestTabBar
+                : PreferredSize(
+                    preferredSize: const Size.fromHeight(1),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: colorScheme.outlineVariant,
+                    ),
+                  ),
           ),
           body: TabBarView(
             children: <Widget>[

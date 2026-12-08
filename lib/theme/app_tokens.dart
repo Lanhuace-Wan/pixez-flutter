@@ -77,8 +77,20 @@ class AppTokens extends ThemeExtension<AppTokens> {
   );
 
   /// Derives semantic tokens aligned with the active MD3 [ColorScheme].
-  factory AppTokens.fromColorScheme(ColorScheme scheme) {
+  factory AppTokens.fromColorScheme(ColorScheme scheme, {bool isEInk = false}) {
     final isDark = scheme.brightness == Brightness.dark;
+    if (isEInk) {
+      return AppTokens(
+        scrimDark: const Color(0xCC000000),
+        badgeContainer: isDark
+            ? const Color(0xFF1A1A1A)
+            : const Color(0xFF111111),
+        badgeOnContainer: const Color(0xFFFFFFFF),
+        favoriteActive: scheme.primary,
+        r18Badge: scheme.primary,
+        aiBadge: scheme.secondary,
+      );
+    }
     return AppTokens(
       scrimDark: const Color(0x99000000),
       badgeContainer: isDark

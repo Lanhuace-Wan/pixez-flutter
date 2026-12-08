@@ -87,7 +87,7 @@ class AppThemeBuilder {
   }
 
   /// Builds a symmetric Material Design 3 Baseline [ThemeData] for Light, Dark,
-  /// and AMOLED Dark configurations.
+  /// AMOLED Dark, and high-contrast monochrome E-Ink configurations.
   static ThemeData build({
     required Brightness brightness,
     required Color seedColor,
@@ -95,27 +95,37 @@ class AppThemeBuilder {
     required ColorScheme? dynamicScheme,
     required bool isAmoled,
     DynamicSchemeVariant variant = DynamicSchemeVariant.tonalSpot,
+    bool isEInk = false,
+    bool disableAnimations = false,
   }) {
-    final ColorScheme baseScheme = _resolveColorScheme(
-      brightness: brightness,
-      seedColor: seedColor,
-      useDynamicColor: useDynamicColor,
-      dynamicScheme: dynamicScheme,
-      variant: variant,
+    final ColorScheme colorScheme;
+    if (isEInk) {
+      colorScheme = _buildEInkColorScheme(brightness);
+    } else {
+      final ColorScheme baseScheme = _resolveColorScheme(
+        brightness: brightness,
+        seedColor: seedColor,
+        useDynamicColor: useDynamicColor,
+        dynamicScheme: dynamicScheme,
+        variant: variant,
+      );
+      colorScheme = (brightness == Brightness.dark && isAmoled)
+          ? _applyAmoledSurfaces(
+              baseScheme,
+              tintSeed: useDynamicColor && dynamicScheme != null
+                  ? dynamicScheme.primary
+                  : seedColor,
+              variant: variant,
+            )
+          : baseScheme;
+    }
+
+    final AppTokens tokens = AppTokens.fromColorScheme(
+      colorScheme,
+      isEInk: isEInk,
     );
-
-    final ColorScheme colorScheme = (brightness == Brightness.dark && isAmoled)
-        ? _applyAmoledSurfaces(
-            baseScheme,
-            tintSeed: useDynamicColor && dynamicScheme != null
-                ? dynamicScheme.primary
-                : seedColor,
-            variant: variant,
-          )
-        : baseScheme;
-
-    final AppTokens tokens = AppTokens.fromColorScheme(colorScheme);
     final SystemUiOverlayStyle overlayStyle = systemOverlayStyle(colorScheme);
+    final bool suppressSplash = isEInk || disableAnimations;
 
     return ThemeData(
       useMaterial3: true,
@@ -124,21 +134,35 @@ class AppThemeBuilder {
       scaffoldBackgroundColor: colorScheme.surface,
       canvasColor: colorScheme.surface,
       dividerColor: colorScheme.outlineVariant,
+      splashFactory: suppressSplash ? NoSplash.splashFactory : null,
+      splashColor: suppressSplash ? Colors.transparent : null,
+      highlightColor: suppressSplash ? Colors.transparent : null,
       extensions: <ThemeExtension<dynamic>>[tokens],
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: <TargetPlatform, PageTransitionsBuilder>{
-          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+      pageTransitionsTheme: disableAnimations
+          ? const PageTransitionsTheme(
+              builders: <TargetPlatform, PageTransitionsBuilder>{
+                TargetPlatform.android: _NoTransitionsBuilder(),
+                TargetPlatform.iOS: _NoTransitionsBuilder(),
+                TargetPlatform.linux: _NoTransitionsBuilder(),
+                TargetPlatform.macOS: _NoTransitionsBuilder(),
+                TargetPlatform.windows: _NoTransitionsBuilder(),
+                TargetPlatform.fuchsia: _NoTransitionsBuilder(),
+              },
+            )
+          : const PageTransitionsTheme(
+              builders: <TargetPlatform, PageTransitionsBuilder>{
+                TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+                TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+              },
+            ),
       appBarTheme: AppBarTheme(
         centerTitle: false,
         elevation: 0,
-        scrolledUnderElevation: 3,
+        scrolledUnderElevation: isEInk ? 0 : 3,
         backgroundColor: colorScheme.surface,
         foregroundColor: colorScheme.onSurface,
-        surfaceTintColor: colorScheme.surfaceTint,
+        surfaceTintColor: isEInk ? Colors.transparent : colorScheme.surfaceTint,
         systemOverlayStyle: overlayStyle,
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -192,6 +216,9 @@ class AppThemeBuilder {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
+          side: isEInk
+              ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+              : BorderSide.none,
         ),
       ),
       dialogTheme: DialogThemeData(
@@ -199,6 +226,9 @@ class AppThemeBuilder {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusXl),
+          side: isEInk
+              ? BorderSide(color: colorScheme.outline, width: 1)
+              : BorderSide.none,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -209,6 +239,9 @@ class AppThemeBuilder {
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(tokens.radiusXl),
           ),
+          side: isEInk
+              ? BorderSide(color: colorScheme.outline, width: 1)
+              : BorderSide.none,
         ),
       ),
       chipTheme: ChipThemeData(
@@ -394,5 +427,103 @@ class AppThemeBuilder {
       surfaceContainerHigh: tintStep(const Color(0xFF1C1C20)),
       surfaceContainerHighest: tintStep(const Color(0xFF25252A)),
     );
+  }
+
+  /// High-contrast monochrome [ColorScheme] tuned for 16-level grayscale E-Ink
+  /// screens: pure white paper / pure black ink in Light mode, inverted pure
+  /// black / white in Dark mode, with crisp luminance steps and strong borders.
+  static ColorScheme _buildEInkColorScheme(Brightness brightness) {
+    if (brightness == Brightness.dark) {
+      return const ColorScheme(
+        brightness: Brightness.dark,
+        primary: Color(0xFFFFFFFF),
+        onPrimary: Color(0xFF000000),
+        primaryContainer: Color(0xFF333333),
+        onPrimaryContainer: Color(0xFFFFFFFF),
+        secondary: Color(0xFFE0E0E0),
+        onSecondary: Color(0xFF000000),
+        secondaryContainer: Color(0xFF3A3A3A),
+        onSecondaryContainer: Color(0xFFFFFFFF),
+        tertiary: Color(0xFFCCCCCC),
+        onTertiary: Color(0xFF000000),
+        tertiaryContainer: Color(0xFF2B2B2B),
+        onTertiaryContainer: Color(0xFFFFFFFF),
+        error: Color(0xFFFFFFFF),
+        onError: Color(0xFF000000),
+        errorContainer: Color(0xFF3A3A3A),
+        onErrorContainer: Color(0xFFFFFFFF),
+        surface: Color(0xFF000000),
+        onSurface: Color(0xFFFFFFFF),
+        surfaceDim: Color(0xFF000000),
+        surfaceBright: Color(0xFF242424),
+        surfaceContainerLowest: Color(0xFF000000),
+        surfaceContainerLow: Color(0xFF101010),
+        surfaceContainer: Color(0xFF1A1A1A),
+        surfaceContainerHigh: Color(0xFF242424),
+        surfaceContainerHighest: Color(0xFF2E2E2E),
+        onSurfaceVariant: Color(0xFFDEDEDE),
+        outline: Color(0xFFD4D4D4),
+        outlineVariant: Color(0xFF8C8C8C),
+        shadow: Color(0xFF000000),
+        scrim: Color(0xFF000000),
+        inverseSurface: Color(0xFFFFFFFF),
+        onInverseSurface: Color(0xFF000000),
+        inversePrimary: Color(0xFF222222),
+        surfaceTint: Colors.transparent,
+      );
+    }
+
+    return const ColorScheme(
+      brightness: Brightness.light,
+      primary: Color(0xFF000000),
+      onPrimary: Color(0xFFFFFFFF),
+      primaryContainer: Color(0xFFE0E0E0),
+      onPrimaryContainer: Color(0xFF000000),
+      secondary: Color(0xFF1F1F1F),
+      onSecondary: Color(0xFFFFFFFF),
+      secondaryContainer: Color(0xFFDCDCDC),
+      onSecondaryContainer: Color(0xFF000000),
+      tertiary: Color(0xFF333333),
+      onTertiary: Color(0xFFFFFFFF),
+      tertiaryContainer: Color(0xFFE8E8E8),
+      onTertiaryContainer: Color(0xFF000000),
+      error: Color(0xFF000000),
+      onError: Color(0xFFFFFFFF),
+      errorContainer: Color(0xFFE0E0E0),
+      onErrorContainer: Color(0xFF000000),
+      surface: Color(0xFFFFFFFF),
+      onSurface: Color(0xFF000000),
+      surfaceDim: Color(0xFFE8E8E8),
+      surfaceBright: Color(0xFFFFFFFF),
+      surfaceContainerLowest: Color(0xFFFFFFFF),
+      surfaceContainerLow: Color(0xFFF7F7F7),
+      surfaceContainer: Color(0xFFEEEEEE),
+      surfaceContainerHigh: Color(0xFFE4E4E4),
+      surfaceContainerHighest: Color(0xFFDADADA),
+      onSurfaceVariant: Color(0xFF262626),
+      outline: Color(0xFF222222),
+      outlineVariant: Color(0xFF757575),
+      shadow: Color(0xFF000000),
+      scrim: Color(0xFF000000),
+      inverseSurface: Color(0xFF111111),
+      onInverseSurface: Color(0xFFFFFFFF),
+      inversePrimary: Color(0xFFE0E0E0),
+      surfaceTint: Colors.transparent,
+    );
+  }
+}
+
+class _NoTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
   }
 }

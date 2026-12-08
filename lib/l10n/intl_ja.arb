@@ -402,5 +402,10 @@
   "novel_marker_added": "しおりを挟みました（{page}ページ）",
   "novel_marker_removed": "しおりを外しました",
   "novel_markers_empty": "しおりを挟んだ小説はありません",
-  "novel_markers_empty_hint": "小説の閲覧中にしおりアイコンをタップすると同期されます"
+  "novel_markers_empty_hint": "小説の閲覧中にしおりアイコンをタップすると同期されます",
+  "novel_default_reading_mode": "デフォルトの小説閲覧モード",
+  "eink_color_mode": "E-Ink カラーモード",
+  "eink_color_mode_subtitle": "モノクロ E-Ink 画面向けの高コントラスト白黒配色",
+  "disable_animations_mode": "トランジションアニメーションなし",
+  "disable_animations_mode_subtitle": "画面遷移やページめくりアニメーションを無効化し、E-Ink の残像を軽減します"
 }

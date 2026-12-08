@@ -18,6 +18,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mobx/mobx.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/novel/viewer/image_text.dart';
@@ -74,6 +75,9 @@ class NovelReaderPrefs {
 
   static Future<void> saveReadingMode(NovelReadingMode mode) async {
     await Prefer.setInt(modeKey, mode.index);
+    runInAction(() {
+      userSetting.novelReadingMode = mode.index;
+    });
   }
 
   static NovelPageTransitionMode loadPageTransition() {
@@ -472,6 +476,8 @@ Widget ensureMaterialViewerContext(
       dynamicScheme: null,
       isAmoled: userSetting.isAMOLED,
       variant: userSetting.schemeVariant,
+      isEInk: userSetting.isEInkMode,
+      disableAnimations: userSetting.disableAnimations,
     );
     result = Theme(data: themeData, child: result);
   }

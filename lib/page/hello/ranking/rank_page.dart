@@ -166,6 +166,28 @@ class _RankPageState extends State<RankPage>
           ),
         ];
 
+        final PreferredSizeWidget rankAppBar = AppBar(
+          automaticallyImplyLeading: false,
+          titleSpacing: showInlineSwitcher ? null : 0,
+          title: showInlineSwitcher
+              ? const ContentModeSwitcher(
+                  layout: ContentModeSwitcherLayout.compact,
+                )
+              : tabBar,
+          actions: actions,
+          bottom: showInlineSwitcher
+              ? tabBar
+              : PreferredSize(
+                  preferredSize: const Size.fromHeight(1),
+                  child: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+        );
+        final double topPadding = MediaQuery.paddingOf(context).top;
+
         return DefaultTabController(
           length: rankStore.modeList.length,
           child: Column(
@@ -174,28 +196,10 @@ class _RankPageState extends State<RankPage>
                 duration: AppMotion.resolve(context, AppMotion.medium1),
                 curve: AppMotion.emphasized,
                 child: fullScreenStore.fullscreen
-                    ? SizedBox(height: MediaQuery.paddingOf(context).top)
-                    : AppBar(
-                        automaticallyImplyLeading: false,
-                        titleSpacing: showInlineSwitcher ? null : 0,
-                        title: showInlineSwitcher
-                            ? const ContentModeSwitcher(
-                                layout: ContentModeSwitcherLayout.compact,
-                              )
-                            : tabBar,
-                        actions: actions,
-                        bottom: showInlineSwitcher
-                            ? tabBar
-                            : PreferredSize(
-                                preferredSize: const Size.fromHeight(1),
-                                child: Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant,
-                                ),
-                              ),
+                    ? SizedBox(height: topPadding)
+                    : SizedBox(
+                        height: rankAppBar.preferredSize.height + topPadding,
+                        child: rankAppBar,
                       ),
               ),
               Expanded(
@@ -219,27 +223,25 @@ class _RankPageState extends State<RankPage>
 
   Widget _buildChoicePage(BuildContext context, List<String> rankListMean) {
     final tokens = AppTokens.of(context);
-    return Column(
-      children: <Widget>[
-        AppBar(
-          automaticallyImplyLeading: false,
-          title: Text(I18n.of(context).choice_you_like),
-          actions: <Widget>[
-            Padding(
-              padding: EdgeInsets.only(right: tokens.spacingSm),
-              child: FilledButton.tonalIcon(
-                icon: const Icon(Icons.check, size: 18),
-                label: Text(I18n.of(context).save),
-                onPressed: () async {
-                  await rankStore.saveChange(boolList);
-                  rankStore.inChoice = false;
-                },
-              ),
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(I18n.of(context).choice_you_like),
+        actions: <Widget>[
+          Padding(
+            padding: EdgeInsets.only(right: tokens.spacingSm),
+            child: FilledButton.tonalIcon(
+              icon: const Icon(Icons.check, size: 18),
+              label: Text(I18n.of(context).save),
+              onPressed: () async {
+                await rankStore.saveChange(boolList);
+                rankStore.inChoice = false;
+              },
             ),
-          ],
-        ),
-        Expanded(
-          child: SingleChildScrollView(
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               MediaQuery.paddingOf(context).left,
               0,
@@ -275,8 +277,6 @@ class _RankPageState extends State<RankPage>
               ),
             ),
           ),
-        ),
-      ],
     );
   }
 
