@@ -23,11 +23,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/hoster.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/i18n.dart';
@@ -105,9 +107,8 @@ class _NovelUsersPageState extends State<NovelUsersPage>
   }
 
   ThemeData? _maybeThemeOf(BuildContext context) {
-    return context.findAncestorWidgetOfExactType<Theme>() != null
-        ? Theme.of(context)
-        : null;
+    final theme = Theme.of(context);
+    return theme.extension<AppTokens>() != null ? theme : null;
   }
 
   Color _surfaceColor(BuildContext context) {
@@ -130,10 +131,47 @@ class _NovelUsersPageState extends State<NovelUsersPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Observer(
-        builder: (_) {
-          return NestedScrollView(
+    return Observer(
+      builder: (_) {
+        if (userStore.errorMessage != null && userStore.user == null) {
+          if (userStore.errorMessage!.contains('404')) {
+            return Scaffold(
+              appBar: AppBar(),
+              body: const SafeArea(
+                top: false,
+                child: AppEmptyState(
+                  icon: Icons.person_off_outlined,
+                  title: '404 not found',
+                ),
+              ),
+            );
+          }
+          return Scaffold(
+            appBar: AppBar(),
+            body: SafeArea(
+              top: false,
+              child: AppErrorState(
+                message: userStore.errorMessage,
+                retryLabel: I18n.of(context).refresh,
+                onRetry: () {
+                  userStore.errorMessage = null;
+                  userStore.firstFetch();
+                },
+              ),
+            ),
+          );
+        }
+        if (userStore.user == null) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: const SafeArea(
+              top: false,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        return Scaffold(
+          body: NestedScrollView(
             controller: _scrollController,
             headerSliverBuilder:
                 (BuildContext context, bool? innerBoxIsScrolled) {
@@ -152,20 +190,30 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                 ),
               ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
   List<Widget> _HeaderSlivers(bool? innerBoxIsScrolled, BuildContext context) {
     final surfaceColor = _surfaceColor(context);
-    final viewportHeight = MediaQuery.maybeSizeOf(context)?.height ?? 800.0;
-    final double expandedHeight = math.min(
-      280.0,
-      math.max(220.0, viewportHeight * 0.48),
+    final topInset = MediaQuery.maybePaddingOf(context)?.top ?? 0.0;
+    final viewportSize =
+        MediaQuery.maybeSizeOf(context) ?? const Size(360.0, 800.0);
+    final isLandscape = viewportSize.width > viewportSize.height;
+    final double commentHeight = isLandscape || viewportSize.height < 520.0
+        ? 44.0
+        : 60.0;
+    final double headerContentHeight = 80.0 + 56.0 + commentHeight + 48.0;
+    final double minExpandedHeight = math.max(
+      topInset + kToolbarHeight + 164.0,
+      kToolbarHeight + headerContentHeight,
     );
-    final double commentHeight = expandedHeight < 250.0 ? 44.0 : 60.0;
+    final double expandedHeight = math.max(
+      minExpandedHeight,
+      math.min(280.0, viewportSize.height * 0.48),
+    );
     return [
       SliverOverlapAbsorber(
         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -201,25 +249,49 @@ class _NovelUsersPageState extends State<NovelUsersPage>
               child: Stack(
                 children: <Widget>[
                   _buildBackground(context, expandedHeight),
-                  _buildFakeBg(context, commentHeight),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        _buildHeader(context),
-                        ColoredBox(
-                          color: surfaceColor,
-                          child: Column(
-                            children: <Widget>[
-                              _buildNameFollow(context),
-                              _buildComment(context, commentHeight),
-                              const Tab(text: ' '),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: topInset + kToolbarHeight + 16.0,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.black.withValues(alpha: 0.42),
+                              Colors.transparent,
                             ],
                           ),
                         ),
-                      ],
+                      ),
+                    ),
+                  ),
+                  _buildFakeBg(context, commentHeight),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          _buildHeader(context),
+                          ColoredBox(
+                            color: surfaceColor,
+                            child: Column(
+                              children: <Widget>[
+                                _buildNameFollow(context),
+                                _buildComment(context, commentHeight),
+                                const Tab(text: ' '),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -257,7 +329,10 @@ class _NovelUsersPageState extends State<NovelUsersPage>
   Widget _buildBackground(BuildContext context, double expandedHeight) {
     final bgUrl = userStore.userDetail?.profile.background_image_url;
     final topInset = MediaQuery.maybePaddingOf(context)?.top ?? 0.0;
-    final bannerHeight = math.min(topInset + 160.0, expandedHeight * 0.62);
+    final bannerHeight = math.min(
+      topInset + 160.0,
+      (expandedHeight + topInset) * 0.62,
+    );
     return SizedBox(
       width: double.infinity,
       height: bannerHeight,
@@ -267,6 +342,9 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                     onLongPress: () {
                       showDialog(
                         context: context,
+                        anchorPoint: AppFoldableSpec.of(
+                          context,
+                        ).dialogAnchorPoint,
                         builder: (dialogContext) {
                           return AlertDialog(
                             title: Text(I18n.of(dialogContext).save),
@@ -410,6 +488,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
             {
               final result = await showDialog<String>(
                 context: context,
+                anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
                 builder: (dialogContext) {
                   final l10n = I18n.of(dialogContext);
                   return AlertDialog(
@@ -470,10 +549,11 @@ class _NovelUsersPageState extends State<NovelUsersPage>
               break;
             }
           case 4:
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (BuildContext context) => UsersPage(id: widget.id),
-              ),
+            Leader.push(
+              context,
+              UsersPage(id: widget.id),
+              icon: const Icon(Icons.person_outline),
+              title: Text(userStore.user?.name ?? '${widget.id}'),
             );
             break;
           default:
@@ -552,15 +632,14 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                 ),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (BuildContext context) {
-                          return Scaffold(
-                            appBar: AppBar(title: Text(I18n.of(context).followed)),
-                            body: FollowList(id: widget.id, isNovel: true),
-                          );
-                        },
+                    Leader.push(
+                      context,
+                      Scaffold(
+                        appBar: AppBar(title: Text(I18n.of(context).followed)),
+                        body: FollowList(id: widget.id, isNovel: true),
                       ),
+                      icon: const Icon(Icons.people_outline),
+                      title: Text(I18n.of(context).followed),
                     );
                   },
                   child: Text(
@@ -640,6 +719,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
   void _showSaveAvatarDialog() {
     showDialog(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         final l10n = I18n.of(dialogContext);
         return AlertDialog(
@@ -740,12 +820,16 @@ class _NovelUsersPageState extends State<NovelUsersPage>
           Container(height: 55, color: surfaceColor),
           ColoredBox(
             color: surfaceColor,
-            child: Column(
-              children: <Widget>[
-                _buildFakeNameFollow(context),
-                SizedBox(height: commentHeight),
-                const Tab(text: ' '),
-              ],
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: Column(
+                children: <Widget>[
+                  _buildFakeNameFollow(context),
+                  SizedBox(height: commentHeight),
+                  const Tab(text: ' '),
+                ],
+              ),
             ),
           ),
         ],

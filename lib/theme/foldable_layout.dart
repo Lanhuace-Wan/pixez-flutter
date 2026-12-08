@@ -40,7 +40,7 @@ abstract final class AppMotion {
   static const Curve standard = Cubic(0.2, 0.0, 0.0, 1.0);
   static const Curve standardDecelerate = Cubic(0.0, 0.0, 0.0, 1.0);
   static const Curve standardAccelerate = Cubic(0.3, 0.0, 1.0, 1.0);
-  static const Curve emphasized = Cubic(0.2, 0.0, 0.0, 1.0);
+  static const Curve emphasized = Curves.easeInOutCubicEmphasized;
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
   static const Curve emphasizedAccelerate = Cubic(0.3, 0.0, 0.8, 0.15);
 
@@ -263,11 +263,19 @@ class AppFoldableSpec {
   }
 
   /// Pure deterministic resolver for all 5 foldable & MD3 window postures.
+  ///
+  /// When resolving for a sub-pane offset from the window origin (such as
+  /// content positioned to the right of a [NavigationRail]), supply
+  /// [localOffsetX] and/or [localOffsetY] in logical pixels so global
+  /// [displayFeatures] bounds are translated into the local pane's coordinate
+  /// space and out-of-bounds features are ignored before hinge resolution.
   static AppFoldableSpec resolve(
     Size size, [
     List<DisplayFeature> displayFeatures = const <DisplayFeature>[],
     EdgeInsets safePadding = EdgeInsets.zero,
     TextDirection textDirection = TextDirection.ltr,
+    double localOffsetX = 0.0,
+    double localOffsetY = 0.0,
   ]) {
     final double width = size.width.isFinite && size.width > 0
         ? size.width
@@ -277,14 +285,43 @@ class AppFoldableSpec {
         : fallback.viewportSize.height;
     final Size normalizedSize = Size(width, height);
 
+    final List<DisplayFeature> effectiveFeatures;
+    if (localOffsetX != 0.0 || localOffsetY != 0.0) {
+      final Offset shift = Offset(-localOffsetX, -localOffsetY);
+      effectiveFeatures = <DisplayFeature>[];
+      for (final DisplayFeature feature in displayFeatures) {
+        final Rect shifted = feature.bounds.shift(shift);
+        final bool completelyOutside =
+            shifted.right < 0.0 ||
+            shifted.left > width ||
+            shifted.bottom < 0.0 ||
+            shifted.top > height ||
+            (shifted.width > 0.0 &&
+                (shifted.right <= 0.0 || shifted.left >= width)) ||
+            (shifted.height > 0.0 &&
+                (shifted.bottom <= 0.0 || shifted.top >= height));
+        if (!completelyOutside) {
+          effectiveFeatures.add(
+            DisplayFeature(
+              bounds: shifted,
+              type: feature.type,
+              state: feature.state,
+            ),
+          );
+        }
+      }
+    } else {
+      effectiveFeatures = displayFeatures;
+    }
+
     final DisplayFeature? verticalFeature = _findSeparatingFeature(
       normalizedSize,
-      displayFeatures,
+      effectiveFeatures,
       vertical: true,
     );
     final DisplayFeature? horizontalFeature = _findSeparatingFeature(
       normalizedSize,
-      displayFeatures,
+      effectiveFeatures,
       vertical: false,
     );
 
@@ -318,8 +355,10 @@ class AppFoldableSpec {
             horizontalFeature.bounds.bottom,
           );
           final Offset anchor = Offset(
-            width / 2.0,
-            bottomStart + math.max(0.0, height - bottomStart) / 2.0,
+            width / 2.0 + localOffsetX,
+            bottomStart +
+                math.max(0.0, height - bottomStart) / 2.0 +
+                localOffsetY,
           );
           return AppFoldableSpec(
             viewportSize: normalizedSize,
@@ -379,11 +418,15 @@ class AppFoldableSpec {
         }
 
         final Offset anchor = textDirection == TextDirection.rtl
-            ? Offset(leftPane / 2.0, height / 2.0)
+            ? Offset(
+                leftPane / 2.0 + localOffsetX,
+                height / 2.0 + localOffsetY,
+              )
             : Offset(
                 math.min(width, verticalFeature.bounds.right) +
-                    math.max(0.0, width - verticalFeature.bounds.right) / 2.0,
-                height / 2.0,
+                    math.max(0.0, width - verticalFeature.bounds.right) / 2.0 +
+                    localOffsetX,
+                height / 2.0 + localOffsetY,
               );
 
         return AppFoldableSpec(

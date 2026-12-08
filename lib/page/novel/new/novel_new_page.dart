@@ -82,7 +82,12 @@ class _NovelNewPageState extends State<NovelNewPage>
                 url: account.userImage,
                 id: userId,
                 onTap: () {
-                  Leader.push(context, NovelUsersPage(id: userId));
+                  Leader.push(
+                    context,
+                    NovelUsersPage(id: userId),
+                    icon: const Icon(Icons.person_outline),
+                    title: Text(account.name),
+                  );
                 },
               ),
             ),
@@ -161,15 +166,21 @@ class _NovelNewPageState extends State<NovelNewPage>
               const NovelBookmarkPage(),
               userId != null
                   ? const NovelWatchList()
-                  : AppEmptyState(
-                      icon: Icons.auto_stories_outlined,
-                      title: l10n.watchlist,
+                  : SafeArea(
+                      top: false,
+                      child: AppEmptyState(
+                        icon: Icons.auto_stories_outlined,
+                        title: l10n.watchlist,
+                      ),
                     ),
               userId != null
                   ? FollowList(id: userId, isNovel: true)
-                  : AppEmptyState(
-                      icon: Icons.people_outline,
-                      title: l10n.follow,
+                  : SafeArea(
+                      top: false,
+                      child: AppEmptyState(
+                        icon: Icons.people_outline,
+                        title: l10n.follow,
+                      ),
                     ),
             ],
           );

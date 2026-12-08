@@ -123,7 +123,8 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           child: ActionChip(
             avatar: const Icon(Icons.auto_stories_outlined, size: 18),
             label: Text(I18n.of(context).manga),
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
             onPressed: () {
               Leader.push(context, const RecomMangaPage());
             },
@@ -172,6 +173,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   ) {
     _lightingStore.iStores
         .removeWhere((element) => element.illusts!.hateByUser());
+    final mediaPadding = MediaQuery.paddingOf(context);
+    final double contentWidth =
+        (availableWidth - mediaPadding.horizontal).clamp(0.0, double.infinity);
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         ScrollMetrics metrics = notification.metrics;
@@ -180,7 +184,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             backToTopVisible = !backToTopVisible;
           });
         }
-        return true;
+        return false;
       },
       child: CustomScrollView(
         controller: _scrollController,
@@ -190,12 +194,20 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             child: _buildFirstRow(context),
           ),
           SliverToBoxAdapter(
-            child: _buidTagSpotlightRow(context, availableWidth),
+            child: _buidTagSpotlightRow(context, contentWidth),
           ),
           SliverToBoxAdapter(
             child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
           ),
-          _buildWaterfall(context, availableWidth)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              mediaPadding.left,
+              0,
+              mediaPadding.right,
+              mediaPadding.bottom,
+            ),
+            sliver: _buildWaterfall(context, contentWidth),
+          ),
         ],
       ),
     );
@@ -255,10 +267,16 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       return const SizedBox.shrink();
     }
 
+    final mediaPadding = MediaQuery.paddingOf(context);
     return SizedBox(
       height: expectCardHeight,
       child: ListView.separated(
-        padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingLg + mediaPadding.left,
+          0,
+          tokens.spacingLg + mediaPadding.right,
+          0,
+        ),
         scrollDirection: Axis.horizontal,
         itemCount: spotlightStore.articles.length,
         separatorBuilder: (_, __) => SizedBox(width: tokens.spacingMd),
@@ -343,11 +361,12 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     }
     final tokens = AppTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        tokens.spacingLg,
+        tokens.spacingLg + mediaPadding.left,
         tokens.spacingSm,
-        tokens.spacingSm,
+        tokens.spacingSm + mediaPadding.right,
         tokens.spacingSm,
       ),
       child: Row(
@@ -375,11 +394,13 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   Widget _buildSecondRow(BuildContext context, String title) {
     final tokens = AppTokens.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
     return Padding(
-      padding: EdgeInsets.only(
-        left: tokens.spacingLg,
-        top: tokens.spacingMd,
-        bottom: tokens.spacingXs,
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacingLg + mediaPadding.left,
+        tokens.spacingMd,
+        mediaPadding.right,
+        tokens.spacingXs,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

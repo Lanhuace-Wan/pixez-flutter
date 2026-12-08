@@ -66,11 +66,13 @@ class NovelViewerPage extends StatefulWidget {
 
 class _NovelViewerPageState extends State<NovelViewerPage> {
   static const Duration _progressSaveDelay = Duration(milliseconds: 400);
+  static const double _scrollTitleRevealOffset = 180.0;
 
   ScrollController? _controller;
   late NovelStore _novelStore;
   ReactionDisposer? _offsetDisposer;
   double _localOffset = 0.0;
+  bool _showScrollAppBarTitle = false;
   bool supportTranslate = false;
   String _selectedText = '';
   NovelSpansGenerator novelSpansGenerator = NovelSpansGenerator();
@@ -433,6 +435,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           );
           controller.jumpTo(targetOffset);
           _localOffset = targetOffset;
+          final shouldShowTitle = targetOffset > _scrollTitleRevealOffset;
+          if (shouldShowTitle != _showScrollAppBarTitle) {
+            setState(() {
+              _showScrollAppBarTitle = shouldShowTitle;
+            });
+          }
           _pendingScrollFraction = null;
         }
       });
@@ -575,6 +583,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                       ? 0.0
                       : _novelStore.bookedOffset;
                   LPrinter.d('init Controller $initialOffset');
+                  _showScrollAppBarTitle =
+                      initialOffset > _scrollTitleRevealOffset;
                   _controller = ScrollController(
                     initialScrollOffset: initialOffset,
                   );
@@ -582,26 +592,41 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     if (_settings.readingMode == NovelReadingMode.scroll &&
                         _controller?.hasClients == true) {
                       _localOffset = _controller!.offset;
+                      final shouldShowTitle =
+                          _localOffset > _scrollTitleRevealOffset;
+                      if (shouldShowTitle != _showScrollAppBarTitle &&
+                          mounted) {
+                        setState(() {
+                          _showScrollAppBarTitle = shouldShowTitle;
+                        });
+                      }
                     }
                   });
                 }
-                return Scaffold(
-                  backgroundColor: palette.background,
-                  appBar: _buildAppbar(observerContext, palette),
-                  extendBodyBehindAppBar: false,
-                  body: _buildBody(observerContext, palette, textStyle),
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: palette.systemOverlayStyle,
+                  child: Scaffold(
+                    backgroundColor: palette.background,
+                    appBar: _buildAppbar(observerContext, palette),
+                    extendBodyBehindAppBar: false,
+                    body: _buildBody(observerContext, palette, textStyle),
+                  ),
                 );
               }
-              return Scaffold(
-                backgroundColor: palette.background,
-                appBar: AppBar(
-                  elevation: 0.0,
-                  scrolledUnderElevation: 0.0,
-                  surfaceTintColor: Colors.transparent,
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: palette.systemOverlayStyle,
+                child: Scaffold(
                   backgroundColor: palette.background,
-                  foregroundColor: palette.foreground,
+                  appBar: AppBar(
+                    elevation: 0.0,
+                    scrolledUnderElevation: 0.0,
+                    surfaceTintColor: Colors.transparent,
+                    backgroundColor: palette.background,
+                    foregroundColor: palette.foreground,
+                    systemOverlayStyle: palette.systemOverlayStyle,
+                  ),
+                  body: const Center(child: CircularProgressIndicator()),
                 ),
-                body: const Center(child: CircularProgressIndicator()),
               );
             },
           );
@@ -632,6 +657,16 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ? layout.alignedLeftIndex(clampedFocused, totalPages)
         : clampedFocused;
     final displayRightIndex = displayLeftIndex + 1;
+    final activeChapterTitle =
+        (pagination != null && totalPages > 0 && displayLeftIndex < totalPages)
+        ? (pagination.pages[displayLeftIndex].activeChapterTitle ??
+              (isSpread && displayRightIndex < totalPages
+                  ? pagination.pages[displayRightIndex].activeChapterTitle
+                  : null))
+        : null;
+    final progressPercent = totalPages > 1
+        ? ((clampedFocused / (totalPages - 1)) * 100).round().clamp(0, 100)
+        : (totalPages == 1 ? 100 : 0);
 
     final topOverlay = _buildPagedTopOverlay(context, palette, l10n);
     final bottomOverlay = _buildPagedBottomHud(
@@ -642,6 +677,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       step: step,
       displayLeftIndex: displayLeftIndex,
       displayRightIndex: displayRightIndex,
+      activeChapterTitle: activeChapterTitle,
+      progressPercent: progressPercent,
     );
 
     Widget wrapOverlay({
@@ -675,10 +712,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       );
     }
 
-    return Focus(
-      autofocus: true,
-      onKeyEvent: (node, event) => _handlePagedKeyEvent(context, node, event),
-      child: Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.systemOverlayStyle,
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: (node, event) => _handlePagedKeyEvent(context, node, event),
+        child: Scaffold(
         backgroundColor: palette.background,
         body: Stack(
           children: [
@@ -752,6 +791,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -829,7 +869,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                         color: palette.foreground,
                       ),
                       label: Text(
-                        'Chapters',
+                        l10n?.novel_reader_chapters ?? 'Chapters',
                         style: TextStyle(color: palette.foreground),
                       ),
                     ),
@@ -867,7 +907,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final novelTitle =
         _novelStore.novel?.title ??
         _novelStore.novelTextResponse?.title ??
-        '${_novelStore.novelTextResponse?.text.length ?? 0}';
+        '';
+    final bookmarkTooltip = _novelStore.positionBooked
+        ? (l10n?.novel_reader_remove_bookmark_position ??
+              'Remove reading bookmark')
+        : (l10n?.novel_reader_bookmark_position ?? 'Bookmark reading position');
 
     return Material(
       color: palette.cardSurface,
@@ -886,6 +930,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             surfaceTintColor: Colors.transparent,
             backgroundColor: palette.cardSurface,
             foregroundColor: palette.foreground,
+            systemOverlayStyle: palette.systemOverlayStyle,
+            titleSpacing: isCompactWidth ? 0 : null,
             leading: IconButton(
               icon: Icon(Icons.arrow_back, color: palette.foreground),
               onPressed: () {
@@ -900,19 +946,24 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                   .copyWith(color: palette.foreground),
             ),
             actions: <Widget>[
-              NovelBookmarkButton(
-                novel: _novelStore.novel!,
-                animate: !isEInk,
-              ),
+              if (!isCompactWidth) ...[
+                NovelBookmarkButton(
+                  novel: _novelStore.novel!,
+                  animate: !isEInk,
+                ),
+                IconButton(
+                  visualDensity: actionDensity,
+                  tooltip: l10n?.novel_reader_scroll_mode ?? 'Scroll mode',
+                  icon: Icon(
+                    Icons.view_day_outlined,
+                    color: palette.foreground,
+                  ),
+                  onPressed: () => _toggleReadingMode(context),
+                ),
+              ],
               IconButton(
                 visualDensity: actionDensity,
-                tooltip: 'Scroll mode',
-                icon: Icon(Icons.view_day_outlined, color: palette.foreground),
-                onPressed: () => _toggleReadingMode(context),
-              ),
-              IconButton(
-                visualDensity: actionDensity,
-                tooltip: 'Chapters',
+                tooltip: l10n?.novel_reader_chapters ?? 'Chapters',
                 icon: Icon(Icons.toc_outlined, color: palette.foreground),
                 onPressed: _latestPagination == null
                     ? null
@@ -920,6 +971,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               ),
               IconButton(
                 visualDensity: actionDensity,
+                tooltip: bookmarkTooltip,
                 onPressed: () => _toggleBookPosition(context),
                 icon: Icon(
                   _novelStore.positionBooked
@@ -961,6 +1013,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     required int displayRightIndex,
   }) {
     final tokens = AppTokens.of(context);
+    final l10n = AppLocalizations.of(context);
     final labelMedium =
         (Theme.of(context).textTheme.labelMedium ??
                 const TextStyle(fontSize: 12))
@@ -1006,7 +1059,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Previous page',
+          tooltip: l10n?.novel_reader_previous_page ?? 'Previous page',
           onPressed: canGoPrev ? () => _turnRelative(-1) : null,
           icon: Icon(
             Icons.chevron_left,
@@ -1025,7 +1078,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           ),
         ),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: l10n?.novel_reader_next_page ?? 'Next page',
           onPressed: canGoNext ? () => _turnRelative(1) : null,
           icon: Icon(
             Icons.chevron_right,
@@ -1050,8 +1103,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     required int step,
     required int displayLeftIndex,
     required int displayRightIndex,
+    required String? activeChapterTitle,
+    required int progressPercent,
   }) {
     final tokens = AppTokens.of(context);
+    final labelMedium =
+        (Theme.of(context).textTheme.labelMedium ??
+                const TextStyle(fontSize: 12))
+            .copyWith(color: palette.mutedForeground);
+    final chapterLabel = activeChapterTitle?.trim();
 
     return Material(
       color: palette.cardSurface,
@@ -1071,14 +1131,34 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                   horizontal: tokens.spacingSm,
                   vertical: tokens.spacingXs,
                 ),
-                child: _buildScrubberRow(
-                  context,
-                  palette: palette,
-                  totalPages: totalPages,
-                  isSpread: isSpread,
-                  step: step,
-                  displayLeftIndex: displayLeftIndex,
-                  displayRightIndex: displayRightIndex,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (chapterLabel != null && chapterLabel.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          tokens.spacingMd,
+                          tokens.spacingXs,
+                          tokens.spacingMd,
+                          0,
+                        ),
+                        child: Text(
+                          '$chapterLabel · $progressPercent%',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: labelMedium,
+                        ),
+                      ),
+                    _buildScrubberRow(
+                      context,
+                      palette: palette,
+                      totalPages: totalPages,
+                      isSpread: isSpread,
+                      step: step,
+                      displayLeftIndex: displayLeftIndex,
+                      displayRightIndex: displayRightIndex,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1088,23 +1168,27 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
-  Scaffold _buildErrorContent(
+  Widget _buildErrorContent(
     BuildContext context,
     NovelReaderPalette palette,
   ) {
-    return Scaffold(
-      backgroundColor: palette.background,
-      appBar: AppBar(
-        elevation: 0.0,
-        scrolledUnderElevation: 0.0,
-        surfaceTintColor: Colors.transparent,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.systemOverlayStyle,
+      child: Scaffold(
         backgroundColor: palette.background,
-        foregroundColor: palette.foreground,
-      ),
-      body: SafeArea(
-        child: AppErrorState(
-          message: _novelStore.errorMessage,
-          onRetry: () => _novelStore.fetch(),
+        appBar: AppBar(
+          elevation: 0.0,
+          scrolledUnderElevation: 0.0,
+          surfaceTintColor: Colors.transparent,
+          backgroundColor: palette.background,
+          foregroundColor: palette.foreground,
+          systemOverlayStyle: palette.systemOverlayStyle,
+        ),
+        body: SafeArea(
+          child: AppErrorState(
+            message: _novelStore.errorMessage,
+            onRetry: () => _novelStore.fetch(),
+          ),
         ),
       ),
     );
@@ -1168,39 +1252,57 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   AppBar _buildAppbar(BuildContext context, NovelReaderPalette palette) {
     final textTheme = Theme.of(context).textTheme;
     final l10n = AppLocalizations.of(context);
+    final isCompactWidth = MediaQuery.sizeOf(context).width < 480.0;
+    final actionDensity = isCompactWidth ? VisualDensity.compact : null;
+    final novelTitle =
+        _novelStore.novel?.title ?? _novelStore.novelTextResponse?.title ?? '';
+    final bookmarkTooltip = _novelStore.positionBooked
+        ? (l10n?.novel_reader_remove_bookmark_position ??
+              'Remove reading bookmark')
+        : (l10n?.novel_reader_bookmark_position ?? 'Bookmark reading position');
     return AppBar(
       elevation: 0.0,
       scrolledUnderElevation: 0.0,
       surfaceTintColor: Colors.transparent,
       backgroundColor: palette.background,
       foregroundColor: palette.foreground,
+      systemOverlayStyle: palette.systemOverlayStyle,
+      titleSpacing: isCompactWidth ? 0 : null,
       leading: IconButton(
         icon: Icon(Icons.arrow_back, color: palette.foreground),
         onPressed: () {
           Navigator.of(context).pop();
         },
       ),
-      title: Text(
-        '${_novelStore.novelTextResponse!.text.length}',
-        style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
-            .copyWith(color: palette.foreground),
-      ),
+      title: _showScrollAppBarTitle
+          ? Text(
+              novelTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (textTheme.titleMedium ?? const TextStyle(fontSize: 16))
+                  .copyWith(color: palette.foreground),
+            )
+          : null,
       actions: <Widget>[
         NovelBookmarkButton(
           novel: _novelStore.novel!,
           animate: !_settings.isEInkMode,
         ),
         IconButton(
-          tooltip: 'Paged mode',
+          visualDensity: actionDensity,
+          tooltip: l10n?.novel_reader_paged_mode ?? 'Paged mode',
           icon: Icon(Icons.auto_stories_outlined, color: palette.foreground),
           onPressed: () => _toggleReadingMode(context),
         ),
         IconButton(
+          visualDensity: actionDensity,
           tooltip: l10n?.setting ?? 'Settings',
           icon: Icon(Icons.text_fields_rounded, color: palette.foreground),
           onPressed: () => _showSettings(context),
         ),
         IconButton(
+          visualDensity: actionDensity,
+          tooltip: bookmarkTooltip,
           onPressed: () => _toggleBookPosition(context),
           icon: Icon(
             _novelStore.positionBooked
@@ -1214,6 +1316,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         Builder(
           builder: (buttonContext) {
             return IconButton(
+              visualDensity: actionDensity,
               icon: Icon(Icons.more_vert, color: palette.foreground),
               onPressed: () {
                 _showMessage(buttonContext);
@@ -1816,6 +1919,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       onOpenSettings: () => _showSettings(context),
       onExport: _export,
       onOpenChapter: (chapter) => _openChapter(context, chapter),
+      readingMode: _settings.readingMode,
+      onToggleReadingMode: () => _toggleReadingMode(context),
       isEInk: _settings.isEInkMode,
     );
   }
@@ -1824,6 +1929,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     if (_novelStore.novelTextResponse == null || _novelStore.novel == null) {
       return;
     }
+    final l10n = mounted ? AppLocalizations.of(context) : null;
     if (Platform.isAndroid) {
       final data = _novelStore.novelTextResponse!.text;
       final uri = await SAFPlugin.createFile(
@@ -1833,7 +1939,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       if (uri == null) return;
       await SAFPlugin.writeUri(uri, utf8.encode(data));
       AppFeedback.showMessage(
-        'export success',
+        l10n?.novel_export_success ?? 'Export succeeded',
         context: mounted ? context : null,
       );
     } else if (Platform.isIOS) {
@@ -1867,7 +1973,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       File(fileInAllPath).writeAsStringSync(data);
       LPrinter.d('path: $filePath');
       AppFeedback.showMessage(
-        'export $filePath',
+        l10n?.novel_export_saved_to(filePath) ?? 'Exported to $filePath',
         context: mounted ? context : null,
       );
     }

@@ -16,6 +16,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/main.dart';
@@ -277,6 +278,23 @@ class NovelReaderPalette {
   final Color backfaceColor;
   final Color shadowColor;
   final Brightness brightness;
+
+  /// System status/navigation bar overlay style matched to the active paper
+  /// brightness rather than the host app theme brightness.
+  SystemUiOverlayStyle get systemOverlayStyle {
+    final isLightPaper = brightness == Brightness.light;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: isLightPaper
+          ? Brightness.dark
+          : Brightness.light,
+      statusBarBrightness: isLightPaper ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: isLightPaper
+          ? Brightness.dark
+          : Brightness.light,
+    );
+  }
 
   static ThemeData? _maybeThemeOf(BuildContext context) {
     final theme = Theme.of(context);

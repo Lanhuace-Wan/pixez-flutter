@@ -261,11 +261,13 @@ class PixivImageSpan extends WidgetSpan {
                      );
                return GestureDetector(
                  onTap: () {
+                   final illustLabel =
+                       AppLocalizations.of(context)?.illust ?? 'Illust';
                    Leader.push(
                      context,
                      IllustLightingPage(id: id),
                      icon: const Icon(Icons.image_outlined),
-                     title: Text('Illust $id'),
+                     title: Text('$illustLabel $id'),
                    );
                  },
                  child: content,
@@ -478,7 +480,7 @@ class NovelSpansGenerator {
       builder: (dialogContext) {
         final l10n = AppLocalizations.of(dialogContext);
         return AlertDialog(
-          title: const Text('External link'),
+          title: Text(l10n?.novel_reader_external_link ?? 'External link'),
           content: SelectionArea(child: Text(uriText)),
           actions: [
             TextButton(
@@ -491,7 +493,7 @@ class NovelSpansGenerator {
               onPressed: () {
                 Navigator.of(dialogContext).pop('open');
               },
-              child: const Text('Open'),
+              child: Text(l10n?.novel_reader_open_link ?? 'Open'),
             ),
           ],
         );
@@ -531,11 +533,13 @@ class NovelSpansGenerator {
         children: [PixivImageSpan(trueId, targetIndex, key, illust)],
         recognizer: TapGestureRecognizer()
           ..onTap = () {
+            final illustLabel =
+                AppLocalizations.of(context)?.illust ?? 'Illust';
             Leader.push(
               context,
               IllustLightingPage(id: trueId),
               icon: const Icon(Icons.image_outlined),
-              title: Text('Illust $trueId'),
+              title: Text('$illustLabel $trueId'),
             );
           },
       );

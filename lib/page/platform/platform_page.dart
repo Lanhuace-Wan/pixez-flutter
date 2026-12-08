@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -202,46 +203,48 @@ class _PlatformPageState extends State<PlatformPage> {
               ListTile(
                 leading: Icon(Icons.mobile_screen_share),
                 onTap: () {
-                  showModalBottomSheet(
-                      context: context,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(8.0))),
-                      builder: (_) {
-                        return SafeArea(
-                          child: Container(
-                              child: modes.isNotEmpty
-                                  ? ListView.builder(
-                                      shrinkWrap: true,
-                                      itemCount: modes.length + 1,
-                                      itemBuilder: (context, index) {
-                                        if (index == 0)
-                                          return ListTile(
-                                            title: Text(I18n.of(context)
-                                                .display_mode_message),
-                                            subtitle: Text(I18n.of(context)
-                                                .display_mode_warning),
-                                            onTap: () async {},
-                                          );
-                                        return ListTile(
-                                          title:
-                                              Text(modes[index - 1].toString()),
-                                          onTap: () async {
-                                            await FlutterDisplayMode
-                                                .setPreferredMode(
-                                                    modes[index - 1]);
-                                            userSetting
-                                                .setDisplayMode(index - 1);
-                                            setState(() {
-                                              selected = modes[index - 1];
-                                            });
-                                            Navigator.of(context).pop();
-                                          },
+                  showAppModalSheet<void>(
+                    context: context,
+                    builder: (_) {
+                      return SafeArea(
+                        top: false,
+                        child: Container(
+                          child: modes.isNotEmpty
+                              ? ListView.builder(
+                                  shrinkWrap: true,
+                                  itemCount: modes.length + 1,
+                                  itemBuilder: (context, index) {
+                                    if (index == 0)
+                                      return ListTile(
+                                        title: Text(
+                                          I18n.of(context).display_mode_message,
+                                        ),
+                                        subtitle: Text(
+                                          I18n.of(context).display_mode_warning,
+                                        ),
+                                        onTap: () async {},
+                                      );
+                                    return ListTile(
+                                      title: Text(modes[index - 1].toString()),
+                                      onTap: () async {
+                                        await FlutterDisplayMode
+                                            .setPreferredMode(
+                                          modes[index - 1],
                                         );
-                                      })
-                                  : Container()),
-                        );
-                      });
+                                        userSetting.setDisplayMode(index - 1);
+                                        setState(() {
+                                          selected = modes[index - 1];
+                                        });
+                                        Navigator.of(context).pop();
+                                      },
+                                    );
+                                  },
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      );
+                    },
+                  );
                 },
                 title: Text(I18n.of(context).display_mode),
                 subtitle: Text('${selected ?? ''}'),

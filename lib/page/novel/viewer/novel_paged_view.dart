@@ -618,6 +618,8 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   }
                   final kind = result.pages[pageIndex].kind;
                   if (kind == NovelPageKind.body) return true;
+                  // Allow right-edge tap on Cover page to turn forward to page 1.
+                  if (kind == NovelPageKind.cover) return isNext;
                   // Allow left-edge tap on End page to return to last body page.
                   if (kind == NovelPageKind.end) return !isNext;
                   return false;
@@ -844,6 +846,57 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final bridge = NovelPageTurnContainer.gestureBridgeOf(context);
     final hasSelection = _hasActiveSelection;
 
+    final activeChapter = page.activeChapterTitle?.trim();
+    final hasChapterHeadingOnPage = page.elements.any(
+      (e) => e is NovelTextParagraphElement && e.isChapterHeading,
+    );
+    var partnerHasSameChapterHeading = false;
+    if (layout.isTwoPageSpread &&
+        activeChapter != null &&
+        activeChapter.isNotEmpty) {
+      final leftIndex = layout.alignedLeftIndex(pageIndex, result.pages.length);
+      final partnerIndex = pageIndex == leftIndex ? leftIndex + 1 : leftIndex;
+      if (partnerIndex >= 0 && partnerIndex < result.pages.length) {
+        final partnerPage = result.pages[partnerIndex];
+        partnerHasSameChapterHeading = partnerPage.elements.any(
+          (e) =>
+              e is NovelTextParagraphElement &&
+              e.isChapterHeading &&
+              e.tokens.map((t) => t.text).join().trim() == activeChapter,
+        );
+      }
+    }
+    final showFooterChapter =
+        activeChapter != null &&
+        activeChapter.isNotEmpty &&
+        !hasChapterHeadingOnPage &&
+        !partnerHasSameChapterHeading;
+    final pageCounter = Text(
+      '${pageIndex + 1} / ${result.pages.length}',
+      style: labelSmall,
+    );
+    final Widget footerChild;
+    if (showFooterChapter) {
+      final chapterWidget = Expanded(
+        child: Text(
+          activeChapter,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: footerAlignment == Alignment.centerLeft
+              ? TextAlign.right
+              : TextAlign.left,
+          style: labelSmall,
+        ),
+      );
+      footerChild = Row(
+        children: footerAlignment == Alignment.centerLeft
+            ? [pageCounter, const SizedBox(width: 12), chapterWidget]
+            : [chapterWidget, const SizedBox(width: 12), pageCounter],
+      );
+    } else {
+      footerChild = Align(alignment: footerAlignment, child: pageCounter);
+    }
+
     final paneColumn = Padding(
       padding: EdgeInsets.symmetric(vertical: layout.verticalPadding),
       child: Column(
@@ -861,13 +914,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
           SizedBox(
             width: effectiveContentWidth,
             height: 28.0,
-            child: Align(
-              alignment: footerAlignment,
-              child: Text(
-                '${pageIndex + 1} / ${result.pages.length}',
-                style: labelSmall,
-              ),
-            ),
+            child: footerChild,
           ),
         ],
       ),
@@ -1886,11 +1933,13 @@ class _FetchedPixivNovelImageState extends State<_FetchedPixivNovelImage> {
         ),
         child: GestureDetector(
           onTap: () {
+            final illustLabel =
+                AppLocalizations.of(context)?.illust ?? 'Illust';
             Leader.push(
               context,
               IllustLightingPage(id: widget.illustId),
               icon: const Icon(Icons.image_outlined),
-              title: Text('Illust ${widget.illustId}'),
+              title: Text('$illustLabel ${widget.illustId}'),
             );
           },
           child: content,

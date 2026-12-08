@@ -31,6 +31,7 @@ import 'package:pixez/page/about/contributors.dart';
 import 'package:pixez/page/about/thanks_list.dart';
 import 'package:pixez/page/about/update_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -135,27 +136,26 @@ class _AboutPageState extends State<AboutPage> {
               title: Text('Perol_Notsfsssf'),
               subtitle: Text(I18n.of(context).perol_message),
               onTap: () {
-                showModalBottomSheet(
+                showAppModalSheet<void>(
                   context: context,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(16),
-                    ),
-                  ),
+                  isScrollControlled: false,
                   builder: (BuildContext context) {
-                    return InkWell(
-                      onTap: () {
-                        if (Platform.isAndroid)
-                          launchUrlString(
-                            Constants.isGooglePlay
-                                ? "https://music.youtube.com/watch?v=qfDhiBUNzwA&feature=share"
-                                : "https://music.apple.com/cn/album/intrauterine-education-single/1515096587",
-                          );
-                      },
-                      child: Container(
-                        child: Image.asset(
-                          'assets/images/liz.png',
-                          fit: BoxFit.cover,
+                    return SafeArea(
+                      top: false,
+                      child: InkWell(
+                        onTap: () {
+                          if (Platform.isAndroid)
+                            launchUrlString(
+                              Constants.isGooglePlay
+                                  ? "https://music.youtube.com/watch?v=qfDhiBUNzwA&feature=share"
+                                  : "https://music.apple.com/cn/album/intrauterine-education-single/1515096587",
+                            );
+                        },
+                        child: Container(
+                          child: Image.asset(
+                            'assets/images/liz.png',
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     );
@@ -170,12 +170,16 @@ class _AboutPageState extends State<AboutPage> {
               title: Text('Right now'),
               subtitle: Text(I18n.of(context).right_now_message),
               onTap: () {
-                showModalBottomSheet(
+                showAppModalSheet<void>(
                   context: context,
+                  isScrollControlled: false,
                   builder: (BuildContext context) {
-                    return Container(
-                      height: 200.0,
-                      child: Center(child: Text("这里空空的，这个设计师显然没有什么话要说")),
+                    return SafeArea(
+                      top: false,
+                      child: SizedBox(
+                        height: 200.0,
+                        child: Center(child: Text("这里空空的，这个设计师显然没有什么话要说")),
+                      ),
                     );
                   },
                 );
@@ -393,6 +397,9 @@ class _AboutPageState extends State<AboutPage> {
                   onTap: () async {
                     showDialog(
                       context: context,
+                      anchorPoint: AppFoldableSpec.of(
+                        context,
+                      ).dialogAnchorPoint,
                       builder: (_) {
                         return AlertDialog(
                           content: Image.asset(

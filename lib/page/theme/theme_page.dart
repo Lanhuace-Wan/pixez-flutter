@@ -110,12 +110,23 @@ class _ColorPickPageState extends State<ColorPickPage> {
             ),
           );
 
+          final EdgeInsets safePadding = MediaQuery.paddingOf(context);
+          final bool isRtl =
+              Directionality.maybeOf(context) == TextDirection.rtl;
+
           if (spec.preferTwoPane && constraints.maxWidth >= 720.0) {
             return AppAdaptiveTwoPane(
               spec: spec,
               primaryRatio: 0.52,
               allowTabletop: false,
-              primary: SingleChildScrollView(child: pickerWidget),
+              primary: SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  left: isRtl ? 0.0 : safePadding.left,
+                  right: isRtl ? safePadding.right : 0.0,
+                  bottom: safePadding.bottom,
+                ),
+                child: pickerWidget,
+              ),
               secondary: LayoutBuilder(
                 builder: (paneContext, paneConstraints) {
                   final int paneColumns = max(
@@ -123,7 +134,12 @@ class _ColorPickPageState extends State<ColorPickPage> {
                     (paneConstraints.maxWidth / 96).floor(),
                   );
                   return GridView.count(
-                    padding: EdgeInsets.all(tokens.spacingLg),
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg + (isRtl ? safePadding.left : 0.0),
+                      tokens.spacingLg,
+                      tokens.spacingLg + (isRtl ? 0.0 : safePadding.right),
+                      tokens.spacingLg + safePadding.bottom,
+                    ),
                     crossAxisCount: paneColumns,
                     mainAxisSpacing: tokens.spacingMd,
                     crossAxisSpacing: tokens.spacingMd,
@@ -149,19 +165,30 @@ class _ColorPickPageState extends State<ColorPickPage> {
 
           final int crossAxisCount = max(
             4,
-            (min(constraints.maxWidth, 720.0) / 96).floor(),
+            (min(
+                      max(0.0, constraints.maxWidth - safePadding.horizontal),
+                      720.0,
+                    ) /
+                    96)
+                .floor(),
           );
           return AppReadableContainer(
             maxWidth: 720.0,
             child: CustomScrollView(
               slivers: [
-                SliverToBoxAdapter(child: pickerWidget),
+                SliverPadding(
+                  padding: EdgeInsets.only(
+                    left: safePadding.left,
+                    right: safePadding.right,
+                  ),
+                  sliver: SliverToBoxAdapter(child: pickerWidget),
+                ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
-                    tokens.spacingLg,
+                    tokens.spacingLg + safePadding.left,
                     0,
-                    tokens.spacingLg,
-                    tokens.spacingXl,
+                    tokens.spacingLg + safePadding.right,
+                    tokens.spacingXl + safePadding.bottom,
                   ),
                   sliver: SliverGrid.count(
                     crossAxisCount: crossAxisCount,
@@ -550,16 +577,15 @@ class _ThemePageState extends State<ThemePage> {
           SizedBox(height: tokens.spacingXl),
         ];
 
-        final EdgeInsets panePadding = EdgeInsets.symmetric(
-          horizontal: tokens.spacingLg,
-          vertical: tokens.spacingMd,
-        );
-
         return Scaffold(
           appBar: AppBar(title: Text(I18n.of(context).theme)),
           body: LayoutBuilder(
             builder: (context, constraints) {
               final MediaQueryData? mq = MediaQuery.maybeOf(context);
+              final EdgeInsets safePadding = MediaQuery.paddingOf(context);
+              final TextDirection direction =
+                  Directionality.maybeOf(context) ?? TextDirection.ltr;
+              final bool isRtl = direction == TextDirection.rtl;
               final AppFoldableSpec spec = AppFoldableSpec.resolve(
                 Size(
                   constraints.maxWidth,
@@ -569,8 +595,8 @@ class _ThemePageState extends State<ThemePage> {
                             AppFoldableSpec.fallback.viewportSize.height),
                 ),
                 mq?.displayFeatures ?? const [],
-                mq?.padding ?? EdgeInsets.zero,
-                Directionality.maybeOf(context) ?? TextDirection.ltr,
+                safePadding,
+                direction,
               );
 
               if (spec.preferTwoPane && constraints.maxWidth >= 720.0) {
@@ -579,11 +605,21 @@ class _ThemePageState extends State<ThemePage> {
                   primaryRatio: 0.46,
                   allowTabletop: false,
                   primary: ListView(
-                    padding: panePadding,
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg + (isRtl ? 0.0 : safePadding.left),
+                      tokens.spacingMd,
+                      tokens.spacingLg + (isRtl ? safePadding.right : 0.0),
+                      tokens.spacingMd + safePadding.bottom,
+                    ),
                     children: previewAndModeChildren,
                   ),
                   secondary: ListView(
-                    padding: panePadding,
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg + (isRtl ? safePadding.left : 0.0),
+                      tokens.spacingMd,
+                      tokens.spacingLg + (isRtl ? 0.0 : safePadding.right),
+                      tokens.spacingMd + safePadding.bottom,
+                    ),
                     children: paletteControlsChildren,
                   ),
                 );
@@ -592,7 +628,12 @@ class _ThemePageState extends State<ThemePage> {
               return AppReadableContainer(
                 maxWidth: 720.0,
                 child: ListView(
-                  padding: panePadding,
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spacingLg + safePadding.left,
+                    tokens.spacingMd,
+                    tokens.spacingLg + safePadding.right,
+                    tokens.spacingMd + safePadding.bottom,
+                  ),
                   children: <Widget>[
                     ...previewAndModeChildren,
                     SizedBox(height: tokens.spacingLg),
@@ -708,8 +749,8 @@ class _SeedColorDot extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             child: selected
                 ? Icon(Icons.check, size: 20, color: foreground)
                 : null,

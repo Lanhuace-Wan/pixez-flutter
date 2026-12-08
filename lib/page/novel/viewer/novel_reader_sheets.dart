@@ -21,6 +21,7 @@ import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_web_response.dart';
+import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/novel/viewer/novel_paginator.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
@@ -143,10 +144,10 @@ String _surfacePresetLabel(
   final l10n = AppLocalizations.of(context);
   return switch (preset) {
     ReaderSurfacePreset.system => l10n?.default_title ?? 'Default',
-    ReaderSurfacePreset.sepia => 'Sepia',
-    ReaderSurfacePreset.sage => 'Sage',
+    ReaderSurfacePreset.sepia => l10n?.novel_reader_surface_sepia ?? 'Sepia',
+    ReaderSurfacePreset.sage => l10n?.novel_reader_surface_sage ?? 'Sage',
     ReaderSurfacePreset.softDark => l10n?.dark ?? 'Dark',
-    ReaderSurfacePreset.amoled => 'AMOLED',
+    ReaderSurfacePreset.amoled => l10n?.novel_reader_surface_amoled ?? 'AMOLED',
   };
 }
 
@@ -154,8 +155,8 @@ String _fontPresetLabel(BuildContext context, ReaderFontPreset preset) {
   final l10n = AppLocalizations.of(context);
   return switch (preset) {
     ReaderFontPreset.system => l10n?.default_title ?? 'Default',
-    ReaderFontPreset.serif => 'Serif',
-    ReaderFontPreset.monospace => 'Mono',
+    ReaderFontPreset.serif => l10n?.novel_reader_font_serif ?? 'Serif',
+    ReaderFontPreset.monospace => l10n?.novel_reader_font_mono ?? 'Mono',
   };
 }
 
@@ -204,7 +205,7 @@ Future<void> showNovelSettingsSheet({
                   ),
                   SizedBox(height: tokens.spacingMd),
                   Text(
-                    'Reading Mode',
+                    l10n?.novel_reader_reading_mode ?? 'Reading Mode',
                     style: textTheme.labelLarge?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -213,16 +214,16 @@ Future<void> showNovelSettingsSheet({
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<NovelReadingMode>(
-                      segments: const [
+                      segments: [
                         ButtonSegment<NovelReadingMode>(
                           value: NovelReadingMode.scroll,
-                          icon: Icon(Icons.view_day_outlined),
-                          label: Text('Scroll'),
+                          icon: const Icon(Icons.view_day_outlined),
+                          label: Text(l10n?.novel_reader_mode_scroll ?? 'Scroll'),
                         ),
                         ButtonSegment<NovelReadingMode>(
                           value: NovelReadingMode.paged,
-                          icon: Icon(Icons.auto_stories_outlined),
-                          label: Text('Paged'),
+                          icon: const Icon(Icons.auto_stories_outlined),
+                          label: Text(l10n?.novel_reader_mode_paged ?? 'Paged'),
                         ),
                       ],
                       selected: <NovelReadingMode>{current.readingMode},
@@ -246,7 +247,7 @@ Future<void> showNovelSettingsSheet({
                             children: [
                               SizedBox(height: tokens.spacingMd),
                               Text(
-                                'Page Turn',
+                                l10n?.novel_reader_page_turn ?? 'Page Turn',
                                 style: textTheme.labelLarge?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -255,18 +256,27 @@ Future<void> showNovelSettingsSheet({
                               SizedBox(
                                 width: double.infinity,
                                 child: SegmentedButton<NovelPageTransitionMode>(
-                                  segments: const [
+                                  segments: [
                                     ButtonSegment<NovelPageTransitionMode>(
                                       value: NovelPageTransitionMode.curl,
-                                      label: Text('Curl'),
+                                      label: Text(
+                                        l10n?.novel_reader_transition_curl ??
+                                            'Curl',
+                                      ),
                                     ),
                                     ButtonSegment<NovelPageTransitionMode>(
                                       value: NovelPageTransitionMode.slide,
-                                      label: Text('Slide'),
+                                      label: Text(
+                                        l10n?.novel_reader_transition_slide ??
+                                            'Slide',
+                                      ),
                                     ),
                                     ButtonSegment<NovelPageTransitionMode>(
                                       value: NovelPageTransitionMode.eInk,
-                                      label: Text('E-Ink'),
+                                      label: Text(
+                                        l10n?.novel_reader_transition_eink ??
+                                            'E-Ink',
+                                      ),
                                     ),
                                   ],
                                   selected: <NovelPageTransitionMode>{
@@ -295,9 +305,13 @@ Future<void> showNovelSettingsSheet({
                               SizedBox(height: tokens.spacingXs),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('E-Ink low-refresh'),
-                                subtitle: const Text(
-                                  'Disable page turn & overlay animations',
+                                title: Text(
+                                  l10n?.novel_reader_eink_low_refresh ??
+                                      'E-Ink low-refresh',
+                                ),
+                                subtitle: Text(
+                                  l10n?.novel_reader_eink_low_refresh_subtitle ??
+                                      'Disable page turn & overlay animations',
                                 ),
                                 value: current.isEInkMode,
                                 onChanged: (enabled) {
@@ -321,7 +335,8 @@ Future<void> showNovelSettingsSheet({
                               ),
                               SizedBox(height: tokens.spacingSm),
                               Text(
-                                'Spread Layout',
+                                l10n?.novel_reader_spread_layout ??
+                                    'Spread Layout',
                                 style: textTheme.labelLarge?.copyWith(
                                   color: colorScheme.onSurfaceVariant,
                                 ),
@@ -330,18 +345,27 @@ Future<void> showNovelSettingsSheet({
                               SizedBox(
                                 width: double.infinity,
                                 child: SegmentedButton<NovelSpreadLayoutMode>(
-                                  segments: const [
+                                  segments: [
                                     ButtonSegment<NovelSpreadLayoutMode>(
                                       value: NovelSpreadLayoutMode.auto,
-                                      label: Text('Auto'),
+                                      label: Text(
+                                        l10n?.novel_reader_spread_auto ??
+                                            'Auto',
+                                      ),
                                     ),
                                     ButtonSegment<NovelSpreadLayoutMode>(
                                       value: NovelSpreadLayoutMode.single,
-                                      label: Text('Single'),
+                                      label: Text(
+                                        l10n?.novel_reader_spread_single ??
+                                            'Single',
+                                      ),
                                     ),
                                     ButtonSegment<NovelSpreadLayoutMode>(
                                       value: NovelSpreadLayoutMode.spread,
-                                      label: Text('Two-Page'),
+                                      label: Text(
+                                        l10n?.novel_reader_spread_two_page ??
+                                            'Two-Page',
+                                      ),
                                     ),
                                   ],
                                   selected: <NovelSpreadLayoutMode>{
@@ -464,7 +488,7 @@ Future<void> showNovelSettingsSheet({
                   ),
                   SizedBox(height: tokens.spacingMd),
                   Text(
-                    'Font',
+                    l10n?.novel_reader_font ?? 'Font',
                     style: textTheme.labelLarge?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -531,6 +555,7 @@ Future<void> showNovelChaptersSheet({
       final theme = Theme.of(sheetContext);
       final colorScheme = theme.colorScheme;
       final tokens = AppTokens.of(sheetContext);
+      final l10n = AppLocalizations.of(sheetContext);
       final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.65;
 
       return ConstrainedBox(
@@ -540,10 +565,12 @@ Future<void> showNovelChaptersSheet({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const AppSectionHeader(title: 'Chapters'),
+              AppSectionHeader(
+                title: l10n?.novel_reader_chapters ?? 'Chapters',
+              ),
               ListTile(
                 leading: const Icon(Icons.menu_book_outlined),
-                title: const Text('Cover'),
+                title: Text(l10n?.novel_reader_cover ?? 'Cover'),
                 trailing: Text(
                   '1',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -587,7 +614,10 @@ Future<void> showNovelChaptersSheet({
               if (endPageIndex > 0)
                 ListTile(
                   leading: const Icon(Icons.flag_outlined),
-                  title: const Text('End / Series Navigation'),
+                  title: Text(
+                    l10n?.novel_reader_end_series_nav ??
+                        'End / Series Navigation',
+                  ),
                   trailing: Text(
                     '${endPageIndex + 1}',
                     style: theme.textTheme.labelMedium?.copyWith(
@@ -624,6 +654,8 @@ Future<void> showNovelMoreSheet({
   required VoidCallback onOpenSettings,
   required VoidCallback onExport,
   required ValueChanged<PrevNovel> onOpenChapter,
+  NovelReadingMode? readingMode,
+  VoidCallback? onToggleReadingMode,
   bool isEInk = false,
 }) async {
   await _showSafeNovelSheet<void>(
@@ -690,6 +722,7 @@ Future<void> showNovelMoreSheet({
                 size: const Size(40, 40),
                 onTap: openAuthor,
               ),
+              trailing: NovelBookmarkButton(novel: novel, animate: !isEInk),
               onTap: openAuthor,
             ),
             Divider(height: 1, color: colorScheme.outlineVariant),
@@ -698,6 +731,23 @@ Future<void> showNovelMoreSheet({
             AppSectionHeader(title: l10n?.next ?? 'Next'),
             buildChapterTile(seriesNavigation?.nextNovel),
             Divider(height: 1, color: colorScheme.outlineVariant),
+            if (readingMode != null && onToggleReadingMode != null)
+              ListTile(
+                title: Text(
+                  readingMode == NovelReadingMode.paged
+                      ? (l10n?.novel_reader_scroll_mode ?? 'Scroll mode')
+                      : (l10n?.novel_reader_paged_mode ?? 'Paged mode'),
+                ),
+                leading: Icon(
+                  readingMode == NovelReadingMode.paged
+                      ? Icons.view_day_outlined
+                      : Icons.auto_stories_outlined,
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onToggleReadingMode();
+                },
+              ),
             if (Platform.isAndroid || Platform.isIOS)
               ListTile(
                 title: Text(l10n?.export ?? 'Export'),
@@ -710,8 +760,10 @@ Future<void> showNovelMoreSheet({
             ListTile(
               title: Text(
                 positionBooked
-                    ? 'Remove reading bookmark'
-                    : 'Bookmark reading position',
+                    ? (l10n?.novel_reader_remove_bookmark_position ??
+                          'Remove reading bookmark')
+                    : (l10n?.novel_reader_bookmark_position ??
+                          'Bookmark reading position'),
               ),
               leading: Icon(
                 positionBooked ? Icons.bookmark_added : Icons.history_outlined,

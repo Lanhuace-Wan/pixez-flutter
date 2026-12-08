@@ -142,7 +142,7 @@ class _LightingListState extends State<LightingList> {
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         if (widget.isNested == true) {
-          return true;
+          return false;
         }
         ScrollMetrics metrics = notification.metrics;
         if (backToTopVisible == metrics.atEdge && mounted) {
@@ -150,7 +150,7 @@ class _LightingListState extends State<LightingList> {
             backToTopVisible = !backToTopVisible;
           });
         }
-        return true;
+        return false;
       },
       child: LayoutBuilder(
         builder: (context, constraints) => EasyRefresh.builder(
@@ -164,16 +164,29 @@ class _LightingListState extends State<LightingList> {
           onLoad: () {
             _store.fetchNext();
           },
-          childBuilder: (context, physics) => WaterfallFlow.builder(
-            physics: physics,
-            controller: widget.isNested ?? false ? null : _scrollController,
-            padding: EdgeInsets.all(tokens.spacingXs),
-            itemCount: _store.iStores.length,
-            itemBuilder: (context, index) {
-              return _buildItem(index);
-            },
-            gridDelegate: _buildGridDelegate(constraints.maxWidth),
-          ),
+          childBuilder: (context, physics) {
+            final mediaPadding = MediaQuery.paddingOf(context);
+            final double contentWidth =
+                (constraints.maxWidth - mediaPadding.horizontal).clamp(
+                  0.0,
+                  double.infinity,
+                );
+            return WaterfallFlow.builder(
+              physics: physics,
+              controller: widget.isNested ?? false ? null : _scrollController,
+              padding: EdgeInsets.fromLTRB(
+                tokens.spacingXs + mediaPadding.left,
+                tokens.spacingXs,
+                tokens.spacingXs + mediaPadding.right,
+                tokens.spacingXs + mediaPadding.bottom,
+              ),
+              itemCount: _store.iStores.length,
+              itemBuilder: (context, index) {
+                return _buildItem(index);
+              },
+              gridDelegate: _buildGridDelegate(contentWidth),
+            );
+          },
         ),
       ),
     );
@@ -244,7 +257,7 @@ class _LightingListState extends State<LightingList> {
             backToTopVisible = !backToTopVisible;
           });
         }
-        return true;
+        return false;
       },
       child: LayoutBuilder(
         builder: (context, constraints) => EasyRefresh.builder(
@@ -262,15 +275,26 @@ class _LightingListState extends State<LightingList> {
             _store.fetchNext();
           },
           childBuilder: (context, physics) {
+            final mediaPadding = MediaQuery.paddingOf(context);
+            final double contentWidth =
+                (constraints.maxWidth - mediaPadding.horizontal).clamp(
+                  0.0,
+                  double.infinity,
+                );
             return CustomScrollView(
               physics: physics,
               controller: widget.isNested ?? false ? null : _scrollController,
               slivers: [
                 SliverToBoxAdapter(child: widget.header),
                 SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: tokens.spacingXs),
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spacingXs + mediaPadding.left,
+                    0,
+                    tokens.spacingXs + mediaPadding.right,
+                    tokens.spacingXs + mediaPadding.bottom,
+                  ),
                   sliver: SliverWaterfallFlow(
-                    gridDelegate: _buildGridDelegate(constraints.maxWidth),
+                    gridDelegate: _buildGridDelegate(contentWidth),
                     delegate: _buildSliverChildBuilderDelegate(context),
                   ),
                 ),

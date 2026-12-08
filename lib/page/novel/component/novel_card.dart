@@ -13,8 +13,11 @@
  * this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
@@ -44,12 +47,20 @@ Widget buildResponsiveNovelSliver({
 }) {
   return SliverLayoutBuilder(
     builder: (context, constraints) {
-      final crossAxisCount = novelResponsiveCrossAxisCount(
-        constraints.crossAxisExtent,
+      final safePadding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
+      final contentWidth = math.max(
+        0.0,
+        constraints.crossAxisExtent - safePadding.left - safePadding.right,
       );
+      final crossAxisCount = novelResponsiveCrossAxisCount(contentWidth);
       if (crossAxisCount <= 1) {
         return SliverPadding(
-          padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+          padding: EdgeInsets.fromLTRB(
+            safePadding.left,
+            tokens.spacingSm,
+            safePadding.right,
+            tokens.spacingSm + safePadding.bottom,
+          ),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) => itemBuilder(context, index, false),
@@ -59,9 +70,11 @@ Widget buildResponsiveNovelSliver({
         );
       }
       return SliverPadding(
-        padding: EdgeInsets.symmetric(
-          horizontal: tokens.spacingMd,
-          vertical: tokens.spacingSm,
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingMd + safePadding.left,
+          tokens.spacingSm,
+          tokens.spacingMd + safePadding.right,
+          tokens.spacingSm + safePadding.bottom,
         ),
         sliver: SliverWaterfallFlow(
           gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
@@ -92,15 +105,25 @@ Widget buildResponsiveNovelListView({
 }) {
   return LayoutBuilder(
     builder: (context, constraints) {
-      final availableWidth = constraints.maxWidth.isFinite
+      final safePadding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
+      final rawWidth = constraints.maxWidth.isFinite
           ? constraints.maxWidth
           : (MediaQuery.maybeSizeOf(context)?.width ?? 360.0);
+      final availableWidth = math.max(
+        0.0,
+        rawWidth - safePadding.left - safePadding.right,
+      );
       final crossAxisCount = novelResponsiveCrossAxisCount(availableWidth);
       if (crossAxisCount <= 1) {
         return ListView.builder(
           controller: controller,
           physics: physics,
-          padding: EdgeInsets.symmetric(vertical: tokens.spacingSm),
+          padding: EdgeInsets.fromLTRB(
+            safePadding.left,
+            tokens.spacingSm,
+            safePadding.right,
+            tokens.spacingSm + safePadding.bottom,
+          ),
           itemCount: itemCount,
           itemBuilder: (context, index) => itemBuilder(context, index, false),
         );
@@ -108,9 +131,11 @@ Widget buildResponsiveNovelListView({
       return WaterfallFlow.builder(
         controller: controller,
         physics: physics,
-        padding: EdgeInsets.symmetric(
-          horizontal: tokens.spacingMd,
-          vertical: tokens.spacingSm,
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingMd + safePadding.left,
+          tokens.spacingSm,
+          tokens.spacingMd + safePadding.right,
+          tokens.spacingSm + safePadding.bottom,
         ),
         gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,
@@ -186,25 +211,29 @@ class NovelCard extends StatelessWidget {
 
   void _defaultOpenNovel(BuildContext context) {
     HapticUtil.selectionClick();
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (BuildContext context) =>
-            NovelViewerPage(id: novel.id, novelStore: novelStore),
-      ),
+    Leader.push(
+      context,
+      NovelViewerPage(id: novel.id, novelStore: novelStore),
+      icon: const Icon(Icons.menu_book_outlined),
+      title: Text(novel.title),
     );
   }
 
   void _defaultOpenAuthor(BuildContext context) {
     HapticUtil.selectionClick();
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => NovelUsersPage(id: novel.user.id)),
+    Leader.push(
+      context,
+      NovelUsersPage(id: novel.user.id),
+      icon: const Icon(Icons.person_outline),
+      title: Text(novel.user.name),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.findAncestorWidgetOfExactType<Theme>() != null
-        ? Theme.of(context)
+    final candidateTheme = Theme.of(context);
+    final theme = candidateTheme.extension<AppTokens>() != null
+        ? candidateTheme
         : null;
     final colorScheme = theme?.colorScheme;
     final textTheme = theme?.textTheme;

@@ -290,12 +290,15 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     }
     _lastLayoutMode = mode;
     final Duration duration = AppMotion.resolve(context, AppMotion.short4);
-    if (duration == Duration.zero) {
-      _modeFadeController.value = 1.0;
-    } else {
-      _modeFadeController.duration = duration;
-      _modeFadeController.forward(from: 0.0);
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (duration == Duration.zero) {
+        _modeFadeController.value = 1.0;
+      } else {
+        _modeFadeController.duration = duration;
+        _modeFadeController.forward(from: 0.0);
+      }
+    });
   }
 
   String _heroTagForPage(Illusts data, int index) {
@@ -312,47 +315,68 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     );
     final bool showJumpButton = mode == IllustDetailLayoutMode.vertical;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(height: MediaQuery.paddingOf(context).top),
-        Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            CommonBackArea(),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+    return DecoratedBox(
+      key: const Key('illust_top_appbar_scrim'),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.black.withValues(alpha: 0.45),
+            Colors.transparent,
+          ],
+        ),
+      ),
+      child: IconTheme(
+        data: const IconThemeData(color: Colors.white),
+        child: IconButtonTheme(
+          data: IconButtonThemeData(
+            style: IconButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: Colors.black.withValues(alpha: 0.38),
+            ),
+          ),
+          child: SafeArea(
+            bottom: false,
+            child: Row(
+              mainAxisSize: MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                AnimatedSize(
-                  duration: motionDuration,
-                  curve: AppMotion.standard,
-                  child: showJumpButton
-                      ? DetailJumpButton(
-                          anchorKey: _detailKey,
-                          scrollController: _scrollController,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                Builder(
-                  builder: (buttonContext) {
-                    return IconButton(
-                      icon: const Icon(Icons.more_vert),
-                      onPressed: () {
-                        final illust = _illustStore.illusts;
-                        if (illust == null) return;
-                        HapticUtil.selectionClick();
-                        buildShowModalBottomSheet(buttonContext, illust);
+                const CommonBackArea(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSize(
+                      duration: motionDuration,
+                      curve: AppMotion.standard,
+                      child: showJumpButton
+                          ? DetailJumpButton(
+                              anchorKey: _detailKey,
+                              scrollController: _scrollController,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                    Builder(
+                      builder: (buttonContext) {
+                        return IconButton(
+                          icon: const Icon(Icons.more_vert),
+                          onPressed: () {
+                            final illust = _illustStore.illusts;
+                            if (illust == null) return;
+                            HapticUtil.selectionClick();
+                            buildShowModalBottomSheet(buttonContext, illust);
+                          },
+                        );
                       },
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
@@ -579,6 +603,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     Illusts data,
     double paneWidth,
   ) {
+    final EdgeInsets padding = MediaQuery.paddingOf(context);
     final bool needsTopPad =
         userSetting.isBangs ||
         (data.height > 0 && (data.width / data.height) > 5);
@@ -596,7 +621,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           slivers: [
             if (needsTopPad)
               SliverToBoxAdapter(
-                child: SizedBox(height: MediaQuery.paddingOf(context).top),
+                child: SizedBox(height: padding.top),
               ),
             ..._buildPhotoList(
               context,
@@ -606,16 +631,31 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             ),
             SliverToBoxAdapter(child: SizedBox.shrink(key: _detailKey)),
             SliverToBoxAdapter(
-              child: IllustDetailContent(
-                illusts: data,
-                userStore: userStore,
-                illustStore: _illustStore,
-                loadAbout: _loadAbout,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: padding.left,
+                  right: padding.right,
+                ),
+                child: IllustDetailContent(
+                  illusts: data,
+                  userStore: userStore,
+                  illustStore: _illustStore,
+                  loadAbout: _loadAbout,
+                ),
               ),
             ),
-            _buildRelatedSliverGrid(context, paneWidth),
+            SliverPadding(
+              padding: EdgeInsets.only(
+                left: padding.left,
+                right: padding.right,
+              ),
+              sliver: _buildRelatedSliverGrid(
+                context,
+                math.max(0.0, paneWidth - padding.horizontal),
+              ),
+            ),
             SliverToBoxAdapter(
-              child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 72),
+              child: SizedBox(height: padding.bottom + 72),
             ),
           ],
         ),
@@ -660,15 +700,25 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       detailPaneWidth = math.max(0.0, totalWidth - artworkPaneWidth - gapWidth);
     }
 
+    final double artworkContentWidth = math.max(
+      0.0,
+      artworkPaneWidth - padding.left,
+    );
+    final double detailContentWidth = math.max(
+      0.0,
+      detailPaneWidth - padding.right,
+    );
     final double aspectRatio = data.width > 0
         ? (data.height.toDouble() / data.width)
         : 1.0;
-    final double estimatedImageHeight = aspectRatio * artworkPaneWidth;
+    final double estimatedImageHeight = aspectRatio * artworkContentWidth;
     final double availableArtworkHeight = math.max(
       0.0,
-      totalHeight - padding.bottom,
+      totalHeight - padding.top - padding.bottom,
     );
     final bool centerSinglePage =
+        data.type != "ugoira" &&
+        data.pageCount == 1 &&
         estimatedImageHeight <= availableArtworkHeight;
     const double handleHitWidth = 24.0;
 
@@ -680,18 +730,26 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             SizedBox(
               key: const Key('illust_side_artwork_pane'),
               width: artworkPaneWidth,
-              child: CustomScrollView(
-                controller: _artworkScrollController,
-                slivers: [
-                  ..._buildPhotoList(
-                    context,
-                    data,
-                    paneWidth: artworkPaneWidth,
-                    centerSinglePage: centerSinglePage,
-                    maxSinglePageHeight: totalHeight,
-                  ),
-                  SliverToBoxAdapter(child: SizedBox(height: padding.bottom)),
-                ],
+              child: Padding(
+                padding: EdgeInsets.only(left: padding.left),
+                child: CustomScrollView(
+                  controller: _artworkScrollController,
+                  slivers: [
+                    SliverToBoxAdapter(child: SizedBox(height: padding.top)),
+                    ..._buildPhotoList(
+                      context,
+                      data,
+                      paneWidth: artworkContentWidth,
+                      centerSinglePage: centerSinglePage,
+                      maxSinglePageHeight: availableArtworkHeight,
+                      centeredBottomPadding: padding.bottom,
+                    ),
+                    if (!centerSinglePage)
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: padding.bottom),
+                      ),
+                  ],
+                ),
               ),
             ),
             SizedBox(
@@ -709,30 +767,35 @@ class _IllustLightingPageState extends State<IllustLightingPage>
               width: detailPaneWidth,
               child: Material(
                 color: colorScheme.surfaceContainerLow,
-                child: EasyRefresh(
-                  controller: _refreshController,
-                  header: PixezDefault.header(context),
-                  footer: PixezDefault.footer(context),
-                  onLoad: () {
-                    _aboutStore.next();
-                  },
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    slivers: [
-                      SliverToBoxAdapter(child: SizedBox(height: padding.top)),
-                      SliverToBoxAdapter(
-                        child: IllustDetailContent(
-                          illusts: data,
-                          userStore: userStore,
-                          illustStore: _illustStore,
-                          loadAbout: _loadAbout,
+                child: Padding(
+                  padding: EdgeInsets.only(right: padding.right),
+                  child: EasyRefresh(
+                    controller: _refreshController,
+                    header: PixezDefault.header(context),
+                    footer: PixezDefault.footer(context),
+                    onLoad: () {
+                      _aboutStore.next();
+                    },
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: SizedBox(height: padding.top),
                         ),
-                      ),
-                      _buildRelatedSliverGrid(context, detailPaneWidth),
-                      SliverToBoxAdapter(
-                        child: SizedBox(height: padding.bottom + 72),
-                      ),
-                    ],
+                        SliverToBoxAdapter(
+                          child: IllustDetailContent(
+                            illusts: data,
+                            userStore: userStore,
+                            illustStore: _illustStore,
+                            loadAbout: _loadAbout,
+                          ),
+                        ),
+                        _buildRelatedSliverGrid(context, detailContentWidth),
+                        SliverToBoxAdapter(
+                          child: SizedBox(height: padding.bottom + 72),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -828,11 +891,16 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           child: Material(
             color: colorScheme.surface,
             child: Padding(
-              padding: EdgeInsets.only(top: padding.top),
+              padding: EdgeInsets.fromLTRB(
+                padding.left,
+                padding.top,
+                padding.right,
+                0.0,
+              ),
               child: _buildTabletopArtworkPane(
                 context,
                 data,
-                totalWidth,
+                math.max(0.0, totalWidth - padding.horizontal),
                 math.max(0.0, topPaneHeight - padding.top),
               ),
             ),
@@ -855,29 +923,38 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           width: totalWidth,
           child: Material(
             color: colorScheme.surfaceContainerLow,
-            child: EasyRefresh(
-              controller: _refreshController,
-              header: PixezDefault.header(context),
-              footer: PixezDefault.footer(context),
-              onLoad: () {
-                _aboutStore.next();
-              },
-              child: CustomScrollView(
-                controller: _scrollController,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: IllustDetailContent(
-                      illusts: data,
-                      userStore: userStore,
-                      illustStore: _illustStore,
-                      loadAbout: _loadAbout,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: padding.left,
+                right: padding.right,
+              ),
+              child: EasyRefresh(
+                controller: _refreshController,
+                header: PixezDefault.header(context),
+                footer: PixezDefault.footer(context),
+                onLoad: () {
+                  _aboutStore.next();
+                },
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: IllustDetailContent(
+                        illusts: data,
+                        userStore: userStore,
+                        illustStore: _illustStore,
+                        loadAbout: _loadAbout,
+                      ),
                     ),
-                  ),
-                  _buildRelatedSliverGrid(context, totalWidth),
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: padding.bottom + 72),
-                  ),
-                ],
+                    _buildRelatedSliverGrid(
+                      context,
+                      math.max(0.0, totalWidth - padding.horizontal),
+                    ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(height: padding.bottom + 72),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -1044,6 +1121,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     required double paneWidth,
     required bool centerSinglePage,
     double? maxSinglePageHeight,
+    double centeredBottomPadding = 0.0,
   }) {
     final double aspectRatio = data.width > 0
         ? (data.height.toDouble() / data.width)
@@ -1062,13 +1140,16 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             ? (centerSinglePage
                   ? SliverFillRemaining(
                       hasScrollBody: false,
-                      child: Center(
-                        child: _buildSinglePicture(
-                          context,
-                          data,
-                          paneWidth: paneWidth,
-                          placeholderHeight: height,
-                          maxHeight: maxSinglePageHeight,
+                      child: Padding(
+                        padding: EdgeInsets.only(bottom: centeredBottomPadding),
+                        child: Center(
+                          child: _buildSinglePicture(
+                            context,
+                            data,
+                            paneWidth: paneWidth,
+                            placeholderHeight: height,
+                            maxHeight: maxSinglePageHeight,
+                          ),
                         ),
                       ),
                     )

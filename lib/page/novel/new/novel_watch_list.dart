@@ -113,7 +113,12 @@ class NovelSeriesItem extends StatelessWidget {
         ),
         child: InkWell(
           onTap: () {
-            Leader.push(context, NovelSeriesPage(data.id));
+            Leader.push(
+              context,
+              NovelSeriesPage(data.id),
+              icon: const Icon(Icons.auto_stories_outlined),
+              title: Text(data.title),
+            );
           },
           child: Padding(
             padding: EdgeInsets.all(tokens.spacingMd),
@@ -211,6 +216,8 @@ class NovelSeriesItem extends StatelessWidget {
                           Leader.push(
                             context,
                             NovelViewerPage(id: data.latestContentId),
+                            icon: const Icon(Icons.menu_book_outlined),
+                            title: Text(data.title),
                           );
                         },
                         child: Text(I18n.of(context).view_latest),

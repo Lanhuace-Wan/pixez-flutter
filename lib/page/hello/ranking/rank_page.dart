@@ -174,7 +174,7 @@ class _RankPageState extends State<RankPage>
                 duration: AppMotion.resolve(context, AppMotion.medium1),
                 curve: AppMotion.emphasized,
                 child: fullScreenStore.fullscreen
-                    ? const SizedBox.shrink()
+                    ? SizedBox(height: MediaQuery.paddingOf(context).top)
                     : AppBar(
                         automaticallyImplyLeading: false,
                         titleSpacing: showInlineSwitcher ? null : 0,
@@ -240,6 +240,12 @@ class _RankPageState extends State<RankPage>
         ),
         Expanded(
           child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.paddingOf(context).left,
+              0,
+              MediaQuery.paddingOf(context).right,
+              MediaQuery.paddingOf(context).bottom,
+            ),
             child: AppReadableContainer(
               maxWidth: 720,
               padding: EdgeInsets.all(tokens.spacingLg),

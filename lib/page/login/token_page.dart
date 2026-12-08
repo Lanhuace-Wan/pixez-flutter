@@ -62,23 +62,25 @@ class _TokenPageState extends State<TokenPage> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Token'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            maxLines: 1,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Pixiv token'),
-            controller: userNameController,
-            autofillHints: [AutofillHints.username],
-            onFieldSubmitted: (_) => _submit(),
-          ),
-          Visibility(
-            visible: errorMessage.isNotEmpty,
-            child: _buildErrorMessage(context),
-          ),
-        ],
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              maxLines: 1,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Pixiv token'),
+              controller: userNameController,
+              autofillHints: [AutofillHints.username],
+              onFieldSubmitted: (_) => _submit(),
+            ),
+            Visibility(
+              visible: errorMessage.isNotEmpty,
+              child: _buildErrorMessage(context),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

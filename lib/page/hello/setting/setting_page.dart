@@ -34,6 +34,7 @@ import 'package:pixez/page/account/edit/account_edit_page.dart';
 import 'package:pixez/page/account/select/account_select_page.dart';
 import 'package:pixez/page/board/board_page.dart';
 import 'package:pixez/page/book/tag/book_tag_page.dart';
+import 'package:pixez/page/hello/main_shell.dart' show MainShellScope;
 import 'package:pixez/page/hello/setting/data_export_page.dart';
 import 'package:pixez/page/hello/setting/setting_quality_page.dart';
 import 'package:pixez/page/history/history_page.dart';
@@ -86,13 +87,6 @@ class _SettingPageState extends State<SettingPage> {
     final l10n = I18n.of(context);
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-
-    final EdgeInsets listPadding = EdgeInsets.fromLTRB(
-      tokens.spacingLg,
-      tokens.spacingSm,
-      tokens.spacingLg,
-      tokens.spacingXl,
-    );
 
     final List<Widget> primarySections = <Widget>[
       // 1. Account Card
@@ -289,6 +283,12 @@ class _SettingPageState extends State<SettingPage> {
       body: LayoutBuilder(
         builder: (context, constraints) {
           final MediaQueryData? mq = MediaQuery.maybeOf(context);
+          final EdgeInsets mediaPadding = mq?.padding ?? EdgeInsets.zero;
+          final TextDirection textDirection =
+              Directionality.maybeOf(context) ?? TextDirection.ltr;
+          final bool isRtl = textDirection == TextDirection.rtl;
+          final double contentStartOffset =
+              MainShellScope.maybeOf(context)?.contentStartOffset ?? 0.0;
           final AppFoldableSpec spec = AppFoldableSpec.resolve(
             Size(
               constraints.maxWidth,
@@ -298,13 +298,20 @@ class _SettingPageState extends State<SettingPage> {
                         AppFoldableSpec.fallback.viewportSize.height),
             ),
             mq?.displayFeatures ?? const [],
-            mq?.padding ?? EdgeInsets.zero,
-            Directionality.maybeOf(context) ?? TextDirection.ltr,
+            mediaPadding,
+            textDirection,
+            contentStartOffset,
           );
           final bool useTwoPane =
               spec.preferTwoPane && constraints.maxWidth >= 720.0;
 
           if (!useTwoPane) {
+            final EdgeInsets listPadding = EdgeInsets.fromLTRB(
+              tokens.spacingLg + mediaPadding.left,
+              tokens.spacingSm,
+              tokens.spacingLg + mediaPadding.right,
+              tokens.spacingXl + mediaPadding.bottom,
+            );
             return AppReadableContainer(
               maxWidth: 720.0,
               child: ListView(
@@ -317,16 +324,29 @@ class _SettingPageState extends State<SettingPage> {
             );
           }
 
+          final EdgeInsets primaryListPadding = EdgeInsets.fromLTRB(
+            tokens.spacingLg + (isRtl ? 0.0 : mediaPadding.left),
+            tokens.spacingSm,
+            tokens.spacingLg + (isRtl ? mediaPadding.right : 0.0),
+            tokens.spacingXl + mediaPadding.bottom,
+          );
+          final EdgeInsets secondaryListPadding = EdgeInsets.fromLTRB(
+            tokens.spacingLg + (isRtl ? mediaPadding.left : 0.0),
+            tokens.spacingSm,
+            tokens.spacingLg + (isRtl ? 0.0 : mediaPadding.right),
+            tokens.spacingXl + mediaPadding.bottom,
+          );
+
           return AppAdaptiveTwoPane(
             spec: spec,
             primaryRatio: 0.48,
             allowTabletop: false,
             primary: ListView(
-              padding: listPadding,
+              padding: primaryListPadding,
               children: primarySections,
             ),
             secondary: ListView(
-              padding: listPadding,
+              padding: secondaryListPadding,
               children: secondarySections,
             ),
           );

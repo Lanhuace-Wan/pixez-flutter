@@ -281,9 +281,6 @@ class FluentLeader {
     Widget? title,
     bool forceSkipWrap = false,
   }) {
-    assert(icon != null);
-    assert(title != null);
-
     Widget _final = widget;
     if (!forceSkipWrap && _final is! ScaffoldPage)
       _final = ScaffoldPage(content: widget, padding: EdgeInsets.all(0.0));

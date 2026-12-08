@@ -81,13 +81,19 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
   void _submitSearch(String raw) {
     final value = raw.trim();
     if (value.isEmpty) return;
-    Leader.push(context, NovelResultPage(word: value));
+    Leader.push(
+      context,
+      NovelResultPage(word: value),
+      icon: const Icon(Icons.search),
+      title: Text(value),
+    );
   }
 
   Future<void> _confirmClearHistory(BuildContext context) async {
     final l10n = I18n.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(l10n.clear_search_tag_history),
@@ -113,6 +119,7 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
     final l10n = I18n.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text('${l10n.delete}?'),
@@ -213,6 +220,7 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
     final colorScheme = theme.colorScheme;
     final tokens = AppTokens.of(context);
     final l10n = I18n.of(context);
+    final safePadding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
     final canPop = Navigator.maybeOf(context)?.canPop() ?? false;
     final showSwitcher =
         !canPop &&
@@ -247,15 +255,19 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   ],
                   bottom: PreferredSize(
                     preferredSize: const Size.fromHeight(60),
-                    child: AppReadableContainer(
-                      maxWidth: 720,
-                      padding: EdgeInsets.fromLTRB(
-                        tokens.spacingLg,
-                        0,
-                        tokens.spacingLg,
-                        tokens.spacingMd,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: AppReadableContainer(
+                        maxWidth: 720,
+                        padding: EdgeInsets.fromLTRB(
+                          tokens.spacingLg,
+                          0,
+                          tokens.spacingLg,
+                          tokens.spacingMd,
+                        ),
+                        child: _buildSearchInput(context),
                       ),
-                      child: _buildSearchInput(context),
                     ),
                   ),
                 )
@@ -277,9 +289,9 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   child: AppReadableContainer(
                     maxWidth: 720,
                     padding: EdgeInsets.fromLTRB(
-                      tokens.spacingMd,
+                      tokens.spacingMd + safePadding.left,
                       tokens.spacingSm,
-                      tokens.spacingMd,
+                      tokens.spacingMd + safePadding.right,
                       tokens.spacingXs,
                     ),
                     child: Card(
@@ -296,10 +308,15 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                           ListTile(
                             leading: const Icon(Icons.menu_book_outlined),
                             title: Text('$_id'),
-                            subtitle: const Text('Novel ID'),
+                            subtitle: Text(l10n.novel_search_novel_id),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () {
-                              Leader.push(context, NovelViewerPage(id: _id!));
+                              Leader.push(
+                                context,
+                                NovelViewerPage(id: _id!),
+                                icon: const Icon(Icons.menu_book_outlined),
+                                title: Text('${l10n.novel}: $_id'),
+                              );
                             },
                           ),
                           Divider(
@@ -309,10 +326,15 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                           ListTile(
                             leading: const Icon(Icons.auto_stories_outlined),
                             title: Text('$_id'),
-                            subtitle: const Text('Series ID'),
+                            subtitle: Text(l10n.novel_search_series_id),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () {
-                              Leader.push(context, NovelSeriesPage(_id!));
+                              Leader.push(
+                                context,
+                                NovelSeriesPage(_id!),
+                                icon: const Icon(Icons.auto_stories_outlined),
+                                title: Text('${l10n.novel_search_series_id}: $_id'),
+                              );
                             },
                           ),
                           Divider(
@@ -322,10 +344,15 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                           ListTile(
                             leading: const Icon(Icons.person_outline),
                             title: Text('$_id'),
-                            subtitle: const Text('Author ID'),
+                            subtitle: Text(l10n.novel_search_author_id),
                             trailing: const Icon(Icons.chevron_right),
                             onTap: () {
-                              Leader.push(context, NovelUsersPage(id: _id!));
+                              Leader.push(
+                                context,
+                                NovelUsersPage(id: _id!),
+                                icon: const Icon(Icons.person_outline),
+                                title: Text('${l10n.painter_id}: $_id'),
+                              );
                             },
                           ),
                         ],
@@ -335,21 +362,30 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                 ),
               if (novelHistoryTags.isNotEmpty) ...[
                 SliverToBoxAdapter(
-                  child: AppSectionHeader(
-                    title: l10n.search_history,
-                    trailing: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
+                  child: SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: AppSectionHeader(
+                      title: l10n.search_history,
+                      trailing: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () => _confirmClearHistory(context),
+                        icon: const Icon(Icons.delete_outline, size: 16),
+                        label: Text(l10n.clear),
                       ),
-                      onPressed: () => _confirmClearHistory(context),
-                      icon: const Icon(Icons.delete_outline, size: 16),
-                      label: Text(l10n.clear),
                     ),
                   ),
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg + safePadding.left,
+                      0,
+                      tokens.spacingLg + safePadding.right,
+                      0,
+                    ),
                     child: Wrap(
                       spacing: tokens.spacingSm,
                       runSpacing: tokens.spacingXs,
@@ -362,15 +398,19 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                 ),
               ],
               SliverToBoxAdapter(
-                child: AppSectionHeader(title: l10n.recommand_tag),
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: AppSectionHeader(title: l10n.recommand_tag),
+                ),
               ),
               if (_tags.isNotEmpty)
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
-                    tokens.spacingMd,
+                    tokens.spacingMd + safePadding.left,
                     0,
-                    tokens.spacingMd,
-                    tokens.spacingLg,
+                    tokens.spacingMd + safePadding.right,
+                    tokens.spacingLg + safePadding.bottom,
                   ),
                   sliver: SliverGrid(
                     delegate: SliverChildBuilderDelegate((context, index) {
@@ -383,6 +423,10 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                       childAspectRatio: 1.0,
                     ),
                   ),
+                )
+              else if (safePadding.bottom > 0)
+                SliverToBoxAdapter(
+                  child: SizedBox(height: safePadding.bottom),
                 ),
             ],
           );
@@ -405,10 +449,20 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
       ),
       child: InkWell(
         onTap: () {
-          Leader.push(context, NovelResultPage(word: tag.tag));
+          Leader.push(
+            context,
+            NovelResultPage(word: tag.tag),
+            icon: const Icon(Icons.search),
+            title: Text(tag.tag),
+          );
         },
         onLongPress: () {
-          Leader.push(context, IllustLightingPage(id: tag.illust.id));
+          Leader.push(
+            context,
+            IllustLightingPage(id: tag.illust.id),
+            icon: const Icon(Icons.image_outlined),
+            title: Text('${I18n.of(context).illust_id}: ${tag.illust.id}'),
+          );
         },
         child: Stack(
           fit: StackFit.expand,
@@ -474,13 +528,14 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
         label: Text(tag.name),
         visualDensity: VisualDensity.compact,
         onPressed: () {
-          Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute(
-              builder: (context) => NovelResultPage(
-                word: tag.name,
-                translatedName: tag.translatedName,
-              ),
+          Leader.push(
+            context,
+            NovelResultPage(
+              word: tag.name,
+              translatedName: tag.translatedName,
             ),
+            icon: const Icon(Icons.search),
+            title: Text(tag.name),
           );
         },
         onDeleted: tag.id != null ? () => tagHistoryStore.delete(tag.id!) : null,

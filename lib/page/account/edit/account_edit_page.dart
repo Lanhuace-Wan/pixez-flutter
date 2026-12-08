@@ -22,6 +22,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/page/account/edit/account_edit_store.dart';
 import 'package:pixez/page/webview/account_deletion_webview_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class AccountEditPage extends StatefulWidget {
   @override
@@ -96,6 +97,7 @@ class _AccountEditPageState extends State<AccountEditPage> {
   Future<void> _showChangePasswordDialog() async {
     await showDialog(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (context) => _ChangePasswordDialog(
         oldPasswordController: _oldPasswordController,
         passwordController: _passwordController,
@@ -108,6 +110,7 @@ class _AccountEditPageState extends State<AccountEditPage> {
   Future<void> _showAccountDeletionDialog() async {
     showDialog(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (ctx) {
         return AlertDialog(
           title: Text("${I18n.of(ctx).account_deletion}?"),
@@ -282,52 +285,54 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(I18n.of(context).change_password),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            autofocus: true,
-            obscureText: _obscureText,
-            controller: widget.oldPasswordController,
-            decoration: InputDecoration(
-              hintText: I18n.of(context).current_password,
-              labelText: I18n.of(context).current_password,
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscureText ? Icons.visibility : Icons.visibility_off,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              autofocus: true,
+              obscureText: _obscureText,
+              controller: widget.oldPasswordController,
+              decoration: InputDecoration(
+                hintText: I18n.of(context).current_password,
+                labelText: I18n.of(context).current_password,
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureText ? Icons.visibility : Icons.visibility_off,
+                  ),
+                  onPressed: _toggle,
                 ),
-                onPressed: _toggle,
               ),
             ),
-          ),
-          TextFormField(
-            obscureText: _obscureText,
-            controller: widget.passwordController,
-            decoration: InputDecoration(
-              hintText: I18n.of(context).new_password,
-              labelText: I18n.of(context).new_password,
+            TextFormField(
+              obscureText: _obscureText,
+              controller: widget.passwordController,
+              decoration: InputDecoration(
+                hintText: I18n.of(context).new_password,
+                labelText: I18n.of(context).new_password,
+              ),
+              onFieldSubmitted: (_) => _submit(),
             ),
-            onFieldSubmitted: (_) => _submit(),
-          ),
-          if (_errorMessage.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.2,
-                ),
-                child: SingleChildScrollView(
-                  child: Text(
-                    _errorMessage,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+            if (_errorMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8.0),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.2,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      _errorMessage,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(

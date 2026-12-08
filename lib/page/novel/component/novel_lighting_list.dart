@@ -68,9 +68,12 @@ class _NovelLightingListState extends State<NovelLightingList> {
 
   Widget _buildBody(BuildContext context) {
     if (_store.errorMessage != null) {
-      return AppErrorState(
-        message: _store.errorMessage,
-        onRetry: () => _store.fetch(),
+      return SafeArea(
+        top: false,
+        child: AppErrorState(
+          message: _store.errorMessage,
+          onRetry: () => _store.fetch(),
+        ),
       );
     }
     return _buildListBody(context);

@@ -22,6 +22,7 @@ import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_list.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class NovelRankPage extends StatefulWidget {
@@ -77,6 +78,7 @@ class _NovelRankPageState extends State<NovelRankPage>
           locale: userSetting.locale,
           firstDate: DateTime(2007, 8),
           lastDate: nowdate,
+          anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
         );
         if (date != null && mounted) {
           nowDateTime = date;

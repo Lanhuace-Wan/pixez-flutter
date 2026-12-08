@@ -20,21 +20,68 @@ Route<T> buildSearchTransitionRoute<T>(
       if (reducedMotion || AppMotion.isReducedMotion(routeContext)) {
         return child;
       }
-      final Animation<double> fade = animation.drive(
-        CurveTween(curve: AppMotion.emphasizedDecelerate),
-      );
-      final Animation<Offset> slide = animation.drive(
-        Tween<Offset>(
-          begin: const Offset(0, 0.04),
-          end: Offset.zero,
-        ).chain(CurveTween(curve: AppMotion.emphasizedDecelerate)),
-      );
-      return FadeTransition(
-        opacity: fade,
-        child: SlideTransition(position: slide, child: child),
-      );
+      return _SearchRouteTransition(animation: animation, child: child);
     },
   );
+}
+
+class _SearchRouteTransition extends StatefulWidget {
+  const _SearchRouteTransition({
+    required this.animation,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  State<_SearchRouteTransition> createState() => _SearchRouteTransitionState();
+}
+
+class _SearchRouteTransitionState extends State<_SearchRouteTransition> {
+  late CurvedAnimation _curved;
+  late Animation<Offset> _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAnimations();
+  }
+
+  void _initAnimations() {
+    _curved = CurvedAnimation(
+      parent: widget.animation,
+      curve: AppMotion.emphasizedDecelerate,
+      reverseCurve: AppMotion.emphasizedAccelerate,
+    );
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.04),
+      end: Offset.zero,
+    ).animate(_curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SearchRouteTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      _curved.dispose();
+      _initAnimations();
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _curved,
+      child: SlideTransition(position: _slide, child: widget.child),
+    );
+  }
 }
 
 class SearchBar extends StatelessWidget {

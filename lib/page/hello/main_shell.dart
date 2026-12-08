@@ -129,6 +129,7 @@ class MainShellScope extends InheritedWidget {
     required this.sizeClass,
     required this.foldableSpec,
     required this.chromeShowsModeSwitcher,
+    this.contentStartOffset = 0.0,
     required super.child,
   });
 
@@ -138,6 +139,12 @@ class MainShellScope extends InheritedWidget {
   /// Whether [MainShell]'s own chrome (either the [NavigationRail] or the
   /// compact top bar) already surfaces [ContentModeSwitcher].
   final bool chromeShowsModeSwitcher;
+
+  /// Horizontal X offset (in logical pixels) of the tab content pane from the
+  /// window's physical left edge (e.g. `81.0` for compact rail + 1dp divider,
+  /// `221.0` for extended rail + 1dp divider, plus any start safe-area inset in
+  /// LTR; `0.0` when the rail is hidden or placed on the right in RTL).
+  final double contentStartOffset;
 
   /// Fluent- and standalone-safe lookup for the enclosing [MainShellScope].
   static MainShellScope? maybeOf(BuildContext context) {
@@ -154,7 +161,8 @@ class MainShellScope extends InheritedWidget {
   bool updateShouldNotify(MainShellScope oldWidget) {
     return sizeClass != oldWidget.sizeClass ||
         foldableSpec != oldWidget.foldableSpec ||
-        chromeShowsModeSwitcher != oldWidget.chromeShowsModeSwitcher;
+        chromeShowsModeSwitcher != oldWidget.chromeShowsModeSwitcher ||
+        contentStartOffset != oldWidget.contentStartOffset;
   }
 }
 
@@ -207,12 +215,12 @@ class ContentModeSwitcher extends StatelessWidget {
             minimumSize: WidgetStatePropertyAll<Size>(Size(32, 36)),
           ),
           ContentModeSwitcherLayout.compact => const ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.padded,
             padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
               EdgeInsets.symmetric(horizontal: 12),
             ),
-            minimumSize: WidgetStatePropertyAll<Size>(Size(0, 34)),
+            minimumSize: WidgetStatePropertyAll<Size>(Size(0, 36)),
           ),
           ContentModeSwitcherLayout.expanded => const ButtonStyle(
             visualDensity: VisualDensity.standard,
@@ -389,6 +397,7 @@ class _MainShellState extends State<MainShell> {
 
   DateTime? _lastBackPressedAt;
   Timer? _backPressResetTimer;
+  bool _topModeBarPresent = false;
 
   @override
   void initState() {
@@ -761,29 +770,47 @@ class _MainShellState extends State<MainShell> {
         final bool chromeShowsModeSwitcher =
             !isCompact || widget.showCompactTopSwitcher;
 
-        return MainShellScope(
-          sizeClass: sizeClass,
-          foldableSpec: foldableSpec,
-          chromeShowsModeSwitcher: chromeShowsModeSwitcher,
-          child: Observer(
-            builder: (context) {
-              final bool isFullscreen = fullScreenStore.fullscreen;
-              final bool showRail = !isCompact && !isFullscreen;
-              final bool showNavBar = isCompact && !isFullscreen;
-              final bool showTopModeBar =
-                  isCompact &&
-                  _selectedIndex < 4 &&
-                  !isFullscreen &&
-                  widget.showCompactTopSwitcher;
-              final ContentMode mode = _modeController.value;
-              final Widget indexedContent = _buildLazyIndexedStack(
-                context,
-                mode,
-              );
+        return Observer(
+          builder: (context) {
+            final bool isFullscreen = fullScreenStore.fullscreen;
+            final bool showRail = !isCompact && !isFullscreen;
+            final bool showNavBar = isCompact && !isFullscreen;
+            final bool showTopModeBar =
+                isCompact &&
+                _selectedIndex < 4 &&
+                !isFullscreen &&
+                widget.showCompactTopSwitcher;
+            final bool isRtl =
+                Directionality.maybeOf(context) == TextDirection.rtl;
+            final EdgeInsets outerPadding =
+                MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
+            final double outerBottom = outerPadding.bottom;
+            final double contentStartOffset = (showRail && !isRtl)
+                ? outerPadding.left + (isExtendedRail ? 221.0 : 81.0)
+                : 0.0;
+            final bool reducedMotion = AppMotion.isReducedMotion(context);
+            if (showTopModeBar) {
+              _topModeBarPresent = true;
+            } else if (reducedMotion) {
+              _topModeBarPresent = false;
+            }
+            final bool removeTopPadding =
+                showTopModeBar || _topModeBarPresent;
+            final ContentMode mode = _modeController.value;
+            final Widget indexedContent = _buildLazyIndexedStack(
+              context,
+              mode,
+            );
 
-              return Scaffold(
-                // Invariant element ancestry: Row -> Expanded -> Column ->
-                // Expanded -> MediaQuery.removePadding -> Stack -> IndexedStack
+            return MainShellScope(
+              sizeClass: sizeClass,
+              foldableSpec: foldableSpec,
+              chromeShowsModeSwitcher: chromeShowsModeSwitcher,
+              contentStartOffset: contentStartOffset,
+              child: Scaffold(
+                // Invariant element ancestry: Observer -> MainShellScope ->
+                // Scaffold -> Row -> Expanded -> Column -> Expanded ->
+                // MediaQuery.removePadding -> Stack -> IndexedStack
                 // NEVER changes depth across breakpoints, tabs, or fullscreen,
                 // eliminating live fold/unfold state loss & reparenting crashes.
                 body: Row(
@@ -793,14 +820,29 @@ class _MainShellState extends State<MainShell> {
                       visible: showRail,
                       axis: Axis.horizontal,
                       alignment: AlignmentDirectional.centerStart,
-                      builder: (railContext) => Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _buildNavigationRail(
-                          railContext,
-                          extended: isExtendedRail,
-                        ),
-                      ),
+                      builder: (railContext) {
+                        final MediaQueryData? railMq =
+                            MediaQuery.maybeOf(railContext);
+                        final Widget railRow = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _buildNavigationRail(
+                            railContext,
+                            extended: isExtendedRail,
+                          ),
+                        );
+                        if (railMq == null) {
+                          return railRow;
+                        }
+                        return MediaQuery(
+                          data: railMq.copyWith(
+                            padding: railMq.padding.copyWith(
+                              bottom: outerBottom,
+                            ),
+                          ),
+                          child: railRow,
+                        );
+                      },
                     ),
                     Expanded(
                       child: Column(
@@ -809,24 +851,32 @@ class _MainShellState extends State<MainShell> {
                             visible: showTopModeBar,
                             axis: Axis.vertical,
                             alignment: Alignment.bottomCenter,
-                            builder: (_) =>
-                                _CompactModeBar(controller: _modeController),
+                            onDismissed: () {
+                              if (mounted && _topModeBarPresent) {
+                                setState(() {
+                                  _topModeBarPresent = false;
+                                });
+                              }
+                            },
+                            builder: (_) => _CompactModeBar(
+                              controller: _modeController,
+                              showDivider:
+                                  _selectedIndex != 1 && _selectedIndex != 2,
+                            ),
                           ),
                           Expanded(
                             child: MediaQuery.removePadding(
                               context: context,
-                              removeTop: showTopModeBar,
+                              removeTop: removeTopPadding,
+                              removeBottom: showNavBar,
+                              removeLeft: showRail && !isRtl,
+                              removeRight: showRail && isRtl,
                               child: Stack(
                                 children: <Widget>[
                                   indexedContent,
                                   Positioned(
-                                    bottom:
-                                        (MediaQuery.maybePaddingOf(
-                                              context,
-                                            )?.bottom ??
-                                            0.0) +
-                                        16,
-                                    right: 16,
+                                    bottom: outerBottom + 16,
+                                    right: outerPadding.right + 16,
                                     child: AnimatedToggleFullscreenFAB(
                                       isFullscreen: isFullscreen,
                                       toggleFullscreen: _toggleFullscreen,
@@ -847,9 +897,9 @@ class _MainShellState extends State<MainShell> {
                   alignment: Alignment.topCenter,
                   builder: (barContext) => _buildNavigationBar(barContext),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         );
       },
     );
@@ -969,7 +1019,7 @@ class _MainShellState extends State<MainShell> {
             child: Padding(
               padding: EdgeInsets.only(
                 top: tokens.spacingMd,
-                bottom: MediaQuery.of(context).padding.bottom + tokens.spacingMd,
+                bottom: tokens.spacingMd,
               ),
               child: _buildRailAvatar(context),
             ),
@@ -1043,12 +1093,14 @@ class _AnimatedChromeReveal extends StatefulWidget {
     required this.axis,
     required this.alignment,
     required this.builder,
+    this.onDismissed,
   });
 
   final bool visible;
   final Axis axis;
   final AlignmentGeometry alignment;
   final WidgetBuilder builder;
+  final VoidCallback? onDismissed;
 
   @override
   State<_AnimatedChromeReveal> createState() => _AnimatedChromeRevealState();
@@ -1068,6 +1120,7 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
       vsync: this,
       value: widget.visible ? 1.0 : 0.0,
     );
+    _controller.addStatusListener(_handleStatusChanged);
     _curved = CurvedAnimation(
       parent: _controller,
       curve: AppMotion.emphasizedDecelerate,
@@ -1075,11 +1128,28 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
     );
   }
 
+  void _handleStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !widget.visible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.visible || !_controller.isDismissed) {
+          return;
+        }
+        setState(() {});
+        widget.onDismissed?.call();
+      });
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _controller.duration = AppMotion.resolve(context, AppMotion.medium1);
     _controller.reverseDuration = AppMotion.resolve(context, AppMotion.short4);
+    if (!widget.visible &&
+        _controller.reverseDuration == Duration.zero &&
+        !_controller.isDismissed) {
+      _controller.value = 0.0;
+    }
   }
 
   @override
@@ -1093,8 +1163,14 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
           _controller.forward();
         }
       } else {
-        if (_controller.reverseDuration == Duration.zero) {
+        if (_controller.reverseDuration == Duration.zero ||
+            _controller.isDismissed) {
           _controller.value = 0.0;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !widget.visible && _controller.isDismissed) {
+              widget.onDismissed?.call();
+            }
+          });
         } else {
           _controller.reverse();
         }
@@ -1104,16 +1180,21 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
 
   @override
   void dispose() {
+    _controller.removeStatusListener(_handleStatusChanged);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool shouldMount = widget.visible || !_controller.isDismissed;
+    final Widget? builtChild = shouldMount ? widget.builder(context) : null;
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, _) {
-        if (!widget.visible && _controller.isDismissed) {
+      child: builtChild,
+      builder: (context, cachedChild) {
+        if ((!widget.visible && _controller.isDismissed) ||
+            cachedChild == null) {
           return const SizedBox.shrink();
         }
         final double factor = _curved.value.clamp(0.0, 1.0);
@@ -1126,7 +1207,7 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
               opacity: factor,
               child: IgnorePointer(
                 ignoring: !widget.visible,
-                child: widget.builder(context),
+                child: cachedChild,
               ),
             ),
           ),
@@ -1139,9 +1220,13 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
 /// Slim MD3 top bar displaying [ContentModeSwitcher] in Compact (`< 600dp`)
 /// mode on Tabs 0–3 without colliding with child pages' secondary [TabBar]s.
 class _CompactModeBar extends StatelessWidget {
-  const _CompactModeBar({required this.controller});
+  const _CompactModeBar({
+    required this.controller,
+    this.showDivider = true,
+  });
 
   final ContentModeController controller;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context) {
@@ -1157,10 +1242,7 @@ class _CompactModeBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: tokens.spacingLg,
-                vertical: tokens.spacingXs,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
               child: Center(
                 child: ContentModeSwitcher(
                   controller: controller,
@@ -1168,7 +1250,8 @@ class _CompactModeBar extends StatelessWidget {
                 ),
               ),
             ),
-            Divider(height: 1, thickness: 1, color: colorScheme.outlineVariant),
+            if (showDivider)
+              Divider(height: 1, thickness: 1, color: colorScheme.outlineVariant),
           ],
         ),
       ),

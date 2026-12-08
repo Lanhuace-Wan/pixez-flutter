@@ -312,26 +312,60 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               child: Stack(
                 children: <Widget>[
                   _buildBackground(context, metrics.bannerHeight),
-                  _buildFakeBg(context, metrics.commentHeight),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        _buildHeader(context),
-                        Container(
-                          width: double.infinity,
-                          color: Theme.of(context).colorScheme.surface,
-                          child: Column(
-                            children: <Widget>[
-                              _buildNameFollow(context),
-                              _buildComment(context, metrics.commentHeight),
-                              const Tab(text: " "),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        key: const Key('users_top_appbar_scrim'),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Theme.of(
+                                context,
+                              ).colorScheme.surface.withValues(alpha: 0.65),
+                              Theme.of(
+                                context,
+                              ).colorScheme.surface.withValues(alpha: 0.0),
                             ],
                           ),
                         ),
-                      ],
+                        child: SizedBox(
+                          height:
+                              MediaQuery.paddingOf(context).top +
+                              kToolbarHeight +
+                              16,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _buildFakeBg(context, metrics.commentHeight),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _buildHeader(context),
+                          Container(
+                            width: double.infinity,
+                            color: Theme.of(context).colorScheme.surface,
+                            child: Column(
+                              children: <Widget>[
+                                _buildNameFollow(context),
+                                _buildComment(context, metrics.commentHeight),
+                                const Tab(text: " "),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -641,31 +675,37 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   }
 
   Widget _buildFakeNameFollow(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: AppReadableContainer(
-        maxWidth: 720,
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                userStore.user?.name ?? "",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              Text(
-                userStore.userDetail == null
-                    ? ""
-                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+    return Visibility(
+      visible: false,
+      maintainSize: true,
+      maintainAnimation: true,
+      maintainState: true,
+      child: SizedBox(
+        width: double.infinity,
+        child: AppReadableContainer(
+          maxWidth: 720,
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  userStore.user?.name ?? "",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                Text(
+                  userStore.userDetail == null
+                      ? ""
+                      : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
           ),
         ),
       ),

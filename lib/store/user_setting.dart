@@ -145,7 +145,7 @@ abstract class _UserSetting with Store {
   @observable
   String? storePath = null;
   @observable
-  bool isBangs = false;
+  bool isBangs = true;
   @observable
   int zoomQuality = 0;
   @observable
@@ -628,7 +628,7 @@ abstract class _UserSetting with Store {
     hIsNotAllow = prefs.getBool('h_is_not_allow') ?? false;
     pictureQuality = prefs.getInt(PICTURE_QUALITY_KEY) ?? 0;
     mangaQuality = prefs.getInt(MANGA_QUALITY_KEY) ?? 0;
-    isBangs = prefs.getBool(IS_BANGS_KEY) ?? false;
+    isBangs = prefs.getBool(IS_BANGS_KEY) ?? true;
     isHelplessWay = prefs.getBool(ISHELPLESSWAY_KEY);
     maxRunningTask = prefs.getInt(MAX_RUNNING_TASK_KEY) ?? 2;
     isReturnAgainToExit = prefs.getBool(IS_RETURN_AGAIN_TO_EXIT_KEY) ?? false;

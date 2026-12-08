@@ -24,6 +24,7 @@ import 'package:pixez/page/novel/component/novel_lighting_list.dart';
 import 'package:pixez/page/novel/search/novel_search_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 enum SearchDatePreset {
   none,
@@ -88,6 +89,8 @@ class _NovelResultListState extends State<NovelResultList> {
     Leader.push(
       context,
       NovelSearchPage(initialQuery: widget.word),
+      icon: const Icon(Icons.search),
+      title: Text(widget.word),
     );
   }
 
@@ -184,6 +187,7 @@ class _NovelResultListState extends State<NovelResultList> {
             (24 * 60 * 60 * 365 * 1000 * 8),
       ),
       lastDate: DateTime.now(),
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
     );
     if (dateTimeRange != null && mounted) {
       setState(() {
@@ -332,7 +336,10 @@ class _NovelResultListState extends State<NovelResultList> {
                         if (accountStore.now != null &&
                             next == 'popular_desc' &&
                             accountStore.now!.isPremium == 0) {
-                          AppFeedback.showMessage('not premium');
+                          AppFeedback.showMessage(
+                            l10n.not_premium_hint,
+                            context: sheetContext,
+                          );
                           Navigator.of(sheetContext).pop();
                           return;
                         }
@@ -358,22 +365,25 @@ class _NovelResultListState extends State<NovelResultList> {
     final colorScheme = theme.colorScheme;
     final tokens = AppTokens.of(context);
     final l10n = I18n.of(context);
+    final safePadding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
     final hasCustomFilter =
         searchTarget != search_target.first || selectSort != sort.first;
 
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            tokens.spacingMd,
-            tokens.spacingSm,
-            tokens.spacingMd,
-            tokens.spacingXs,
+          padding: EdgeInsets.only(
+            top: tokens.spacingSm,
+            bottom: tokens.spacingXs,
           ),
           child: SizedBox(
             height: 40,
             child: ListView(
               scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.only(
+                left: tokens.spacingMd + safePadding.left,
+                right: tokens.spacingMd + safePadding.right,
+              ),
               children: [
                 ActionChip(
                   avatar: const Icon(Icons.edit_outlined, size: 16),

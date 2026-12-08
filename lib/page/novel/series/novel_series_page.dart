@@ -34,10 +34,10 @@ import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:share_plus/share_plus.dart';
 
-final novelSeriesProvider =
-    NotifierProvider<NovelSeriesNotifier, NovelSeriesState?>(() {
-      return NovelSeriesNotifier();
-    });
+final novelSeriesProvider = NotifierProvider.autoDispose
+    .family<NovelSeriesNotifier, NovelSeriesState?, int>(
+      NovelSeriesNotifier.new,
+    );
 
 class NovelSeriesState {
   final NovelSeriesDetail novelSeriesDetail;
@@ -54,14 +54,19 @@ class NovelSeriesState {
 }
 
 class NovelSeriesNotifier extends Notifier<NovelSeriesState?> {
+  NovelSeriesNotifier(this.seriesId);
+
+  final int seriesId;
   final EasyRefreshController refreshController = EasyRefreshController(
     controlFinishLoad: true,
     controlFinishRefresh: true,
   );
 
-  Future<void> fetch(int id) async {
+  Future<void> fetch([int? id]) async {
+    final targetId = id ?? seriesId;
     try {
-      final response = await apiClient.novelSeries(id);
+      final response = await apiClient.novelSeries(targetId);
+      if (!ref.mounted) return;
       final detail = NovelSeriesResponse.fromJson(response.data);
       final list = detail.novels.map((e) => NovelStore(e.id, e)).toList();
       final result = NovelSeriesState(
@@ -74,20 +79,25 @@ class NovelSeriesNotifier extends Notifier<NovelSeriesState?> {
       refreshController.finishRefresh();
     } catch (e) {
       LPrinter.d(e);
-      refreshController.finishRefresh(IndicatorResult.fail);
+      if (ref.mounted) {
+        refreshController.finishRefresh(IndicatorResult.fail);
+      }
     }
   }
 
   Future<void> onLoadNext() async {
-    if (state?.nextUrl != null) {
+    final current = state;
+    if (current?.nextUrl != null) {
       try {
-        final response = await apiClient.getNext(state!.nextUrl!);
+        final response = await apiClient.getNext(current!.nextUrl!);
+        if (!ref.mounted) return;
         final detail = NovelSeriesResponse.fromJson(response.data);
         final list = detail.novels.map((e) => NovelStore(e.id, e)).toList();
+        final latest = state ?? current;
         final result = NovelSeriesState(
           detail.novelSeriesDetail,
-          state!.novels + detail.novels,
-          state!.novelStores + list,
+          latest.novels + detail.novels,
+          latest.novelStores + list,
           detail.nextUrl,
         );
         state = result;
@@ -97,23 +107,31 @@ class NovelSeriesNotifier extends Notifier<NovelSeriesState?> {
         );
       } catch (e) {
         LPrinter.d(e);
-        refreshController.finishLoad(IndicatorResult.fail);
+        if (ref.mounted) {
+          refreshController.finishLoad(IndicatorResult.fail);
+        }
       }
-    } else {
+    } else if (ref.mounted) {
       refreshController.finishLoad(IndicatorResult.success, true);
     }
   }
 
   Future<void> addWatchlist() async {
+    final current = state;
+    if (current == null) return;
     try {
-      await apiClient.watchListNovelAdd(state!.novelSeriesDetail.id.toString());
-      final updatedDetail = state!.novelSeriesDetail;
+      await apiClient.watchListNovelAdd(
+        current.novelSeriesDetail.id.toString(),
+      );
+      if (!ref.mounted) return;
+      final latest = state ?? current;
+      final updatedDetail = latest.novelSeriesDetail;
       updatedDetail.watchlistAdded = true;
       final result = NovelSeriesState(
         updatedDetail,
-        state!.novels,
-        state!.novelStores,
-        state!.nextUrl,
+        latest.novels,
+        latest.novelStores,
+        latest.nextUrl,
       );
       state = result;
     } catch (e) {
@@ -122,17 +140,21 @@ class NovelSeriesNotifier extends Notifier<NovelSeriesState?> {
   }
 
   Future<void> removeWatchlist() async {
+    final current = state;
+    if (current == null) return;
     try {
       await apiClient.watchListNovelDelete(
-        state!.novelSeriesDetail.id.toString(),
+        current.novelSeriesDetail.id.toString(),
       );
-      final updatedDetail = state!.novelSeriesDetail;
+      if (!ref.mounted) return;
+      final latest = state ?? current;
+      final updatedDetail = latest.novelSeriesDetail;
       updatedDetail.watchlistAdded = false;
       final result = NovelSeriesState(
         updatedDetail,
-        state!.novels,
-        state!.novelStores,
-        state!.nextUrl,
+        latest.novels,
+        latest.novelStores,
+        latest.nextUrl,
       );
       state = result;
     } catch (e) {
@@ -142,6 +164,7 @@ class NovelSeriesNotifier extends Notifier<NovelSeriesState?> {
 
   @override
   NovelSeriesState? build() {
+    ref.onDispose(refreshController.dispose);
     return null;
   }
 }
@@ -158,7 +181,9 @@ class NovelSeriesPage extends HookConsumerWidget {
     final textTheme = theme.textTheme;
     final tokens = AppTokens.of(context);
     final l10n = I18n.of(context);
-    final data = ref.watch(novelSeriesProvider);
+    final safePadding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
+    final provider = novelSeriesProvider(id);
+    final data = ref.watch(provider);
     final refreshState = useState(0);
 
     return Scaffold(
@@ -174,6 +199,8 @@ class NovelSeriesPage extends HookConsumerWidget {
                       Leader.push(
                         context,
                         NovelUsersPage(id: data.novelSeriesDetail.user.id),
+                        icon: const Icon(Icons.person_outline),
+                        title: Text(data.novelSeriesDetail.user.name),
                       );
                     },
                   ),
@@ -213,12 +240,12 @@ class NovelSeriesPage extends HookConsumerWidget {
         refreshOnStart: true,
         header: PixezDefault.header(context),
         footer: PixezDefault.footer(context),
-        controller: ref.read(novelSeriesProvider.notifier).refreshController,
+        controller: ref.read(provider.notifier).refreshController,
         onRefresh: () async {
-          await ref.read(novelSeriesProvider.notifier).fetch(id);
+          await ref.read(provider.notifier).fetch(id);
         },
         onLoad: () async {
-          await ref.read(novelSeriesProvider.notifier).onLoadNext();
+          await ref.read(provider.notifier).onLoadNext();
         },
         child: Builder(
           builder: (context) {
@@ -234,9 +261,9 @@ class NovelSeriesPage extends HookConsumerWidget {
                   child: AppReadableContainer(
                     maxWidth: 720,
                     padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg + safePadding.left,
                       tokens.spacingLg,
-                      tokens.spacingLg,
-                      tokens.spacingLg,
+                      tokens.spacingLg + safePadding.right,
                       tokens.spacingMd,
                     ),
                     child: Column(
@@ -270,7 +297,7 @@ class NovelSeriesPage extends HookConsumerWidget {
                               OutlinedButton.icon(
                                 onPressed: () {
                                   ref
-                                      .read(novelSeriesProvider.notifier)
+                                      .read(provider.notifier)
                                       .removeWatchlist();
                                   ref
                                       .read(novelWatchListStoreProvider.notifier)
@@ -283,7 +310,7 @@ class NovelSeriesPage extends HookConsumerWidget {
                               FilledButton.icon(
                                 onPressed: () {
                                   ref
-                                      .read(novelSeriesProvider.notifier)
+                                      .read(provider.notifier)
                                       .addWatchlist();
                                   ref
                                       .read(novelWatchListStoreProvider.notifier)
@@ -298,6 +325,8 @@ class NovelSeriesPage extends HookConsumerWidget {
                                   Leader.push(
                                     context,
                                     NovelViewerPage(id: data.novels.last.id),
+                                    icon: const Icon(Icons.menu_book_outlined),
+                                    title: Text(data.novels.last.title),
                                   );
                                 },
                                 icon: const Icon(
@@ -331,13 +360,14 @@ class NovelSeriesPage extends HookConsumerWidget {
                       titlePrefix: '#${index + 1} ',
                       margin: isGrid ? EdgeInsets.zero : null,
                       onTap: () async {
-                        await Navigator.of(context, rootNavigator: true).push(
-                          MaterialPageRoute(
-                            builder: (BuildContext context) => NovelViewerPage(
-                              id: novel.id,
-                              novelStore: novelStore,
-                            ),
+                        await Leader.push(
+                          context,
+                          NovelViewerPage(
+                            id: novel.id,
+                            novelStore: novelStore,
                           ),
+                          icon: const Icon(Icons.menu_book_outlined),
+                          title: Text(novel.title),
                         );
                         refreshState.value = refreshState.value + 1;
                       },

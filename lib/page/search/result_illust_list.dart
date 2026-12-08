@@ -200,15 +200,16 @@ class _ResultIllustListState extends State<ResultIllustList> {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     return Column(
       children: <Widget>[
         AppReadableContainer(
           maxWidth: 720,
           padding: EdgeInsets.fromLTRB(
-            tokens.spacingLg,
+            tokens.spacingLg + mediaPadding.left,
             tokens.spacingSm,
-            tokens.spacingLg,
+            tokens.spacingLg + mediaPadding.right,
             tokens.spacingXs,
           ),
           child: Material(
@@ -227,33 +228,36 @@ class _ResultIllustListState extends State<ResultIllustList> {
                   ),
                 );
               },
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spacingMd,
-                  vertical: tokens.spacingSm,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search,
-                      size: 18,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    SizedBox(width: tokens.spacingSm),
-                    Expanded(
-                      child: Text(
-                        widget.word,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodyMedium,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tokens.spacingMd,
+                    vertical: tokens.spacingSm,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.search,
+                        size: 18,
+                        color: colorScheme.onSurfaceVariant,
                       ),
-                    ),
-                    Icon(
-                      Icons.edit_outlined,
-                      size: 16,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ],
+                      SizedBox(width: tokens.spacingSm),
+                      Expanded(
+                        child: Text(
+                          widget.word,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodyMedium,
+                        ),
+                      ),
+                      Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -262,10 +266,15 @@ class _ResultIllustListState extends State<ResultIllustList> {
         AppReadableContainer(
           maxWidth: 720,
           child: SizedBox(
-            height: 44,
+            height: 48,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+              padding: EdgeInsets.fromLTRB(
+                tokens.spacingLg + mediaPadding.left,
+                0,
+                tokens.spacingLg + mediaPadding.right,
+                0,
+              ),
               children: [
                 Padding(
                   padding: EdgeInsets.only(right: tokens.spacingSm),
@@ -275,7 +284,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
                     selected: selectSort != 'date_desc' ||
                         searchTarget != search_target[0] ||
                         ugoiraFilter != UgoiraFilter.all,
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onSelected: (_) => _buildShowBottomSheet(context),
                   ),
                 ),
@@ -289,7 +299,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
                           : I18n.of(context).date_preset_none,
                     ),
                     selected: _dateTimeRange != null,
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onSelected: (_) => _showDatePresetSheet(context),
                   ),
                 ),
@@ -303,7 +314,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
                           : I18n.of(context).default_title,
                     ),
                     selected: _starValue > 0,
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: VisualDensity.standard,
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
                     onSelected: (_) => _showStarSheet(context),
                   ),
                 ),
@@ -314,7 +326,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
                       avatar: const Icon(Icons.format_list_numbered, size: 16),
                       label: Text(_getPremiumBookmarkLabel(context)),
                       selected: _bookmarkNumList.isNotEmpty,
-                      visualDensity: VisualDensity.compact,
+                      visualDensity: VisualDensity.standard,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: (_) => _showPremiumStarSheet(context),
                     ),
                   ),
@@ -322,7 +335,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
                   avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
                   label: Text(I18n.of(context).ai_generated),
                   selected: searchAIType != 1,
-                  visualDensity: VisualDensity.compact,
+                  visualDensity: VisualDensity.standard,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
                   onSelected: (showAi) {
                     setState(() {
                       searchAIType = showAi ? 0 : 1;
@@ -802,8 +816,8 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
                 child: SegmentedButton<UgoiraFilter>(
                   showSelectedIcon: false,
                   style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.standard,
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
                       EdgeInsets.symmetric(horizontal: 8),
                     ),

@@ -28,6 +28,7 @@ import 'package:pixez/page/novel/recom/novel_recom_page.dart';
 import 'package:pixez/page/novel/search/novel_search_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 /// Compatibility shell retained for `lib/fluent/page/hello/setting/setting_page.dart`
@@ -98,7 +99,7 @@ class _NovelRailState extends State<NovelRail> {
   @override
   Widget build(BuildContext context) {
     final bool hasMaterialTheme =
-        context.findAncestorWidgetOfExactType<Theme>() != null;
+        Theme.of(context).extension<AppTokens>() != null;
     if (hasMaterialTheme) {
       return _buildRailScaffold(context);
     }

@@ -25,6 +25,7 @@ import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 /// Reusable MD3 Baseline novel history list and empty state without an outer
@@ -61,8 +62,9 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.findAncestorWidgetOfExactType<Theme>() != null
-        ? Theme.of(context)
+    final candidateTheme = Theme.of(context);
+    final theme = candidateTheme.extension<AppTokens>() != null
+        ? candidateTheme
         : null;
     final colorScheme = theme?.colorScheme;
     final textTheme = theme?.textTheme;
@@ -119,7 +121,12 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
                 child: InkWell(
                   onTap: () {
                     HapticUtil.selectionClick();
-                    Leader.push(context, NovelViewerPage(id: novel.novelId));
+                    Leader.push(
+                      context,
+                      NovelViewerPage(id: novel.novelId),
+                      icon: const Icon(Icons.menu_book_outlined),
+                      title: Text(novel.title),
+                    );
                   },
                   child: Padding(
                     padding: EdgeInsets.symmetric(
@@ -214,6 +221,7 @@ class _NovelHistoryState extends State<NovelHistory> {
     final l10n = I18n.of(context);
     final result = await showDialog<String>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text('${l10n.delete} ${l10n.all}?'),
