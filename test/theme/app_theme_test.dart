@@ -401,6 +401,14 @@ void main() {
 
         expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
         expect(find.byType(SwitchListTile), findsNWidgets(4));
+        if (find.byType(ChoiceChip).evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            find.byType(ChoiceChip).first,
+            250,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+        }
         expect(
           find.byType(ChoiceChip),
           findsNWidgets(AppThemeBuilder.supportedSchemeVariants.length),
