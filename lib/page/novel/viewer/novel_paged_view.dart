@@ -602,6 +602,10 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               final effectiveRevision =
                   widget.paginationRevision + _localLayoutRevision;
 
+              final double? spineOffsetX = layout.isTwoPageSpread
+                  ? layout.leftPaneWidth + (layout.hingeGapWidth / 2.0)
+                  : null;
+
               final turnContainer = NovelPageTurnContainer(
                 currentIndex: clampedFocused,
                 totalCount: totalPages,
@@ -610,6 +614,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 paperColor: widget.palette.background,
                 backfaceColor: widget.palette.backfaceColor,
                 shadowColor: widget.palette.shadowColor,
+                spineOffsetX: spineOffsetX,
                 canDrag: !hasSelection,
                 allowTapZoneTurn: !hasSelection,
                 canTapTurnSide: (pageIndex, {required bool isNext}) {
@@ -632,6 +637,19 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 onPageChanged: widget.onFocusedPageChanged,
                 onReachedEndPastLast: widget.onReachedEndPastLast,
                 paginationRevision: effectiveRevision,
+                spreadLeafBuilder: layout.isTwoPageSpread
+                    ? (leafContext, pageIndex, {required bool isLeftLeaf}) =>
+                          _buildSpreadLeaf(
+                            leafContext,
+                            pageIndex: pageIndex,
+                            isLeftLeaf: isLeftLeaf,
+                            layout: layout,
+                            result: result,
+                            bodyStyle: bodyStyle,
+                            textScaler: textScaler,
+                            locale: locale,
+                          )
+                    : null,
                 pageBuilder: (pageContext, startIndex) {
                   return _buildSpreadOrSingle(
                     pageContext,
@@ -778,6 +796,45 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     );
   }
 
+  Widget _buildSpreadLeaf(
+    BuildContext context, {
+    required int pageIndex,
+    required bool isLeftLeaf,
+    required NovelSpreadLayoutSpec layout,
+    required NovelPaginationResult result,
+    required TextStyle bodyStyle,
+    required TextScaler textScaler,
+    required Locale? locale,
+  }) {
+    final halfGap = layout.hingeGapWidth / 2.0;
+    final paneWidth = isLeftLeaf
+        ? layout.leftPaneWidth
+        : (layout.rightPaneWidth ?? layout.leftPaneWidth);
+    final Widget paneChild =
+        (pageIndex >= 0 && pageIndex < result.pages.length)
+        ? _buildPane(
+            context,
+            pageIndex: pageIndex,
+            paneWidth: paneWidth,
+            layout: layout,
+            result: result,
+            bodyStyle: bodyStyle,
+            textScaler: textScaler,
+            locale: locale,
+            footerAlignment: isLeftLeaf
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+          )
+        : _buildBlankEndleaf(context, layout);
+
+    return Padding(
+      padding: isLeftLeaf
+          ? EdgeInsets.only(right: halfGap)
+          : EdgeInsets.only(left: halfGap),
+      child: SizedBox(width: paneWidth, height: double.infinity, child: paneChild),
+    );
+  }
+
   Widget _buildBlankEndleaf(
     BuildContext context,
     NovelSpreadLayoutSpec layout,
@@ -792,7 +849,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     );
     if (_hasActiveSelection || bridge == null) return child;
     return GestureDetector(
-      behavior: HitTestBehavior.translucent,
+      behavior: HitTestBehavior.opaque,
       onTapUp: bridge.onTapUp,
       onHorizontalDragStart: bridge.onHorizontalDragStart,
       onHorizontalDragUpdate: bridge.onHorizontalDragUpdate,
@@ -922,7 +979,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
 
     final gestureWrapped = (!hasSelection && bridge != null)
         ? GestureDetector(
-            behavior: HitTestBehavior.translucent,
+            behavior: HitTestBehavior.opaque,
             onTapUp: bridge.onTapUp,
             onHorizontalDragStart: bridge.onHorizontalDragStart,
             onHorizontalDragUpdate: bridge.onHorizontalDragUpdate,

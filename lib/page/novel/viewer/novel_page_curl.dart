@@ -21,7 +21,8 @@ import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 
 /// Callbacks exposed by [NovelPageTurnContainer] to descendant page panes so
 /// inner wrappers (such as [SelectionArea] children) can forward tap-zone and
-/// horizontal-drag gestures without being shadowed by [SelectableRegion].
+/// horizontal-drag gestures without being shadowed by [SelectableRegion]'s
+/// eager touch horizontal-drag recognizer on Android.
 class NovelPageTurnGestureBridge {
   const NovelPageTurnGestureBridge({
     required this.onTapUp,
@@ -64,7 +65,142 @@ class _NovelPageTurnScope extends InheritedWidget {
   }
 }
 
-/// Interactive page-turn container supporting realistic geometric page curl,
+/// Pure geometric snapshot of a flexible paper sheet anchored at the center
+/// book spine (`spineX`) during a two-page spread page turn.
+class SpineBookCurlGeometry {
+  const SpineBookCurlGeometry({
+    required this.spineX,
+    required this.tipCenter,
+    required this.foldCenter,
+    required this.tipTop,
+    required this.tipMid,
+    required this.tipBottom,
+    required this.foldTop,
+    required this.foldMid,
+    required this.foldBottom,
+    required this.turningNext,
+    required this.progress,
+  });
+
+  final double spineX;
+  final double tipCenter;
+  final double foldCenter;
+  final double tipTop;
+  final double tipMid;
+  final double tipBottom;
+  final double foldTop;
+  final double foldMid;
+  final double foldBottom;
+  final bool turningNext;
+  final double progress;
+
+  double get flapMinX => turningNext
+      ? min(tipTop, min(tipMid, tipBottom))
+      : min(foldTop, min(foldMid, foldBottom));
+
+  double get flapMaxX => turningNext
+      ? max(foldTop, max(foldMid, foldBottom))
+      : max(tipTop, max(tipMid, tipBottom));
+
+  double get flapWidth => max(0.0, flapMaxX - flapMinX);
+}
+
+/// Computes flexible-paper curl coordinates anchored at [spineX] for a
+/// two-page open book spread.
+///
+/// - When [turningNext] is `true`, the right leaf `[spineX, w]` peels from the
+///   right outer edge (`w`) across the center spine (`spineX`) and settles flat
+///   onto the left half `[0, spineX]`, revealing `nextRight` underneath and
+///   showing `nextLeft` on the flexible curled backface.
+/// - When [turningNext] is `false`, the left leaf `[0, spineX]` mirrors the
+///   exact motion from `0` across `spineX` onto `[spineX, w]`.
+SpineBookCurlGeometry computeSpineBookCurlGeometry(
+  Size size, {
+  required double spineX,
+  required double progress,
+  required bool turningNext,
+  required double tilt,
+}) {
+  final w = max(2.0, size.width);
+  final h = max(1.0, size.height);
+  final s = spineX.clamp(1.0, w - 1.0);
+  final leftW = s;
+  final rightW = w - s;
+  final p = progress.clamp(0.0, 1.0);
+  final arch = sin(p * pi);
+  final t = tilt.clamp(-1.0, 1.0);
+  final tipSkew = t * min(44.0, h * 0.08) * arch;
+  final foldSkew = t * min(20.0, h * 0.04) * arch;
+
+  if (turningNext) {
+    final tipCenter = w * (1.0 - p);
+    final rawFold = s + rightW * pow(1.0 - p, 1.35).toDouble();
+    final foldCenter = max(tipCenter, rawFold).clamp(s, w);
+    final belly = min(18.0, rightW * 0.045) * arch;
+
+    final tipTop = (tipCenter + tipSkew).clamp(0.0, foldCenter).toDouble();
+    final tipBottom = (tipCenter - tipSkew).clamp(0.0, foldCenter).toDouble();
+    final foldTop = (foldCenter + foldSkew).clamp(max(s, tipTop), w).toDouble();
+    final foldBottom = (foldCenter - foldSkew)
+        .clamp(max(s, tipBottom), w)
+        .toDouble();
+    final tipMid = ((tipTop + tipBottom) * 0.5 + belly * 0.6)
+        .clamp(0.0, foldCenter)
+        .toDouble();
+    final foldMid = ((foldTop + foldBottom) * 0.5 + belly)
+        .clamp(max(s, tipMid), w)
+        .toDouble();
+
+    return SpineBookCurlGeometry(
+      spineX: s,
+      tipCenter: tipCenter,
+      foldCenter: foldCenter,
+      tipTop: tipTop,
+      tipMid: tipMid,
+      tipBottom: tipBottom,
+      foldTop: foldTop,
+      foldMid: foldMid,
+      foldBottom: foldBottom,
+      turningNext: true,
+      progress: p,
+    );
+  }
+
+  final tipCenter = w * p;
+  final rawFold = s - leftW * pow(1.0 - p, 1.35).toDouble();
+  final foldCenter = min(tipCenter, rawFold).clamp(0.0, s);
+  final belly = min(18.0, leftW * 0.045) * arch;
+
+  final tipTop = (tipCenter - tipSkew).clamp(foldCenter, w).toDouble();
+  final tipBottom = (tipCenter + tipSkew).clamp(foldCenter, w).toDouble();
+  final foldTop = (foldCenter - foldSkew).clamp(0.0, min(s, tipTop)).toDouble();
+  final foldBottom = (foldCenter + foldSkew)
+      .clamp(0.0, min(s, tipBottom))
+      .toDouble();
+  final tipMid = ((tipTop + tipBottom) * 0.5 - belly * 0.6)
+      .clamp(foldCenter, w)
+      .toDouble();
+  final foldMid = ((foldTop + foldBottom) * 0.5 - belly)
+      .clamp(0.0, min(s, tipMid))
+      .toDouble();
+
+  return SpineBookCurlGeometry(
+    spineX: s,
+    tipCenter: tipCenter,
+    foldCenter: foldCenter,
+    tipTop: tipTop,
+    tipMid: tipMid,
+    tipBottom: tipBottom,
+    foldTop: foldTop,
+    foldMid: foldMid,
+    foldBottom: foldBottom,
+    turningNext: false,
+    progress: p,
+  );
+}
+
+/// Interactive page-turn container supporting realistic flexible-paper curl
+/// (including center-spine physical-book curl on two-page foldable spreads),
 /// horizontal slide (`PageView`), and zero-duration e-ink instant swap.
 class NovelPageTurnContainer extends StatefulWidget {
   const NovelPageTurnContainer({
@@ -78,6 +214,8 @@ class NovelPageTurnContainer extends StatefulWidget {
     required this.shadowColor,
     required this.pageBuilder,
     required this.onPageChanged,
+    this.spreadLeafBuilder,
+    this.spineOffsetX,
     this.onCenterTap,
     this.onReachedEndPastLast,
     this.canDrag = true,
@@ -95,6 +233,13 @@ class NovelPageTurnContainer extends StatefulWidget {
   final Color backfaceColor;
   final Color shadowColor;
   final Widget Function(BuildContext context, int pageIndex) pageBuilder;
+  final Widget Function(
+    BuildContext context,
+    int pageIndex, {
+    required bool isLeftLeaf,
+  })?
+  spreadLeafBuilder;
+  final double? spineOffsetX;
   final ValueChanged<int> onPageChanged;
   final VoidCallback? onCenterTap;
   final VoidCallback? onReachedEndPastLast;
@@ -112,9 +257,23 @@ class NovelPageTurnContainer extends StatefulWidget {
   State<NovelPageTurnContainer> createState() => _NovelPageTurnContainerState();
 }
 
+class _FoldablePageScrollPhysics extends PageScrollPhysics {
+  const _FoldablePageScrollPhysics({super.parent});
+
+  @override
+  _FoldablePageScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _FoldablePageScrollPhysics(parent: buildParent(ancestor));
+  }
+
+  // Lower fling velocity makes one-handed thumb flicks on wide unfolded
+  // foldables commit reliably without requiring a 400dp+ drag across the screen.
+  @override
+  double get minFlingVelocity => 180.0;
+}
+
 class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     with SingleTickerProviderStateMixin {
-  static const Duration _curlDuration = Duration(milliseconds: 280);
+  static const Duration _curlDuration = Duration(milliseconds: 300);
   static const Duration _slideDuration = Duration(milliseconds: 240);
 
   late final AnimationController _curlController;
@@ -162,6 +321,17 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
   int get _clampedCurrentIndex => _indexForSlot(_currentSlot);
 
+  bool get _usesCenterSpineCurl =>
+      _effectiveStep > 1 && widget.spreadLeafBuilder != null;
+
+  double _resolvedSpineX(Size viewportSize) {
+    final custom = widget.spineOffsetX;
+    if (custom != null && custom > 1.0 && custom < viewportSize.width - 1.0) {
+      return custom;
+    }
+    return viewportSize.width * 0.5;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -191,26 +361,35 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
     if (topologyChanged) {
       _resetCurlState();
-      _cancelSlideBridgeDrag();
+      if (pageTopologyChanged || modeChanged) {
+        _cancelSlideBridgeDrag();
+      }
     }
 
     if (widget.transitionMode == NovelPageTransitionMode.slide) {
       final targetSlot = _currentSlot;
       if (_pageController == null || modeChanged || pageTopologyChanged) {
+        _cancelSlideBridgeDrag();
         _pageController?.dispose();
         _pageController = PageController(initialPage: targetSlot);
         _slideTopologyGeneration++;
       } else if (_pageController!.hasClients) {
-        final currentControllerPage = _pageController!.page?.round();
-        if (currentControllerPage != targetSlot) {
-          _syncPageControllerTo(targetSlot);
+        // Never fight an in-flight bridge drag when PageView fires
+        // onPageChanged mid-drag as the user crosses the 50% midpoint.
+        if (_activeSlideDrag == null) {
+          final currentControllerPage = _pageController!.page?.round();
+          if (currentControllerPage != targetSlot) {
+            _syncPageControllerTo(targetSlot);
+          }
         }
       } else if (topologyChanged) {
+        _cancelSlideBridgeDrag();
         _pageController?.dispose();
         _pageController = PageController(initialPage: targetSlot);
         _slideTopologyGeneration++;
       }
     } else if (modeChanged && _pageController != null) {
+      _cancelSlideBridgeDrag();
       _pageController!.dispose();
       _pageController = null;
     }
@@ -384,7 +563,8 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
           _isDraggingCurl = false;
           _curlDirection = direction;
           _curlTargetIndex = targetIndex;
-          _dragTilt = 0.0;
+          // Gentle natural corner lead when turning via tap or keyboard.
+          _dragTilt = 0.25;
           _pendingTurnCommit = true;
         });
         _curlController.value = 0.0;
@@ -399,9 +579,17 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   void _handleCurlDragStart(DragStartDetails details, Size viewportSize) {
     if (!widget.canDrag || widget.totalCount <= 0) return;
     if (_curlController.isAnimating) {
+      final activeTarget = _pendingTurnCommit ? _curlTargetIndex : null;
       _resetCurlState();
+      if (activeTarget != null && activeTarget != _clampedCurrentIndex) {
+        // Commit the in-flight turn cleanly before accepting a new drag so
+        // the parent's `currentIndex` rebuild won't cancel the new gesture.
+        widget.onPageChanged(activeTarget);
+        return;
+      }
     }
     final localPos = _toContainerLocal(details.globalPosition);
+    final h = max(1.0, viewportSize.height);
     _isDraggingCurl = true;
     _curlStartX = localPos.dx;
     _curlStartY = localPos.dy;
@@ -409,7 +597,9 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     _curlDirection = 0;
     _curlTargetIndex = null;
     _pendingTurnCommit = false;
-    _dragTilt = 0.0;
+    // Seed paper bend from where the user's thumb grabs vertically (top vs
+    // bottom corner) so the nearest corner flexes ahead naturally.
+    _dragTilt = (((localPos.dy - h * 0.5) / (h * 0.5)) * 0.75).clamp(-1.0, 1.0);
   }
 
   void _handleCurlDragUpdate(DragUpdateDetails details, Size viewportSize) {
@@ -454,11 +644,21 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
     final targetSlot = currentSlot + desiredDir;
     final targetIndex = _indexForSlot(targetSlot);
-    final dragSpan = min(viewportSize.width, 480.0);
+    final spineX = _resolvedSpineX(viewportSize);
+    final leafWidth = _usesCenterSpineCurl
+        ? (desiredDir == 1 ? (viewportSize.width - spineX) : spineX)
+        : viewportSize.width;
+    // Tuned for comfortable one-handed thumb travel on both narrow cover
+    // screens and wide unfolded foldables (works equally from left/right half).
+    final dragSpan = _usesCenterSpineCurl
+        ? min(max(120.0, leafWidth * 0.85), 320.0)
+        : min(max(140.0, viewportSize.width * 0.78), 340.0);
     final rawProgress = (dxTotal.abs() / dragSpan).clamp(0.0, 1.0);
     final height = max(1.0, viewportSize.height);
-    final dyNorm = ((localPos.dy - _curlStartY) / (height * 0.5))
-        .clamp(-1.0, 1.0);
+    final anchorBias = ((localPos.dy - height * 0.5) / (height * 0.5)) * 0.65;
+    final verticalDragBias = ((localPos.dy - _curlStartY) / (height * 0.45)) *
+        0.55;
+    final dyNorm = (anchorBias + verticalDragBias).clamp(-1.0, 1.0);
 
     setState(() {
       _curlDirection = desiredDir;
@@ -476,7 +676,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     final currentSlot = _currentSlot;
     if (_curlDirection == 0 || _curlTargetIndex == null) {
       if (currentSlot >= _maxSlot &&
-          (_lastDragDeltaX < -24.0 || velocity < -300.0)) {
+          (_lastDragDeltaX < -24.0 || velocity < -220.0)) {
         widget.onReachedEndPastLast?.call();
       }
       _resetCurlState();
@@ -485,12 +685,12 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
     final progress = _curlController.value;
     final velocityMatchesDirection = _curlDirection == 1
-        ? velocity <= 300.0
-        : velocity >= -300.0;
+        ? velocity <= 220.0
+        : velocity >= -220.0;
     final shouldComplete =
-        (progress >= 0.30 && velocityMatchesDirection) ||
-        (_curlDirection == 1 && velocity <= -300.0) ||
-        (_curlDirection == -1 && velocity >= 300.0);
+        (progress >= 0.22 && velocityMatchesDirection) ||
+        (_curlDirection == 1 && velocity <= -220.0) ||
+        (_curlDirection == -1 && velocity >= 220.0);
 
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -504,7 +704,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     }
 
     final remaining = shouldComplete ? (1.0 - progress) : progress;
-    final velocityBoost = (velocity.abs() / 1600.0).clamp(0.0, 0.55);
+    final velocityBoost = (velocity.abs() / 1500.0).clamp(0.0, 0.55);
     final scaledDuration = Duration(
       milliseconds: (_curlDuration.inMilliseconds *
               remaining.clamp(0.28, 1.0) *
@@ -561,9 +761,9 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
   void _handleEInkDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0.0;
-    if (_eInkDragDeltaX <= -36.0 || velocity <= -250.0) {
+    if (_eInkDragDeltaX <= -28.0 || velocity <= -200.0) {
       _goNext();
-    } else if (_eInkDragDeltaX >= 36.0 || velocity >= 250.0) {
+    } else if (_eInkDragDeltaX >= 28.0 || velocity >= 200.0) {
       _goPrev();
     }
     _eInkDragDeltaX = 0.0;
@@ -604,6 +804,30 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         color: widget.paperColor,
         child: Builder(
           builder: (paneContext) => widget.pageBuilder(paneContext, pageIndex),
+        ),
+      ),
+    );
+  }
+
+  Widget _wrapSpreadLeaf(
+    BuildContext context,
+    int pageIndex, {
+    required bool isLeftLeaf,
+    required Color backgroundColor,
+    required String role,
+  }) {
+    return RepaintBoundary(
+      key: ValueKey(
+        'leaf_${role}_${pageIndex}_${isLeftLeaf ? 'L' : 'R'}_rev_${widget.paginationRevision}',
+      ),
+      child: ColoredBox(
+        color: backgroundColor,
+        child: Builder(
+          builder: (leafContext) => widget.spreadLeafBuilder!(
+            leafContext,
+            pageIndex,
+            isLeftLeaf: isLeftLeaf,
+          ),
         ),
       ),
     );
@@ -723,7 +947,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
           key: ValueKey('slide_pv_${_effectiveStep}_$_slideTopologyGeneration'),
           controller: controller,
           physics: widget.canDrag
-              ? const PageScrollPhysics()
+              ? const _FoldablePageScrollPhysics()
               : const NeverScrollableScrollPhysics(),
           itemCount: _slotCount,
           onPageChanged: (slot) {
@@ -748,17 +972,96 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     final hasCurlTarget = _curlDirection != 0 && targetIndex != null;
     final turningNext = _curlDirection == 1;
     final isDarkPaper = widget.paperColor.computeLuminance() < 0.2;
-    final isTwoPageSpread = _effectiveStep > 1;
+    final useCenterSpine = _usesCenterSpineCurl;
+    final spineX = _resolvedSpineX(viewportSize);
 
-    // Build page panes outside AnimatedBuilder so 60-120Hz curl ticks only
-    // update ClipPath & CustomPaint without rebuilding pageBuilder trees.
+    // IMPORTANT INVARIANT: `activePane` MUST remain mounted at the exact same
+    // Stack slot (Slot 1 inside `ClipPath`) across idle -> dragging -> settled
+    // in BOTH forward and backward directions. Otherwise, switching from
+    // `SizedBox.expand` to `Stack`/`ClipPath` unmounts the inner pane's
+    // `GestureDetector` (which won the arena against `SelectableRegion` on
+    // Android touchscreens) and immediately fires `onHorizontalDragCancel`.
     final activePane = _wrapPagePane(context, activeIndex);
-    final Widget? underPane = hasCurlTarget
-        ? (turningNext ? _wrapPagePane(context, targetIndex) : activePane)
-        : null;
-    final Widget? topPane = hasCurlTarget
-        ? (turningNext ? activePane : _wrapPagePane(context, targetIndex))
-        : null;
+
+    // Pre-build secondary curl panes OUTSIDE AnimatedBuilder so 60-120Hz curl
+    // frames only update ClipPath, Transform, and CustomPaint with zero
+    // subtree rebuilds.
+    final Widget? underLeafOrPane;
+    final Widget? turningOverlayPane;
+    if (!hasCurlTarget) {
+      underLeafOrPane = null;
+      turningOverlayPane = null;
+    } else if (useCenterSpine) {
+      // Center-spine physical book spread:
+      // - NEXT: under layer reveals `nextRight` (targetIndex + 1) on the right
+      //   half; turning backface leaf carries `nextLeft` (targetIndex) across
+      //   the center spine onto the left half.
+      // - PREV: under layer reveals `prevLeft` (targetIndex) on the left half;
+      //   turning backface leaf carries `prevRight` (targetIndex + 1) across
+      //   the center spine onto the right half.
+      if (turningNext) {
+        underLeafOrPane = Positioned(
+          left: spineX,
+          top: 0,
+          right: 0,
+          bottom: 0,
+          child: IgnorePointer(
+            child: _wrapSpreadLeaf(
+              context,
+              targetIndex + 1,
+              isLeftLeaf: false,
+              backgroundColor: widget.paperColor,
+              role: 'under',
+            ),
+          ),
+        );
+        turningOverlayPane = _wrapSpreadLeaf(
+          context,
+          targetIndex,
+          isLeftLeaf: true,
+          backgroundColor: Colors.transparent,
+          role: 'backface',
+        );
+      } else {
+        underLeafOrPane = Positioned(
+          left: 0,
+          top: 0,
+          width: spineX,
+          bottom: 0,
+          child: IgnorePointer(
+            child: _wrapSpreadLeaf(
+              context,
+              targetIndex,
+              isLeftLeaf: true,
+              backgroundColor: widget.paperColor,
+              role: 'under',
+            ),
+          ),
+        );
+        turningOverlayPane = _wrapSpreadLeaf(
+          context,
+          targetIndex + 1,
+          isLeftLeaf: false,
+          backgroundColor: Colors.transparent,
+          role: 'backface',
+        );
+      }
+    } else {
+      // Single-page curl:
+      // - NEXT: `activePane` stays in Slot 1 clipped to `[0 .. foldX]` while
+      //   `nextPage` sits underneath in Slot 0.
+      // - PREV: `activePane` stays in Slot 1 unclipped while `prevPage` curls
+      //   in over it from the left edge inside Slot 2 (`IgnorePointer`).
+      if (turningNext) {
+        underLeafOrPane = Positioned.fill(
+          child: IgnorePointer(child: _wrapPagePane(context, targetIndex)),
+        );
+        turningOverlayPane = null;
+      } else {
+        underLeafOrPane = null;
+        turningOverlayPane = _wrapPagePane(context, targetIndex);
+      }
+    }
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -769,45 +1072,531 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       onHorizontalDragCancel: bridge.onHorizontalDragCancel,
       child: AnimatedBuilder(
         animation: _curlController,
-        builder: (context, _) {
+        child: activePane,
+        builder: (context, cachedActivePane) {
           final progress = _curlController.value;
           final isCurling = hasCurlTarget && progress > 0.0005;
 
+          final SpineBookCurlGeometry? spineGeom =
+              (isCurling && useCenterSpine)
+              ? computeSpineBookCurlGeometry(
+                  viewportSize,
+                  spineX: spineX,
+                  progress: progress,
+                  turningNext: turningNext,
+                  tilt: _dragTilt,
+                )
+              : null;
+
+          final CustomClipper<Path> activeClipper;
           if (!isCurling) {
-            return SizedBox.expand(child: activePane);
+            activeClipper = const _FullRectClipper();
+          } else if (spineGeom != null) {
+            activeClipper = _SpineActiveSpreadClipper(geometry: spineGeom);
+          } else if (turningNext) {
+            activeClipper = _GeometricCurlClipper(
+              progress: progress,
+              turningNext: true,
+              tilt: _dragTilt,
+            );
+          } else {
+            // Single-page PREV: keep activePane intact at Slot 1 while
+            // incoming prevPage curls over it in Slot 2.
+            activeClipper = const _FullRectClipper();
+          }
+
+          Widget slot2Overlay = const SizedBox.shrink();
+          if (isCurling && spineGeom != null && turningOverlayPane != null) {
+            final double leftLeafWidth = spineGeom.spineX;
+            final double rightLeafWidth =
+                viewportSize.width - spineGeom.spineX;
+            final double translateX = spineGeom.turningNext
+                ? min(spineGeom.tipTop, min(spineGeom.tipMid, spineGeom.tipBottom))
+                : max(
+                        spineGeom.tipTop,
+                        max(spineGeom.tipMid, spineGeom.tipBottom),
+                      ) -
+                      rightLeafWidth;
+            final double leafWidth = spineGeom.turningNext
+                ? leftLeafWidth
+                : rightLeafWidth;
+
+            final double flapArch = sin(spineGeom.progress.clamp(0.0, 1.0) * pi);
+            final Color blendedBackfaceColor = Color.lerp(
+              widget.paperColor,
+              widget.backfaceColor,
+              flapArch,
+            )!;
+
+            slot2Overlay = Positioned.fill(
+              child: IgnorePointer(
+                child: ClipPath(
+                  clipper: _SpineBackfaceFlapClipper(geometry: spineGeom),
+                  child: ColoredBox(
+                    color: blendedBackfaceColor,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Positioned(
+                          left: translateX,
+                          top: 0,
+                          width: leafWidth,
+                          bottom: 0,
+                          child: turningOverlayPane,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          } else if (isCurling &&
+              !useCenterSpine &&
+              !turningNext &&
+              turningOverlayPane != null) {
+            slot2Overlay = Positioned.fill(
+              child: IgnorePointer(
+                child: ClipPath(
+                  clipper: _GeometricCurlClipper(
+                    progress: progress,
+                    turningNext: false,
+                    tilt: _dragTilt,
+                  ),
+                  child: turningOverlayPane,
+                ),
+              ),
+            );
+          }
+
+          Widget slot3Paint = const SizedBox.shrink();
+          if (isCurling) {
+            slot3Paint = Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  size: viewportSize,
+                  painter: spineGeom != null
+                      ? _SpineBookCurlPainter(
+                          geometry: spineGeom,
+                          paperColor: widget.paperColor,
+                          backfaceColor: widget.backfaceColor,
+                          shadowColor: widget.shadowColor,
+                          isDarkPaper: isDarkPaper,
+                        )
+                      : _GeometricCurlPainter(
+                          progress: progress,
+                          turningNext: turningNext,
+                          tilt: _dragTilt,
+                          backfaceColor: widget.backfaceColor,
+                          shadowColor: widget.shadowColor,
+                          isTwoPageSpread: _effectiveStep > 1,
+                          isDarkPaper: isDarkPaper,
+                        ),
+                ),
+              ),
+            );
           }
 
           return Stack(
             fit: StackFit.expand,
             children: [
-              underPane!,
-              ClipPath(
-                clipper: _GeometricCurlClipper(
-                  progress: progress,
-                  turningNext: turningNext,
-                  tilt: _dragTilt,
-                ),
-                child: topPane!,
-              ),
-              IgnorePointer(
-                child: CustomPaint(
-                  size: viewportSize,
-                  painter: _GeometricCurlPainter(
-                    progress: progress,
-                    turningNext: turningNext,
-                    tilt: _dragTilt,
-                    backfaceColor: widget.backfaceColor,
-                    shadowColor: widget.shadowColor,
-                    isTwoPageSpread: isTwoPageSpread,
-                    isDarkPaper: isDarkPaper,
-                  ),
+              // Slot 0: Underlay revealed behind the peeling leaf.
+              if (isCurling && underLeafOrPane != null)
+                underLeafOrPane
+              else
+                const SizedBox.shrink(),
+              // Slot 1: Active spread/page (INVARIANT mount position!).
+              Positioned.fill(
+                key: const ValueKey<String>('curl_active_slot'),
+                child: ClipPath(
+                  clipper: activeClipper,
+                  child: cachedActivePane!,
                 ),
               ),
+              // Slot 2: Flexible curled backface leaf (or incoming prev page).
+              slot2Overlay,
+              // Slot 3: Dynamic book-spine shadow, paper curvature lighting & rim.
+              slot3Paint,
             ],
           );
         },
       ),
     );
+  }
+}
+
+class _FullRectClipper extends CustomClipper<Path> {
+  const _FullRectClipper();
+
+  @override
+  Path getClip(Size size) {
+    return Path()..addRect(Offset.zero & size);
+  }
+
+  @override
+  bool shouldReclip(covariant _FullRectClipper oldClipper) => false;
+}
+
+class _SpineActiveSpreadClipper extends CustomClipper<Path> {
+  const _SpineActiveSpreadClipper({required this.geometry});
+
+  final SpineBookCurlGeometry geometry;
+
+  @override
+  Path getClip(Size size) {
+    final g = geometry;
+    final h = size.height;
+    if (g.turningNext) {
+      // Keep currentLeft [0, spineX] + unpeeled currentRight [spineX, foldCurve].
+      return Path()
+        ..moveTo(0, 0)
+        ..lineTo(g.foldTop, 0)
+        ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
+        ..lineTo(0, h)
+        ..close();
+    }
+    // Keep unpeeled currentLeft [foldCurve, spineX] + currentRight [spineX, w].
+    return Path()
+      ..moveTo(g.foldTop, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, h)
+      ..lineTo(g.foldBottom, h)
+      ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _SpineActiveSpreadClipper oldClipper) {
+    final a = oldClipper.geometry;
+    final b = geometry;
+    return a.progress != b.progress ||
+        a.turningNext != b.turningNext ||
+        a.foldTop != b.foldTop ||
+        a.foldMid != b.foldMid ||
+        a.foldBottom != b.foldBottom;
+  }
+}
+
+class _SpineBackfaceFlapClipper extends CustomClipper<Path> {
+  const _SpineBackfaceFlapClipper({required this.geometry});
+
+  final SpineBookCurlGeometry geometry;
+
+  @override
+  Path getClip(Size size) {
+    final g = geometry;
+    final h = size.height;
+    if (g.turningNext) {
+      return Path()
+        ..moveTo(g.tipTop, 0)
+        ..lineTo(g.foldTop, 0)
+        ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
+        ..lineTo(g.tipBottom, h)
+        ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipTop, 0)
+        ..close();
+    }
+    return Path()
+      ..moveTo(g.foldTop, 0)
+      ..lineTo(g.tipTop, 0)
+      ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h)
+      ..lineTo(g.foldBottom, h)
+      ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _SpineBackfaceFlapClipper oldClipper) {
+    final a = oldClipper.geometry;
+    final b = geometry;
+    return a.progress != b.progress ||
+        a.turningNext != b.turningNext ||
+        a.tipTop != b.tipTop ||
+        a.tipMid != b.tipMid ||
+        a.tipBottom != b.tipBottom ||
+        a.foldTop != b.foldTop ||
+        a.foldMid != b.foldMid ||
+        a.foldBottom != b.foldBottom;
+  }
+}
+
+class _SpineBookCurlPainter extends CustomPainter {
+  const _SpineBookCurlPainter({
+    required this.geometry,
+    required this.paperColor,
+    required this.backfaceColor,
+    required this.shadowColor,
+    required this.isDarkPaper,
+  });
+
+  final SpineBookCurlGeometry geometry;
+  final Color paperColor;
+  final Color backfaceColor;
+  final Color shadowColor;
+  final bool isDarkPaper;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 0 || h <= 0) return;
+
+    final g = geometry;
+    final p = g.progress.clamp(0.0, 1.0);
+    if (p <= 0.0005 || p >= 0.9995) return;
+
+    final arch = sin(p * pi);
+    final s = g.spineX;
+
+    // 1. Physical center-spine valley shadow anchoring the paper root at `s`.
+    final spineShadowHalf = min(18.0, w * 0.025);
+    final spineRect = Rect.fromLTRB(
+      max(0.0, s - spineShadowHalf),
+      0,
+      min(w, s + spineShadowHalf),
+      h,
+    );
+    if (spineRect.width > 1.0) {
+      final spineAlpha = (isDarkPaper ? 0.34 : 0.16) * arch;
+      canvas.drawRect(
+        spineRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [
+              shadowColor.withValues(alpha: 0.0),
+              shadowColor.withValues(alpha: spineAlpha),
+              shadowColor.withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.5, 1.0],
+          ).createShader(spineRect),
+      );
+    }
+
+    // 2. Cast shadow onto the newly revealed page beyond the fold curve.
+    final castWidth = min(56.0, w * 0.09) * (0.35 + 0.65 * arch);
+    if (castWidth > 0.5) {
+      final Path castPath;
+      final Rect castRect;
+      final Alignment beginAlign;
+      final Alignment endAlign;
+
+      if (g.turningNext) {
+        final rTop = min(w, g.foldTop + castWidth);
+        final rMid = min(w, g.foldMid + castWidth);
+        final rBot = min(w, g.foldBottom + castWidth);
+        castPath = Path()
+          ..moveTo(g.foldTop, 0)
+          ..lineTo(rTop, 0)
+          ..quadraticBezierTo(rMid, h * 0.5, rBot, h)
+          ..lineTo(g.foldBottom, h)
+          ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
+          ..close();
+        castRect = Rect.fromLTRB(
+          min(g.foldTop, min(g.foldMid, g.foldBottom)),
+          0,
+          max(rTop, max(rMid, rBot)),
+          h,
+        );
+        beginAlign = Alignment.centerLeft;
+        endAlign = Alignment.centerRight;
+      } else {
+        final lTop = max(0.0, g.foldTop - castWidth);
+        final lMid = max(0.0, g.foldMid - castWidth);
+        final lBot = max(0.0, g.foldBottom - castWidth);
+        castPath = Path()
+          ..moveTo(lTop, 0)
+          ..lineTo(g.foldTop, 0)
+          ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
+          ..lineTo(lBot, h)
+          ..quadraticBezierTo(lMid, h * 0.5, lTop, 0)
+          ..close();
+        castRect = Rect.fromLTRB(
+          min(lTop, min(lMid, lBot)),
+          0,
+          max(g.foldTop, max(g.foldMid, g.foldBottom)),
+          h,
+        );
+        beginAlign = Alignment.centerRight;
+        endAlign = Alignment.centerLeft;
+      }
+
+      if (castRect.width > 0.5) {
+        canvas.drawPath(
+          castPath,
+          Paint()
+            ..shader = LinearGradient(
+              begin: beginAlign,
+              end: endAlign,
+              colors: [
+                shadowColor.withValues(
+                  alpha: (isDarkPaper ? 0.38 : 0.24) * arch,
+                ),
+                shadowColor.withValues(alpha: 0.0),
+              ],
+            ).createShader(castRect),
+        );
+      }
+    }
+
+    // 3. Soft ambient drop shadow cast under the hovering leading paper edge.
+    final tipShadowWidth = min(28.0, w * 0.05) * arch;
+    if (tipShadowWidth > 0.5) {
+      final Path tipShadowPath;
+      final Rect tipShadowRect;
+      final Alignment beginAlign;
+      final Alignment endAlign;
+
+      if (g.turningNext) {
+        final lTop = max(0.0, g.tipTop - tipShadowWidth);
+        final lMid = max(0.0, g.tipMid - tipShadowWidth);
+        final lBot = max(0.0, g.tipBottom - tipShadowWidth);
+        tipShadowPath = Path()
+          ..moveTo(lTop, 0)
+          ..lineTo(g.tipTop, 0)
+          ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h)
+          ..lineTo(lBot, h)
+          ..quadraticBezierTo(lMid, h * 0.5, lTop, 0)
+          ..close();
+        tipShadowRect = Rect.fromLTRB(
+          min(lTop, min(lMid, lBot)),
+          0,
+          max(g.tipTop, max(g.tipMid, g.tipBottom)),
+          h,
+        );
+        beginAlign = Alignment.centerRight;
+        endAlign = Alignment.centerLeft;
+      } else {
+        final rTop = min(w, g.tipTop + tipShadowWidth);
+        final rMid = min(w, g.tipMid + tipShadowWidth);
+        final rBot = min(w, g.tipBottom + tipShadowWidth);
+        tipShadowPath = Path()
+          ..moveTo(g.tipTop, 0)
+          ..lineTo(rTop, 0)
+          ..quadraticBezierTo(rMid, h * 0.5, rBot, h)
+          ..lineTo(g.tipBottom, h)
+          ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipTop, 0)
+          ..close();
+        tipShadowRect = Rect.fromLTRB(
+          min(g.tipTop, min(g.tipMid, g.tipBottom)),
+          0,
+          max(rTop, max(rMid, rBot)),
+          h,
+        );
+        beginAlign = Alignment.centerLeft;
+        endAlign = Alignment.centerRight;
+      }
+
+      if (tipShadowRect.width > 0.5) {
+        canvas.drawPath(
+          tipShadowPath,
+          Paint()
+            ..shader = LinearGradient(
+              begin: beginAlign,
+              end: endAlign,
+              colors: [
+                shadowColor.withValues(alpha: isDarkPaper ? 0.28 : 0.16),
+                shadowColor.withValues(alpha: 0.0),
+              ],
+            ).createShader(tipShadowRect),
+        );
+      }
+    }
+
+    // 4. Translucent cylindrical paper curvature lighting over the real
+    // backface leaf so the text visibly bends around the spine curl.
+    if (g.flapWidth > 1.0) {
+      final flapPath = g.turningNext
+          ? (Path()
+              ..moveTo(g.tipTop, 0)
+              ..lineTo(g.foldTop, 0)
+              ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
+              ..lineTo(g.tipBottom, h)
+              ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipTop, 0)
+              ..close())
+          : (Path()
+              ..moveTo(g.foldTop, 0)
+              ..lineTo(g.tipTop, 0)
+              ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h)
+              ..lineTo(g.foldBottom, h)
+              ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
+              ..close());
+
+      final flapRect = Rect.fromLTRB(g.flapMinX, 0, g.flapMaxX, h);
+      final highlightColor = Colors.white.withValues(
+        alpha: (isDarkPaper ? 0.08 : 0.26) * arch,
+      );
+      final creaseShade = shadowColor.withValues(
+        alpha: (isDarkPaper ? 0.36 : 0.18) * arch,
+      );
+      final edgeShade = shadowColor.withValues(
+        alpha: (isDarkPaper ? 0.16 : 0.07) * arch,
+      );
+
+      canvas.drawPath(
+        flapPath,
+        Paint()
+          ..shader = LinearGradient(
+            begin: g.turningNext
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            end: g.turningNext
+                ? Alignment.centerRight
+                : Alignment.centerLeft,
+            colors: [
+              edgeShade,
+              Colors.transparent,
+              highlightColor,
+              creaseShade,
+            ],
+            stops: const [0.0, 0.45, 0.78, 1.0],
+          ).createShader(flapRect),
+      );
+
+      // Crisp paper edge rim along the free leading edge & soft bend crease.
+      final rimPaint = Paint()
+        ..color = isDarkPaper
+            ? Colors.white.withValues(alpha: 0.12 * arch)
+            : shadowColor.withValues(alpha: 0.18 * arch)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke;
+
+      final tipEdgePath = Path()
+        ..moveTo(g.tipTop, 0)
+        ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h);
+      canvas.drawPath(tipEdgePath, rimPaint);
+
+      final foldCreasePath = Path()
+        ..moveTo(g.foldTop, 0)
+        ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h);
+      canvas.drawPath(
+        foldCreasePath,
+        Paint()
+          ..color = isDarkPaper
+              ? Colors.white.withValues(alpha: 0.09 * arch)
+              : shadowColor.withValues(alpha: 0.16 * arch)
+          ..strokeWidth = 1.0
+          ..style = PaintingStyle.stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpineBookCurlPainter oldDelegate) {
+    final a = oldDelegate.geometry;
+    final b = geometry;
+    return a.progress != b.progress ||
+        a.turningNext != b.turningNext ||
+        a.spineX != b.spineX ||
+        a.tipTop != b.tipTop ||
+        a.tipMid != b.tipMid ||
+        a.tipBottom != b.tipBottom ||
+        a.foldTop != b.foldTop ||
+        a.foldMid != b.foldMid ||
+        a.foldBottom != b.foldBottom ||
+        oldDelegate.paperColor != paperColor ||
+        oldDelegate.backfaceColor != backfaceColor ||
+        oldDelegate.shadowColor != shadowColor ||
+        oldDelegate.isDarkPaper != isDarkPaper;
   }
 }
 
