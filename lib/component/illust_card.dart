@@ -96,6 +96,9 @@ class _IllustCardState extends State<IllustCard> {
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(tokens.radiusMd),
+              side: userSetting.isEInkMode
+                  ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+                  : BorderSide.none,
             ),
             child: InkWell(
               onTap: () => _buildTap(context),
@@ -245,6 +248,9 @@ class _IllustCardState extends State<IllustCard> {
       color: colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMd),
+        side: userSetting.isEInkMode
+            ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+            : BorderSide.none,
       ),
       child: _buildAnimationWraper(
         context,
@@ -318,12 +324,14 @@ class _IllustCardState extends State<IllustCard> {
     final labelStyle =
         (Theme.of(context).textTheme.labelSmall ?? const TextStyle(fontSize: 11))
             .copyWith(
-              color: tokens.badgeOnContainer,
+              color: tokens.onAiBadge,
               fontWeight: FontWeight.w600,
             );
     return Container(
       decoration: BoxDecoration(
-        color: tokens.aiBadge.withValues(alpha: 0.88),
+        color: userSetting.isEInkMode
+            ? tokens.aiBadge
+            : tokens.aiBadge.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(tokens.radiusSm),
       ),
       padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),

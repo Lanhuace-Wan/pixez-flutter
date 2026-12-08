@@ -289,6 +289,12 @@ class _SearchPageState extends State<SearchPage>
                     margin: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      side: userSetting.isEInkMode
+                          ? BorderSide(
+                              color: colorScheme.outlineVariant,
+                              width: 1,
+                            )
+                          : BorderSide.none,
                     ),
                     child: InkWell(
                       onTap: () {

@@ -22,6 +22,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -289,8 +290,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(tokens.radiusMd),
+              side: userSetting.isEInkMode
+                  ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+                  : BorderSide.none,
             ),
-            child: Hero(
+            child: NullHero(
               tag: "spotlight_image_${spotlight.hashCode}",
               child: Material(
                 color: Colors.transparent,

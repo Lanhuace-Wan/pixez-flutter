@@ -19,6 +19,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
+import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +38,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/follow/follow_list.dart';
-import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/novel/component/novel_lighting_store.dart';
 import 'package:pixez/page/painter/painter_list.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/report/report_items_page.dart';
@@ -61,9 +62,15 @@ class UsersPage extends StatefulWidget {
   final int id;
   final UserStore? userStore;
   final String? heroTag;
+  final String? initialWorkType;
 
-  const UsersPage({Key? key, required this.id, this.userStore, this.heroTag})
-    : super(key: key);
+  const UsersPage({
+    Key? key,
+    required this.id,
+    this.userStore,
+    this.heroTag,
+    this.initialWorkType,
+  }) : super(key: key);
 
   @override
   _UsersPageState createState() => _UsersPageState();
@@ -77,17 +84,38 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
 
   late LightingStore _workStore;
   late LightingStore _bookmarkStore;
+  late NovelLightingStore _novelWorkStore;
+  late NovelLightingStore _novelBookmarkStore;
 
   String _userWorkType = 'illust';
+  bool _hasAutoPickedWorkType = false;
 
   String restrict = 'public';
 
   @override
   void initState() {
+    _userWorkType = widget.initialWorkType ?? 'illust';
+    if (widget.initialWorkType != null) {
+      _hasAutoPickedWorkType = true;
+    }
+    userStore = widget.userStore ?? UserStore(widget.id, null, null);
+    if (!_hasAutoPickedWorkType && userStore.userDetail != null) {
+      _hasAutoPickedWorkType = true;
+      final profile = userStore.userDetail!.profile;
+      if (profile.total_illusts == 0 &&
+          profile.total_manga == 0 &&
+          profile.total_novels > 0) {
+        _userWorkType = 'novel';
+      } else if (profile.total_illusts == 0 && profile.total_manga > 0) {
+        _userWorkType = 'manga';
+      }
+    }
     _workStore = LightingStore(
       ApiForceSource(
-        futureGet: (bool e) =>
-            apiClient.getUserIllusts(widget.id, _userWorkType),
+        futureGet: (bool e) => apiClient.getUserIllusts(
+          widget.id,
+          _userWorkType == 'manga' ? 'manga' : 'illust',
+        ),
       ),
     );
     _bookmarkStore = LightingStore(
@@ -96,7 +124,20 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             apiClient.getBookmarksIllust(widget.id, restrict, null),
       ),
     );
-    userStore = widget.userStore ?? UserStore(widget.id, null, null);
+    _novelWorkStore = NovelLightingStore(
+      () => apiClient.getUserNovels(widget.id),
+      EasyRefreshController(
+        controlFinishLoad: true,
+        controlFinishRefresh: true,
+      ),
+    );
+    _novelBookmarkStore = NovelLightingStore(
+      () => apiClient.getUserBookmarkNovel(widget.id, 'public'),
+      EasyRefreshController(
+        controlFinishLoad: true,
+        controlFinishRefresh: true,
+      ),
+    );
     _tabController = TabController(length: 3, vsync: this);
     _scrollController = ScrollController();
     _scrollController.addListener(() {
@@ -118,11 +159,19 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     });
     super.initState();
     userStore.firstFetch();
-    muteStore.fetchBanUserIds();
+    _fetchBanUserIds();
+  }
+
+  Future<void> _fetchBanUserIds() async {
+    try {
+      await muteStore.fetchBanUserIds();
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    _novelWorkStore.controller.dispose();
+    _novelBookmarkStore.controller.dispose();
     _scrollController.dispose();
     _tabController.dispose();
     super.dispose();
@@ -134,7 +183,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
       builder: (_) {
         if (muteStore.banUserIds.isNotEmpty) {
           if (muteStore.banUserIds
-              .map((element) => int.parse(element.userId!))
+              .map((element) => int.tryParse(element.userId ?? ''))
               .contains(widget.id)) {
             return Scaffold(
               appBar: AppBar(
@@ -143,19 +192,22 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               ),
               extendBodyBehindAppBar: true,
               extendBody: true,
-              body: AppEmptyState(
-                icon: Icons.block_outlined,
-                title: I18n.of(context).block_user,
-                subtitle: '${widget.id}',
-                action: FilledButton.tonal(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (BuildContext context) => ShieldPage(),
-                      ),
-                    );
-                  },
-                  child: Text(I18n.of(context).shielding_settings),
+              body: SafeArea(
+                top: false,
+                child: AppEmptyState(
+                  icon: Icons.block_outlined,
+                  title: I18n.of(context).block_user,
+                  subtitle: '${widget.id}',
+                  action: FilledButton.tonal(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (BuildContext context) => ShieldPage(),
+                        ),
+                      );
+                    },
+                    child: Text(I18n.of(context).shielding_settings),
+                  ),
                 ),
               ),
             );
@@ -166,28 +218,35 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           if (userStore.errorMessage!.contains("404")) {
             return Scaffold(
               appBar: AppBar(),
-              body: const AppEmptyState(
-                icon: Icons.person_off_outlined,
-                title: '404 not found',
+              body: const SafeArea(
+                top: false,
+                child: AppEmptyState(
+                  icon: Icons.person_off_outlined,
+                  title: '404 not found',
+                ),
               ),
             );
           }
           return Scaffold(
             appBar: AppBar(),
-            body: AppErrorState(
-              message: 'Http error\n${userStore.errorMessage}',
-              retryLabel: I18n.of(context).refresh,
-              onRetry: () {
-                userStore.errorMessage = null;
-                userStore.firstFetch();
-              },
+            body: SafeArea(
+              top: false,
+              child: AppErrorState(
+                message: userStore.errorMessage,
+                retryLabel: I18n.of(context).refresh,
+                onRetry: () {
+                  userStore.errorMessage = null;
+                  userStore.firstFetch();
+                },
+              ),
             ),
           );
         }
         if (userStore.user == null) {
           return Scaffold(
             appBar: AppBar(),
-            body: Container(
+            body: SafeArea(
+              top: false,
               child: Center(
                 child: CircularProgressIndicator(
                   color: Theme.of(context).colorScheme.primary,
@@ -195,6 +254,22 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               ),
             ),
           );
+        }
+        final detail = userStore.userDetail;
+        if (!_hasAutoPickedWorkType && detail != null) {
+          _hasAutoPickedWorkType = true;
+          final profile = detail.profile;
+          String? picked;
+          if (profile.total_illusts == 0 &&
+              profile.total_manga == 0 &&
+              profile.total_novels > 0) {
+            picked = 'novel';
+          } else if (profile.total_illusts == 0 && profile.total_manga > 0) {
+            picked = 'manga';
+          }
+          if (picked != null && picked != _userWorkType) {
+            _userWorkType = picked;
+          }
         }
         return _buildBody(context);
       },
@@ -212,9 +287,11 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               WorksPage(
                 id: widget.id,
                 store: _workStore,
+                novelStore: _novelWorkStore,
                 portal: "Work",
                 workType: _userWorkType,
                 onWorkTypeChange: (String newType) {
+                  _hasAutoPickedWorkType = true;
                   setState(() {
                     _userWorkType = newType;
                   });
@@ -223,12 +300,14 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               BookMarkNestedPage(
                 id: widget.id,
                 store: _bookmarkStore,
+                novelStore: _novelBookmarkStore,
                 portal: "Book",
               ),
               UserDetailPage(
                 key: PageStorageKey('Tab2'),
                 userDetail: userStore.userDetail,
                 isNewNested: true,
+                isNovel: _userWorkType == 'novel',
               ),
             ],
           ),
@@ -263,8 +342,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
       minBannerHeight,
       maxBannerFromViewport,
     );
+    final double minExpandedForAvatar =
+        kToolbarHeight + 80.0 + 56.0 + commentHeight + 48.0;
     final double expandedHeight = math.max(
-      kToolbarHeight + kTextTabBarHeight,
+      math.max(topPadding + kToolbarHeight, minExpandedForAvatar),
       bannerHeight + infoSectionHeight - topPadding,
     );
     return (
@@ -620,13 +701,14 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               break;
             }
           case 4:
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (BuildContext context) {
-                  return NovelUsersPage(id: widget.id);
-                },
-              ),
-            );
+            _tabController.animateTo(0);
+            _hasAutoPickedWorkType = true;
+            if (_userWorkType != 'novel') {
+              setState(() {
+                _userWorkType = 'novel';
+              });
+            }
+            break;
           case 5:
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -742,7 +824,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                           appBar: AppBar(
                             title: Text(I18n.of(context).followed),
                           ),
-                          body: FollowList(id: widget.id),
+                          body: FollowList(
+                            id: widget.id,
+                            isNovel: _userWorkType == 'novel',
+                          ),
                         );
                       },
                     ),

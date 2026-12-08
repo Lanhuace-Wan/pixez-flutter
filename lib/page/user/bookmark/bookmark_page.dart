@@ -29,8 +29,11 @@ import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
+import 'package:pixez/page/novel/component/novel_lighting_store.dart';
 import 'package:pixez/page/user/bookmark/tag/user_bookmark_tag_page.dart';
 import 'package:pixez/page/user/works/works_page.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
@@ -187,12 +190,14 @@ class _BookmarkPageState extends State<BookmarkPage> {
 class BookMarkNestedPage extends StatefulWidget {
   final int id;
   final LightingStore store;
+  final NovelLightingStore? novelStore;
   final String portal;
 
   const BookMarkNestedPage({
     Key? key,
     required this.id,
     required this.store,
+    this.novelStore,
     required this.portal,
   }) : super(key: key);
 
@@ -200,12 +205,26 @@ class BookMarkNestedPage extends StatefulWidget {
   State<BookMarkNestedPage> createState() => _BookMarkNestedPageState();
 }
 
-class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
+class _BookMarkNestedPageState extends State<BookMarkNestedPage>
+    with AutomaticKeepAliveClientMixin<BookMarkNestedPage> {
   late ScrollController _scrollController;
   late EasyRefreshController _easyRefreshController;
   late LightingStore _store;
   String restrict = 'public';
+  String _novelRestrict = 'public';
   String? currentTag;
+  bool _isNovelMode = false;
+  bool _novelLoading = false;
+  bool _novelHasFetched = false;
+  int _illustFetchSeq = 0;
+  Future<bool>? _inFlightIllustFetch;
+  int _novelFetchSeq = 0;
+  Future<void>? _inFlightNovelFetch;
+
+  bool get _isNovel => _isNovelMode && widget.novelStore != null;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -217,7 +236,19 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     _store = widget.store;
     _store.easyRefreshController = _easyRefreshController;
     super.initState();
-    _store.fetch();
+    _fetchIllustStore();
+  }
+
+  @override
+  void didUpdateWidget(covariant BookMarkNestedPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store) {
+      _store = widget.store;
+      _store.easyRefreshController = _easyRefreshController;
+    }
+    if (oldWidget.novelStore != widget.novelStore) {
+      _novelHasFetched = widget.novelStore?.novels.isNotEmpty ?? false;
+    }
   }
 
   @override
@@ -225,6 +256,118 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     _scrollController.dispose();
     _easyRefreshController.dispose();
     super.dispose();
+  }
+
+  void _resetRefreshFooter() {
+    _easyRefreshController.resetFooter();
+    widget.novelStore?.controller.resetFooter();
+  }
+
+  Future<void> _fetchIllustStore({bool force = false}) async {
+    final int seq = ++_illustFetchSeq;
+    final inFlight = _inFlightIllustFetch;
+    if (inFlight != null) {
+      try {
+        await inFlight;
+      } catch (_) {}
+      if (!mounted || seq != _illustFetchSeq || _isNovel) return;
+    }
+    final future = _store.fetch(force: force);
+    _inFlightIllustFetch = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightIllustFetch, future)) {
+        _inFlightIllustFetch = null;
+      }
+    }
+  }
+
+  Future<void> _fetchNovels({bool notifyStart = true}) async {
+    final novelStore = widget.novelStore;
+    if (novelStore == null) return;
+    final int seq = ++_novelFetchSeq;
+    final inFlight = _inFlightNovelFetch;
+    if (inFlight != null) {
+      try {
+        await inFlight;
+      } catch (_) {}
+      if (!mounted || seq != _novelFetchSeq) return;
+    }
+    if (notifyStart) {
+      if (mounted) {
+        setState(() {
+          _novelLoading = true;
+        });
+      }
+    } else {
+      _novelLoading = true;
+    }
+    final future = novelStore.fetch();
+    _inFlightNovelFetch = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightNovelFetch, future)) {
+        _inFlightNovelFetch = null;
+      }
+      if (mounted && seq == _novelFetchSeq) {
+        setState(() {
+          _novelLoading = false;
+          _novelHasFetched = true;
+        });
+      }
+    }
+  }
+
+  Widget _buildNovelSliver(BuildContext context) {
+    final novelStore = widget.novelStore!;
+    final visibleNovels = novelStore.novels
+        .where(
+          (element) => element.novel != null && !element.novel!.hateByUser(),
+        )
+        .toList(growable: false);
+
+    if (_novelLoading && visibleNovels.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: SizedBox(
+          height: 200,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (novelStore.errorMessage != null && visibleNovels.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppErrorState(
+          message: novelStore.errorMessage,
+          onRetry: _fetchNovels,
+        ),
+      );
+    }
+    if (_novelHasFetched && visibleNovels.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppEmptyState(
+          icon: Icons.bookmark_border_outlined,
+          title: I18n.of(context).no_result,
+        ),
+      );
+    }
+    return buildResponsiveNovelSliver(
+      itemCount: visibleNovels.length,
+      tokens: AppTokens.of(context),
+      itemBuilder: (context, index, isGrid) {
+        final store = visibleNovels[index];
+        final novel = store.novel!;
+        return NovelCard(
+          id: novel.id,
+          novel: novel,
+          novelStore: store,
+          margin: isGrid ? EdgeInsets.zero : null,
+        );
+      },
+    );
   }
 
   Widget _buildWorks(BuildContext context) {
@@ -235,12 +378,22 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
         builder: (BuildContext context) {
           return LayoutBuilder(
             builder: (context, constraints) => EasyRefresh.builder(
-              controller: _easyRefreshController,
+              controller: _isNovel
+                  ? widget.novelStore!.controller
+                  : _easyRefreshController,
               onLoad: () {
-                _store.fetchNext();
+                if (_isNovel) {
+                  return widget.novelStore!.next();
+                } else {
+                  return _store.fetchNext();
+                }
               },
               onRefresh: () {
-                _store.fetch(force: true);
+                if (_isNovel) {
+                  return _fetchNovels();
+                } else {
+                  return _fetchIllustStore(force: true);
+                }
               },
               header: PixezDefault.header(
                 context,
@@ -257,11 +410,12 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                     final userIsMe =
                         accountStore.now != null &&
                         accountStore.now!.userId == widget.id.toString();
+                    final showHeader = widget.novelStore != null || userIsMe;
                     return CustomScrollView(
                       physics: phy,
                       key: PageStorageKey<String>(widget.portal),
                       slivers: [
-                        userIsMe
+                        showHeader
                             ? SliverPinnedOverlapInjector(
                                 handle:
                                     NestedScrollView.sliverOverlapAbsorberHandleFor(
@@ -274,31 +428,48 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                                       context,
                                     ),
                               ),
-                        if (userIsMe)
+                        if (showHeader)
                           SliverPersistentHeader(
                             delegate: SliverChipDelegate(
                               Material(
                                 color: Theme.of(context).colorScheme.surface,
-                                child: Center(child: buildTopChip(context)),
+                                child: Center(
+                                  child: buildTopChip(
+                                    context,
+                                    userIsMe: userIsMe,
+                                  ),
+                                ),
                               ),
                               height: 52,
                             ),
                             pinned: true,
                           ),
                         const HeaderLocator.sliver(),
-                        if (_store.refreshing && _store.iStores.isEmpty)
-                          SliverToBoxAdapter(
-                            child: Container(
-                              height: 200,
-                              child: Center(child: CircularProgressIndicator()),
+                        if (_isNovel)
+                          _buildNovelSliver(context)
+                        else if (_store.errorMessage != null &&
+                            _store.iStores.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _buildErrorContent(context),
+                          )
+                        else ...[
+                          if (_store.refreshing && _store.iStores.isEmpty)
+                            const SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: 200,
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
                             ),
+                          SliverWaterfallFlow(
+                            gridDelegate: _buildGridDelegate(
+                              constraints.maxWidth,
+                            ),
+                            delegate: _buildSliverChildBuilderDelegate(context),
                           ),
-                        SliverWaterfallFlow(
-                          gridDelegate: _buildGridDelegate(
-                            constraints.maxWidth,
-                          ),
-                          delegate: _buildSliverChildBuilderDelegate(context),
-                        ),
+                        ],
                         const FooterLocator.sliver(),
                       ],
                     );
@@ -312,10 +483,14 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     );
   }
 
-  Widget _buildContent(context) {
-    return _store.errorMessage != null && _store.iStores.isEmpty
-        ? _buildErrorContent(context)
-        : _buildWorks(context);
+  Widget _buildContent(BuildContext context) {
+    if (!_isNovel &&
+        widget.novelStore == null &&
+        _store.errorMessage != null &&
+        _store.iStores.isEmpty) {
+      return _buildErrorContent(context);
+    }
+    return _buildWorks(context);
   }
 
   Widget _buildErrorContent(BuildContext context) {
@@ -331,6 +506,10 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    if (widget.novelStore != null) {
+      return _buildWorks(context);
+    }
     return Observer(
       builder: (_) {
         return _buildContent(context);
@@ -369,65 +548,89 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     }, childCount: _store.iStores.length);
   }
 
-  Widget buildTopChip(BuildContext context) {
+  Widget buildTopChip(BuildContext context, {required bool userIsMe}) {
+    final hasNovel = widget.novelStore != null;
     return Align(
-      alignment: Alignment.topCenter,
+      alignment: Alignment.center,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8.0),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SortGroup(
-              children: [I18n.of(context).public, I18n.of(context).private],
-              onChange: (index) {
-                if (index == 0) {
+            if (hasNovel) ...[
+              SortGroup(
+                key: const ValueKey('bookmark_type_switcher'),
+                children: [I18n.of(context).illust, I18n.of(context).novel],
+                initIndex: _isNovelMode ? 1 : 0,
+                onChange: (index) {
+                  final nextIsNovel = index == 1;
+                  if (_isNovelMode == nextIsNovel) return;
+                  _resetRefreshFooter();
+                  setState(() {
+                    _isNovelMode = nextIsNovel;
+                  });
+                  if (nextIsNovel &&
+                      !_novelHasFetched &&
+                      widget.novelStore!.novels.isEmpty) {
+                    _fetchNovels();
+                  }
+                },
+              ),
+              if (userIsMe) const SizedBox(width: 8.0),
+            ],
+            if (userIsMe && !_isNovel) ...[
+              SortGroup(
+                key: const ValueKey('illust_bookmark_restrict'),
+                children: [I18n.of(context).public, I18n.of(context).private],
+                initIndex: restrict == 'private' ? 1 : 0,
+                onChange: (index) {
+                  final nextRestrict = index == 1 ? 'private' : 'public';
+                  if (restrict == nextRestrict) return;
+                  _resetRefreshFooter();
+                  setState(() {
+                    restrict = nextRestrict;
+                  });
                   _store.source = ApiForceSource(
                     futureGet: (bool e) => apiClient.getBookmarksIllust(
                       widget.id,
-                      restrict = 'public',
+                      restrict,
                       currentTag,
                     ),
                   );
-                  _store.fetch();
-                } else if (index == 1) {
-                  _store.source = ApiForceSource(
-                    futureGet: (bool e) => apiClient.getBookmarksIllust(
-                      widget.id,
-                      restrict = 'private',
-                      currentTag,
+                  _fetchIllustStore();
+                },
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                child: FilterChip(
+                  avatar: const Icon(Icons.tag, size: 18),
+                  label: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 160),
+                    child: Text(
+                      currentTag ?? I18n.of(context).all,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  );
-                  _store.fetch();
-                }
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: FilterChip(
-                avatar: const Icon(Icons.tag, size: 18),
-                label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    currentTag ?? I18n.of(context).all,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
-                selected: currentTag != null,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) async {
-                  final result = await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          UserBookmarkTagPage(currentTag: currentTag),
-                    ),
-                  );
-                  if (result != null) {
-                    String? tag = result['tag'];
-                    String restrict = result['restrict'];
-                    setState(() {
-                      currentTag = tag;
+                  selected: currentTag != null,
+                  visualDensity: VisualDensity.compact,
+                  onSelected: (_) async {
+                    final result = await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            UserBookmarkTagPage(currentTag: currentTag),
+                      ),
+                    );
+                    if (result != null && mounted) {
+                      String? tag = result['tag'];
+                      String nextRestrict = result['restrict'];
+                      _resetRefreshFooter();
+                      setState(() {
+                        currentTag = tag;
+                        restrict = nextRestrict;
+                      });
                       _store.source = ApiForceSource(
                         futureGet: (bool e) => apiClient.getBookmarksIllust(
                           widget.id,
@@ -435,12 +638,30 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                           tag,
                         ),
                       );
-                      _store.fetch();
-                    });
-                  }
+                      _fetchIllustStore();
+                    }
+                  },
+                ),
+              ),
+            ],
+            if (userIsMe && _isNovel)
+              SortGroup(
+                key: const ValueKey('novel_bookmark_restrict'),
+                children: [I18n.of(context).public, I18n.of(context).private],
+                initIndex: _novelRestrict == 'private' ? 1 : 0,
+                onChange: (index) {
+                  final nextRestrict = index == 1 ? 'private' : 'public';
+                  if (_novelRestrict == nextRestrict) return;
+                  _resetRefreshFooter();
+                  setState(() {
+                    _novelRestrict = nextRestrict;
+                  });
+                  widget.novelStore!.novels.clear();
+                  widget.novelStore!.source = () =>
+                      apiClient.getUserBookmarkNovel(widget.id, nextRestrict);
+                  _fetchNovels();
                 },
               ),
-            ),
           ],
         ),
       ),

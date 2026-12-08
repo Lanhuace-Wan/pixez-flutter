@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/follow_detail_alert.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class UserFollowButton extends StatefulWidget {
@@ -109,6 +110,7 @@ class _UserFollowButtonState extends State<UserFollowButton> {
     HapticUtil.heavy();
     showDialog<void>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (context) {
         return FollowDetailAlert(
           id: widget.id,

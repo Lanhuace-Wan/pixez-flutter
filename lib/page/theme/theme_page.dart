@@ -408,7 +408,8 @@ class _ThemePageState extends State<ThemePage> {
             colorScheme: colorScheme,
             tokens: tokens,
             variantLabel: AppThemeBuilder.schemeVariantLabel(activeVariant),
-            isAmoledActive: isDark && userSetting.isAMOLED,
+            isAmoledActive:
+                !userSetting.isEInkMode && isDark && userSetting.isAMOLED,
           ),
           SizedBox(height: tokens.spacingLg),
           _SectionTitle(I18n.of(context).theme_mode),
@@ -461,10 +462,12 @@ class _ThemePageState extends State<ThemePage> {
               children: [
                 SwitchListTile(
                   value: userSetting.isAMOLED,
-                  onChanged: (v) {
-                    HapticUtil.light();
-                    userSetting.setIsAMOLED(v);
-                  },
+                  onChanged: userSetting.isEInkMode
+                      ? null
+                      : (v) {
+                          HapticUtil.light();
+                          userSetting.setIsAMOLED(v);
+                        },
                   title: const Text('AMOLED'),
                   subtitle: Text('${I18n.of(context).dark} · #000000'),
                 ),

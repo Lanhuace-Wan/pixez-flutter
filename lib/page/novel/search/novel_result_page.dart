@@ -20,6 +20,7 @@ import 'package:pixez/models/tags.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/search/novel_result_list.dart';
 import 'package:pixez/page/painter/painter_list.dart';
+import 'package:pixez/page/search/result_illust_list.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class NovelResultPage extends StatefulWidget {
@@ -36,19 +37,25 @@ class _NovelResultPageState extends State<NovelResultPage> {
   @override
   void initState() {
     super.initState();
-    tagHistoryStore.insert(
-      TagsPersist(
-        name: widget.word,
-        translatedName: widget.translatedName ?? '',
-      ),
-    );
+    _recordTagHistory();
+  }
+
+  Future<void> _recordTagHistory() async {
+    try {
+      await tagHistoryStore.insert(
+        TagsPersist(
+          name: widget.word,
+          translatedName: widget.translatedName ?? '',
+        )..type = 1,
+      );
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = I18n.of(context);
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -63,6 +70,7 @@ class _NovelResultPageState extends State<NovelResultPage> {
             },
             tabs: [
               Tab(text: l10n.novel),
+              Tab(text: l10n.illust),
               Tab(text: l10n.painter),
             ],
           ),
@@ -70,6 +78,7 @@ class _NovelResultPageState extends State<NovelResultPage> {
         body: TabBarView(
           children: [
             NovelResultList(word: widget.word),
+            ResultIllustList(word: widget.word),
             PainterList(
               futureGet: () => apiClient.getSearchUser(widget.word),
               isNovel: true,

@@ -683,6 +683,7 @@ class AppAdaptiveTwoPane extends StatelessWidget {
     this.primaryRatio = 0.5,
     this.allowTabletop = true,
     this.forceSinglePane = false,
+    this.forceTwoPane = false,
     this.showDivider = true,
     this.divider,
     this.animationDuration = AppMotion.medium1,
@@ -705,6 +706,12 @@ class AppAdaptiveTwoPane extends StatelessWidget {
   /// Forces single-pane rendering (displaying [primary] full-bleed).
   final bool forceSinglePane;
 
+  /// Forces side-by-side two-pane rendering (when [secondary] is non-null and
+  /// [forceSinglePane] is `false`), useful when a pane inside a navigation rail
+  /// is slightly narrower than [AppFoldableSpec.expandedMinWidth] while the
+  /// outer window is wide enough for two columns.
+  final bool forceTwoPane;
+
   /// Whether to render a subtle 1dp hairline divider in the hinge/pane gutter.
   final bool showDivider;
 
@@ -722,7 +729,7 @@ class AppAdaptiveTwoPane extends StatelessWidget {
     if (allowTabletop && resolved.isTabletop) {
       return AppTwoPaneMode.tabletop;
     }
-    if (resolved.preferTwoPane) {
+    if (forceTwoPane || resolved.preferTwoPane) {
       return AppTwoPaneMode.sideBySide;
     }
     return AppTwoPaneMode.single;

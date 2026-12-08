@@ -19,6 +19,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/models/amwork.dart';
 import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -137,6 +138,12 @@ class _SoupPageState extends State<SoupPage> {
                     color: colorScheme.surfaceContainerLow,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      side: userSetting.isEInkMode
+                          ? BorderSide(
+                              color: colorScheme.outlineVariant,
+                              width: 1,
+                            )
+                          : BorderSide.none,
                     ),
                     child: Padding(
                       padding: EdgeInsets.all(tokens.spacingMd),
@@ -164,6 +171,12 @@ class _SoupPageState extends State<SoupPage> {
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(tokens.radiusMd),
+                        side: userSetting.isEInkMode
+                            ? BorderSide(
+                                color: colorScheme.outlineVariant,
+                                width: 1,
+                              )
+                            : BorderSide.none,
                       ),
                       child: InkWell(
                         onTap: () {

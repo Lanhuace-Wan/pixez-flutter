@@ -29,6 +29,7 @@ import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/shield/user_show_ai_setting.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ShieldPage extends StatefulWidget {
@@ -226,6 +227,7 @@ class _ShieldPageState extends State<ShieldPage> {
     final l10n = I18n.of(context);
     return showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(l10n.delete),
@@ -258,6 +260,7 @@ class _ShieldPageState extends State<ShieldPage> {
     try {
       final result = await showDialog<String>(
         context: context,
+        anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
         builder: (dialogContext) {
           return AlertDialog(
             title: Text(l10n.input),

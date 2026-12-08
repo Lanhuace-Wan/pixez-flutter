@@ -14,6 +14,7 @@
  */
 
 import 'package:flutter/widgets.dart';
+import 'package:pixez/main.dart' show userSetting;
 
 class NullHero extends StatelessWidget {
   final String? tag;
@@ -23,7 +24,11 @@ class NullHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return tag == null
+    final bool disableAnim =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        userSetting.disableAnimations ||
+        userSetting.isEInkMode;
+    return tag == null || disableAnim
         ? child
         : Hero(
             tag: tag!,

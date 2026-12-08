@@ -14,6 +14,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_theme.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -47,6 +48,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   bool shareShow = false;
   bool _loadSource = false;
   bool _fullScreen = false;
+  bool _isZoomed = false;
 
   @override
   void initState() {
@@ -122,15 +124,72 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
 
+  bool get _isEInk => userSetting.isEInkMode;
+
+  bool _disableAnimations(BuildContext context) {
+    return userSetting.disableAnimations ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+  }
+
+  bool _useInstantPaging(BuildContext context) {
+    return _isEInk || _disableAnimations(context);
+  }
+
+  Duration _resolveMotion(BuildContext context, Duration base) {
+    if (_disableAnimations(context)) {
+      return Duration.zero;
+    }
+    return AppMotion.resolve(context, base);
+  }
+
+  Color _canvasBackground(BuildContext context) {
+    return _isEInk ? Theme.of(context).colorScheme.surface : Colors.black;
+  }
+
+  Color _overlayForeground(BuildContext context) {
+    return _isEInk ? Theme.of(context).colorScheme.onSurface : Colors.white;
+  }
+
+  void _goToPage(BuildContext context, int targetIndex) {
+    if (_illusts.pageCount <= 1 || !_pageController.hasClients) return;
+    final int maxIndex = _illusts.metaPages.length - 1;
+    if (targetIndex < 0 || targetIndex > maxIndex || targetIndex == _index) {
+      return;
+    }
+    final Duration pageMotion = _useInstantPaging(context)
+        ? Duration.zero
+        : AppMotion.resolve(context, AppMotion.short4);
+    if (pageMotion == Duration.zero) {
+      _pageController.jumpToPage(targetIndex);
+    } else if (targetIndex < _index) {
+      _pageController.previousPage(
+        duration: pageMotion,
+        curve: AppMotion.emphasizedDecelerate,
+      );
+    } else {
+      _pageController.nextPage(
+        duration: pageMotion,
+        curve: AppMotion.emphasizedDecelerate,
+      );
+    }
+  }
+
   Widget _buildViewer(BuildContext context) {
+    final bool disableHero = _disableAnimations(context);
+    final BoxDecoration backgroundDecoration = BoxDecoration(
+      color: _canvasBackground(context),
+    );
     if (_illusts.pageCount == 1) {
       final url = _resolveUrl(0);
       return PhotoView(
         filterQuality: FilterQuality.high,
         initialScale: PhotoViewComputedScale.contained,
-        heroAttributes: PhotoViewHeroAttributes(tag: _heroTagForIndex(0, url)),
+        backgroundDecoration: backgroundDecoration,
+        heroAttributes: disableHero
+            ? null
+            : PhotoViewHeroAttributes(tag: _heroTagForIndex(0, url)),
         imageProvider: PixivProvider.url(url),
-        loadingBuilder: (context, event) => _buildLoading(event),
+        loadingBuilder: (context, event) => _buildLoading(context, event),
       );
     }
     return ScrollConfiguration(
@@ -145,24 +204,38 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         },
       ),
       child: PhotoViewGallery.builder(
-        scrollPhysics: const BouncingScrollPhysics(),
+        scrollPhysics: _isEInk
+            ? const ClampingScrollPhysics()
+            : const BouncingScrollPhysics(),
+        backgroundDecoration: backgroundDecoration,
         pageController: _pageController,
         builder: (BuildContext context, int index) {
           final url = _resolveUrl(index);
           return PhotoViewGalleryPageOptions(
             imageProvider: PixivProvider.url(url),
             initialScale: PhotoViewComputedScale.contained,
-            heroAttributes: PhotoViewHeroAttributes(
-              tag: _heroTagForIndex(index, url),
-            ),
+            heroAttributes: disableHero
+                ? null
+                : PhotoViewHeroAttributes(
+                    tag: _heroTagForIndex(index, url),
+                  ),
             filterQuality: FilterQuality.high,
           );
         },
         itemCount: _illusts.metaPages.length,
+        scaleStateChangedCallback: (PhotoViewScaleState scaleState) {
+          final bool zoomed = scaleState != PhotoViewScaleState.initial;
+          if (_isZoomed != zoomed && mounted) {
+            setState(() {
+              _isZoomed = zoomed;
+            });
+          }
+        },
         onPageChanged: (index) async {
           nowUrl = _resolveUrl(index);
           setState(() {
             _index = index;
+            _isZoomed = false;
             shareShow = false;
           });
           try {
@@ -174,7 +247,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
             }
           } catch (_) {}
         },
-        loadingBuilder: (context, event) => _buildLoading(event),
+        loadingBuilder: (context, event) => _buildLoading(context, event),
       ),
     );
   }
@@ -182,7 +255,11 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   @override
   Widget build(BuildContext context) {
     final AppFoldableSpec spec = AppFoldableSpec.of(context);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     final Widget viewer = _buildViewer(context);
+    final SystemUiOverlayStyle overlayStyle = _isEInk
+        ? AppThemeBuilder.systemOverlayStyle(colorScheme)
+        : SystemUiOverlayStyle.light;
 
     return PopScope(
       onPopInvokedWithResult: (bool didPop, Object? _) {
@@ -191,11 +268,11 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: overlayStyle,
         child: Scaffold(
           extendBody: true,
           extendBodyBehindAppBar: true,
-          backgroundColor: Colors.black,
+          backgroundColor: _canvasBackground(context),
           body: spec.isTabletop
               ? _buildTabletopBody(context, spec, viewer)
               : _buildOverlayBody(context, viewer),
@@ -204,22 +281,91 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     );
   }
 
-  Widget _buildOverlayBody(BuildContext context, Widget viewer) {
-    final Duration chromeDuration = AppMotion.resolve(
-      context,
-      AppMotion.medium1,
+  Widget _buildEInkEdgeTapZone(
+    BuildContext context, {
+    required Key key,
+    required bool isPrevious,
+    required bool enabled,
+  }) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final IconData icon = isPrevious ? Icons.chevron_left : Icons.chevron_right;
+    return IgnorePointer(
+      ignoring: !enabled,
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: isPrevious ? 'Previous page' : 'Next page',
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: enabled
+              ? () => _goToPage(context, isPrevious ? _index - 1 : _index + 1)
+              : null,
+          child: (!_fullScreen && enabled)
+              ? Center(
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colorScheme.outlineVariant,
+                        width: 1,
+                      ),
+                    ),
+                    child: Icon(icon, size: 22, color: colorScheme.onSurface),
+                  ),
+                )
+              : const SizedBox.expand(),
+        ),
+      ),
     );
+  }
+
+  Widget _buildOverlayBody(BuildContext context, Widget viewer) {
+    final Duration chromeDuration = _resolveMotion(context, AppMotion.medium1);
     final Curve chromeCurve = _fullScreen
         ? AppMotion.emphasizedAccelerate
         : AppMotion.emphasizedDecelerate;
     final Curve exitButtonCurve = _fullScreen
         ? AppMotion.emphasizedDecelerate
         : AppMotion.emphasizedAccelerate;
+    final bool showEInkTapZones =
+        _isEInk && _illusts.pageCount > 1 && _illusts.metaPages.length > 1;
+    final EdgeInsets mediaPadding =
+        MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
 
     return Stack(
       fit: StackFit.expand,
       children: [
         viewer,
+        if (showEInkTapZones) ...[
+          Positioned(
+            left: mediaPadding.left,
+            top: 80,
+            bottom: 80,
+            width: 56,
+            child: _buildEInkEdgeTapZone(
+              context,
+              key: const Key('photo_zoom_eink_prev_zone'),
+              isPrevious: true,
+              enabled: !_isZoomed && _index > 0,
+            ),
+          ),
+          Positioned(
+            right: mediaPadding.right,
+            top: 80,
+            bottom: 80,
+            width: 56,
+            child: _buildEInkEdgeTapZone(
+              context,
+              key: const Key('photo_zoom_eink_next_zone'),
+              isPrevious: false,
+              enabled: !_isZoomed && _index < _illusts.metaPages.length - 1,
+            ),
+          ),
+        ],
         Positioned(
           top: 0,
           left: 0,
@@ -286,7 +432,8 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     Widget viewer,
   ) {
     final tokens = AppTokens.of(context);
-    final Duration pageMotion = AppMotion.resolve(context, AppMotion.short4);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Color fg = _overlayForeground(context);
 
     return LayoutBuilder(
       builder: (BuildContext layoutContext, BoxConstraints constraints) {
@@ -323,7 +470,9 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
               height: gapHeight,
               child: Center(
                 child: ColoredBox(
-                  color: Colors.white.withValues(alpha: 0.16),
+                  color: _isEInk
+                      ? colorScheme.outlineVariant
+                      : Colors.white.withValues(alpha: 0.16),
                   child: const SizedBox(width: double.infinity, height: 1.0),
                 ),
               ),
@@ -332,7 +481,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
               key: const Key('photo_zoom_tabletop_bottom_pane'),
               height: bottomPaneHeight,
               child: Material(
-                color: const Color(0xFF141218),
+                color: _isEInk ? colorScheme.surface : const Color(0xFF141218),
                 child: SafeArea(
                   top: false,
                   child: SingleChildScrollView(
@@ -347,10 +496,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                         Row(
                           children: [
                             IconButton(
-                              icon: const Icon(
-                                Icons.arrow_back,
-                                color: Colors.white,
-                              ),
+                              icon: Icon(Icons.arrow_back, color: fg),
                               onPressed: () {
                                 _restoreEdgeToEdge();
                                 Navigator.of(layoutContext).pop();
@@ -365,7 +511,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                                 style: Theme.of(layoutContext)
                                     .textTheme
                                     .titleMedium
-                                    ?.copyWith(color: Colors.white),
+                                    ?.copyWith(color: fg),
                               ),
                             ),
                             SizedBox(width: tokens.spacingSm),
@@ -378,48 +524,26 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.chevron_left,
-                                  color: Colors.white,
+                                  color: _index > 0
+                                      ? fg
+                                      : fg.withValues(alpha: 0.38),
                                 ),
                                 onPressed: _index > 0
-                                    ? () {
-                                        if (!_pageController.hasClients) return;
-                                        if (pageMotion == Duration.zero) {
-                                          _pageController.jumpToPage(
-                                            _index - 1,
-                                          );
-                                        } else {
-                                          _pageController.previousPage(
-                                            duration: pageMotion,
-                                            curve:
-                                                AppMotion.emphasizedDecelerate,
-                                          );
-                                        }
-                                      }
+                                    ? () => _goToPage(layoutContext, _index - 1)
                                     : null,
                               ),
                               SizedBox(width: tokens.spacingLg),
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.chevron_right,
-                                  color: Colors.white,
+                                  color: _index < _illusts.metaPages.length - 1
+                                      ? fg
+                                      : fg.withValues(alpha: 0.38),
                                 ),
                                 onPressed: _index < _illusts.metaPages.length - 1
-                                    ? () {
-                                        if (!_pageController.hasClients) return;
-                                        if (pageMotion == Duration.zero) {
-                                          _pageController.jumpToPage(
-                                            _index + 1,
-                                          );
-                                        } else {
-                                          _pageController.nextPage(
-                                            duration: pageMotion,
-                                            curve:
-                                                AppMotion.emphasizedDecelerate,
-                                          );
-                                        }
-                                      }
+                                    ? () => _goToPage(layoutContext, _index + 1)
                                     : null,
                               ),
                             ],
@@ -451,29 +575,30 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   Widget _buildPageBadge(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Color fg = _isEInk ? colorScheme.onSurface : Colors.white;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: tokens.spacingMd,
         vertical: tokens.spacingXs,
       ),
       decoration: BoxDecoration(
-        color: tokens.badgeContainer,
+        color: _isEInk ? colorScheme.surfaceContainer : tokens.badgeContainer,
+        border: _isEInk
+            ? Border.all(color: colorScheme.outlineVariant, width: 1)
+            : null,
         borderRadius: BorderRadius.circular(tokens.radiusFull),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.photo_library_outlined,
-            size: 16,
-            color: Colors.white,
-          ),
+          Icon(Icons.photo_library_outlined, size: 16, color: fg),
           const SizedBox(width: 6),
           Text(
             "${_index + 1}/${widget.illusts.pageCount}",
             style: Theme.of(
               context,
-            ).textTheme.labelLarge?.copyWith(color: Colors.white),
+            ).textTheme.labelLarge?.copyWith(color: fg),
           ),
         ],
       ),
@@ -482,14 +607,26 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   Widget _buildTopOverlay(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final Color fg = _overlayForeground(context);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.black.withValues(alpha: 0.72), Colors.transparent],
-        ),
-      ),
+      decoration: _isEInk
+          ? BoxDecoration(
+              color: colorScheme.surface,
+              border: Border(
+                bottom: BorderSide(color: colorScheme.outlineVariant, width: 1),
+              ),
+            )
+          : BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.72),
+                  Colors.transparent,
+                ],
+              ),
+            ),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -501,7 +638,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                icon: Icon(Icons.arrow_back, color: fg),
                 onPressed: () {
                   _restoreEdgeToEdge();
                   Navigator.of(context).pop();
@@ -517,19 +654,26 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   Widget _buildFullscreenExitButton(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     return SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.all(tokens.spacingMd),
         child: Material(
-          color: Colors.black.withValues(alpha: 0.45),
-          shape: const CircleBorder(),
+          color: _isEInk
+              ? colorScheme.surface
+              : Colors.black.withValues(alpha: 0.45),
+          shape: _isEInk
+              ? CircleBorder(side: BorderSide(color: colorScheme.outline))
+              : const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: IconButton(
             onPressed: _exitFullscreen,
             icon: Icon(
               Icons.fullscreen_exit,
-              color: Colors.white.withValues(alpha: 0.85),
+              color: _isEInk
+                  ? colorScheme.onSurface
+                  : Colors.white.withValues(alpha: 0.85),
             ),
           ),
         ),
@@ -539,14 +683,25 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   Widget _buildBottomBar(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Colors.black.withValues(alpha: 0.78), Colors.transparent],
-        ),
-      ),
+      decoration: _isEInk
+          ? BoxDecoration(
+              color: colorScheme.surface,
+              border: Border(
+                top: BorderSide(color: colorScheme.outlineVariant, width: 1),
+              ),
+            )
+          : BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.78),
+                  Colors.transparent,
+                ],
+              ),
+            ),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -567,19 +722,17 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     BuildContext context, {
     required bool includeFullscreen,
   }) {
-    final Duration shareDuration = AppMotion.resolve(
-      context,
-      AppMotion.medium2,
-    );
+    final Duration shareDuration = _resolveMotion(context, AppMotion.medium2);
+    final Color fg = _overlayForeground(context);
     return [
       if (includeFullscreen)
         IconButton(
-          icon: const Icon(Icons.fullscreen, color: Colors.white),
+          icon: Icon(Icons.fullscreen, color: fg),
           onPressed: _enterFullscreen,
         ),
       if (ClipboardPlugin.supported)
         IconButton(
-          icon: const Icon(Icons.copy, color: Colors.white),
+          icon: Icon(Icons.copy, color: fg),
           onPressed: () => ClipboardPlugin.copy(context, _illusts, _index),
         ),
       GestureDetector(
@@ -592,7 +745,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
           }
         },
         child: IconButton(
-          icon: const Icon(Icons.save_alt, color: Colors.white),
+          icon: Icon(Icons.save_alt, color: fg),
           onPressed: () {
             if (_illusts.metaPages.isNotEmpty) {
               saveStore.saveImage(widget.illusts, index: _index);
@@ -613,7 +766,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         child: Builder(
           builder: (buttonContext) {
             return IconButton(
-              icon: const Icon(Icons.share, color: Colors.white),
+              icon: Icon(Icons.share, color: fg),
               onPressed: () async {
                 final box = buttonContext.findRenderObject() as RenderBox?;
                 final shareOrigin = box != null
@@ -650,10 +803,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         ),
       ),
       IconButton(
-        icon: Icon(
-          !_loadSource ? Icons.hd_outlined : Icons.hd,
-          color: Colors.white,
-        ),
+        icon: Icon(!_loadSource ? Icons.hd_outlined : Icons.hd, color: fg),
         onPressed: () {
           setState(() {
             _loadSource = !_loadSource;
@@ -665,7 +815,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     ];
   }
 
-  Center _buildLoading(ImageChunkEvent? event) {
+  Center _buildLoading(BuildContext context, ImageChunkEvent? event) {
     double value = event == null || event.expectedTotalBytes == null
         ? 0
         : event.cumulativeBytesLoaded / event.expectedTotalBytes!;
@@ -684,7 +834,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         height: 24.0,
         child: CircularProgressIndicator(
           value: value > 0 ? value : null,
-          color: Colors.white,
+          color: _overlayForeground(context),
           strokeWidth: 2.5,
         ),
       ),

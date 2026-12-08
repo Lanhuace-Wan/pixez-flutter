@@ -33,6 +33,7 @@ import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 part 'sauce_store.g.dart';
@@ -65,6 +66,7 @@ abstract class SauceStoreBase with Store {
       if (!skipAlert) {
         await showDialog(
             context: context,
+            anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
             builder: (context) {
               return AlertDialog(
                 contentPadding: EdgeInsets.only(top: 10.0, bottom: 10.0),

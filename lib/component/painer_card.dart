@@ -22,7 +22,6 @@ import 'package:pixez/constants.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/models/user_preview.dart';
 import 'package:pixez/network/api_client.dart';
-import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
@@ -49,10 +48,15 @@ class _PainterCardState extends State<PainterCard> {
     _user = widget.user;
   }
 
+  bool get _showNovels =>
+      (isNovel && _user.novels.isNotEmpty) ||
+      (!isNovel && _user.illusts.isEmpty && _user.novels.isNotEmpty);
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = AppTokens.of(context);
+    final bool showNovels = _showNovels;
 
     return Card(
       elevation: 0,
@@ -62,20 +66,16 @@ class _PainterCardState extends State<PainterCard> {
         horizontal: tokens.spacingSm,
         vertical: tokens.spacingXs,
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(tokens.radiusMd),
-      ),
+      shape: Theme.of(context).cardTheme.shape,
       child: InkWell(
         onTap: () async {
           await Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute(
               builder: (BuildContext context) {
-                if (isNovel) {
-                  return NovelUsersPage(id: _user.user.id);
-                }
                 return UsersPage(
                   id: _user.user.id,
                   userStore: UserStore(_user.user.id, null, _user.user),
+                  initialWorkType: showNovels ? 'novel' : null,
                 );
               },
             ),
@@ -85,17 +85,20 @@ class _PainterCardState extends State<PainterCard> {
           }
         },
         child: Column(
-          children: [_buildPreviewSlivers(context), buildPadding(context)],
+          children: [
+            _buildPreviewSlivers(context, showNovels),
+            buildPadding(context, showNovels),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildPreviewSlivers(BuildContext context) {
+  Widget _buildPreviewSlivers(BuildContext context, bool showNovels) {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return isNovel
+    return showNovels
         ? Row(
             children: [
               for (var i = 0; i < 3; i++)
@@ -186,7 +189,7 @@ class _PainterCardState extends State<PainterCard> {
           );
   }
 
-  Widget buildPadding(BuildContext context) {
+  Widget buildPadding(BuildContext context, bool showNovels) {
     final theme = Theme.of(context);
     final tokens = AppTokens.of(context);
 
@@ -207,13 +210,11 @@ class _PainterCardState extends State<PainterCard> {
                 Navigator.of(context, rootNavigator: true).push(
                   MaterialPageRoute(
                     builder: (BuildContext context) {
-                      if (isNovel) {
-                        return NovelUsersPage(id: _user.user.id);
-                      }
                       return UsersPage(
                         id: _user.user.id,
                         userStore: UserStore(_user.user.id, null, _user.user),
                         heroTag: hashCode.toString(),
+                        initialWorkType: showNovels ? 'novel' : null,
                       );
                     },
                   ),

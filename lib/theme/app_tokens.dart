@@ -40,7 +40,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
     required this.badgeOnContainer,
     required this.favoriteActive,
     required this.r18Badge,
+    this.onR18Badge = const Color(0xFFFFFFFF),
     required this.aiBadge,
+    this.onAiBadge = const Color(0xFFFFFFFF),
   });
 
   // Spacing scale (dp)
@@ -63,7 +65,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
   final Color badgeOnContainer;
   final Color favoriteActive;
   final Color r18Badge;
+  final Color onR18Badge;
   final Color aiBadge;
+  final Color onAiBadge;
 
   /// Safe fallback used when no [AppTokens] extension is present in the widget
   /// tree (for example, inside `lib/fluent/` under `FluentApp`).
@@ -73,7 +77,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
     badgeOnContainer: Color(0xFFFFFFFF),
     favoriteActive: Color(0xFFE53955),
     r18Badge: Color(0xFFD32F2F),
+    onR18Badge: Color(0xFFFFFFFF),
     aiBadge: Color(0xFF6750A4),
+    onAiBadge: Color(0xFFFFFFFF),
   );
 
   /// Derives semantic tokens aligned with the active MD3 [ColorScheme].
@@ -88,7 +94,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
         badgeOnContainer: const Color(0xFFFFFFFF),
         favoriteActive: scheme.primary,
         r18Badge: scheme.primary,
+        onR18Badge: scheme.onPrimary,
         aiBadge: scheme.secondary,
+        onAiBadge: scheme.onSecondary,
       );
     }
     return AppTokens(
@@ -101,7 +109,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
           ? const Color(0xFFFF5A79)
           : const Color(0xFFE53955),
       r18Badge: isDark ? const Color(0xFFFF6B6B) : const Color(0xFFD32F2F),
+      onR18Badge: const Color(0xFFFFFFFF),
       aiBadge: scheme.tertiary,
+      onAiBadge: const Color(0xFFFFFFFF),
     );
   }
 
@@ -128,7 +138,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
     Color? badgeOnContainer,
     Color? favoriteActive,
     Color? r18Badge,
+    Color? onR18Badge,
     Color? aiBadge,
+    Color? onAiBadge,
   }) {
     return AppTokens(
       spacingXs: spacingXs ?? this.spacingXs,
@@ -146,7 +158,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
       badgeOnContainer: badgeOnContainer ?? this.badgeOnContainer,
       favoriteActive: favoriteActive ?? this.favoriteActive,
       r18Badge: r18Badge ?? this.r18Badge,
+      onR18Badge: onR18Badge ?? this.onR18Badge,
       aiBadge: aiBadge ?? this.aiBadge,
+      onAiBadge: onAiBadge ?? this.onAiBadge,
     );
   }
 
@@ -175,7 +189,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
       favoriteActive:
           Color.lerp(favoriteActive, other.favoriteActive, t) ?? favoriteActive,
       r18Badge: Color.lerp(r18Badge, other.r18Badge, t) ?? r18Badge,
+      onR18Badge: Color.lerp(onR18Badge, other.onR18Badge, t) ?? onR18Badge,
       aiBadge: Color.lerp(aiBadge, other.aiBadge, t) ?? aiBadge,
+      onAiBadge: Color.lerp(onAiBadge, other.onAiBadge, t) ?? onAiBadge,
     );
   }
 
@@ -198,7 +214,9 @@ class AppTokens extends ThemeExtension<AppTokens> {
         other.badgeOnContainer == badgeOnContainer &&
         other.favoriteActive == favoriteActive &&
         other.r18Badge == r18Badge &&
-        other.aiBadge == aiBadge;
+        other.onR18Badge == onR18Badge &&
+        other.aiBadge == aiBadge &&
+        other.onAiBadge == onAiBadge;
   }
 
   @override
@@ -218,6 +236,8 @@ class AppTokens extends ThemeExtension<AppTokens> {
     badgeOnContainer,
     favoriteActive,
     r18Badge,
+    onR18Badge,
     aiBadge,
+    onAiBadge,
   );
 }

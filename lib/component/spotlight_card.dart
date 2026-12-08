@@ -18,6 +18,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
+import 'package:pixez/main.dart';
 import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
@@ -32,6 +33,8 @@ class SpotlightCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final tokens = AppTokens.of(context);
+    final bool suppressFade =
+        userSetting.isEInkMode || userSetting.disableAnimations;
 
     return Card(
       elevation: 0,
@@ -40,6 +43,9 @@ class SpotlightCard extends StatelessWidget {
       margin: EdgeInsets.all(tokens.spacingXs),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMd),
+        side: userSetting.isEInkMode
+            ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+            : BorderSide.none,
       ),
       child: InkWell(
         onTap: () {
@@ -65,6 +71,13 @@ class SpotlightCard extends StatelessWidget {
                 httpHeaders: Hoster.header(url: spotlight.thumbnail),
                 fit: BoxFit.cover,
                 cacheManager: pixivCacheManager,
+                fadeInDuration: suppressFade
+                    ? Duration.zero
+                    : const Duration(milliseconds: 500),
+                fadeOutDuration: suppressFade
+                    ? Duration.zero
+                    : const Duration(milliseconds: 1000),
+                placeholderFadeInDuration: suppressFade ? Duration.zero : null,
               ),
             ),
             Padding(

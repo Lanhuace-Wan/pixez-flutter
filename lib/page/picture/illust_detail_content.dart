@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
@@ -233,6 +234,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
 
   Padding _buildTagArea(BuildContext context, Illusts data) {
     final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -249,12 +251,18 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
           if (data.illustAIType == 2)
             Chip(
               visualDensity: VisualDensity.compact,
-              backgroundColor: tokens.aiBadge.withValues(alpha: 0.16),
-              side: BorderSide.none,
+              backgroundColor: userSetting.isEInkMode
+                  ? colorScheme.surfaceContainerLow
+                  : tokens.aiBadge.withValues(alpha: 0.16),
+              side: userSetting.isEInkMode
+                  ? BorderSide(color: colorScheme.outline, width: 1)
+                  : BorderSide.none,
               label: Text(
                 I18n.of(context).ai_generated,
                 style: textTheme.labelSmall?.copyWith(
-                  color: tokens.aiBadge,
+                  color: userSetting.isEInkMode
+                      ? colorScheme.onSurface
+                      : tokens.aiBadge,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -499,7 +507,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: <Widget>[
             Padding(
-                child: Hero(
+                child: NullHero(
                   tag: illust.user.profileImageUrls.medium +
                       this.hashCode.toString(),
                   child: PainterAvatar(
@@ -527,7 +535,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.start,
                   children: <Widget>[
-                    Hero(
+                    NullHero(
                       tag: illust.user.name + this.hashCode.toString(),
                       child: SelectionArea(
                         child: GestureDetector(

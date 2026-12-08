@@ -220,6 +220,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               locale: userSetting.locale,
               home: SplashPage(),
               title: 'PixEz',
+              scrollBehavior: (isEInk || disableAnimations)
+                  ? const _EInkScrollBehavior()
+                  : null,
               themeAnimationDuration: disableAnimations
                   ? Duration.zero
                   : kThemeAnimationDuration,
@@ -280,5 +283,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
       ],
     );
+  }
+}
+
+class _EInkScrollBehavior extends MaterialScrollBehavior {
+  const _EInkScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
   }
 }

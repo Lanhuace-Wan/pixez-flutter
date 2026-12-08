@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +98,13 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   int _paginationRevision = 0;
   Timer? _progressSaveDebounce;
   bool _hudVisible = true;
+  double? _scrubberPreviewValue;
+  double? _lastScrollViewportWidth;
+  double? _pendingResizeScrollFraction;
+  bool _scrollResizeRestoreScheduled = false;
+  List<NovelSpansData>? _cachedScrollSpansSource;
+  int _cachedScrollSpansLength = -1;
+  List<_ScrollContentBlock> _cachedScrollBlocks = const <_ScrollContentBlock>[];
 
   Future<void> initMethod() async {
     if (!Platform.isAndroid) return;
@@ -268,9 +276,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   void _handleFocusedPageChanged(int nextPageIndex) {
     final total = _latestPagination?.pages.length ?? 0;
     final clamped = total > 0 ? nextPageIndex.clamp(0, total - 1) : 0;
-    if (clamped == _focusedPageIndex) return;
+    if (clamped == _focusedPageIndex && _scrubberPreviewValue == null) return;
     setState(() {
       _focusedPageIndex = clamped;
+      _scrubberPreviewValue = null;
     });
     _schedulePagedProgressSave(clamped);
   }
@@ -285,6 +294,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         : clamped;
     setState(() {
       _focusedPageIndex = normalized;
+      _scrubberPreviewValue = null;
     });
     _progressSaveDebounce?.cancel();
     NovelReaderProgressStore.save(widget.id, _currentPagedAnchor(normalized));
@@ -375,6 +385,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       _latestPagination = result;
       _latestLayout = layout;
       _focusedPageIndex = nextFocused;
+      _scrubberPreviewValue = null;
       if (topologyChanged) {
         _paginationRevision++;
       }
@@ -388,6 +399,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     if (prev.readingMode == NovelReadingMode.scroll &&
         next.readingMode == NovelReadingMode.paged) {
       _progressSaveDebounce?.cancel();
+      _lastScrollViewportWidth = null;
+      _pendingResizeScrollFraction = null;
+      _scrubberPreviewValue = null;
       final offset = _controller?.hasClients == true
           ? _controller!.offset
           : _localOffset;
@@ -439,6 +453,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     if (prev.readingMode == NovelReadingMode.paged &&
         next.readingMode == NovelReadingMode.scroll) {
       _progressSaveDebounce?.cancel();
+      _scrubberPreviewValue = null;
+      _lastScrollViewportWidth = null;
+      _pendingResizeScrollFraction = null;
       final anchor = _currentPagedAnchor();
       NovelReaderProgressStore.save(widget.id, anchor);
       final targetFraction = anchor.fraction.clamp(0.0, 1.0);
@@ -636,17 +653,80 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     }
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.pageDown ||
-        key == LogicalKeyboardKey.space) {
+        key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.mediaTrackNext) {
       _turnRelative(1);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.pageUp) {
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.pageUp ||
+        key == LogicalKeyboardKey.mediaTrackPrevious) {
       _turnRelative(-1);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _handleScrollKeyEvent(
+    BuildContext context,
+    FocusNode node,
+    KeyEvent event,
+  ) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    final kb = HardwareKeyboard.instance;
+    if (!isCurrent ||
+        kb.isAltPressed ||
+        kb.isControlPressed ||
+        kb.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final int direction;
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.space ||
+        key == LogicalKeyboardKey.mediaTrackNext) {
+      direction = 1;
+    } else if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.pageUp ||
+        key == LogicalKeyboardKey.mediaTrackPrevious) {
+      direction = -1;
+    } else {
+      return KeyEventResult.ignored;
+    }
+
+    final controller = _controller;
+    if (controller == null ||
+        !controller.hasClients ||
+        !controller.position.hasViewportDimension) {
+      return KeyEventResult.handled;
+    }
+    final step = controller.position.viewportDimension * 0.88;
+    final maxExtent = controller.position.maxScrollExtent;
+    final target = (controller.offset + direction * step).clamp(0.0, maxExtent);
+    final instant =
+        userSetting.isEInkMode ||
+        userSetting.disableAnimations ||
+        _settings.isEInkMode ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    if (instant) {
+      controller.jumpTo(target);
+    } else {
+      controller.animateTo(
+        target,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    return KeyEventResult.handled;
   }
 
   @override
@@ -704,11 +784,16 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 }
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: palette.systemOverlayStyle,
-                  child: Scaffold(
-                    backgroundColor: palette.background,
-                    appBar: _buildAppbar(observerContext, palette),
-                    extendBodyBehindAppBar: false,
-                    body: _buildBody(observerContext, palette, textStyle),
+                  child: Focus(
+                    autofocus: true,
+                    onKeyEvent: (node, event) =>
+                        _handleScrollKeyEvent(observerContext, node, event),
+                    child: Scaffold(
+                      backgroundColor: palette.background,
+                      appBar: _buildAppbar(observerContext, palette),
+                      extendBodyBehindAppBar: false,
+                      body: _buildBody(observerContext, palette, textStyle),
+                    ),
                   ),
                 );
               }
@@ -738,9 +823,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     BuildContext context,
     NovelReaderPalette palette,
   ) {
-    final isEInk = _settings.isEInkMode;
+    final isEInk = _settings.isEInkMode || userSetting.isEInkMode;
     final disableAnimations =
-        isEInk || (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+        isEInk ||
+        userSetting.disableAnimations ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     final l10n = AppLocalizations.of(context);
     final pagination = _latestPagination;
     final layout = _latestLayout;
@@ -756,15 +843,30 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ? layout.alignedLeftIndex(clampedFocused, totalPages)
         : clampedFocused;
     final displayRightIndex = displayLeftIndex + 1;
+    final deferScrubCommit =
+        userSetting.isEInkMode || userSetting.disableAnimations;
+    final int hudPreviewLeftIndex =
+        (deferScrubCommit && _scrubberPreviewValue != null && totalPages > 0)
+        ? (isSpread
+              ? (_scrubberPreviewValue!.round() * 2).clamp(0, totalPages - 1)
+              : _scrubberPreviewValue!.round().clamp(0, totalPages - 1))
+        : displayLeftIndex;
+    final int hudPreviewRightIndex = hudPreviewLeftIndex + 1;
     final activeChapterTitle =
-        (pagination != null && totalPages > 0 && displayLeftIndex < totalPages)
-        ? (pagination.pages[displayLeftIndex].activeChapterTitle ??
-              (isSpread && displayRightIndex < totalPages
-                  ? pagination.pages[displayRightIndex].activeChapterTitle
+        (pagination != null &&
+            totalPages > 0 &&
+            hudPreviewLeftIndex < totalPages)
+        ? (pagination.pages[hudPreviewLeftIndex].activeChapterTitle ??
+              (isSpread && hudPreviewRightIndex < totalPages
+                  ? pagination.pages[hudPreviewRightIndex].activeChapterTitle
                   : null))
         : null;
+    final hudProgressIndex =
+        (deferScrubCommit && _scrubberPreviewValue != null && totalPages > 0)
+        ? hudPreviewLeftIndex
+        : clampedFocused;
     final progressPercent = totalPages > 1
-        ? ((clampedFocused / (totalPages - 1)) * 100).round().clamp(0, 100)
+        ? ((hudProgressIndex / (totalPages - 1)) * 100).round().clamp(0, 100)
         : (totalPages == 1 ? 100 : 0);
 
     final topOverlay = _buildPagedTopOverlay(context, palette, l10n);
@@ -834,9 +936,22 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 onToggleHud: () {
                   setState(() {
                     _hudVisible = !_hudVisible;
+                    _scrubberPreviewValue = null;
                   });
                 },
                 onOpenChapter: (chapter) => _openChapter(context, chapter),
+                onReachedEndPastLast: () {
+                  if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+                    return;
+                  }
+                  final nextNovel = _novelStore
+                      .novelTextResponse
+                      ?.seriesNavigation
+                      ?.nextNovel;
+                  if (nextNovel != null && nextNovel.viewable) {
+                    _openChapter(context, nextNovel);
+                  }
+                },
                 onOpenComments: () {
                   Leader.push(
                     context,
@@ -1002,7 +1117,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final textTheme = Theme.of(context).textTheme;
     final isCompactWidth = MediaQuery.sizeOf(context).width < 480.0;
     final actionDensity = isCompactWidth ? VisualDensity.compact : null;
-    final isEInk = _settings.isEInkMode;
+    final isEInk = _settings.isEInkMode || userSetting.isEInkMode;
     final novelTitle =
         _novelStore.novel?.title ??
         _novelStore.novelTextResponse?.title ??
@@ -1116,17 +1231,6 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 const TextStyle(fontSize: 12))
             .copyWith(color: palette.mutedForeground);
 
-    final String counterText;
-    if (totalPages <= 0) {
-      counterText = '0 / 0';
-    } else if (isSpread) {
-      counterText = displayRightIndex < totalPages
-          ? '${displayLeftIndex + 1}–${displayRightIndex + 1} / $totalPages'
-          : '${displayLeftIndex + 1} / $totalPages';
-    } else {
-      counterText = '${displayLeftIndex + 1} / $totalPages';
-    }
-
     final maxSpread = totalPages > 0 ? max(0, (totalPages - 1) ~/ 2) : 0;
     final currentSpread = totalPages > 0
         ? (displayLeftIndex ~/ 2).clamp(0, maxSpread)
@@ -1135,6 +1239,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
     final canGoPrev = totalPages > 0 && displayLeftIndex > 0;
     final canGoNext = totalPages > 0 && (displayLeftIndex + step) < totalPages;
+    final deferCommit = userSetting.isEInkMode || userSetting.disableAnimations;
 
     final double sliderMax = isSpread
         ? max(1, maxSpread).toDouble()
@@ -1142,13 +1247,48 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final int? sliderDivisions = isSpread
         ? (maxSpread > 0 ? maxSpread : 1)
         : (maxSingle > 0 ? maxSingle : 1);
-    final double sliderValue = isSpread
+    final double baseSliderValue = isSpread
         ? (maxSpread > 0 ? currentSpread.toDouble() : 0.0)
         : (maxSingle > 0 ? displayLeftIndex.toDouble() : 0.0);
-    final ValueChanged<double>? onSliderChanged =
-        (isSpread ? maxSpread > 0 : maxSingle > 0)
+    final double effectiveSliderValue =
+        (deferCommit && _scrubberPreviewValue != null)
+        ? _scrubberPreviewValue!.clamp(0.0, sliderMax)
+        : baseSliderValue.clamp(0.0, sliderMax);
+    final int previewLeftIndex = (deferCommit && _scrubberPreviewValue != null)
+        ? (isSpread
+              ? (effectiveSliderValue.round() * 2).clamp(0, maxSingle)
+              : effectiveSliderValue.round().clamp(0, maxSingle))
+        : displayLeftIndex;
+    final int previewRightIndex = previewLeftIndex + 1;
+
+    final String counterText;
+    if (totalPages <= 0) {
+      counterText = '0 / 0';
+    } else if (isSpread) {
+      counterText = previewRightIndex < totalPages
+          ? '${previewLeftIndex + 1}–${previewRightIndex + 1} / $totalPages'
+          : '${previewLeftIndex + 1} / $totalPages';
+    } else {
+      counterText = '${previewLeftIndex + 1} / $totalPages';
+    }
+
+    final bool canScrub = isSpread ? maxSpread > 0 : maxSingle > 0;
+    final ValueChanged<double>? onSliderChanged = canScrub
+        ? (value) {
+            if (deferCommit) {
+              setState(() {
+                _scrubberPreviewValue = value;
+              });
+            } else {
+              final target = isSpread ? value.round() * 2 : value.round();
+              _jumpToPage(target);
+            }
+          }
+        : null;
+    final ValueChanged<double>? onSliderChangeEnd = (canScrub && deferCommit)
         ? (value) {
             final target = isSpread ? value.round() * 2 : value.round();
+            _scrubberPreviewValue = null;
             _jumpToPage(target);
           }
         : null;
@@ -1170,8 +1310,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             min: 0.0,
             max: sliderMax,
             divisions: sliderDivisions,
-            value: sliderValue.clamp(0.0, sliderMax),
+            value: effectiveSliderValue,
             onChanged: onSliderChanged,
+            onChangeEnd: onSliderChangeEnd,
           ),
         ),
         IconButton(
@@ -1304,6 +1445,107 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
+  List<_ScrollContentBlock> _resolveScrollBlocks(List<NovelSpansData> spans) {
+    if (identical(_cachedScrollSpansSource, spans) &&
+        _cachedScrollSpansLength == spans.length) {
+      return _cachedScrollBlocks;
+    }
+    final blocks = <_ScrollContentBlock>[];
+    final currentLine = <NovelSpansData>[];
+    var justEmittedBlock = false;
+
+    void flushLine({required bool emitBlankIfEmpty}) {
+      if (currentLine.isNotEmpty) {
+        blocks.add(
+          _ScrollParagraphBlock(List<NovelSpansData>.unmodifiable(currentLine)),
+        );
+        currentLine.clear();
+        justEmittedBlock = false;
+      } else if (emitBlankIfEmpty) {
+        if (!justEmittedBlock) {
+          blocks.add(const _ScrollBlankLineBlock());
+        }
+        justEmittedBlock = false;
+      }
+    }
+
+    for (final span in spans) {
+      if (span is JumpPageSpanData) {
+        currentLine.add(span);
+        justEmittedBlock = false;
+        continue;
+      }
+      switch (span.type) {
+        case NovelSpansType.chapter:
+          flushLine(emitBlankIfEmpty: false);
+          blocks.add(_ScrollChapterBlock(span.text));
+          justEmittedBlock = true;
+        case NovelSpansType.newPage:
+          flushLine(emitBlankIfEmpty: false);
+          blocks.add(const _ScrollNewPageBlock());
+          justEmittedBlock = true;
+        case NovelSpansType.pixivImage:
+        case NovelSpansType.uploadedImage:
+          flushLine(emitBlankIfEmpty: false);
+          blocks.add(_ScrollImageBlock(span));
+          justEmittedBlock = true;
+        case NovelSpansType.rb:
+        case NovelSpansType.jumpUri:
+          currentLine.add(span);
+          justEmittedBlock = false;
+        case NovelSpansType.normal:
+          final normalized = span.text.replaceAll('\r\n', '\n');
+          final parts = normalized.split('\n');
+          for (var p = 0; p < parts.length; p++) {
+            final segment = parts[p];
+            if (segment.isNotEmpty) {
+              currentLine.add(NovelSpansData(NovelSpansType.normal, segment));
+              justEmittedBlock = false;
+            }
+            if (p < parts.length - 1) {
+              flushLine(emitBlankIfEmpty: true);
+            }
+          }
+      }
+    }
+    flushLine(emitBlankIfEmpty: false);
+
+    _cachedScrollSpansSource = spans;
+    _cachedScrollSpansLength = spans.length;
+    _cachedScrollBlocks = blocks;
+    return blocks;
+  }
+
+  void _jumpScrollToPixivPage(BuildContext context, int pageNumber) {
+    final rawText = _novelStore.novelTextResponse?.text ?? '';
+    final controller = _controller;
+    if (rawText.isEmpty ||
+        controller == null ||
+        !controller.hasClients ||
+        !controller.position.hasContentDimensions) {
+      return;
+    }
+    final maxExtent = controller.position.maxScrollExtent;
+    if (maxExtent <= 0) return;
+    final targetChar = charOffsetForPixivMarkerPage(rawText, pageNumber);
+    final fraction = (targetChar / rawText.length).clamp(0.0, 1.0);
+    final targetOffset = (fraction * maxExtent).clamp(0.0, maxExtent);
+    final instant =
+        userSetting.isEInkMode ||
+        userSetting.disableAnimations ||
+        _settings.isEInkMode ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    if (instant) {
+      controller.jumpTo(targetOffset);
+    } else {
+      controller.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   Widget _buildBody(
     BuildContext context,
     NovelReaderPalette palette,
@@ -1311,37 +1553,91 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   ) {
     final nav = _novelStore.novelTextResponse?.seriesNavigation;
     final hasSeriesNav = nav?.prevNovel != null || nav?.nextNovel != null;
+    final blocks = _resolveScrollBlocks(_novelStore.spans);
 
-    return ListView.builder(
-      padding: EdgeInsets.zero,
-      controller: _controller,
-      itemCount: 3 + _novelStore.spans.length + (hasSeriesNav ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return _wrapScrollReadingWidth(_buildHeader(context, palette));
+    return LayoutBuilder(
+      builder: (layoutContext, constraints) {
+        final newWidth = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(layoutContext).width;
+        if (_lastScrollViewportWidth == null) {
+          _lastScrollViewportWidth = newWidth;
+        } else if ((newWidth - _lastScrollViewportWidth!).abs() > 24.0) {
+          _lastScrollViewportWidth = newWidth;
+          final ctrl = _controller;
+          if (_pendingScrollFraction == null &&
+              ctrl != null &&
+              ctrl.hasClients &&
+              ctrl.position.hasContentDimensions &&
+              ctrl.position.maxScrollExtent > 0) {
+            _pendingResizeScrollFraction ??=
+                (ctrl.offset / ctrl.position.maxScrollExtent).clamp(0.0, 1.0);
+            if (!_scrollResizeRestoreScheduled) {
+              _scrollResizeRestoreScheduled = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _scrollResizeRestoreScheduled = false;
+                final fraction = _pendingResizeScrollFraction;
+                _pendingResizeScrollFraction = null;
+                if (!mounted ||
+                    fraction == null ||
+                    _settings.readingMode != NovelReadingMode.scroll) {
+                  return;
+                }
+                final c = _controller;
+                if (c != null &&
+                    c.hasClients &&
+                    c.position.hasContentDimensions &&
+                    c.position.maxScrollExtent > 0) {
+                  final targetOffset = (fraction * c.position.maxScrollExtent)
+                      .clamp(0.0, c.position.maxScrollExtent);
+                  c.jumpTo(targetOffset);
+                  _localOffset = targetOffset;
+                }
+              });
+            }
+          }
         }
-        final spanEnd = _novelStore.spans.length;
-        if (index <= spanEnd) {
-          return _wrapScrollReadingWidth(
-            _buildSpanText(
-              context,
-              index - 1,
-              _novelStore.spans,
-              textStyle,
-            ),
-          );
-        }
-        final footerIndex = index - spanEnd - 1;
-        if (hasSeriesNav && footerIndex == 0) {
-          return _wrapScrollReadingWidth(
-            _buildSeriesNavigationFooter(context, palette, nav!),
-          );
-        }
-        final commentOffset = hasSeriesNav ? 1 : 0;
-        if (footerIndex == commentOffset) {
-          return _wrapScrollReadingWidth(_buildCommentButton(context));
-        }
-        return SizedBox(height: 24 + MediaQuery.of(context).padding.bottom);
+
+        return SelectionArea(
+          onSelectionChanged: (value) {
+            _selectedText = value?.plainText ?? '';
+          },
+          contextMenuBuilder: (selContext, editableTextState) {
+            return _buildSelectionMenu(editableTextState, selContext);
+          },
+          child: ListView.builder(
+            padding: EdgeInsets.zero,
+            controller: _controller,
+            itemCount: 3 + blocks.length + (hasSeriesNav ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return _wrapScrollReadingWidth(_buildHeader(context, palette));
+              }
+              final blockEnd = blocks.length;
+              if (index <= blockEnd) {
+                return _wrapScrollReadingWidth(
+                  _buildScrollBlock(
+                    context,
+                    blocks[index - 1],
+                    palette,
+                    textStyle,
+                  ),
+                );
+              }
+              final footerIndex = index - blockEnd - 1;
+              if (hasSeriesNav && footerIndex == 0) {
+                return _wrapScrollReadingWidth(
+                  _buildSeriesNavigationFooter(context, palette, nav!),
+                );
+              }
+              final commentOffset = hasSeriesNav ? 1 : 0;
+              if (footerIndex == commentOffset) {
+                return _wrapScrollReadingWidth(_buildCommentButton(context));
+              }
+              return SizedBox(height: 24 + MediaQuery.of(context).padding.bottom);
+            },
+          ),
+        );
       },
     );
   }
@@ -1385,7 +1681,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       actions: <Widget>[
         NovelBookmarkButton(
           novel: _novelStore.novel!,
-          animate: !_settings.isEInkMode,
+          animate: !(_settings.isEInkMode || userSetting.isEInkMode),
         ),
         IconButton(
           visualDensity: actionDensity,
@@ -1423,34 +1719,76 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
-  Widget _buildSpanText(
+  Widget _buildScrollBlock(
     BuildContext context,
-    int index,
-    List<NovelSpansData> spanDatas,
+    _ScrollContentBlock block,
+    NovelReaderPalette palette,
     TextStyle textStyle,
   ) {
     final tokens = AppTokens.of(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
-      child: SelectionArea(
-        onSelectionChanged: (value) {
-          _selectedText = value?.plainText ?? '';
-        },
-        contextMenuBuilder: (context, editableTextState) {
-          return _buildSelectionMenu(editableTextState, context);
-        },
-        child: Text.rich(
-          novelSpansGenerator.novelSpansDatatoInlineSpan(
-            context,
-            spanDatas[index],
+    return switch (block) {
+      _ScrollBlankLineBlock() => SizedBox(
+        height: (textStyle.fontSize ?? 16.0) * (textStyle.height ?? 1.7) * 0.65,
+      ),
+      _ScrollNewPageBlock() => Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spacingLg,
+          vertical: tokens.spacingMd,
+        ),
+        child: Divider(height: 1, color: palette.divider),
+      ),
+      _ScrollChapterBlock() => () {
+        final baseTitle = Theme.of(context).textTheme.titleMedium ?? textStyle;
+        final headingSize = max(
+          baseTitle.fontSize ?? 16.0,
+          (textStyle.fontSize ?? 16.0) * 1.25,
+        );
+        final chapterStyle = baseTitle.copyWith(
+          fontSize: headingSize,
+          fontWeight: FontWeight.w700,
+          height: 1.35,
+          fontFamily: textStyle.fontFamily,
+          color: palette.foreground,
+        );
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg,
+            tokens.spacingLg,
+            tokens.spacingLg,
+            tokens.spacingSm,
           ),
-          style: textStyle,
-          textHeightBehavior: const TextHeightBehavior(
-            applyHeightToLastDescent: true,
+          child: Text(
+            block.title,
+            style: chapterStyle,
+            textHeightBehavior: const TextHeightBehavior(
+              applyHeightToLastDescent: true,
+            ),
+          ),
+        );
+      }(),
+      _ScrollImageBlock() => Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: tokens.spacingLg,
+          vertical: tokens.spacingSm,
+        ),
+        child: Center(
+          child: Text.rich(
+            novelSpansGenerator.novelSpansDatatoInlineSpan(context, block.span),
+            style: textStyle,
           ),
         ),
       ),
-    );
+      _ScrollParagraphBlock() => Padding(
+        padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+        child: _ScrollParagraphText(
+          spans: block.spans,
+          textStyle: textStyle,
+          accentColor: palette.accent,
+          onJumpToPixivPage: (pageNumber) =>
+              _jumpScrollToPixivPage(context, pageNumber),
+        ),
+      ),
+    };
   }
 
   Widget _buildSeriesNavigationFooter(
@@ -1475,6 +1813,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
+          side: (_settings.isEInkMode || userSetting.isEInkMode)
+              ? BorderSide(color: palette.divider)
+              : BorderSide.none,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1574,7 +1915,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 height: 168,
                 child: AspectRatio(
                   aspectRatio: 0.72,
-                  child: PixivImage(novel.imageUrls.medium, fit: BoxFit.cover),
+                  child: PixivImage(
+                    novel.imageUrls.medium,
+                    fit: BoxFit.cover,
+                    fade: !(_settings.isEInkMode || userSetting.isEInkMode),
+                  ),
                 ),
               ),
             ),
@@ -1687,15 +2032,22 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: tokens.aiBadge.withValues(alpha: 0.16),
+                    color: userSetting.isEInkMode
+                        ? theme.colorScheme.surfaceContainerLow
+                        : tokens.aiBadge.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(tokens.radiusSm),
+                    border: userSetting.isEInkMode
+                        ? Border.all(color: theme.colorScheme.outline)
+                        : null,
                   ),
                   child: Text(
                     l10n?.ai_generated ?? 'AI-generated',
                     style:
                         (textTheme.labelSmall ?? const TextStyle(fontSize: 11))
                             .copyWith(
-                              color: tokens.aiBadge,
+                              color: userSetting.isEInkMode
+                                  ? theme.colorScheme.onSurface
+                                  : tokens.aiBadge,
                               fontWeight: FontWeight.w600,
                             ),
                   ),
@@ -1712,20 +2064,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               clipBehavior: Clip.antiAlias,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(tokens.radiusMd),
+                side: (_settings.isEInkMode || userSetting.isEInkMode)
+                    ? BorderSide(color: palette.divider)
+                    : BorderSide.none,
               ),
               child: Padding(
                 padding: EdgeInsets.all(tokens.spacingMd),
                 child: DefaultTextStyle.merge(
                   style: TextStyle(color: palette.foreground),
-                  child: SelectionArea(
-                    onSelectionChanged: (value) {
-                      _selectedText = value?.plainText ?? '';
-                    },
-                    contextMenuBuilder: (context, editableTextState) {
-                      return _buildSelectionMenu(editableTextState, context);
-                    },
-                    child: SelectableHtml(data: novel.caption),
-                  ),
+                  child: SelectableHtml(data: novel.caption),
                 ),
               ),
             ),
@@ -1811,7 +2158,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       pagination: pagination,
       currentPageIndex: _focusedPageIndex,
       onSelectPage: _jumpToPage,
-      isEInk: _settings.isEInkMode,
+      isEInk: _settings.isEInkMode || userSetting.isEInkMode,
     );
   }
 
@@ -2018,7 +2365,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       onOpenChapter: (chapter) => _openChapter(context, chapter),
       readingMode: _settings.readingMode,
       onToggleReadingMode: () => _toggleReadingMode(context),
-      isEInk: _settings.isEInkMode,
+      isEInk: _settings.isEInkMode || userSetting.isEInkMode,
     );
   }
 
@@ -2074,5 +2421,178 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         context: mounted ? context : null,
       );
     }
+  }
+}
+
+sealed class _ScrollContentBlock {
+  const _ScrollContentBlock();
+}
+
+class _ScrollParagraphBlock extends _ScrollContentBlock {
+  const _ScrollParagraphBlock(this.spans);
+
+  final List<NovelSpansData> spans;
+}
+
+class _ScrollBlankLineBlock extends _ScrollContentBlock {
+  const _ScrollBlankLineBlock();
+}
+
+class _ScrollChapterBlock extends _ScrollContentBlock {
+  const _ScrollChapterBlock(this.title);
+
+  final String title;
+}
+
+class _ScrollNewPageBlock extends _ScrollContentBlock {
+  const _ScrollNewPageBlock();
+}
+
+class _ScrollImageBlock extends _ScrollContentBlock {
+  const _ScrollImageBlock(this.span);
+
+  final NovelSpansData span;
+}
+
+class _ScrollParagraphText extends StatefulWidget {
+  const _ScrollParagraphText({
+    required this.spans,
+    required this.textStyle,
+    required this.accentColor,
+    required this.onJumpToPixivPage,
+  });
+
+  final List<NovelSpansData> spans;
+  final TextStyle textStyle;
+  final Color accentColor;
+  final ValueChanged<int> onJumpToPixivPage;
+
+  @override
+  State<_ScrollParagraphText> createState() => _ScrollParagraphTextState();
+}
+
+class _ScrollParagraphTextState extends State<_ScrollParagraphText> {
+  final List<TapGestureRecognizer> _recognizers = <TapGestureRecognizer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _rebuildRecognizers();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScrollParagraphText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.spans, widget.spans)) {
+      _disposeRecognizers();
+      _rebuildRecognizers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeRecognizers();
+    super.dispose();
+  }
+
+  void _disposeRecognizers() {
+    for (final recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  void _rebuildRecognizers() {
+    for (final span in widget.spans) {
+      if (span.type == NovelSpansType.jumpUri) {
+        final targetUrl = span is JumpUriSpanData ? span.url : span.text;
+        _recognizers.add(
+          TapGestureRecognizer()
+            ..onTap = () {
+              NovelSpansGenerator.openJumpUriDialog(context, targetUrl);
+            },
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final hasTokens = theme.extension<AppTokens>() != null;
+    final colorScheme = theme.colorScheme;
+    final children = <InlineSpan>[];
+    var recognizerIndex = 0;
+
+    for (final span in widget.spans) {
+      if (span is JumpPageSpanData) {
+        final chipBg = userSetting.isEInkMode
+            ? colorScheme.surfaceContainerLow
+            : (hasTokens
+                  ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+                  : const Color(0xFFEADDFF));
+        final chipFg = userSetting.isEInkMode
+            ? colorScheme.onSurface
+            : widget.accentColor;
+        final borderColor = userSetting.isEInkMode
+            ? colorScheme.outline
+            : chipFg.withValues(alpha: 0.35);
+        children.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: GestureDetector(
+                onTap: () => widget.onJumpToPixivPage(span.pageNumber),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: chipBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor, width: 1),
+                  ),
+                  child: Text(
+                    span.text,
+                    style: TextStyle(
+                      color: chipFg,
+                      fontSize: max(12.0, (widget.textStyle.fontSize ?? 16.0) * 0.82),
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      } else if (span.type == NovelSpansType.jumpUri) {
+        final displayText = span is JumpUriSpanData
+            ? span.displayText
+            : span.text;
+        final recognizer = _recognizers[recognizerIndex++];
+        children.add(
+          TextSpan(
+            text: displayText,
+            style: TextStyle(
+              color: widget.accentColor,
+              decoration: TextDecoration.underline,
+            ),
+            recognizer: recognizer,
+          ),
+        );
+      } else {
+        children.add(TextSpan(text: span.text));
+      }
+    }
+
+    return Text.rich(
+      TextSpan(style: widget.textStyle, children: children),
+      textHeightBehavior: const TextHeightBehavior(
+        applyHeightToLastDescent: true,
+      ),
+    );
   }
 }

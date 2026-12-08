@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_web_response.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
@@ -35,7 +36,10 @@ Future<T?> _showSafeNovelSheet<T>({
   bool isEInk = false,
 }) {
   final disableAnimations =
-      isEInk || (MediaQuery.maybeDisableAnimationsOf(hostContext) ?? false);
+      isEInk ||
+      userSetting.isEInkMode ||
+      userSetting.disableAnimations ||
+      (MediaQuery.maybeDisableAnimationsOf(hostContext) ?? false);
   final navContext = Navigator.of(hostContext).context;
   final navHasMaterialL10n =
       Localizations.of<MaterialLocalizations>(
@@ -103,6 +107,9 @@ Future<T?> _showSafeNovelSheet<T>({
                     borderRadius: BorderRadius.vertical(
                       top: Radius.circular(tokens.radiusXl),
                     ),
+                    side: userSetting.isEInkMode
+                        ? BorderSide(color: colorScheme.outline, width: 1)
+                        : BorderSide.none,
                   ),
                   child: SafeArea(
                     top: false,
@@ -167,10 +174,12 @@ Future<void> showNovelSettingsSheet({
   required ValueChanged<NovelReaderSettings> onSettingsChanged,
 }) async {
   var current = initialSettings;
+  double? previewFontSize;
+  double? previewLineHeight;
 
   await _showSafeNovelSheet<void>(
     hostContext: hostContext,
-    isEInk: initialSettings.isEInkMode,
+    isEInk: initialSettings.isEInkMode || userSetting.isEInkMode,
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setSheetState) {
@@ -238,6 +247,8 @@ Future<void> showNovelSettingsSheet({
                   () {
                     final disableSizeAnimation =
                         current.isEInkMode ||
+                        userSetting.isEInkMode ||
+                        userSetting.disableAnimations ||
                         (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
                     final Widget pagedSection =
                         current.readingMode == NovelReadingMode.paged
@@ -399,68 +410,187 @@ Future<void> showNovelSettingsSheet({
                     );
                   }(),
                   SizedBox(height: tokens.spacingMd),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.format_size,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      SizedBox(width: tokens.spacingSm),
-                      Text(
-                        '${current.fontSize.round()} pt',
-                        style: textTheme.labelLarge,
-                      ),
-                      Expanded(
-                        child: Slider(
-                          min: 12.0,
-                          max: 32.0,
-                          divisions: 20,
-                          label: '${current.fontSize.round()}',
-                          value: current.fontSize.clamp(12.0, 32.0),
-                          onChanged: (v) {
-                            updateSettings(current.copyWith(fontSize: v));
-                          },
-                          onChangeEnd: (v) {
-                            NovelReaderPrefs.saveFontSize(v);
-                          },
+                  () {
+                    final deferCommit =
+                        userSetting.isEInkMode || userSetting.disableAnimations;
+                    final displayFontSize =
+                        (previewFontSize ?? current.fontSize).clamp(12.0, 32.0);
+                    return Row(
+                      children: [
+                        Icon(
+                          Icons.format_size,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant,
                         ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.format_line_spacing,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      SizedBox(width: tokens.spacingSm),
-                      Text(
-                        '${current.lineHeight.toStringAsFixed(1)}×',
-                        style: textTheme.labelLarge,
-                      ),
-                      Expanded(
-                        child: Slider(
-                          min: 1.2,
-                          max: 2.4,
-                          divisions: 12,
-                          label: current.lineHeight.toStringAsFixed(1),
-                          value: current.lineHeight.clamp(1.2, 2.4),
-                          onChanged: (v) {
-                            final rounded = (v * 10).round() / 10.0;
-                            updateSettings(
-                              current.copyWith(lineHeight: rounded),
-                            );
-                          },
-                          onChangeEnd: (v) {
-                            final rounded = (v * 10).round() / 10.0;
-                            NovelReaderPrefs.saveLineHeight(rounded);
-                          },
+                        SizedBox(width: tokens.spacingSm),
+                        Text(
+                          '${displayFontSize.round()} pt',
+                          style: textTheme.labelLarge,
                         ),
-                      ),
-                    ],
-                  ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          icon: const Icon(Icons.remove, size: 18),
+                          onPressed: displayFontSize <= 12.0
+                              ? null
+                              : () {
+                                  final nextVal =
+                                      (displayFontSize.roundToDouble() - 1.0)
+                                          .clamp(12.0, 32.0);
+                                  previewFontSize = null;
+                                  updateSettings(
+                                    current.copyWith(fontSize: nextVal),
+                                  );
+                                  NovelReaderPrefs.saveFontSize(nextVal);
+                                },
+                        ),
+                        Expanded(
+                          child: Slider(
+                            min: 12.0,
+                            max: 32.0,
+                            divisions: 20,
+                            label: '${displayFontSize.round()}',
+                            value: displayFontSize,
+                            onChanged: (v) {
+                              if (deferCommit) {
+                                setSheetState(() {
+                                  previewFontSize = v;
+                                });
+                              } else {
+                                updateSettings(current.copyWith(fontSize: v));
+                              }
+                            },
+                            onChangeEnd: (v) {
+                              if (deferCommit) {
+                                previewFontSize = null;
+                                updateSettings(current.copyWith(fontSize: v));
+                              }
+                              NovelReaderPrefs.saveFontSize(v);
+                            },
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          onPressed: displayFontSize >= 32.0
+                              ? null
+                              : () {
+                                  final nextVal =
+                                      (displayFontSize.roundToDouble() + 1.0)
+                                          .clamp(12.0, 32.0);
+                                  previewFontSize = null;
+                                  updateSettings(
+                                    current.copyWith(fontSize: nextVal),
+                                  );
+                                  NovelReaderPrefs.saveFontSize(nextVal);
+                                },
+                        ),
+                      ],
+                    );
+                  }(),
+                  () {
+                    final deferCommit =
+                        userSetting.isEInkMode || userSetting.disableAnimations;
+                    final displayLineHeight =
+                        (previewLineHeight ?? current.lineHeight).clamp(
+                          1.2,
+                          2.4,
+                        );
+                    return Row(
+                      children: [
+                        Icon(
+                          Icons.format_line_spacing,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        SizedBox(width: tokens.spacingSm),
+                        Text(
+                          '${displayLineHeight.toStringAsFixed(1)}×',
+                          style: textTheme.labelLarge,
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          icon: const Icon(Icons.remove, size: 18),
+                          onPressed: displayLineHeight <= 1.2 + 0.001
+                              ? null
+                              : () {
+                                  final nextVal =
+                                      (((displayLineHeight * 10).round() - 1) /
+                                              10.0)
+                                          .clamp(1.2, 2.4);
+                                  previewLineHeight = null;
+                                  updateSettings(
+                                    current.copyWith(lineHeight: nextVal),
+                                  );
+                                  NovelReaderPrefs.saveLineHeight(nextVal);
+                                },
+                        ),
+                        Expanded(
+                          child: Slider(
+                            min: 1.2,
+                            max: 2.4,
+                            divisions: 12,
+                            label: displayLineHeight.toStringAsFixed(1),
+                            value: displayLineHeight,
+                            onChanged: (v) {
+                              final rounded = (v * 10).round() / 10.0;
+                              if (deferCommit) {
+                                setSheetState(() {
+                                  previewLineHeight = rounded;
+                                });
+                              } else {
+                                updateSettings(
+                                  current.copyWith(lineHeight: rounded),
+                                );
+                              }
+                            },
+                            onChangeEnd: (v) {
+                              final rounded = (v * 10).round() / 10.0;
+                              if (deferCommit) {
+                                previewLineHeight = null;
+                                updateSettings(
+                                  current.copyWith(lineHeight: rounded),
+                                );
+                              }
+                              NovelReaderPrefs.saveLineHeight(rounded);
+                            },
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          onPressed: displayLineHeight >= 2.4 - 0.001
+                              ? null
+                              : () {
+                                  final nextVal =
+                                      (((displayLineHeight * 10).round() + 1) /
+                                              10.0)
+                                          .clamp(1.2, 2.4);
+                                  previewLineHeight = null;
+                                  updateSettings(
+                                    current.copyWith(lineHeight: nextVal),
+                                  );
+                                  NovelReaderPrefs.saveLineHeight(nextVal);
+                                },
+                        ),
+                      ],
+                    );
+                  }(),
                   SizedBox(height: tokens.spacingMd),
                   Text(
                     l10n?.theme ?? 'Theme',

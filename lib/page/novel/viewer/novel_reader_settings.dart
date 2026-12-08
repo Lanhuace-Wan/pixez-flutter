@@ -367,7 +367,8 @@ class NovelReaderPalette {
         final surface =
             colorScheme?.surface ??
             (isDark ? const Color(0xFF141218) : const Color(0xFFFEF7FF));
-        final isAmoledSurface = isDark && surface.toARGB32() == 0xFF000000;
+        final isAmoledSurface =
+            isDark && surface.toARGB32() == 0xFF000000 && !userSetting.isEInkMode;
         final fg = isAmoledSurface
             ? const Color(0xFFD4D4DA)
             : (colorScheme?.onSurface ??

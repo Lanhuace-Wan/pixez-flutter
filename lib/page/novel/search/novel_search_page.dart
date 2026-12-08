@@ -301,6 +301,12 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(tokens.radiusMd),
+                        side: userSetting.isEInkMode
+                            ? BorderSide(
+                                color: colorScheme.outlineVariant,
+                                width: 1,
+                              )
+                            : BorderSide.none,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -446,6 +452,9 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMd),
+        side: userSetting.isEInkMode
+            ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+            : BorderSide.none,
       ),
       child: InkWell(
         onTap: () {

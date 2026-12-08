@@ -29,6 +29,9 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
+import 'package:pixez/page/novel/component/novel_lighting_store.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
@@ -36,36 +39,149 @@ class WorksPage extends StatefulWidget {
   final int id;
   final String portal;
   final LightingStore store;
+  final NovelLightingStore? novelStore;
   final String workType;
   final ValueChanged<String> onWorkTypeChange;
 
-  const WorksPage(
-      {Key? key,
-      required this.id,
-      required this.store,
-      required this.portal,
-      required this.workType,
-      required this.onWorkTypeChange})
-      : super(key: key);
+  const WorksPage({
+    Key? key,
+    required this.id,
+    required this.store,
+    this.novelStore,
+    required this.portal,
+    required this.workType,
+    required this.onWorkTypeChange,
+  }) : super(key: key);
 
   @override
   _WorksPageState createState() => _WorksPageState();
 }
 
-class _WorksPageState extends State<WorksPage> {
+class _WorksPageState extends State<WorksPage>
+    with AutomaticKeepAliveClientMixin<WorksPage> {
   late LightingStore _store;
   late EasyRefreshController _easyRefreshController;
   late String _workType;
+  bool _novelLoading = false;
+  bool _novelHasFetched = false;
+  int _illustFetchSeq = 0;
+  Future<bool>? _inFlightIllustFetch;
+  int _novelFetchSeq = 0;
+  Future<void>? _inFlightNovelFetch;
+
+  bool get _isNovel => _workType == 'novel' && widget.novelStore != null;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     _easyRefreshController = EasyRefreshController(
-        controlFinishLoad: true, controlFinishRefresh: true);
+      controlFinishLoad: true,
+      controlFinishRefresh: true,
+    );
     _store = widget.store;
     _store.easyRefreshController = _easyRefreshController;
-    super.initState();
-    _store.fetch();
     _workType = widget.workType;
+    super.initState();
+    if (_isNovel) {
+      if (widget.novelStore!.novels.isEmpty) {
+        _fetchNovels(notifyStart: false);
+      } else {
+        _novelHasFetched = true;
+      }
+    } else {
+      _fetchIllustStore();
+    }
+  }
+
+  void _resetRefreshFooter() {
+    _easyRefreshController.resetFooter();
+    widget.novelStore?.controller.resetFooter();
+  }
+
+  Future<void> _fetchIllustStore({bool force = false}) async {
+    final int seq = ++_illustFetchSeq;
+    final inFlight = _inFlightIllustFetch;
+    if (inFlight != null) {
+      try {
+        await inFlight;
+      } catch (_) {}
+      if (!mounted || seq != _illustFetchSeq || _isNovel) return;
+    }
+    final future = _store.fetch(force: force);
+    _inFlightIllustFetch = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightIllustFetch, future)) {
+        _inFlightIllustFetch = null;
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant WorksPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store) {
+      _store = widget.store;
+      _store.easyRefreshController = _easyRefreshController;
+    }
+    if (oldWidget.novelStore != widget.novelStore) {
+      _novelHasFetched = widget.novelStore?.novels.isNotEmpty ?? false;
+    }
+    if (widget.workType != _workType) {
+      _workType = widget.workType;
+      _resetRefreshFooter();
+      if (_isNovel) {
+        if (!_novelHasFetched && widget.novelStore!.novels.isEmpty) {
+          _fetchNovels(notifyStart: false);
+        }
+      } else {
+        final apiType = _workType == 'manga' ? 'manga' : 'illust';
+        _store.source = ApiForceSource(
+          futureGet: (bool e) => apiClient.getUserIllusts(widget.id, apiType),
+        );
+        _fetchIllustStore();
+      }
+    }
+  }
+
+  Future<void> _fetchNovels({bool notifyStart = true}) async {
+    final novelStore = widget.novelStore;
+    if (novelStore == null) return;
+    final int seq = ++_novelFetchSeq;
+    final inFlight = _inFlightNovelFetch;
+    if (inFlight != null) {
+      try {
+        await inFlight;
+      } catch (_) {}
+      if (!mounted || seq != _novelFetchSeq) return;
+    }
+    if (notifyStart) {
+      if (mounted) {
+        setState(() {
+          _novelLoading = true;
+        });
+      }
+    } else {
+      _novelLoading = true;
+    }
+    final future = novelStore.fetch();
+    _inFlightNovelFetch = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightNovelFetch, future)) {
+        _inFlightNovelFetch = null;
+      }
+      if (mounted && seq == _novelFetchSeq) {
+        setState(() {
+          _novelLoading = false;
+          _novelHasFetched = true;
+        });
+      }
+    }
   }
 
   @override
@@ -77,15 +193,25 @@ class _WorksPageState extends State<WorksPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Observer(builder: (_) {
-      return _buildContent(context);
-    });
+    super.build(context);
+    if (widget.novelStore != null) {
+      return _buildWorks(context);
+    }
+    return Observer(
+      builder: (_) {
+        return _buildContent(context);
+      },
+    );
   }
 
-  Widget _buildContent(context) {
-    return _store.errorMessage != null && _store.iStores.isEmpty
-        ? _buildErrorContent(context)
-        : _buildWorks(context);
+  Widget _buildContent(BuildContext context) {
+    if (!_isNovel &&
+        widget.novelStore == null &&
+        _store.errorMessage != null &&
+        _store.iStores.isEmpty) {
+      return _buildErrorContent(context);
+    }
+    return _buildWorks(context);
   }
 
   Widget _buildErrorContent(BuildContext context) {
@@ -99,55 +225,125 @@ class _WorksPageState extends State<WorksPage> {
     );
   }
 
+  Widget _buildNovelSliver(BuildContext context) {
+    final novelStore = widget.novelStore!;
+    final visibleNovels = novelStore.novels
+        .where(
+          (element) => element.novel != null && !element.novel!.hateByUser(),
+        )
+        .toList(growable: false);
+
+    if (_novelLoading && visibleNovels.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: SizedBox(
+          height: 200,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
+    }
+    if (novelStore.errorMessage != null && visibleNovels.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppErrorState(
+          message: novelStore.errorMessage,
+          onRetry: _fetchNovels,
+        ),
+      );
+    }
+    if (_novelHasFetched && visibleNovels.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppEmptyState(
+          icon: Icons.menu_book_outlined,
+          title: I18n.of(context).no_result,
+        ),
+      );
+    }
+    return buildResponsiveNovelSliver(
+      itemCount: visibleNovels.length,
+      tokens: AppTokens.of(context),
+      itemBuilder: (context, index, isGrid) {
+        final store = visibleNovels[index];
+        final novel = store.novel!;
+        return NovelCard(
+          id: novel.id,
+          novel: novel,
+          novelStore: store,
+          margin: isGrid ? EdgeInsets.zero : null,
+        );
+      },
+    );
+  }
+
   Widget _buildWorks(BuildContext context) {
     return SafeArea(
-        top: false,
-        bottom: false,
-        child: Builder(
-          builder: (BuildContext context) {
-            return LayoutBuilder(
-              builder: (context, constraints) => EasyRefresh.builder(
-                  controller: _easyRefreshController,
-                  onLoad: () {
-                    _store.fetchNext();
-                  },
-                  onRefresh: () {
-                    _store.fetch(force: true);
-                  },
-                  header: PixezDefault.header(
-                    context,
-                    position: IndicatorPosition.locator,
-                    safeArea: false,
-                  ),
-                  footer: PixezDefault.footer(
-                    context,
-                    position: IndicatorPosition.locator,
-                  ),
-                  childBuilder: (context, phy) {
-                    return Observer(builder: (_) {
-                      return CustomScrollView(
-                        physics: phy,
-                        key: PageStorageKey<String>(widget.portal),
-                        slivers: [
-                          SliverPinnedOverlapInjector(
-                            handle:
-                                NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                    context),
+      top: false,
+      bottom: false,
+      child: Builder(
+        builder: (BuildContext context) {
+          return LayoutBuilder(
+            builder: (context, constraints) => EasyRefresh.builder(
+              controller: _isNovel
+                  ? widget.novelStore!.controller
+                  : _easyRefreshController,
+              onLoad: () {
+                if (_isNovel) {
+                  return widget.novelStore!.next();
+                } else {
+                  return _store.fetchNext();
+                }
+              },
+              onRefresh: () {
+                if (_isNovel) {
+                  return _fetchNovels();
+                } else {
+                  return _fetchIllustStore(force: true);
+                }
+              },
+              header: PixezDefault.header(
+                context,
+                position: IndicatorPosition.locator,
+                safeArea: false,
+              ),
+              footer: PixezDefault.footer(
+                context,
+                position: IndicatorPosition.locator,
+              ),
+              childBuilder: (context, phy) {
+                return Observer(
+                  builder: (_) {
+                    return CustomScrollView(
+                      physics: phy,
+                      key: PageStorageKey<String>(widget.portal),
+                      slivers: [
+                        SliverPinnedOverlapInjector(
+                          handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                            context,
                           ),
-                          const HeaderLocator.sliver(),
-                          SliverPersistentHeader(
-                            delegate: SliverChipDelegate(
-                              Material(
-                                color: Theme.of(context).colorScheme.surface,
-                                child: Center(child: _buildSortChip()),
-                              ),
-                              height: 52,
+                        ),
+                        const HeaderLocator.sliver(),
+                        SliverPersistentHeader(
+                          delegate: SliverChipDelegate(
+                            Material(
+                              color: Theme.of(context).colorScheme.surface,
+                              child: Center(child: _buildSortChip()),
                             ),
-                            pinned: true,
+                            height: 52,
                           ),
+                          pinned: true,
+                        ),
+                        if (_isNovel)
+                          _buildNovelSliver(context)
+                        else if (_store.errorMessage != null &&
+                            _store.iStores.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _buildErrorContent(context),
+                          )
+                        else ...[
                           if (_store.refreshing && _store.iStores.isEmpty)
-                            SliverToBoxAdapter(
-                              child: Container(
+                            const SliverToBoxAdapter(
+                              child: SizedBox(
                                 height: 200,
                                 child: Center(
                                   child: CircularProgressIndicator(),
@@ -155,18 +351,23 @@ class _WorksPageState extends State<WorksPage> {
                               ),
                             ),
                           SliverWaterfallFlow(
-                            gridDelegate:
-                                _buildGridDelegate(constraints.maxWidth),
+                            gridDelegate: _buildGridDelegate(
+                              constraints.maxWidth,
+                            ),
                             delegate: _buildSliverChildBuilderDelegate(context),
                           ),
-                          const FooterLocator.sliver(),
                         ],
-                      );
-                    });
-                  }),
-            );
-          },
-        ));
+                        const FooterLocator.sliver(),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
   }
 
   SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
@@ -186,9 +387,11 @@ class _WorksPageState extends State<WorksPage> {
   }
 
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
-      BuildContext context) {
-    _store.iStores
-        .removeWhere((element) => element.illusts!.hateByUser(ai: false));
+    BuildContext context,
+  ) {
+    _store.iStores.removeWhere(
+      (element) => element.illusts!.hateByUser(ai: false),
+    );
     return SliverChildBuilderDelegate((BuildContext context, int index) {
       return IllustCard(
         lightingStore: _store,
@@ -199,22 +402,40 @@ class _WorksPageState extends State<WorksPage> {
   }
 
   Widget _buildSortChip() {
+    final hasNovel = widget.novelStore != null;
+    final initIndex = _workType == 'novel' && hasNovel
+        ? 2
+        : (_workType == 'manga' ? 1 : 0);
     return SortGroup(
       onChange: (index) {
-        final type = index == 0 ? 'illust' : 'manga';
+        final String type = switch (index) {
+          2 when hasNovel => 'novel',
+          1 => 'manga',
+          _ => 'illust',
+        };
+        if (type == _workType) return;
+        _resetRefreshFooter();
         setState(() {
           _workType = type;
         });
         widget.onWorkTypeChange(_workType);
-        _store.source = ApiForceSource(
-            futureGet: (bool e) => apiClient.getUserIllusts(widget.id, type));
-        _store.fetch();
+        if (type == 'novel' && hasNovel) {
+          if (!_novelHasFetched && widget.novelStore!.novels.isEmpty) {
+            _fetchNovels();
+          }
+        } else {
+          _store.source = ApiForceSource(
+            futureGet: (bool e) => apiClient.getUserIllusts(widget.id, type),
+          );
+          _fetchIllustStore();
+        }
       },
       children: [
         I18n.of(context).illust,
         I18n.of(context).manga,
+        if (hasNovel) I18n.of(context).novel,
       ],
-      initIndex: _workType == 'illust' ? 0 : 1,
+      initIndex: initIndex,
     );
   }
 }
@@ -317,11 +538,11 @@ class SliverChipDelegate extends SliverPersistentHeaderDelegate {
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return child;
+    return SizedBox.expand(child: child);
   }
 
   @override
   bool shouldRebuild(SliverChipDelegate oldDelegate) {
-    return false;
+    return oldDelegate.child != child || oldDelegate.height != height;
   }
 }

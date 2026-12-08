@@ -7,6 +7,7 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
@@ -109,6 +110,12 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
                           shape: RoundedRectangleBorder(
                             borderRadius:
                                 BorderRadius.circular(tokens.radiusMd),
+                            side: userSetting.isEInkMode
+                                ? BorderSide(
+                                    color: colorScheme.outlineVariant,
+                                    width: 1,
+                                  )
+                                : BorderSide.none,
                           ),
                           child: InkWell(
                             onTap: () {

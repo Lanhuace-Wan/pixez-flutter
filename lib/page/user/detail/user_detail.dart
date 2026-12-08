@@ -55,6 +55,13 @@ class _UserDetailPageState extends State<UserDetailPage> {
     super.initState();
   }
 
+  @override
+  void didUpdateWidget(covariant UserDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _isNewNested = widget.isNewNested;
+    _isNovel = widget.isNovel ?? false;
+  }
+
   Future<void> _copyText(BuildContext context, String value) async {
     if (value.isEmpty) return;
     try {
@@ -215,13 +222,37 @@ class _UserDetailPageState extends State<UserDetailPage> {
                   appBar: AppBar(),
                   body: detail == null
                       ? const SizedBox.shrink()
-                      : FollowList(id: detail.user.id, isFollowMe: true),
+                      : FollowList(
+                          id: detail.user.id,
+                          isFollowMe: true,
+                          isNovel: _isNovel,
+                        ),
                 );
               },
             ),
           );
         },
       ),
+      if (detail != null) ...[
+        _buildInfoTile(
+          context,
+          icon: Icons.image_outlined,
+          label: I18n.of(context).illust,
+          value: detail.profile.total_illusts.toString(),
+        ),
+        _buildInfoTile(
+          context,
+          icon: Icons.auto_stories_outlined,
+          label: I18n.of(context).manga,
+          value: detail.profile.total_manga.toString(),
+        ),
+        _buildInfoTile(
+          context,
+          icon: Icons.menu_book_outlined,
+          label: I18n.of(context).novel,
+          value: detail.profile.total_novels.toString(),
+        ),
+      ],
       _buildInfoTile(
         context,
         icon: Icons.alternate_email,

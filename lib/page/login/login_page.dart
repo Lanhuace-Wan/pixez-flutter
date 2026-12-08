@@ -27,6 +27,7 @@ import 'package:pixez/page/login/token_page.dart';
 import 'package:pixez/page/webview/webview_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/weiss_plugin.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -127,6 +128,8 @@ class _LoginPageState extends State<LoginPage> {
                     onPressed: () async {
                       await showDialog(
                         context: context,
+                        anchorPoint:
+                            AppFoldableSpec.of(context).dialogAnchorPoint,
                         builder: (context) => TokenPage(),
                       );
                     },

@@ -14,6 +14,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
@@ -383,6 +384,12 @@ Future<T?> showAppModalSheet<T>({
     backgroundColor: backgroundColor ?? colorScheme?.surfaceContainerLow,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.radiusXl)),
+      side: userSetting.isEInkMode
+          ? BorderSide(
+              color: colorScheme?.outline ?? const Color(0xFF222222),
+              width: 1,
+            )
+          : BorderSide.none,
     ),
     constraints:
         constraints ??

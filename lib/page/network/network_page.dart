@@ -8,6 +8,7 @@ import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class NetworkPage extends StatefulWidget {
   final bool? automaticallyImplyLeading;
@@ -267,6 +268,7 @@ class _NetworkPageState extends State<NetworkPage> {
     final fieldKey = GlobalKey<FormFieldState<String>>();
     final value = await showDialog<String>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         final labels = I18n.of(dialogContext);
 
@@ -334,6 +336,7 @@ class _NetworkPageState extends State<NetworkPage> {
     final fieldKey = GlobalKey<FormFieldState<String>>();
     final value = await showDialog<String>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (dialogContext) {
         final labels = I18n.of(dialogContext);
 

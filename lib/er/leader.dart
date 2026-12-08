@@ -26,6 +26,7 @@ import 'package:pixez/models/account.dart';
 import 'package:pixez/network/oauth_client.dart';
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/setting/save_eval_page.dart';
+import 'package:pixez/page/novel/search/novel_result_page.dart';
 import 'package:pixez/page/novel/series/novel_series_page.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -260,16 +261,43 @@ class Leader {
       if (link.path.contains("users")) {
         List<String> paths = link.pathSegments;
         int index = paths.indexOf("users");
-        if (index != -1) {
+        if (index != -1 && index + 1 < paths.length) {
           try {
             int id = int.parse(paths[index + 1]);
-            Navigator.of(
-              context,
-              rootNavigator: true,
-            ).push(MaterialPageRoute(builder: (context) => UsersPage(id: id)));
+            final String? initialWorkType = link.path.contains('novels')
+                ? 'novel'
+                : link.path.contains('manga')
+                ? 'manga'
+                : null;
+            Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(
+                builder: (context) =>
+                    UsersPage(id: id, initialWorkType: initialWorkType),
+              ),
+            );
             return true;
           } catch (e) {
             print(e);
+          }
+        }
+      }
+      if (link.pathSegments.contains("tags")) {
+        final List<String> paths = link.pathSegments;
+        final int index = paths.indexOf("tags");
+        if (index != -1 && index + 1 < paths.length) {
+          final String tag = paths[index + 1];
+          if (tag.isNotEmpty) {
+            Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(
+                builder: (context) {
+                  if (link.path.contains('novels')) {
+                    return NovelResultPage(word: tag);
+                  }
+                  return ResultPage(word: tag);
+                },
+              ),
+            );
+            return true;
           }
         }
       }
@@ -344,6 +372,9 @@ class Leader {
             Navigator.of(context, rootNavigator: true).push(
               MaterialPageRoute(
                 builder: (context) {
+                  if (link.path.contains('novels')) {
+                    return NovelResultPage(word: tag);
+                  }
                   return ResultPage(word: tag);
                 },
               ),

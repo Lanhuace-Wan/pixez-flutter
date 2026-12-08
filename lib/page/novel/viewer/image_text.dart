@@ -220,6 +220,25 @@ class PixivImageSpan extends WidgetSpan {
   final double? maxWidth;
   final double? maxHeight;
 
+  static int resolveMetaPageIndex(int targetIndex, int metaPagesLength) {
+    if (metaPagesLength <= 0 || targetIndex < 1) return 0;
+    return (targetIndex - 1).clamp(0, metaPagesLength - 1);
+  }
+
+  static String resolveFetchedImageUrl(Illusts data, int targetIndex) {
+    if (targetIndex >= 1 && data.metaPages.isNotEmpty) {
+      final resolvedIndex = resolveMetaPageIndex(
+        targetIndex,
+        data.metaPages.length,
+      );
+      final pageUrl = data.metaPages[resolvedIndex].imageUrls?.medium;
+      if (pageUrl != null && pageUrl.isNotEmpty) {
+        return pageUrl;
+      }
+    }
+    return data.imageUrls.medium;
+  }
+
   static Future<Illusts?> _getData(int id) async {
     try {
       Response response = await apiClient.getIllustDetail(id);
@@ -291,13 +310,10 @@ class PixivImageSpan extends WidgetSpan {
                ) {
                  if (snapshot.connectionState == ConnectionState.done &&
                      snapshot.data != null) {
-                   final data = snapshot.data!;
-                   String? url;
-                   if (targetIndex > 0 &&
-                       targetIndex < data.metaPages.length) {
-                     url = data.metaPages[targetIndex].imageUrls?.medium;
-                   }
-                   url ??= data.imageUrls.medium;
+                   final url = resolveFetchedImageUrl(
+                     snapshot.data!,
+                     targetIndex,
+                   );
                    return wrapImage(url);
                  }
                  return const SizedBox.shrink();
@@ -418,15 +434,29 @@ class NovelSpansGenerator {
       final now = spanStr.substring(flag.length, endIndex);
       LPrinter.d(spanStr);
       final image = webResponse.images?[now];
+      String? pickNonEmpty(String? value) =>
+          (value != null && value.isNotEmpty) ? value : null;
       final url =
-          image?.urls.the128X128 ??
-          image?.urls.the1200X1200 ??
-          image?.urls.original;
+          pickNonEmpty(image?.urls.the1200X1200) ??
+          pickNonEmpty(image?.urls.original) ??
+          pickNonEmpty(image?.urls.the128X128);
       if (url != null) {
         return NovelSpansData(NovelSpansType.uploadedImage, url);
       } else {
         return NovelSpansData(NovelSpansType.normal, now);
       }
+    } else if (spanStr.startsWith('[jump:')) {
+      const flag = '[jump:';
+      final endIndex = spanStr.indexOf(']', flag.length);
+      if (endIndex <= flag.length) {
+        return NovelSpansData(NovelSpansType.normal, spanStr);
+      }
+      final rawPage = spanStr.substring(flag.length, endIndex).trim();
+      final pageNumber = int.tryParse(rawPage);
+      if (pageNumber != null && pageNumber >= 1) {
+        return JumpPageSpanData(pageNumber);
+      }
+      return NovelSpansData(NovelSpansType.normal, spanStr);
     } else if (spanStr.startsWith('[[jumpuri:')) {
       const flag = '[[jumpuri:';
       final endIndex = spanStr.indexOf(']', flag.length);
@@ -441,8 +471,18 @@ class NovelSpansGenerator {
         final link = matchLink.group(0);
         if (link != null) {
           final uri = Uri.tryParse(link);
-          if (uri != null && uri.host.contains('pixiv.net')) {
-            return NovelSpansData(NovelSpansType.jumpUri, link);
+          final host = uri?.host.toLowerCase();
+          if (host != null &&
+              (host == 'pixiv.net' || host.endsWith('.pixiv.net'))) {
+            final beforeLink = now.substring(0, matchLink.start).trim();
+            String title = '';
+            if (beforeLink.isNotEmpty) {
+              final sepMatch = RegExp(r'[>＞]\s*$').firstMatch(beforeLink);
+              title = sepMatch != null
+                  ? beforeLink.substring(0, sepMatch.start).trim()
+                  : beforeLink;
+            }
+            return JumpUriSpanData(title: title, url: link);
           }
         }
         return NovelSpansData(NovelSpansType.normal, now);
@@ -506,10 +546,54 @@ class NovelSpansGenerator {
 
   InlineSpan novelSpansDatatoInlineSpan(
     BuildContext context,
-    NovelSpansData data,
-  ) {
+    NovelSpansData data, {
+    void Function(int pageNumber)? onJumpToPage,
+  }) {
     if (data.type == NovelSpansType.newPage) {
       return const WidgetSpan(child: SizedBox(height: 24));
+    } else if (data is JumpPageSpanData) {
+      final theme = Theme.of(context);
+      final hasTokens = theme.extension<AppTokens>() != null;
+      final colorScheme = theme.colorScheme;
+      final chipBg = userSetting.isEInkMode
+          ? colorScheme.surfaceContainerLow
+          : (hasTokens
+                ? colorScheme.primaryContainer.withValues(alpha: 0.45)
+                : const Color(0xFFEADDFF));
+      final chipFg = userSetting.isEInkMode
+          ? colorScheme.onSurface
+          : (hasTokens ? colorScheme.primary : const Color(0xFF6750A4));
+      final borderColor = userSetting.isEInkMode
+          ? colorScheme.outline
+          : chipFg.withValues(alpha: 0.35);
+      return WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: GestureDetector(
+            onTap: onJumpToPage != null
+                ? () => onJumpToPage(data.pageNumber)
+                : null,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: chipBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: borderColor, width: 1),
+              ),
+              child: Text(
+                data.text,
+                style: TextStyle(
+                  color: chipFg,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     } else if (data.type == NovelSpansType.jumpUri) {
       final theme = Theme.of(context);
       final linkColor =
@@ -517,11 +601,15 @@ class NovelSpansGenerator {
               ? theme.colorScheme.primary
               : null) ??
           const Color(0xFF6750A4);
+      final displayText = data is JumpUriSpanData
+          ? data.displayText
+          : data.text;
+      final targetUrl = data is JumpUriSpanData ? data.url : data.text;
       return TextSpan(
-        text: data.text,
+        text: displayText,
         style: TextStyle(color: linkColor, decoration: TextDecoration.underline),
         recognizer: TapGestureRecognizer()
-          ..onTap = () => openJumpUriDialog(context, data.text),
+          ..onTap = () => openJumpUriDialog(context, targetUrl),
       );
     } else if (data is PixivImageSpanData) {
       final trueId = data.illustId;
@@ -596,6 +684,43 @@ class RubySpanData extends NovelSpansData {
 
   @override
   int get hashCode => Object.hash(type, base, ruby);
+}
+
+@immutable
+class JumpUriSpanData extends NovelSpansData {
+  final String title;
+  final String url;
+
+  const JumpUriSpanData({required this.title, required this.url})
+    : super(NovelSpansType.jumpUri, url);
+
+  String get displayText => title.isNotEmpty ? title : url;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is JumpUriSpanData && other.title == title && other.url == url;
+  }
+
+  @override
+  int get hashCode => Object.hash(type, title, url);
+}
+
+@immutable
+class JumpPageSpanData extends NovelSpansData {
+  final int pageNumber;
+
+  const JumpPageSpanData(this.pageNumber)
+    : super(NovelSpansType.normal, '→ Page $pageNumber');
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is JumpPageSpanData && other.pageNumber == pageNumber;
+  }
+
+  @override
+  int get hashCode => Object.hash(runtimeType, pageNumber);
 }
 
 @immutable

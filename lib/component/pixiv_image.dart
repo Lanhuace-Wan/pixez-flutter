@@ -222,6 +222,9 @@ class _PixivImageState extends State<PixivImage> {
   @override
   Widget build(BuildContext context) {
     final size = min(min(width ?? 36, height ?? 36), 36.0);
+    final bool disableImageAnim =
+        userSetting.isEInkMode || userSetting.disableAnimations;
+    final bool shouldFade = widget.fade && !disableImageAnim;
     return CachedNetworkImage(
       key: ValueKey('$url:$_attempt'),
       errorListener: (error) {
@@ -232,20 +235,28 @@ class _PixivImageState extends State<PixivImage> {
       },
       placeholder: (context, url) =>
           widget.placeWidget ??
-          SizedBox(
-            width: width,
-            height: height,
-            child: Center(
-              child: SizedBox(
-                width: size,
-                height: size,
-                child: const Padding(
-                  padding: EdgeInsets.all(6.0),
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
-                ),
-              ),
-            ),
-          ),
+          (disableImageAnim
+              ? SizedBox(
+                  width: width,
+                  height: height,
+                  child: ColoredBox(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  ),
+                )
+              : SizedBox(
+                  width: width,
+                  height: height,
+                  child: Center(
+                    child: SizedBox(
+                      width: size,
+                      height: size,
+                      child: const Padding(
+                        padding: EdgeInsets.all(6.0),
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
+                    ),
+                  ),
+                )),
       errorWidget: (context, url, error) => Container(
         height: height,
         child: Center(
@@ -260,10 +271,11 @@ class _PixivImageState extends State<PixivImage> {
           ),
         ),
       ),
-      fadeOutDuration: widget.fade
+      placeholderFadeInDuration: shouldFade ? null : Duration.zero,
+      fadeOutDuration: shouldFade
           ? const Duration(milliseconds: 1000)
           : Duration.zero,
-      fadeInDuration: widget.fade
+      fadeInDuration: shouldFade
           ? const Duration(milliseconds: 500)
           : Duration.zero,
       // memCacheWidth: width?.toInt(),

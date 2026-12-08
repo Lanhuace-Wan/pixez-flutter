@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
@@ -260,6 +261,14 @@ class NovelCard extends StatelessWidget {
     final authorColor =
         colorScheme?.primary ??
         (isDark ? const Color(0xFFD0BCFF) : const Color(0xFF6750A4));
+    final outlineVariant =
+        colorScheme?.outlineVariant ??
+        (isDark ? const Color(0xFF8C8C8C) : const Color(0xFF757575));
+    final hasThemeCardBorder =
+        theme?.cardTheme.shape is RoundedRectangleBorder &&
+        (theme!.cardTheme.shape! as RoundedRectangleBorder).side !=
+            BorderSide.none;
+    final showEInkBorder = userSetting.isEInkMode || hasThemeCardBorder;
 
     final titleStyle =
         (textTheme?.titleMedium ??
@@ -295,6 +304,9 @@ class NovelCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
+          side: showEInkBorder
+              ? BorderSide(color: outlineVariant, width: 1)
+              : BorderSide.none,
         ),
         child: InkWell(
           onTap: onTap ?? () => _defaultOpenNovel(context),
@@ -455,8 +467,8 @@ class NovelCard extends StatelessWidget {
                       ),
                       child: Text(
                         isR18 ? 'R-18' : 'AI',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: isR18 ? tokens.onR18Badge : tokens.onAiBadge,
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
                           height: 1.2,

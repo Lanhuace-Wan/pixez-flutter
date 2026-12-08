@@ -163,7 +163,7 @@ void main() {
             .where((s) => s.type == NovelSpansType.uploadedImage)
             .toList();
         expect(uploaded, hasLength(1));
-        expect(uploaded.single.text, equals('https://example.com/up_128.jpg'));
+        expect(uploaded.single.text, equals('https://example.com/up_1200.jpg'));
         expect(
           spans.any(
             (s) => s.type == NovelSpansType.normal && s.text == 'missing',

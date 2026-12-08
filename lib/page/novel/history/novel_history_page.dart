@@ -23,6 +23,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_persist.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
+import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
@@ -86,6 +87,9 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
     final onSurfaceVariant =
         colorScheme?.onSurfaceVariant ??
         (isDark ? const Color(0xFFCAC4D0) : const Color(0xFF49454F));
+    final authorColor =
+        colorScheme?.primary ??
+        (isDark ? const Color(0xFFD0BCFF) : const Color(0xFF6750A4));
 
     return Observer(
       builder: (_) {
@@ -170,14 +174,40 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
                                         .copyWith(color: onSurface),
                               ),
                               SizedBox(height: tokens.spacingXs),
-                              Text(
-                                novel.userName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    (textTheme?.bodySmall ??
-                                            const TextStyle(fontSize: 12))
-                                        .copyWith(color: onSurfaceVariant),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: novel.userId > 0
+                                    ? () {
+                                        HapticUtil.selectionClick();
+                                        Leader.push(
+                                          context,
+                                          UsersPage(
+                                            id: novel.userId,
+                                            initialWorkType: 'novel',
+                                          ),
+                                          icon: const Icon(
+                                            Icons.person_outline,
+                                          ),
+                                          title: Text(novel.userName),
+                                        );
+                                      }
+                                    : null,
+                                child: Text(
+                                  novel.userName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      (textTheme?.bodySmall ??
+                                              const TextStyle(fontSize: 12))
+                                          .copyWith(
+                                            color: novel.userId > 0
+                                                ? authorColor
+                                                : onSurfaceVariant,
+                                            fontWeight: novel.userId > 0
+                                                ? FontWeight.w500
+                                                : null,
+                                          ),
+                                ),
                               ),
                             ],
                           ),

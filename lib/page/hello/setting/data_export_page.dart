@@ -9,6 +9,7 @@ import 'package:pixez/models/glance_illust_persist.dart';
 import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class DataExportPage extends HookConsumerWidget {
   const DataExportPage({super.key});
@@ -182,6 +183,7 @@ class DataExportPage extends HookConsumerWidget {
     final l10n = I18n.of(context);
     final result = await showDialog<bool>(
       context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
           title: Text(l10n.clear_all_cache),

@@ -221,12 +221,18 @@ class IllustDetailBody extends StatelessWidget {
                 if (illust.illustAIType == 2)
                   Chip(
                     visualDensity: VisualDensity.compact,
-                    backgroundColor: tokens.aiBadge.withValues(alpha: 0.16),
-                    side: BorderSide.none,
+                    backgroundColor: userSetting.isEInkMode
+                        ? colorScheme.surfaceContainerLow
+                        : tokens.aiBadge.withValues(alpha: 0.16),
+                    side: userSetting.isEInkMode
+                        ? BorderSide(color: colorScheme.outline, width: 1)
+                        : BorderSide.none,
                     label: Text(
                       I18n.of(context).ai_generated,
                       style: textTheme.labelSmall?.copyWith(
-                        color: tokens.aiBadge,
+                        color: userSetting.isEInkMode
+                            ? colorScheme.onSurface
+                            : tokens.aiBadge,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

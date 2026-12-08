@@ -22,6 +22,7 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/models/novel_watch_list_model.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/new/novel_watch_list_notifier.dart';
@@ -110,6 +111,9 @@ class NovelSeriesItem extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
+          side: userSetting.isEInkMode
+              ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+              : BorderSide.none,
         ),
         child: InkWell(
           onTap: () {

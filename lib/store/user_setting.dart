@@ -142,12 +142,53 @@ abstract class _UserSetting with Store {
   int saveMode = 0;
   @observable
   bool isAMOLED = false;
-  @observable
-  bool isEInkMode = false;
-  @observable
-  bool disableAnimations = false;
-  @observable
-  int novelReadingMode = 0;
+  late final Atom _isEInkModeAtom = Atom(
+    name: '_UserSetting.isEInkMode',
+    context: context,
+  );
+  bool _isEInkMode = false;
+  bool get isEInkMode {
+    _isEInkModeAtom.reportRead();
+    return _isEInkMode;
+  }
+
+  set isEInkMode(bool value) {
+    _isEInkModeAtom.reportWrite(value, _isEInkMode, () {
+      _isEInkMode = value;
+    });
+  }
+
+  late final Atom _disableAnimationsAtom = Atom(
+    name: '_UserSetting.disableAnimations',
+    context: context,
+  );
+  bool _disableAnimations = false;
+  bool get disableAnimations {
+    _disableAnimationsAtom.reportRead();
+    return _disableAnimations;
+  }
+
+  set disableAnimations(bool value) {
+    _disableAnimationsAtom.reportWrite(value, _disableAnimations, () {
+      _disableAnimations = value;
+    });
+  }
+
+  late final Atom _novelReadingModeAtom = Atom(
+    name: '_UserSetting.novelReadingMode',
+    context: context,
+  );
+  int _novelReadingMode = 0;
+  int get novelReadingMode {
+    _novelReadingModeAtom.reportRead();
+    return _novelReadingMode;
+  }
+
+  set novelReadingMode(int value) {
+    _novelReadingModeAtom.reportWrite(value, _novelReadingMode, () {
+      _novelReadingMode = value;
+    });
+  }
   // fluent ui
   @observable
   bool isTopMode = false;
@@ -697,9 +738,13 @@ abstract class _UserSetting with Store {
     if (Platform.isAndroid) {
       try {
         await SecurePlugin.configSecureWindow(nsfwMask);
-        var modeList = await FlutterDisplayMode.supported;
-        if (displayMode != null && modeList.length > displayMode!) {
-          await FlutterDisplayMode.setPreferredMode(modeList[displayMode!]);
+        final bool skipDisplayModeForEInk =
+            isEInkMode || (prefs.getBool(IS_EINK_MODE_KEY) ?? false);
+        if (!skipDisplayModeForEInk) {
+          var modeList = await FlutterDisplayMode.supported;
+          if (displayMode != null && modeList.length > displayMode!) {
+            await FlutterDisplayMode.setPreferredMode(modeList[displayMode!]);
+          }
         }
       } catch (e) {}
     }

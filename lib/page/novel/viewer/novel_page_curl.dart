@@ -943,20 +943,31 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTapUp: bridge.onTapUp,
-        child: PageView.builder(
-          key: ValueKey('slide_pv_${_effectiveStep}_$_slideTopologyGeneration'),
-          controller: controller,
-          physics: widget.canDrag
-              ? const _FoldablePageScrollPhysics()
-              : const NeverScrollableScrollPhysics(),
-          itemCount: _slotCount,
-          onPageChanged: (slot) {
-            if (_isSyncingController) return;
-            widget.onPageChanged(_indexForSlot(slot));
-          },
-          itemBuilder: (context, slot) {
-            return _wrapPagePane(context, _indexForSlot(slot));
-          },
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            dragDevices: const {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.mouse,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+              PointerDeviceKind.trackpad,
+            },
+          ),
+          child: PageView.builder(
+            key: ValueKey('slide_pv_${_effectiveStep}_$_slideTopologyGeneration'),
+            controller: controller,
+            physics: widget.canDrag
+                ? const _FoldablePageScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
+            itemCount: _slotCount,
+            onPageChanged: (slot) {
+              if (_isSyncingController) return;
+              widget.onPageChanged(_indexForSlot(slot));
+            },
+            itemBuilder: (context, slot) {
+              return _wrapPagePane(context, _indexForSlot(slot));
+            },
+          ),
         ),
       ),
     );

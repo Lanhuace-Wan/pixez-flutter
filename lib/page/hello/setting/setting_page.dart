@@ -329,8 +329,13 @@ class _SettingPageState extends State<SettingPage> {
             textDirection,
             contentStartOffset,
           );
+          final double effectiveWindowWidth =
+              mq?.size.width ?? constraints.maxWidth;
           final bool useTwoPane =
-              spec.preferTwoPane && constraints.maxWidth >= 720.0;
+              (spec.preferTwoPane && constraints.maxWidth >= 660.0) ||
+              (!spec.isTabletop &&
+                  effectiveWindowWidth >= 760.0 &&
+                  constraints.maxWidth >= 660.0);
 
           if (!useTwoPane) {
             final EdgeInsets listPadding = EdgeInsets.fromLTRB(
@@ -368,6 +373,7 @@ class _SettingPageState extends State<SettingPage> {
             spec: spec,
             primaryRatio: 0.48,
             allowTabletop: false,
+            forceTwoPane: true,
             primary: ListView(
               padding: primaryListPadding,
               children: primarySections,

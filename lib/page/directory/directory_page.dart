@@ -23,6 +23,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/directory/directory_store.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class DirectoryPage extends StatefulWidget {
   final String? initPath;
@@ -84,6 +85,7 @@ class _DirectoryPageState extends State<DirectoryPage> {
               onPressed: () async {
                 final result = await showDialog(
                     context: context,
+                    anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
                     builder: (context) {
                       final controller = TextEditingController();
                       return AlertDialog(

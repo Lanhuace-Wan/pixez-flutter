@@ -44,12 +44,16 @@ abstract class _TagHistoryStoreBase with Store {
   @action
   insert(TagsPersist tagsPersist) async {
     await tagsPersistProvider.open();
+    final effectiveType =
+        (tagsPersist.type != null && tagsPersist.type != 0)
+            ? tagsPersist.type!
+            : Constants.type;
     for (int i = 0; i < tags.length; i++) {
-      if (tags[i].name == tagsPersist.name && tags[i].type == Constants.type) {
+      if (tags[i].name == tagsPersist.name && tags[i].type == effectiveType) {
         await tagsPersistProvider.delete(tags[i].id!);
       }
     }
-    tagsPersist.type = Constants.type;
+    tagsPersist.type = effectiveType;
     await tagsPersistProvider.insert(tagsPersist);
     await fetch();
   }

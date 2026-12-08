@@ -188,7 +188,9 @@ class NovelSpreadLayoutSpec {
       NovelSpreadLayoutMode.spread =>
         activeHinge != null || viewportSize.width >= 600.0,
       NovelSpreadLayoutMode.auto =>
-        activeHinge != null || viewportSize.width >= 840.0 || isWideLandscape,
+        activeHinge != null ||
+        (!userSetting.isEInkMode &&
+            (viewportSize.width >= 840.0 || isWideLandscape)),
     };
 
     final effectiveAreaHeight = isTabletopMode
@@ -607,9 +609,10 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   : null;
 
               final bool globalDisableAnimations =
-                  MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+                  userSetting.disableAnimations ||
+                  (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
               final NovelPageTransitionMode effectiveTransitionMode =
-                  globalDisableAnimations
+                  (userSetting.isEInkMode || globalDisableAnimations)
                   ? NovelPageTransitionMode.eInk
                   : widget.settings.pageTransition;
 
@@ -632,8 +635,11 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   if (kind == NovelPageKind.body) return true;
                   // Allow right-edge tap on Cover page to turn forward to page 1.
                   if (kind == NovelPageKind.cover) return isNext;
-                  // Allow left-edge tap on End page to return to last body page.
-                  if (kind == NovelPageKind.end) return !isNext;
+                  // Allow left-edge tap on End page to return to last body page,
+                  // and right-edge tap when next-chapter turn callback is wired.
+                  if (kind == NovelPageKind.end) {
+                    return !isNext || widget.onReachedEndPastLast != null;
+                  }
                   return false;
                 },
                 onCenterTap: () {
@@ -894,6 +900,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       NovelPageKind.body => _buildBodyPage(
         context,
         page: page,
+        result: result,
         contentWidth: effectiveContentWidth,
         layout: layout,
         bodyStyle: bodyStyle,
@@ -1015,7 +1022,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final l10n = AppLocalizations.of(context);
     final novel = widget.novel;
     final resp = widget.novelTextResponse;
-    final isEInk = widget.settings.isEInkMode;
+    final isEInk = widget.settings.isEInkMode || userSetting.isEInkMode;
     final coverUrl = novel?.imageUrls.medium ?? resp.coverUrl;
     final title = novel?.title ?? resp.title;
     final caption = novel?.caption ?? resp.caption;
@@ -1158,8 +1165,13 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: tokens.aiBadge.withValues(alpha: 0.16),
+                        color: userSetting.isEInkMode
+                            ? theme.colorScheme.surfaceContainerLow
+                            : tokens.aiBadge.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(tokens.radiusSm),
+                        border: userSetting.isEInkMode
+                            ? Border.all(color: theme.colorScheme.outline)
+                            : null,
                       ),
                       child: Text(
                         l10n?.ai_generated ?? 'AI-generated',
@@ -1167,7 +1179,9 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                             (textTheme.labelSmall ??
                                     const TextStyle(fontSize: 11))
                                 .copyWith(
-                                  color: tokens.aiBadge,
+                                  color: userSetting.isEInkMode
+                                      ? theme.colorScheme.onSurface
+                                      : tokens.aiBadge,
                                   fontWeight: FontWeight.w600,
                                 ),
                       ),
@@ -1316,7 +1330,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         decoration: BoxDecoration(
           color: widget.palette.cardSurface,
           borderRadius: BorderRadius.circular(tokens.radiusSm),
-          border: widget.settings.isEInkMode
+          border: (widget.settings.isEInkMode || userSetting.isEInkMode)
               ? Border.all(color: widget.palette.divider)
               : null,
         ),
@@ -1444,13 +1458,14 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   Widget _buildBodyPage(
     BuildContext context, {
     required NovelPageData page,
+    required NovelPaginationResult result,
     required double contentWidth,
     required NovelSpreadLayoutSpec layout,
     required TextStyle bodyStyle,
     required TextScaler textScaler,
     required Locale? locale,
   }) {
-    final isEInk = widget.settings.isEInkMode;
+    final isEInk = widget.settings.isEInkMode || userSetting.isEInkMode;
     return SizedBox(
       width: contentWidth,
       height: layout.pageContentHeight,
@@ -1464,11 +1479,17 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 NovelSpacerElement() => SizedBox(height: element.height),
                 NovelTextParagraphElement() => _BodyParagraphText(
                   tokens: element.tokens,
+                  spans: widget.spans,
                   isChapterHeading: element.isChapterHeading,
                   bodyStyle: bodyStyle,
                   accentColor: widget.palette.accent,
                   textScaler: textScaler,
                   locale: locale,
+                  onJumpToPixivPage: (pixivPage) {
+                    widget.onFocusedPageChanged(
+                      result.pageIndexForPixivPage(pixivPage),
+                    );
+                  },
                 ),
                 NovelPixivImageElement() => _FetchedPixivNovelImage(
                   illustId: element.illustId,
@@ -1516,7 +1537,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final nav = widget.novelTextResponse.seriesNavigation;
     final hasSeriesNav = nav?.prevNovel != null || nav?.nextNovel != null;
     final totalComments = widget.novel?.totalComments ?? 0;
-    final isEInk = widget.settings.isEInkMode;
+    final isEInk = widget.settings.isEInkMode || userSetting.isEInkMode;
 
     return SingleChildScrollView(
       child: ConstrainedBox(
@@ -1673,19 +1694,23 @@ class _PageSelectionScopeState extends State<_PageSelectionScope> {
 class _BodyParagraphText extends StatefulWidget {
   const _BodyParagraphText({
     required this.tokens,
+    required this.spans,
     required this.isChapterHeading,
     required this.bodyStyle,
     required this.accentColor,
     required this.textScaler,
     required this.locale,
+    this.onJumpToPixivPage,
   });
 
   final List<NovelInlineToken> tokens;
+  final List<NovelSpansData> spans;
   final bool isChapterHeading;
   final TextStyle bodyStyle;
   final Color accentColor;
   final TextScaler textScaler;
   final Locale? locale;
+  final ValueChanged<int>? onJumpToPixivPage;
 
   @override
   State<_BodyParagraphText> createState() => _BodyParagraphTextState();
@@ -1703,7 +1728,10 @@ class _BodyParagraphTextState extends State<_BodyParagraphText> {
   @override
   void didUpdateWidget(covariant _BodyParagraphText oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.tokens, widget.tokens)) {
+    if (!identical(oldWidget.tokens, widget.tokens) ||
+        !identical(oldWidget.spans, widget.spans) ||
+        (oldWidget.onJumpToPixivPage == null) !=
+            (widget.onJumpToPixivPage == null)) {
       _disposeRecognizers();
       _rebuildRecognizers();
     }
@@ -1722,8 +1750,18 @@ class _BodyParagraphTextState extends State<_BodyParagraphText> {
     _recognizers.clear();
   }
 
+  JumpPageSpanData? _jumpPageDataFor(NovelInlineToken token) {
+    final idx = token.spanIndex;
+    if (idx >= 0 && idx < widget.spans.length) {
+      final span = widget.spans[idx];
+      if (span is JumpPageSpanData) return span;
+    }
+    return null;
+  }
+
   void _rebuildRecognizers() {
     for (final token in widget.tokens) {
+      if (token.rubyText != null) continue;
       final uri = token.jumpUri;
       if (uri != null) {
         _recognizers.add(
@@ -1732,6 +1770,16 @@ class _BodyParagraphTextState extends State<_BodyParagraphText> {
               NovelSpansGenerator.openJumpUriDialog(context, uri);
             },
         );
+      } else {
+        final jumpPage = _jumpPageDataFor(token);
+        if (jumpPage != null && widget.onJumpToPixivPage != null) {
+          _recognizers.add(
+            TapGestureRecognizer()
+              ..onTap = () {
+                widget.onJumpToPixivPage!(jumpPage.pageNumber);
+              },
+          );
+        }
       }
     }
   }
@@ -1829,7 +1877,23 @@ class _BodyParagraphTextState extends State<_BodyParagraphText> {
           ),
         );
       } else {
-        children.add(TextSpan(text: token.text));
+        final jumpPage = _jumpPageDataFor(token);
+        if (jumpPage != null && widget.onJumpToPixivPage != null) {
+          final recognizer = _recognizers[recognizerIndex++];
+          children.add(
+            TextSpan(
+              text: token.text,
+              style: TextStyle(
+                color: widget.accentColor,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.underline,
+              ),
+              recognizer: recognizer,
+            ),
+          );
+        } else {
+          children.add(TextSpan(text: token.text));
+        }
       }
     }
 
@@ -1916,11 +1980,7 @@ class _FetchedPixivNovelImageState extends State<_FetchedPixivNovelImage> {
 
   String? _resolveFetchedUrl(Illusts? data) {
     if (data == null) return null;
-    if (widget.targetIndex > 0 && widget.targetIndex < data.metaPages.length) {
-      final pageUrl = data.metaPages[widget.targetIndex].imageUrls?.medium;
-      if (pageUrl != null && pageUrl.isNotEmpty) return pageUrl;
-    }
-    return data.imageUrls.medium;
+    return PixivImageSpan.resolveFetchedImageUrl(data, widget.targetIndex);
   }
 
   Future<void> _fetchDetail() async {

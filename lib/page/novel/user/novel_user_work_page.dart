@@ -19,9 +19,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/exts.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
+import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/user/works/works_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 
@@ -35,18 +37,61 @@ class NovelUserWorkPage extends StatefulWidget {
   State<NovelUserWorkPage> createState() => _NovelUserWorkPageState();
 }
 
-class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
+class _NovelUserWorkPageState extends State<NovelUserWorkPage>
+    with AutomaticKeepAliveClientMixin<NovelUserWorkPage> {
   late NovelLightingStore _store;
+  bool _isLoading = false;
+  bool _hasFetched = false;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void initState() {
     _store = widget.store;
     super.initState();
-    _store.fetch();
+    if (_store.novels.isEmpty) {
+      _fetch(notifyStart: false);
+    } else {
+      _hasFetched = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant NovelUserWorkPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.store != widget.store) {
+      _store = widget.store;
+      _hasFetched = _store.novels.isNotEmpty;
+    }
+  }
+
+  Future<void> _fetch({bool notifyStart = true}) async {
+    if (_isLoading) return;
+    if (notifyStart) {
+      if (mounted) {
+        setState(() {
+          _isLoading = true;
+        });
+      }
+    } else {
+      _isLoading = true;
+    }
+    try {
+      await _store.fetch();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _hasFetched = true;
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final tokens = AppTokens.of(context);
     return SafeArea(
       top: false,
@@ -56,10 +101,10 @@ class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
           return EasyRefresh.builder(
             controller: _store.controller,
             onLoad: () {
-              _store.next();
+              return _store.next();
             },
             onRefresh: () {
-              _store.fetch();
+              return _fetch();
             },
             header: PixezDefault.header(
               context,
@@ -76,6 +121,13 @@ class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
                   final userIsMe =
                       accountStore.now != null &&
                       accountStore.now!.userId == widget.id.toString();
+                  final visibleNovels = _store.novels
+                      .where(
+                        (element) =>
+                            element.novel != null &&
+                            !element.novel!.hateByUser(),
+                      )
+                      .toList(growable: false);
                   return CustomScrollView(
                     physics: phy,
                     key: const PageStorageKey('novel_work'),
@@ -94,16 +146,32 @@ class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
                                   ),
                             ),
                       const HeaderLocator.sliver(),
-                      if (_store.errorMessage != null)
+                      if (_isLoading && visibleNovels.isEmpty)
+                        const SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 200,
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        )
+                      else if (_store.errorMessage != null &&
+                          visibleNovels.isEmpty)
                         SliverFillRemaining(
                           hasScrollBody: false,
                           child: AppErrorState(
                             message: _store.errorMessage,
-                            onRetry: () => _store.fetch(),
+                            onRetry: _fetch,
+                          ),
+                        )
+                      else if (_hasFetched && visibleNovels.isEmpty)
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: AppEmptyState(
+                            icon: Icons.menu_book_outlined,
+                            title: I18n.of(context).no_result,
                           ),
                         )
                       else
-                        _buildListBody(tokens),
+                        _buildListBody(tokens, visibleNovels),
                       const FooterLocator.sliver(),
                     ],
                   );
@@ -116,11 +184,7 @@ class _NovelUserWorkPageState extends State<NovelUserWorkPage> {
     );
   }
 
-  Widget _buildListBody(AppTokens tokens) {
-    final visibleNovels = _store.novels
-        .where((element) => element.novel != null && !element.novel!.hateByUser())
-        .toList(growable: false);
-
+  Widget _buildListBody(AppTokens tokens, List<NovelStore> visibleNovels) {
     return buildResponsiveNovelSliver(
       itemCount: visibleNovels.length,
       tokens: tokens,
