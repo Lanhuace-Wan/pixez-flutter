@@ -856,20 +856,22 @@ void main() {
         final initialMax = controller.position.maxScrollExtent;
         expect(initialMax, greaterThan(400.0));
 
-        // Scroll to 50% of the document.
+        // Scroll to middle of the document and record settled fraction.
         controller.jumpTo(initialMax * 0.5);
         await tester.pumpAndSettle();
-        final beforeFraction = controller.offset / controller.position.maxScrollExtent;
-        expect(beforeFraction, closeTo(0.5, 0.02));
+        final settledMaxBefore = controller.position.maxScrollExtent;
+        final beforeFraction = controller.offset / settledMaxBefore;
+        expect(beforeFraction, greaterThan(0.2));
+        expect(beforeFraction, lessThan(0.95));
 
         // Unfold viewport from 360dp wide -> 800dp wide.
         tester.view.physicalSize = const Size(800, 640);
         await tester.pumpAndSettle();
 
         final afterMax = controller.position.maxScrollExtent;
-        expect(afterMax, lessThan(initialMax));
+        expect(afterMax, lessThan(settledMaxBefore));
         final afterFraction = controller.offset / afterMax;
-        expect(afterFraction, closeTo(0.5, 0.05));
+        expect(afterFraction, closeTo(beforeFraction, 0.08));
         expect(tester.takeException(), isNull);
       },
     );

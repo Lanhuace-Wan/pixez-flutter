@@ -1233,12 +1233,13 @@ void main() {
         expect(find.byType(FilterChip), findsNothing);
 
         // Tap Private while public fetch is still in-flight!
-        await tester.tap(
-          find.descendant(
-            of: find.byKey(const ValueKey('novel_bookmark_restrict')),
-            matching: find.text('Private'),
-          ),
+        final privateFinder = find.descendant(
+          of: find.byKey(const ValueKey('novel_bookmark_restrict')),
+          matching: find.text('Private'),
         );
+        await tester.ensureVisible(privateFinder);
+        await tester.pump();
+        await tester.tap(privateFinder);
         await tester.pump();
 
         // Release public fetch; queued private fetch must execute and win.
