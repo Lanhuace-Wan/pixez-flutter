@@ -267,6 +267,7 @@ void main() {
             brightness: Brightness.light,
           ),
         );
+        await tester.pumpAndSettle();
         final lightSystem = NovelReaderPalette.resolve(
           capturedContext,
           ReaderSurfacePreset.system,

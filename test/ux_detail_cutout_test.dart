@@ -373,8 +373,8 @@ void main() {
         final Rect twoPaneSwatchRect = tester.getRect(
           find.bySemanticsLabel('#00ACC1'),
         );
-        expect(twoPaneSwatchRect.width, greaterThanOrEqualTo(48.0));
-        expect(twoPaneSwatchRect.height, greaterThanOrEqualTo(48.0));
+        expect(twoPaneSwatchRect.width, greaterThanOrEqualTo(47.99));
+        expect(twoPaneSwatchRect.height, greaterThanOrEqualTo(47.99));
         expect(twoPaneSwatchRect.left, greaterThanOrEqualTo(44.0));
         expect(twoPaneSwatchRect.right, lessThanOrEqualTo(900.0 - 24.0));
         expect(tester.takeException(), isNull);

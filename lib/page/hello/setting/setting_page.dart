@@ -287,8 +287,19 @@ class _SettingPageState extends State<SettingPage> {
           final TextDirection textDirection =
               Directionality.maybeOf(context) ?? TextDirection.ltr;
           final bool isRtl = textDirection == TextDirection.rtl;
-          final double contentStartOffset =
+          final double scopeStartOffset =
               MainShellScope.maybeOf(context)?.contentStartOffset ?? 0.0;
+          // Use the exact measured rail width (`mq.size.width - constraints.maxWidth`)
+          // whenever the leading rail is visible in LTR, so long localized labels or
+          // large font scales never drift the hinge divider off the physical crease.
+          final double contentStartOffset =
+              (!isRtl &&
+                  scopeStartOffset > 0.0 &&
+                  mq != null &&
+                  constraints.maxWidth.isFinite &&
+                  constraints.maxWidth < mq.size.width)
+              ? (mq.size.width - constraints.maxWidth)
+              : scopeStartOffset;
           final AppFoldableSpec spec = AppFoldableSpec.resolve(
             Size(
               constraints.maxWidth,

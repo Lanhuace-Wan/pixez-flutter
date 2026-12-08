@@ -477,9 +477,18 @@ void main() {
         );
         expect(twoPane.spec, isNotNull);
         expect(twoPane.spec!.hasVerticalHinge, isTrue);
-        // 432 global hinge left - 81 rail+divider offset = 351 local left pane.
-        expect(twoPane.spec!.leftPaneWidth, equals(351.0));
-        expect(twoPane.spec!.rightPaneWidth, equals(432.0));
+        // Verify exact physical-crease alignment regardless of NavigationRail's
+        // intrinsic label width: global hinge left (432) == railLeft + leftPaneWidth,
+        // and rightPaneWidth == 884 - 452 = 432.
+        final Rect twoPaneRect = tester.getRect(find.byType(AppAdaptiveTwoPane));
+        expect(
+          twoPaneRect.left + twoPane.spec!.leftPaneWidth,
+          closeTo(hardwareHinge.bounds.left, 0.01),
+        );
+        expect(
+          twoPane.spec!.rightPaneWidth,
+          closeTo(884.0 - hardwareHinge.bounds.right, 0.01),
+        );
 
         // Verify both two-pane ListViews include bottom safe-area clearance and
         // the trailing pane includes right safe-area clearance.
