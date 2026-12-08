@@ -400,7 +400,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
-        expect(find.byType(SwitchListTile), findsNWidgets(2));
+        expect(find.byType(SwitchListTile), findsNWidgets(4));
         expect(
           find.byType(ChoiceChip),
           findsNWidgets(AppThemeBuilder.supportedSchemeVariants.length),

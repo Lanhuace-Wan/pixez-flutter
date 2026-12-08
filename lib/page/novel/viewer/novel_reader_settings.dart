@@ -66,7 +66,7 @@ class NovelReaderPrefs {
   static const String fontPresetKey = 'novel_reader_font_preset';
 
   static NovelReadingMode loadReadingMode() {
-    final index = Prefer.getInt(modeKey) ?? 0;
+    final index = Prefer.getInt(modeKey) ?? userSetting.novelReadingMode;
     return NovelReadingMode.values[index.clamp(
       0,
       NovelReadingMode.values.length - 1,

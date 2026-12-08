@@ -409,6 +409,7 @@ abstract class _UserSetting with Store {
   Future<void> setNovelReadingMode(int v) async {
     final normalized = v == 1 ? 1 : 0;
     await prefs.setInt(NOVEL_READING_MODE_KEY, normalized);
+    await Prefer.setInt(NOVEL_READING_MODE_KEY, normalized);
     novelReadingMode = normalized;
   }
 

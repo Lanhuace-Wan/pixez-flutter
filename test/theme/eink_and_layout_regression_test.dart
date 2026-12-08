@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -24,6 +26,82 @@ import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+// Minimal valid 1x1 transparent PNG for mocking external NetworkImage avatars.
+final Uint8List _kTransparentPng = Uint8List.fromList(const <int>[
+  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+]);
+
+class _FakeHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient();
+}
+
+class _FakeHttpClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _FakeHttpRequest();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeHttpRequest implements HttpClientRequest {
+  @override
+  final HttpHeaders headers = _FakeHttpHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _FakeHttpResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeHttpHeaders implements HttpHeaders {
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeHttpResponse extends Stream<List<int>>
+    implements HttpClientResponse {
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => _kTransparentPng.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    return Stream<List<int>>.value(_kTransparentPng).listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
 
 class _OfflineApiAdapter implements HttpClientAdapter {
   @override
@@ -102,7 +180,8 @@ void main() {
     });
     await Prefer.init();
     await Prefer.setStringList('mode_list', <String>['day', 'week']);
-    userSetting.prefs = await SharedPreferences.getInstance();
+    await Prefer.setInt(NovelReaderPrefs.modeKey, 0);
+    userSetting.prefs = await Prefer.getInstance();
     userSetting.contentMode = 0;
     userSetting.isReturnAgainToExit = false;
     userSetting.isEInkMode = false;
@@ -181,28 +260,33 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
+        Finder navIcon(IconData icon) => find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(icon),
+        );
+
         // Tab 0 -> Tab 4 (SettingPage)
-        await tester.tap(find.byIcon(Icons.person_outline));
+        await tester.tap(navIcon(Icons.person_outline));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         // Tab 4 -> Tab 2 (Logged-in NewPage with AppBar + Divider)
-        await tester.tap(find.byIcon(Icons.favorite_outline));
+        await tester.tap(navIcon(Icons.favorite_outline));
         await tester.pump(const Duration(milliseconds: 50));
         expect(tester.takeException(), isNull);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         // Tab 2 -> Tab 1 (RankPage with AnimatedSize + AppBar + Divider)
-        await tester.tap(find.byIcon(Icons.leaderboard_outlined));
+        await tester.tap(navIcon(Icons.leaderboard_outlined));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         // Tab 1 -> Tab 4 -> Tab 2 again
-        await tester.tap(find.byIcon(Icons.person_outline));
+        await tester.tap(navIcon(Icons.person_outline));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        await tester.tap(find.byIcon(Icons.favorite_outline));
+        await tester.tap(navIcon(Icons.favorite_outline));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
@@ -271,47 +355,49 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(wrapMaterial(const SettingQualityPage()));
-        await tester.pumpAndSettle();
+        await HttpOverrides.runZoned(() async {
+          await tester.pumpWidget(wrapMaterial(const SettingQualityPage()));
+          await tester.pumpAndSettle();
 
-        final Finder modeTile = find.text('Default novel reading mode');
-        await tester.scrollUntilVisible(
-          modeTile,
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(modeTile, findsOneWidget);
+          final Finder modeTile = find.text('Default novel reading mode');
+          await tester.scrollUntilVisible(
+            modeTile,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(modeTile, findsOneWidget);
 
-        await tester.tap(modeTile);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Paged'));
-        await tester.pumpAndSettle();
-        expect(userSetting.novelReadingMode, equals(1));
-        expect(
-          NovelReaderPrefs.loadReadingMode(),
-          equals(NovelReadingMode.paged),
-        );
+          await tester.tap(modeTile);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Paged'));
+          await tester.pumpAndSettle();
+          expect(userSetting.novelReadingMode, equals(1));
+          expect(
+            NovelReaderPrefs.loadReadingMode(),
+            equals(NovelReadingMode.paged),
+          );
 
-        final Finder eInkSwitch = find.text('E-Ink color mode');
-        await tester.scrollUntilVisible(
-          eInkSwitch,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(eInkSwitch);
-        await tester.pumpAndSettle();
-        expect(userSetting.isEInkMode, isTrue);
+          final Finder eInkSwitch = find.text('E-Ink color mode');
+          await tester.scrollUntilVisible(
+            eInkSwitch,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(eInkSwitch);
+          await tester.pumpAndSettle();
+          expect(userSetting.isEInkMode, isTrue);
 
-        final Finder animSwitch = find.text('No transition animations');
-        await tester.scrollUntilVisible(
-          animSwitch,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(animSwitch);
-        await tester.pumpAndSettle();
-        expect(userSetting.disableAnimations, isTrue);
-        expect(tester.takeException(), isNull);
+          final Finder animSwitch = find.text('No transition animations');
+          await tester.scrollUntilVisible(
+            animSwitch,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(animSwitch);
+          await tester.pumpAndSettle();
+          expect(userSetting.disableAnimations, isTrue);
+          expect(tester.takeException(), isNull);
+        }, createHttpClient: (_) => _FakeHttpOverrides().createHttpClient(null));
       },
     );
 
