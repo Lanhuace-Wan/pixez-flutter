@@ -391,8 +391,8 @@
   "novel_reader_end_series_nav": "尾頁 / 系列導覽",
   "novel_reader_previous_page": "上一頁",
   "novel_reader_next_page": "下一頁",
-  "novel_reader_bookmark_position": "記錄閱讀位置",
-  "novel_reader_remove_bookmark_position": "移除閱讀位置",
+  "novel_reader_bookmark_position": "新增書籤",
+  "novel_reader_remove_bookmark_position": "移除書籤",
   "novel_reader_external_link": "外部連結",
   "novel_reader_open_link": "開啟",
   "novel_export_success": "匯出成功",
@@ -400,5 +400,11 @@
   "novel_search_novel_id": "小說 ID",
   "novel_search_series_id": "系列 ID",
   "novel_search_author_id": "作者 ID",
-  "not_premium_hint": "需要 Pixiv 高級會員"
+  "not_premium_hint": "需要 Pixiv 高級會員",
+  "novel_markers": "書籤",
+  "novel_marker_page": "書籤 · 第 {page} 頁",
+  "novel_marker_added": "已新增書籤（第 {page} 頁）",
+  "novel_marker_removed": "已移除書籤",
+  "novel_markers_empty": "尚無小說書籤",
+  "novel_markers_empty_hint": "閱讀小說時點擊頂欄書籤圖示，即可同步至 Pixiv 書籤列表"
 }

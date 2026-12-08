@@ -34,6 +34,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_tag.dart';
+import 'package:pixez/models/novel_markers_response.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_web_response.dart';
 import 'package:pixez/page/comment/comment_page.dart';
@@ -58,7 +59,16 @@ class NovelViewerPage extends StatefulWidget {
   final int id;
   final NovelStore? novelStore;
 
-  const NovelViewerPage({super.key, required this.id, this.novelStore});
+  /// Optional 1-based Pixiv `[newpage]` marker page (for example when opened
+  /// from `NovelMarkersPage`).
+  final int? initialMarkerPage;
+
+  const NovelViewerPage({
+    super.key,
+    required this.id,
+    this.novelStore,
+    this.initialMarkerPage,
+  });
 
   @override
   State<NovelViewerPage> createState() => _NovelViewerPageState();
@@ -114,6 +124,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   void initState() {
     _settings = NovelReaderSettings.load();
     _novelStore = widget.novelStore ?? NovelStore(widget.id, null);
+    final initialCloudMarker =
+        widget.initialMarkerPage ??
+        parseNovelMarkerPage(_novelStore.novelTextResponse?.marker);
+    if (initialCloudMarker != null && _novelStore.cloudMarkerPage == null) {
+      runInAction(() {
+        _novelStore.markerPage.value = initialCloudMarker;
+        _novelStore.positionBooked = true;
+      });
+    }
     _offsetDisposer = reaction((_) => _novelStore.bookedOffset, (double offset) {
       LPrinter.d('jump to $offset');
       if (_settings.readingMode == NovelReadingMode.scroll &&
@@ -302,9 +321,17 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       _hasRestoredPagedInitial = true;
     } else if (!_hasRestoredPagedInitial) {
       _hasRestoredPagedInitial = true;
+      final explicitMarkerPage = widget.initialMarkerPage;
+      final cloudMarkerPage =
+          _novelStore.cloudMarkerPage ??
+          parseNovelMarkerPage(_novelStore.novelTextResponse?.marker);
       final saved = NovelReaderProgressStore.get(widget.id);
-      if (saved != null) {
+      if (explicitMarkerPage != null && explicitMarkerPage >= 1) {
+        nextFocused = result.pageIndexForPixivPage(explicitMarkerPage);
+      } else if (saved != null) {
         nextFocused = result.pageIndexForAnchor(saved);
+      } else if (cloudMarkerPage != null && cloudMarkerPage > 1) {
+        nextFocused = result.pageIndexForPixivPage(cloudMarkerPage);
       } else if (_novelStore.positionBooked && _novelStore.bookedOffset > 0) {
         nextFocused =
             _restorePageFromLegacyOffset(
@@ -471,20 +498,83 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     _applySettings(context, _settings.copyWith(readingMode: targetMode));
   }
 
+  int _resolveCurrentPixivMarkerPage() {
+    if (_settings.readingMode == NovelReadingMode.paged) {
+      final result = _latestPagination;
+      if (result != null && result.pages.isNotEmpty) {
+        final idx = _focusedPageIndex.clamp(0, result.pages.length - 1);
+        final page = result.pages[idx];
+        if (page.kind == NovelPageKind.body) {
+          return page.pixivPage;
+        }
+        if (page.kind == NovelPageKind.end) {
+          for (var i = result.pages.length - 1; i >= 0; i--) {
+            if (result.pages[i].kind == NovelPageKind.body) {
+              return result.pages[i].pixivPage;
+            }
+          }
+        }
+      }
+      return 1;
+    }
+
+    final rawText = _novelStore.novelTextResponse?.text ?? '';
+    if (rawText.isEmpty) return 1;
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.hasClients) return 1;
+    final maxExtent = ctrl.position.maxScrollExtent;
+    if (maxExtent <= 0) return 1;
+    final fraction = (ctrl.offset / maxExtent).clamp(0.0, 1.0);
+    final approxChar = (fraction * rawText.length).round();
+    return pixivMarkerPageForCharOffset(rawText, approxChar);
+  }
+
   Future<void> _toggleBookPosition(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final isMarked =
+        _novelStore.positionBooked || _novelStore.cloudMarkerPage != null;
     if (_settings.readingMode == NovelReadingMode.scroll) {
-      if (_novelStore.positionBooked) {
+      if (isMarked) {
         await _novelStore.deleteBookPosition();
-      } else if (_controller?.hasClients == true) {
-        await _novelStore.bookPosition(_controller!.offset);
+        await _novelStore.syncCloudMarkerDelete();
+        if (context.mounted) {
+          AppFeedback.showMessage(
+            l10n?.novel_marker_removed ?? 'Bookmark removed',
+            context: context,
+            duration: const Duration(seconds: 1),
+          );
+        }
+      } else {
+        final pixivPage = _resolveCurrentPixivMarkerPage();
+        if (_controller?.hasClients == true) {
+          await _novelStore.bookPosition(_controller!.offset);
+        }
+        await _novelStore.syncCloudMarkerAdd(pixivPage);
+        if (context.mounted) {
+          AppFeedback.showMessage(
+            l10n?.novel_marker_added(pixivPage) ??
+                'Bookmark saved (Page $pixivPage)',
+            context: context,
+            duration: const Duration(seconds: 1),
+          );
+        }
       }
       return;
     }
 
-    if (_novelStore.positionBooked) {
+    if (isMarked) {
       await _novelStore.deleteBookPosition();
       await NovelReaderProgressStore.remove(widget.id);
+      await _novelStore.syncCloudMarkerDelete();
+      if (context.mounted) {
+        AppFeedback.showMessage(
+          l10n?.novel_marker_removed ?? 'Bookmark removed',
+          context: context,
+          duration: const Duration(seconds: 1),
+        );
+      }
     } else {
+      final pixivPage = _resolveCurrentPixivMarkerPage();
       final anchor = _currentPagedAnchor();
       await NovelReaderProgressStore.save(widget.id, anchor);
       if (!context.mounted) return;
@@ -493,6 +583,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           ? (anchor.fraction * estimatedHeight).clamp(0.0, estimatedHeight)
           : 0.0;
       await _novelStore.bookPosition(pixelOffset);
+      await _novelStore.syncCloudMarkerAdd(pixivPage);
+      if (context.mounted) {
+        AppFeedback.showMessage(
+          l10n?.novel_marker_added(pixivPage) ??
+              'Bookmark saved (Page $pixivPage)',
+          context: context,
+          duration: const Duration(seconds: 1),
+        );
+      }
     }
   }
 
@@ -908,7 +1007,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         _novelStore.novel?.title ??
         _novelStore.novelTextResponse?.title ??
         '';
-    final bookmarkTooltip = _novelStore.positionBooked
+    final isMarked =
+        _novelStore.positionBooked || _novelStore.cloudMarkerPage != null;
+    final bookmarkTooltip = isMarked
         ? (l10n?.novel_reader_remove_bookmark_position ??
               'Remove reading bookmark')
         : (l10n?.novel_reader_bookmark_position ?? 'Bookmark reading position');
@@ -974,13 +1075,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 tooltip: bookmarkTooltip,
                 onPressed: () => _toggleBookPosition(context),
                 icon: Icon(
-                  _novelStore.positionBooked
-                      ? Icons.bookmark_added
-                      : Icons.history_outlined,
+                  isMarked ? Icons.bookmark : Icons.bookmark_border,
                 ),
-                color: _novelStore.positionBooked
-                    ? palette.accent
-                    : palette.mutedForeground,
+                color: isMarked ? palette.accent : palette.mutedForeground,
               ),
               IconButton(
                 visualDensity: actionDensity,
@@ -1256,7 +1353,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final actionDensity = isCompactWidth ? VisualDensity.compact : null;
     final novelTitle =
         _novelStore.novel?.title ?? _novelStore.novelTextResponse?.title ?? '';
-    final bookmarkTooltip = _novelStore.positionBooked
+    final isMarked =
+        _novelStore.positionBooked || _novelStore.cloudMarkerPage != null;
+    final bookmarkTooltip = isMarked
         ? (l10n?.novel_reader_remove_bookmark_position ??
               'Remove reading bookmark')
         : (l10n?.novel_reader_bookmark_position ?? 'Bookmark reading position');
@@ -1305,13 +1404,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           tooltip: bookmarkTooltip,
           onPressed: () => _toggleBookPosition(context),
           icon: Icon(
-            _novelStore.positionBooked
-                ? Icons.bookmark_added
-                : Icons.history_outlined,
+            isMarked ? Icons.bookmark : Icons.bookmark_border,
           ),
-          color: _novelStore.positionBooked
-              ? palette.accent
-              : palette.mutedForeground,
+          color: isMarked ? palette.accent : palette.mutedForeground,
         ),
         Builder(
           builder: (buttonContext) {
@@ -1914,7 +2009,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       novelId: widget.id,
       novel: novel,
       seriesNavigation: _novelStore.novelTextResponse?.seriesNavigation,
-      positionBooked: _novelStore.positionBooked,
+      positionBooked:
+          _novelStore.positionBooked || _novelStore.cloudMarkerPage != null,
+      markerPage: _novelStore.cloudMarkerPage,
       onToggleBookPosition: () => _toggleBookPosition(context),
       onOpenSettings: () => _showSettings(context),
       onExport: _export,

@@ -650,6 +650,7 @@ Future<void> showNovelMoreSheet({
   required Novel novel,
   required SeriesNavigation? seriesNavigation,
   required bool positionBooked,
+  int? markerPage,
   required VoidCallback onToggleBookPosition,
   required VoidCallback onOpenSettings,
   required VoidCallback onExport,
@@ -765,8 +766,14 @@ Future<void> showNovelMoreSheet({
                     : (l10n?.novel_reader_bookmark_position ??
                           'Bookmark reading position'),
               ),
+              subtitle: (positionBooked && markerPage != null)
+                  ? Text(
+                      l10n?.novel_marker_page(markerPage) ??
+                          'Bookmark · Page $markerPage',
+                    )
+                  : null,
               leading: Icon(
-                positionBooked ? Icons.bookmark_added : Icons.history_outlined,
+                positionBooked ? Icons.bookmark : Icons.bookmark_border,
                 color: positionBooked ? colorScheme.primary : null,
               ),
               onTap: () {

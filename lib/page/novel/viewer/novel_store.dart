@@ -22,6 +22,7 @@ import 'package:dio/dio.dart';
 import 'package:mobx/mobx.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/models/novel_markers_response.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_viewer_persist.dart';
 import 'package:pixez/models/novel_web_response.dart';
@@ -46,6 +47,50 @@ abstract class _NovelStoreBase with Store {
   String? errorMessage;
   @observable
   bool positionBooked = false;
+
+  /// Cloud Pixiv novel marker page (1-based `[newpage]` index), reactive inside
+  /// MobX `Observer` widgets without requiring codegen changes.
+  final Observable<int?> markerPage = Observable<int?>(null);
+
+  int? get cloudMarkerPage => markerPage.value;
+
+  void _setCloudMarkerPage(int? page) {
+    runInAction(() {
+      markerPage.value = page;
+      if (page != null) {
+        positionBooked = true;
+      }
+    });
+  }
+
+  /// Syncs a Pixiv cloud reading marker (`POST /v1/novel/marker/add`) without
+  /// failing local bookmarking when offline.
+  Future<bool> syncCloudMarkerAdd(int page) async {
+    final safePage = page < 1 ? 1 : page;
+    _setCloudMarkerPage(safePage);
+    try {
+      await apiClient.postNovelMarkerAdd(id, safePage);
+      return true;
+    } catch (e) {
+      LPrinter.d('postNovelMarkerAdd($id, $safePage) failed: $e');
+      return false;
+    }
+  }
+
+  /// Removes the Pixiv cloud reading marker (`POST /v1/novel/marker/delete`)
+  /// without failing local cleanup when offline.
+  Future<bool> syncCloudMarkerDelete() async {
+    runInAction(() {
+      markerPage.value = null;
+    });
+    try {
+      await apiClient.postNovelMarkerDelete(id);
+      return true;
+    } catch (e) {
+      LPrinter.d('postNovelMarkerDelete($id) failed: $e');
+      return false;
+    }
+  }
 
   @observable
   double bookedOffset = 0.0;
@@ -84,6 +129,10 @@ abstract class _NovelStoreBase with Store {
         throw FormatException('Unable to parse novel data from Pixiv HTML');
       }
       novelTextResponse = NovelWebResponse.fromJson(jsonDecode(json));
+      final parsedCloudMarker = parseNovelMarkerPage(novelTextResponse?.marker);
+      if (parsedCloudMarker != null) {
+        _setCloudMarkerPage(parsedCloudMarker);
+      }
       spans = await compute(buildSpans, novelTextResponse!);
       if (novel == null) {
         Response response = await apiClient.getNovelDetail(id);

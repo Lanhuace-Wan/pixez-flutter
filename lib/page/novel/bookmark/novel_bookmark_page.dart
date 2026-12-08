@@ -67,7 +67,7 @@ class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
         final resolvedId = id ?? currentUserId;
         if (resolvedId == null) {
           return AppEmptyState(
-            icon: Icons.bookmark_border,
+            icon: Icons.favorite_border,
             title: l10n.bookmark,
           );
         }

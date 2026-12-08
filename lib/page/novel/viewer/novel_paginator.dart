@@ -151,6 +151,7 @@ class NovelPageData {
     required this.elements,
     required this.anchor,
     this.activeChapterTitle,
+    this.pixivPage = 1,
   });
 
   final int pageIndex;
@@ -158,6 +159,10 @@ class NovelPageData {
   final List<NovelPageElement> elements;
   final NovelProgressAnchor anchor;
   final String? activeChapterTitle;
+
+  /// 1-based Pixiv `[newpage]` page index for syncing with `/v1/novel/marker/*`
+  /// and `/v2/novel/markers`.
+  final int pixivPage;
 }
 
 @immutable
@@ -302,6 +307,24 @@ class NovelPaginationResult {
       }
     }
     return best.pageIndex;
+  }
+
+  /// Resolves the first body page belonging to Pixiv's 1-based `[newpage]`
+  /// section [pixivPage]. Falls back to the last body page if [pixivPage]
+  /// exceeds the novel's `[newpage]` count, or `0` if there are no body pages.
+  int pageIndexForPixivPage(int pixivPage) {
+    if (pages.isEmpty) return 0;
+    final target = pixivPage < 1 ? 1 : pixivPage;
+    final bodyPages = pages
+        .where((p) => p.kind == NovelPageKind.body)
+        .toList(growable: false);
+    if (bodyPages.isEmpty) return 0;
+    for (final page in bodyPages) {
+      if (page.pixivPage >= target) {
+        return page.pageIndex;
+      }
+    }
+    return bodyPages.last.pageIndex;
   }
 }
 
@@ -645,6 +668,7 @@ class NovelPaginator {
     final chapters = <NovelChapterEntry>[];
     var currentElements = <NovelPageElement>[];
     var remainingHeight = effectiveHeight;
+    var currentPixivPage = 1;
     String? activeChapterTitle;
     String? pageStartChapterTitle;
 
@@ -662,6 +686,7 @@ class NovelPaginator {
           elements: List<NovelPageElement>.unmodifiable(currentElements),
           anchor: anchor,
           activeChapterTitle: pageStartChapterTitle ?? activeChapterTitle,
+          pixivPage: currentPixivPage,
         ),
       );
       currentElements = <NovelPageElement>[];
@@ -673,6 +698,7 @@ class NovelPaginator {
       switch (item) {
         case _NewPageItem():
           flushPage();
+          currentPixivPage++;
 
         case _BlankLineItem():
           final spacerHeight = singleLineHeight * 0.75;

@@ -549,16 +549,16 @@ void main() {
           expect(find.text('Chapter Two'), findsOneWidget);
           expect(find.byType(PixivImage), findsWidgets);
 
-          // Bookmark position toggle records estimated pixels (not 0..1 fraction) & removes on second tap.
-          await tester.tap(find.byIcon(Icons.history_outlined));
+          // Reading marker (Pixiv しおり) toggle records estimated pixels & removes on second tap.
+          await tester.tap(find.byIcon(Icons.bookmark_border));
           await tester.pumpAndSettle();
 
           expect(store.bookPositionCalls, hasLength(1));
           expect(store.bookPositionCalls.single, greaterThan(1.0));
           expect(NovelReaderProgressStore.get(2001), isNotNull);
-          expect(find.byIcon(Icons.bookmark_added), findsOneWidget);
+          expect(find.byIcon(Icons.bookmark), findsOneWidget);
 
-          await tester.tap(find.byIcon(Icons.bookmark_added));
+          await tester.tap(find.byIcon(Icons.bookmark));
           await tester.pumpAndSettle();
 
           expect(store.deleteBookPositionCalls, equals(1));

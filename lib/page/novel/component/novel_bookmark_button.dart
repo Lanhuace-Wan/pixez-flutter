@@ -66,14 +66,14 @@ class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.findAncestorWidgetOfExactType<Theme>() != null
-        ? Theme.of(context)
-        : null;
+    final hasMaterialTheme =
+        Theme.of(context).extension<AppTokens>() != null;
+    final theme = hasMaterialTheme ? Theme.of(context) : null;
     final tokens = AppTokens.of(context);
     final isDark =
         (theme?.brightness ?? MediaQuery.maybePlatformBrightnessOf(context)) ==
         Brightness.dark;
-    final activeColor = theme?.colorScheme.primary ?? tokens.favoriteActive;
+    final activeColor = tokens.favoriteActive;
     final inactiveColor =
         theme?.colorScheme.onSurfaceVariant ??
         (isDark ? const Color(0xFFCAC4D0) : const Color(0xFF49454F));
@@ -82,7 +82,7 @@ class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
         widget.animate &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     final iconWidget = Icon(
-      widget.novel.isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+      widget.novel.isBookmarked ? Icons.favorite : Icons.favorite_border,
       key: ValueKey<bool>(widget.novel.isBookmarked),
       color: widget.novel.isBookmarked ? activeColor : inactiveColor,
     );

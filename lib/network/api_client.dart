@@ -156,6 +156,27 @@ class ApiClient {
     );
   }
 
+  Future<Response> getNovelMarkers() async {
+    return httpClient.get('/v2/novel/markers');
+  }
+
+  Future<Response> postNovelMarkerAdd(int novel_id, int page) async {
+    final safePage = page < 1 ? 1 : page;
+    return httpClient.post(
+      '/v1/novel/marker/add',
+      data: notNullMap({"novel_id": novel_id, "page": safePage}),
+      options: Options(contentType: Headers.formUrlEncodedContentType),
+    );
+  }
+
+  Future<Response> postNovelMarkerDelete(int novel_id) async {
+    return httpClient.post(
+      '/v1/novel/marker/delete',
+      data: notNullMap({"novel_id": novel_id}),
+      options: Options(contentType: Headers.formUrlEncodedContentType),
+    );
+  }
+
   Future<Response> getNovelRanking(String mode, date) async {
     return httpClient.get(
       "/v1/novel/ranking?filter=for_android",

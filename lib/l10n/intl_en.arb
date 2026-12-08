@@ -407,5 +407,11 @@
   "novel_search_novel_id": "Novel ID",
   "novel_search_series_id": "Series ID",
   "novel_search_author_id": "Author ID",
-  "not_premium_hint": "Pixiv Premium required"
+  "not_premium_hint": "Pixiv Premium required",
+  "novel_markers": "Bookmarks",
+  "novel_marker_page": "Bookmark · Page {page}",
+  "novel_marker_added": "Bookmark saved (Page {page})",
+  "novel_marker_removed": "Bookmark removed",
+  "novel_markers_empty": "No novel bookmarks yet",
+  "novel_markers_empty_hint": "Tap the bookmark icon while reading to sync with your Pixiv bookmark list"
 }

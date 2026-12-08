@@ -410,7 +410,7 @@ class _NovelResultListState extends State<NovelResultList> {
                 ),
                 SizedBox(width: tokens.spacingSm),
                 FilterChip(
-                  avatar: const Icon(Icons.bookmark_border, size: 16),
+                  avatar: const Icon(Icons.favorite_border, size: 16),
                   label: Text(
                     _starValue > 0
                         ? '$_starValue users入り'

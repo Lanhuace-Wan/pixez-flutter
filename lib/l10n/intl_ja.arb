@@ -396,5 +396,11 @@
   "novel_search_novel_id": "小説 ID",
   "novel_search_series_id": "シリーズ ID",
   "novel_search_author_id": "作者 ID",
-  "not_premium_hint": "pixiv プレミアム会員が必要です"
+  "not_premium_hint": "pixiv プレミアム会員が必要です",
+  "novel_markers": "しおり",
+  "novel_marker_page": "しおり · {page}ページ",
+  "novel_marker_added": "しおりを挟みました（{page}ページ）",
+  "novel_marker_removed": "しおりを外しました",
+  "novel_markers_empty": "しおりを挟んだ小説はありません",
+  "novel_markers_empty_hint": "小説の閲覧中にしおりアイコンをタップすると同期されます"
 }

@@ -398,8 +398,8 @@
   "novel_reader_end_series_nav": "尾页 / 系列导航",
   "novel_reader_previous_page": "上一页",
   "novel_reader_next_page": "下一页",
-  "novel_reader_bookmark_position": "记录阅读位置",
-  "novel_reader_remove_bookmark_position": "移除阅读位置",
+  "novel_reader_bookmark_position": "添加书签",
+  "novel_reader_remove_bookmark_position": "移除书签",
   "novel_reader_external_link": "外部链接",
   "novel_reader_open_link": "打开",
   "novel_export_success": "导出成功",
@@ -407,5 +407,11 @@
   "novel_search_novel_id": "小说 ID",
   "novel_search_series_id": "系列 ID",
   "novel_search_author_id": "作者 ID",
-  "not_premium_hint": "需要 Pixiv 高级会员"
+  "not_premium_hint": "需要 Pixiv 高级会员",
+  "novel_markers": "书签",
+  "novel_marker_page": "书签 · 第 {page} 页",
+  "novel_marker_added": "已添加书签（第 {page} 页）",
+  "novel_marker_removed": "已移除书签",
+  "novel_markers_empty": "暂无小说书签",
+  "novel_markers_empty_hint": "阅读小说时点击顶栏书签图标，即可同步到 Pixiv 书签列表"
 }

@@ -24,6 +24,7 @@ import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/novel/bookmark/novel_bookmark_page.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
+import 'package:pixez/page/novel/marker/novel_markers_page.dart';
 import 'package:pixez/page/novel/new/novel_new_list.dart';
 import 'package:pixez/page/novel/new/novel_watch_list.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
@@ -43,7 +44,7 @@ class _NovelNewPageState extends State<NovelNewPage>
 
   @override
   void initState() {
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 5, vsync: this);
     super.initState();
   }
 
@@ -118,6 +119,7 @@ class _NovelNewPageState extends State<NovelNewPage>
       tabs: [
         Tab(text: l10n.news),
         Tab(text: l10n.bookmark),
+        Tab(text: l10n.novel_markers),
         Tab(text: l10n.watchlist),
         Tab(text: l10n.follow),
       ],
@@ -164,6 +166,7 @@ class _NovelNewPageState extends State<NovelNewPage>
             children: [
               const NovelNewList(),
               const NovelBookmarkPage(),
+              const NovelMarkersPage(),
               userId != null
                   ? const NovelWatchList()
                   : SafeArea(

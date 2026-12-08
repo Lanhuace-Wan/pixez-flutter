@@ -40,6 +40,7 @@ import 'package:pixez/page/hello/setting/setting_quality_page.dart';
 import 'package:pixez/page/history/history_page.dart';
 import 'package:pixez/page/login/login_page.dart';
 import 'package:pixez/page/network/network_page.dart';
+import 'package:pixez/page/novel/marker/novel_markers_page.dart';
 import 'package:pixez/page/shield/shield_page.dart';
 import 'package:pixez/page/task/job_page.dart';
 import 'package:pixez/page/theme/theme_page.dart';
@@ -129,7 +130,22 @@ class _SettingPageState extends State<SettingPage> {
           ),
           _buildDivider(colorScheme),
           ListTile(
-            leading: const Icon(Icons.bookmark_outline),
+            leading: const Icon(Icons.bookmark_border),
+            title: Text(l10n.novel_markers),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(
+              context,
+              Scaffold(
+                appBar: AppBar(title: Text(l10n.novel_markers)),
+                body: const NovelMarkersPage(),
+              ),
+              icon: const Icon(Icons.bookmark_border),
+              title: Text(l10n.novel_markers),
+            ),
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
+            leading: const Icon(Icons.favorite_border),
             title: Text(l10n.favorited_tag),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Leader.push(context, BookTagPage()),
