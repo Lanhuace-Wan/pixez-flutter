@@ -220,6 +220,7 @@ void main() {
     userSetting.isEInkMode = false;
     userSetting.disableAnimations = false;
     userSetting.eInkPagedBrowsing = false;
+    userSetting.novelReadingMode = 0;
     userSetting.seedColor = const Color(0xFF42A5F5);
     userSetting.schemeVariantIndex = 0;
     Constants.type = 0;
@@ -237,6 +238,7 @@ void main() {
     userSetting.isEInkMode = false;
     userSetting.disableAnimations = false;
     userSetting.eInkPagedBrowsing = false;
+    userSetting.novelReadingMode = 0;
     final prefs = await Prefer.getInstance();
     await prefs.clear();
   });
