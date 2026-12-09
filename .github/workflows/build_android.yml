@@ -93,18 +93,7 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cat <<'EOF' > ~/.gradle/init.d/gcs-maven-mirror.gradle
           def gcsUrl = "https://maven-central.storage-download.googleapis.com/maven2"
-          def rewriteExistingOnly = { repos ->
-              repos.all { repo ->
-                  if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
-                      def u = repo.url?.toString() ?: ""
-                      if (u.startsWith("https://repo.maven.apache.org/maven2") || u.startsWith("https://repo1.maven.org/maven2")) {
-                          repo.url = new URI(gcsUrl)
-                      }
-                  }
-              }
-          }
-          def prependAndRewrite = { repos ->
-              rewriteExistingOnly(repos)
+          def prependMirrorKeepFallback = { repos ->
               def mirror = repos.maven {
                   name = "GoogleMavenCentralMirror"
                   url = new URI(gcsUrl)
@@ -115,15 +104,18 @@ jobs:
           settingsEvaluated { settings ->
               def pmRepos = settings.pluginManagement.repositories
               def wasEmpty = pmRepos.isEmpty()
-              prependAndRewrite(pmRepos)
+              prependMirrorKeepFallback(pmRepos)
               if (wasEmpty) {
                   pmRepos.gradlePluginPortal()
               }
-              rewriteExistingOnly(settings.dependencyResolutionManagement.repositories)
           }
           allprojects { proj ->
-              prependAndRewrite(proj.buildscript.repositories)
-              rewriteExistingOnly(proj.repositories)
+              prependMirrorKeepFallback(proj.buildscript.repositories)
+              proj.afterEvaluate {
+                  if (!proj.repositories.isEmpty()) {
+                      prependMirrorKeepFallback(proj.repositories)
+                  }
+              }
           }
           EOF
 
