@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import 'package:pixez/main.dart' show novelHistoryStore, userSetting;
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_web_response.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/viewer/novel_page_curl.dart';
 import 'package:pixez/page/novel/viewer/novel_paged_view.dart';
 import 'package:pixez/page/novel/viewer/novel_paginator.dart';
@@ -21,6 +23,7 @@ import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _OfflineCacheManager implements CacheManager {
@@ -220,6 +223,8 @@ void main() {
     userSetting.isEInkMode = false;
     userSetting.disableAnimations = false;
     userSetting.eInkPagedBrowsing = false;
+    userSetting.eInkFullRefreshInterval = 5;
+    EinkEpdService.instance.debugResetForTest();
     userSetting.novelReadingMode = 0;
     userSetting.seedColor = const Color(0xFF42A5F5);
     userSetting.schemeVariantIndex = 0;
@@ -238,6 +243,8 @@ void main() {
     userSetting.isEInkMode = false;
     userSetting.disableAnimations = false;
     userSetting.eInkPagedBrowsing = false;
+    userSetting.eInkFullRefreshInterval = 5;
+    EinkEpdService.instance.debugResetForTest();
     userSetting.novelReadingMode = 0;
     final prefs = await Prefer.getInstance();
     await prefs.clear();
@@ -431,7 +438,7 @@ void main() {
   });
 
   group('Req 3: E-Ink paginated browsing mode', () {
-    test('computeEInkPageSize returns sensible bounded counts', () {
+    test('computeEInkPageSize returns sensible bounded counts including Poke 3 >= 3 novels', () {
       expect(
         computeEInkPageSize(
           availableHeight: 720,
@@ -442,13 +449,182 @@ void main() {
       );
       expect(
         computeEInkPageSize(
-          availableHeight: 720,
+          availableHeight: 495,
           crossAxisCount: 1,
           isNovelList: true,
         ),
         equals(3),
       );
+      expect(
+        computeEInkPageSize(
+          availableHeight: 720,
+          crossAxisCount: 1,
+          isNovelList: true,
+        ),
+        equals(5),
+      );
     });
+
+    testWidgets(
+      'Poke 3 compact E-Ink novel feed displays at least 3 complete NovelCards with zero overflow',
+      (tester) async {
+        tester.view.physicalSize = const Size(572, 500);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        userSetting.isEInkMode = true;
+        userSetting.eInkPagedBrowsing = true;
+
+        final novels = List<Novel>.generate(
+          6,
+          (i) => Novel(
+            id: 6000 + i,
+            title: 'E-Ink Compact Novel #$i with Two-Line Title Sample',
+            caption: '',
+            restrict: 0,
+            xRestrict: 0,
+            isOriginal: true,
+            imageUrls: ImageUrls(squareMedium: '', medium: '', large: ''),
+            createDate: DateTime(2026, 12, 9),
+            tags: <Tag>[
+              Tag(name: 'Furry', translatedName: null, addedByUploadedUser: false),
+              Tag(name: 'Original', translatedName: null, addedByUploadedUser: false),
+              Tag(name: 'EInk', translatedName: null, addedByUploadedUser: false),
+              Tag(name: 'LongStory', translatedName: null, addedByUploadedUser: false),
+              Tag(name: 'ExtraTag', translatedName: null, addedByUploadedUser: false),
+            ],
+            pageCount: 1,
+            textLength: 18500,
+            user: User(
+              id: 77 + i,
+              name: 'Author $i',
+              account: 'author_$i',
+              profileImageUrls: ProfileImageUrls(medium: ''),
+              isFollowed: false,
+            ),
+            series: Series(id: 88, title: 'Sample Series $i'),
+            isBookmarked: false,
+            totalBookmarks: 99,
+            totalView: 500,
+            visible: true,
+            totalComments: 0,
+            isMuted: false,
+            isMypixivOnly: false,
+            isXRestricted: false,
+            NovelAIType: 1,
+          ),
+        );
+
+        await tester.pumpWidget(
+          _wrapApp(
+            Scaffold(
+              body: EInkPagedFeedView(
+                itemCount: novels.length,
+                isNovelList: true,
+                crossAxisCountBuilder: (_) => 1,
+                itemBuilder: (context, index, _) => NovelCard(
+                  id: novels[index].id,
+                  novel: novels[index],
+                  coverOverride: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NovelCard), findsNWidgets(3));
+        expect(
+          find.textContaining('E-Ink Compact Novel #0'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('E-Ink Compact Novel #2'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('E-Ink Compact Novel #3'),
+          findsNothing,
+        );
+        expect(find.text('1 / 2'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'EinkEpdService is zero-op on non-Boox devices and drives Regal/Partial/Full GC16 cadence on Boox',
+      (tester) async {
+        final calls = <MethodCall>[];
+        bool mockSupported = false;
+        const testChannel = MethodChannel('com.perol.pixez/eink_epd_test');
+
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          testChannel,
+          (call) async {
+            calls.add(call);
+            if (call.method == 'getCapabilities') {
+              return <String, dynamic>{
+                'supported': mockSupported,
+                'driver': mockSupported ? 'onyx_qualcomm_epd' : 'none',
+              };
+            }
+            return true;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            testChannel,
+            null,
+          );
+          EinkEpdService.instance.debugResetForTest();
+        });
+
+        // 1) Normal LCD/OLED Android phone -> supported=false, zero refresh calls.
+        userSetting.isEInkMode = true;
+        EinkEpdService.instance.debugResetForTest(
+          channelOverride: testChannel,
+          forceAndroidPlatform: true,
+        );
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        expect(EinkEpdService.instance.isSupported, isFalse);
+        expect(
+          calls.where((c) => c.method == 'refresh'),
+          isEmpty,
+        );
+
+        // 2) Boox device with E-Ink mode OFF -> zero refresh calls.
+        calls.clear();
+        mockSupported = true;
+        userSetting.isEInkMode = false;
+        EinkEpdService.instance.debugResetForTest(
+          channelOverride: testChannel,
+          forceAndroidPlatform: true,
+        );
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.refreshFull();
+        expect(calls.where((c) => c.method == 'refresh'), isEmpty);
+
+        // 3) Boox device with E-Ink mode ON and cadence=3 -> regal, regal, full, then partial.
+        calls.clear();
+        userSetting.isEInkMode = true;
+        await userSetting.setEInkFullRefreshInterval(3);
+        expect(userSetting.eInkFullRefreshInterval, equals(3));
+        expect(userSetting.prefs.getInt('eink_full_refresh_interval'), equals(3));
+
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: false);
+        await tester.pump();
+
+        final modes = calls
+            .where((c) => c.method == 'refresh')
+            .map((c) => (c.arguments as Map)['mode'])
+            .toList();
+        expect(modes, equals(<String>['regal', 'regal', 'full', 'partial']));
+      },
+    );
 
     testWidgets(
       'EInkPagedFeedView uses full-screen vertical swipe (up=next, down=prev/refresh) with no Prev/Next buttons',

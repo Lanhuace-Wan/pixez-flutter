@@ -424,5 +424,10 @@
   "eink_paged_browsing_subtitle": "将瀑布流与作品列表更换为按屏翻页浏览，减少滑动刷新与残影",
   "paged_browsing_prev": "上一页",
   "paged_browsing_next": "下一页",
-  "paged_browsing_loading": "加载中..."
+  "paged_browsing_loading": "加载中...",
+  "eink_full_refresh_interval": "电纸书全刷清残影频率",
+  "eink_full_refresh_interval_summary": "文石 Boox 等墨水屏的硬件级 GC16 全刷频率（不影响普通屏幕）",
+  "eink_full_refresh_every_page": "每页全刷",
+  "eink_full_refresh_manual_only": "仅手动全刷",
+  "eink_manual_full_refresh": "立即全刷清残影"
 }

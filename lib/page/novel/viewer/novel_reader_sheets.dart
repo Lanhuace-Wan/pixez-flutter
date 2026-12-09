@@ -13,6 +13,7 @@
  * this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,7 @@ import 'package:pixez/page/novel/viewer/novel_paginator.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:share_plus/share_plus.dart';
 
 Future<T?> _showSafeNovelSheet<T>({
@@ -961,6 +963,18 @@ Future<void> showNovelMoreSheet({
                 onOpenSettings();
               },
             ),
+            if (userSetting.isEInkMode)
+              ListTile(
+                title: Text(
+                  l10n?.eink_manual_full_refresh ??
+                      'Full refresh (clear ghosting)',
+                ),
+                leading: const Icon(Icons.refresh_rounded),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(EinkEpdService.instance.refreshFull());
+                },
+              ),
             Divider(height: 1, color: colorScheme.outlineVariant),
             // Group 4: Export & Share utilities
             if (Platform.isAndroid || Platform.isIOS)

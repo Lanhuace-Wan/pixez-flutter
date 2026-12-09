@@ -14,6 +14,7 @@
  *
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
@@ -34,6 +35,7 @@ import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class WorksPage extends StatefulWidget {
@@ -301,6 +303,9 @@ class _WorksPageState extends State<WorksPage>
     final totalPages = max(1, (totalCount + pageSize - 1) ~/ max(1, pageSize));
     if (_einkPageIndex + 1 < totalPages) {
       setState(() => _einkPageIndex++);
+      if (userSetting.isEInkMode) {
+        unawaited(EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel));
+      }
       return;
     }
     if (!hasMore) return;
@@ -324,14 +329,19 @@ class _WorksPageState extends State<WorksPage>
                   )
                   .length;
         final nextTotal = max(1, (newCount + pageSize - 1) ~/ max(1, pageSize));
+        bool didAdvance = false;
         setState(() {
           _einkLoadingMore = false;
           if (newCount > prevCount && _einkPageIndex + 1 < nextTotal) {
             _einkPageIndex++;
+            didAdvance = true;
           } else if (_einkPageIndex >= nextTotal) {
             _einkPageIndex = max(0, nextTotal - 1);
           }
         });
+        if (didAdvance && userSetting.isEInkMode) {
+          unawaited(EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel));
+        }
       }
     }
   }
@@ -351,6 +361,9 @@ class _WorksPageState extends State<WorksPage>
           _einkRefreshing = false;
           _einkPageIndex = 0;
         });
+        if (userSetting.isEInkMode) {
+          unawaited(EinkEpdService.instance.refreshFull());
+        }
       }
     }
   }
@@ -370,7 +383,7 @@ class _WorksPageState extends State<WorksPage>
         ? novelResponsiveCrossAxisCount(availW)
         : _resolveIllustCrossAxisCount(availW);
     final pageSize = computeEInkPageSize(
-      availableHeight: max(200.0, availH - 120.0),
+      availableHeight: max(200.0, availH - 64.0),
       crossAxisCount: cols,
       isNovelList: _isNovel,
     );
@@ -407,7 +420,14 @@ class _WorksPageState extends State<WorksPage>
       isLoadingMore: _einkLoadingMore,
       isRefreshing: _einkRefreshing,
       onPrev: safePage > 0
-          ? () => setState(() => _einkPageIndex = max(0, safePage - 1))
+          ? () {
+              setState(() => _einkPageIndex = max(0, safePage - 1));
+              if (userSetting.isEInkMode) {
+                unawaited(
+                  EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel),
+                );
+              }
+            }
           : null,
       onNext: () => _handleEInkNext(
         totalCount: totalCount,

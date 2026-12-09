@@ -13,6 +13,7 @@
  * this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
@@ -42,6 +43,7 @@ import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 
 /// Responsive single-page / two-page spread geometry for [NovelPagedView].
 @immutable
@@ -421,9 +423,31 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   int _localLayoutRevision = 0;
   bool _pendingSelectionUpdateScheduled = false;
   bool _pendingContextMenuDismissScheduled = false;
+  late int _lastEpdPageIndex;
 
   bool get _hasActiveSelection =>
       _paneSelectionActive.values.any((active) => active);
+
+  @override
+  void initState() {
+    super.initState();
+    _lastEpdPageIndex = widget.focusedPageIndex;
+  }
+
+  void _handleFocusedPageChanged(int nextPageIndex) {
+    if (nextPageIndex != _lastEpdPageIndex) {
+      _lastEpdPageIndex = nextPageIndex;
+      if (userSetting.isEInkMode) {
+        unawaited(
+          EinkEpdService.instance.onPageTurn(
+            isTextHeavy: true,
+            fullRefreshInterval: userSetting.eInkFullRefreshInterval,
+          ),
+        );
+      }
+    }
+    widget.onFocusedPageChanged(nextPageIndex);
+  }
 
   @override
   void didUpdateWidget(covariant NovelPagedView oldWidget) {
@@ -435,6 +459,10 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       _pendingAnchorFocus = null;
       _pendingAnchorResult = null;
       _staleFocusedWhenAnchored = null;
+      _lastEpdPageIndex = widget.focusedPageIndex;
+      if (userSetting.isEInkMode) {
+        unawaited(EinkEpdService.instance.refreshFull());
+      }
     } else if (oldWidget.focusedPageIndex != widget.focusedPageIndex ||
         oldWidget.settings.spreadLayout != widget.settings.spreadLayout) {
       _paneSelectionActive.clear();
@@ -442,6 +470,17 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         _pendingAnchorFocus = null;
         _pendingAnchorResult = null;
         _staleFocusedWhenAnchored = null;
+        if (widget.focusedPageIndex != _lastEpdPageIndex) {
+          _lastEpdPageIndex = widget.focusedPageIndex;
+          if (userSetting.isEInkMode) {
+            unawaited(
+              EinkEpdService.instance.onPageTurn(
+                isTextHeavy: true,
+                fullRefreshInterval: userSetting.eInkFullRefreshInterval,
+              ),
+            );
+          }
+        }
       }
     }
   }
@@ -647,7 +686,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                     widget.onToggleHud();
                   }
                 },
-                onPageChanged: widget.onFocusedPageChanged,
+                onPageChanged: _handleFocusedPageChanged,
                 onReachedEndPastLast: widget.onReachedEndPastLast,
                 paginationRevision: effectiveRevision,
                 spreadLeafBuilder: layout.isTwoPageSpread
@@ -1486,7 +1525,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   textScaler: textScaler,
                   locale: locale,
                   onJumpToPixivPage: (pixivPage) {
-                    widget.onFocusedPageChanged(
+                    _handleFocusedPageChanged(
                       result.pageIndexForPixivPage(pixivPage),
                     );
                   },

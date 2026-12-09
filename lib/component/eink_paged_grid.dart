@@ -13,6 +13,7 @@
  * this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -20,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 
 /// Compact zero-layout-height page indicator pill overlaid at bottom-right so
 /// E-Ink paginated browsing preserves 100% of vertical screen real estate.
@@ -231,7 +233,7 @@ int computeEInkPageSize({
   final cols = max(1, crossAxisCount);
   final usableHeight = max(200.0, availableHeight);
   if (isNovelList) {
-    final rows = (usableHeight / 184.0).floor().clamp(2, 6);
+    final rows = (usableHeight / 140.0).floor().clamp(3, 6);
     return cols * rows;
   }
   final rows = (usableHeight / 220.0).floor().clamp(2, 4);
@@ -294,6 +296,13 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
       final nextTotalPages = _totalPagesFor(_lastPageSize);
       if (_pageIndex + 1 < nextTotalPages) {
         _pageIndex++;
+        if (userSetting.isEInkMode) {
+          unawaited(
+            EinkEpdService.instance.onPageTurn(
+              isTextHeavy: widget.isNovelList,
+            ),
+          );
+        }
       }
       _pendingAdvanceAfterLoad = false;
     }
@@ -310,6 +319,11 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
       _pendingAdvanceAfterLoad = false;
       _pageIndex = max(0, _pageIndex - 1);
     });
+    if (userSetting.isEInkMode) {
+      unawaited(
+        EinkEpdService.instance.onPageTurn(isTextHeavy: widget.isNovelList),
+      );
+    }
   }
 
   Future<void> _goNext(int pageSize) async {
@@ -320,6 +334,11 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
         _pendingAdvanceAfterLoad = false;
         _pageIndex++;
       });
+      if (userSetting.isEInkMode) {
+        unawaited(
+          EinkEpdService.instance.onPageTurn(isTextHeavy: widget.isNovelList),
+        );
+      }
       return;
     }
     final canLoadMore = widget.hasMore?.call() ?? false;
@@ -335,6 +354,7 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     } finally {
       if (mounted) {
         final nextTotalPages = _totalPagesFor(pageSize);
+        bool didAdvance = false;
         setState(() {
           _loadingMore = false;
           if (_pendingAdvanceAfterLoad &&
@@ -342,10 +362,18 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
               _pageIndex + 1 < nextTotalPages) {
             _pageIndex++;
             _pendingAdvanceAfterLoad = false;
+            didAdvance = true;
           } else if (_pageIndex >= nextTotalPages) {
             _pageIndex = max(0, nextTotalPages - 1);
           }
         });
+        if (didAdvance && userSetting.isEInkMode) {
+          unawaited(
+            EinkEpdService.instance.onPageTurn(
+              isTextHeavy: widget.isNovelList,
+            ),
+          );
+        }
       }
     }
   }
@@ -364,6 +392,9 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
           _refreshing = false;
           _pageIndex = 0;
         });
+        if (userSetting.isEInkMode) {
+          unawaited(EinkEpdService.instance.refreshFull());
+        }
       }
     }
   }
@@ -514,7 +545,9 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     required int startIndex,
     required int sliceCount,
   }) {
-    final spacing = tokens.spacingSm;
+    final spacing = userSetting.isEInkMode
+        ? tokens.spacingXs
+        : tokens.spacingSm;
     if (!isGrid) {
       return SingleChildScrollView(
         key: ValueKey<String>('eink_novel_list_page_$startIndex'),

@@ -269,6 +269,8 @@ class NovelCard extends StatelessWidget {
         (theme!.cardTheme.shape! as RoundedRectangleBorder).side !=
             BorderSide.none;
     final showEInkBorder = userSetting.isEInkMode || hasThemeCardBorder;
+    final bool compactEInk =
+        userSetting.isEInkMode && userSetting.eInkPagedBrowsing;
 
     final titleStyle =
         (textTheme?.titleMedium ??
@@ -286,7 +288,9 @@ class NovelCard extends StatelessWidget {
     final displayTitle = titlePrefix != null
         ? '$titlePrefix${novel.title}'
         : novel.title;
-    final visibleTags = novel.tags.take(5).toList(growable: false);
+    final visibleTags = novel.tags
+        .take(compactEInk ? 4 : 5)
+        .toList(growable: false);
     final hasSeries =
         novel.series.title != null && novel.series.title!.trim().isNotEmpty;
 
@@ -295,7 +299,7 @@ class NovelCard extends StatelessWidget {
           margin ??
           EdgeInsets.symmetric(
             horizontal: tokens.spacingMd,
-            vertical: tokens.spacingXs,
+            vertical: compactEInk ? 3 : tokens.spacingXs,
           ),
       child: Card(
         elevation: 0,
@@ -311,12 +315,23 @@ class NovelCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap ?? () => _defaultOpenNovel(context),
           child: Padding(
-            padding: EdgeInsets.all(tokens.spacingMd),
+            padding: compactEInk
+                ? EdgeInsets.symmetric(
+                    horizontal: tokens.spacingSm + 4,
+                    vertical: tokens.spacingSm,
+                  )
+                : EdgeInsets.all(tokens.spacingMd),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildCoverThumbnail(tokens, placeholderColor),
-                SizedBox(width: tokens.spacingMd),
+                _buildCoverThumbnail(
+                  tokens,
+                  placeholderColor,
+                  compact: compactEInk,
+                ),
+                SizedBox(
+                  width: compactEInk ? tokens.spacingSm + 2 : tokens.spacingMd,
+                ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,7 +402,7 @@ class NovelCard extends StatelessWidget {
                         ),
                       ],
                       if (visibleTags.isNotEmpty) ...[
-                        SizedBox(height: tokens.spacingSm),
+                        SizedBox(height: compactEInk ? 4 : tokens.spacingSm),
                         Wrap(
                           spacing: 4,
                           runSpacing: 4,
@@ -435,12 +450,16 @@ class NovelCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCoverThumbnail(AppTokens tokens, Color placeholderColor) {
+  Widget _buildCoverThumbnail(
+    AppTokens tokens,
+    Color placeholderColor, {
+    bool compact = false,
+  }) {
     final bool isR18 = novel.xRestrict >= 1;
     final bool isAi = novel.NovelAIType == 2;
 
     return SizedBox(
-      width: 72,
+      width: compact ? 60 : 72,
       child: AspectRatio(
         aspectRatio: 0.72,
         child: ClipRRect(

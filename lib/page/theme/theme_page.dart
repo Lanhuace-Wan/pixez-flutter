@@ -13,6 +13,7 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/theme/app_theme.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ColorPickPage extends StatefulWidget {
@@ -570,6 +572,67 @@ class _ThemePageState extends State<ThemePage> {
                 ),
               ),
             ),
+            SizedBox(height: tokens.spacingLg),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.display_settings_outlined),
+                    title: Text(I18n.of(context).eink_full_refresh_interval),
+                    subtitle: Text(
+                      I18n.of(context).eink_full_refresh_interval_summary,
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg,
+                      0,
+                      tokens.spacingLg,
+                      tokens.spacingMd,
+                    ),
+                    child: Wrap(
+                      spacing: tokens.spacingSm,
+                      runSpacing: tokens.spacingSm,
+                      children: [
+                        for (final int cadence in const <int>[1, 3, 5, 10, 0])
+                          ChoiceChip(
+                            label: Text(
+                              _eInkRefreshCadenceLabel(context, cadence),
+                            ),
+                            selected:
+                                userSetting.eInkFullRefreshInterval == cadence,
+                            onSelected: (bool isSelected) async {
+                              if (!isSelected) return;
+                              HapticUtil.selectionClick();
+                              await userSetting.setEInkFullRefreshInterval(
+                                cadence,
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg,
+                      0,
+                      tokens.spacingLg,
+                      tokens.spacingLg,
+                    ),
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(I18n.of(context).eink_manual_full_refresh),
+                      onPressed: () {
+                        HapticUtil.light();
+                        unawaited(EinkEpdService.instance.refreshFull());
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
             SizedBox(height: tokens.spacingXl),
           ] else ...[
             _SectionTitle('${I18n.of(context).theme} · MD3'),
@@ -736,6 +799,15 @@ class _ThemePageState extends State<ThemePage> {
         );
       },
     );
+  }
+
+  String _eInkRefreshCadenceLabel(BuildContext context, int cadence) {
+    final l10n = I18n.of(context);
+    return switch (cadence) {
+      1 => l10n.eink_full_refresh_every_page,
+      0 => l10n.eink_full_refresh_manual_only,
+      _ => '$cadence',
+    };
   }
 
   Widget _buildVariantChip({

@@ -35,6 +35,7 @@ import 'package:pixez/store/welcome_page_type.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez_app_widget/pixez_app_widget.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -95,6 +96,15 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
       case WelcomePageType.followed:
         return l10n.followed;
     }
+  }
+
+  String _eInkRefreshCadenceLabel(BuildContext context, int cadence) {
+    final l10n = I18n.of(context);
+    return switch (cadence) {
+      1 => l10n.eink_full_refresh_every_page,
+      0 => l10n.eink_full_refresh_manual_only,
+      _ => '$cadence',
+    };
   }
 
   @override
@@ -310,6 +320,61 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                   await userSetting.setEInkPagedBrowsing(value);
                 },
               ),
+              if (userSetting.isEInkMode) ...[
+                ListTile(
+                  leading: const Icon(Icons.display_settings_outlined),
+                  title: Text(l10n.eink_full_refresh_interval),
+                  subtitle: Text(l10n.eink_full_refresh_interval_summary),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spacingLg,
+                    0,
+                    tokens.spacingLg,
+                    tokens.spacingSm,
+                  ),
+                  child: Wrap(
+                    spacing: tokens.spacingSm,
+                    runSpacing: tokens.spacingSm,
+                    children: [
+                      for (final int cadence in const <int>[1, 3, 5, 10, 0])
+                        ChoiceChip(
+                          label: Text(
+                            _eInkRefreshCadenceLabel(context, cadence),
+                          ),
+                          selected:
+                              userSetting.eInkFullRefreshInterval == cadence,
+                          onSelected: (bool isSelected) async {
+                            if (!isSelected) return;
+                            HapticUtil.selectionClick();
+                            await userSetting.setEInkFullRefreshInterval(
+                              cadence,
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    tokens.spacingLg,
+                    0,
+                    tokens.spacingLg,
+                    tokens.spacingMd,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: Text(l10n.eink_manual_full_refresh),
+                      onPressed: () {
+                        HapticUtil.light();
+                        unawaited(EinkEpdService.instance.refreshFull());
+                      },
+                    ),
+                  ),
+                ),
+              ],
               Divider(color: colorScheme.outlineVariant),
 
               AppSectionHeader(title: l10n.more),

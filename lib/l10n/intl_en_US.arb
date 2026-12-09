@@ -445,5 +445,10 @@
   "eink_paged_browsing_subtitle": "Replace waterfall and feed scrolling with page-by-page browsing to reduce screen refreshes",
   "paged_browsing_prev": "Prev",
   "paged_browsing_next": "Next",
-  "paged_browsing_loading": "Loading..."
+  "paged_browsing_loading": "Loading...",
+  "eink_full_refresh_interval": "E-Ink full refresh cadence",
+  "eink_full_refresh_interval_summary": "Hardware GC16 clear frequency on Boox / E-Ink displays (no effect on standard screens)",
+  "eink_full_refresh_every_page": "Every page",
+  "eink_full_refresh_manual_only": "Manual only",
+  "eink_manual_full_refresh": "Full refresh (clear ghosting)"
 }

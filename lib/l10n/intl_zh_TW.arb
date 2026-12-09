@@ -416,5 +416,10 @@
   "eink_paged_browsing_subtitle": "將瀑布流與作品列表替換為按頁翻頁瀏覽，減少滑動刷新與殘影",
   "paged_browsing_prev": "上一頁",
   "paged_browsing_next": "下一頁",
-  "paged_browsing_loading": "載入中..."
+  "paged_browsing_loading": "載入中...",
+  "eink_full_refresh_interval": "電子紙全刷清殘影頻率",
+  "eink_full_refresh_interval_summary": "文石 Boox 等電子紙的硬體級 GC16 全刷頻率（不影響普通螢幕）",
+  "eink_full_refresh_every_page": "每頁全刷",
+  "eink_full_refresh_manual_only": "僅手動全刷",
+  "eink_manual_full_refresh": "立即全刷清殘影"
 }

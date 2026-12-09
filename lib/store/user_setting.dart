@@ -14,6 +14,7 @@
  *
  */
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -35,6 +36,7 @@ import 'package:pixez/page/about/languages.dart';
 import 'package:pixez_secure/pixez_secure.dart';
 import 'package:pixez/store/welcome_page_type.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:pixez/utils/tray_manager_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -112,6 +114,8 @@ abstract class _UserSetting with Store {
   static const String IS_EINK_MODE_KEY = "is_eink_mode";
   static const String DISABLE_ANIMATIONS_KEY = "disable_animations";
   static const String EINK_PAGED_BROWSING_KEY = "eink_paged_browsing";
+  static const String EINK_FULL_REFRESH_INTERVAL_KEY =
+      "eink_full_refresh_interval";
   static const String NOVEL_READING_MODE_KEY = "novel_reader_mode";
 
   @observable
@@ -189,6 +193,26 @@ abstract class _UserSetting with Store {
     _eInkPagedBrowsingAtom.reportWrite(value, _eInkPagedBrowsing, () {
       _eInkPagedBrowsing = value;
     });
+  }
+
+  late final Atom _eInkFullRefreshIntervalAtom = Atom(
+    name: '_UserSetting.eInkFullRefreshInterval',
+    context: context,
+  );
+  int _eInkFullRefreshInterval = 5;
+  int get eInkFullRefreshInterval {
+    _eInkFullRefreshIntervalAtom.reportRead();
+    return _eInkFullRefreshInterval;
+  }
+
+  set eInkFullRefreshInterval(int value) {
+    _eInkFullRefreshIntervalAtom.reportWrite(
+      value,
+      _eInkFullRefreshInterval,
+      () {
+        _eInkFullRefreshInterval = value;
+      },
+    );
   }
 
   late final Atom _novelReadingModeAtom = Atom(
@@ -455,6 +479,7 @@ abstract class _UserSetting with Store {
   Future<void> setIsEInkMode(bool v) async {
     await prefs.setBool(IS_EINK_MODE_KEY, v);
     isEInkMode = v;
+    unawaited(EinkEpdService.instance.setEInkActive(v));
   }
 
   @action
@@ -467,6 +492,12 @@ abstract class _UserSetting with Store {
   Future<void> setEInkPagedBrowsing(bool v) async {
     await prefs.setBool(EINK_PAGED_BROWSING_KEY, v);
     eInkPagedBrowsing = v;
+  }
+
+  @action
+  Future<void> setEInkFullRefreshInterval(int value) async {
+    await prefs.setInt(EINK_FULL_REFRESH_INTERVAL_KEY, value);
+    eInkFullRefreshInterval = value;
   }
 
   @action
@@ -586,6 +617,9 @@ abstract class _UserSetting with Store {
     isEInkMode = prefs.getBool(IS_EINK_MODE_KEY) ?? false;
     disableAnimations = prefs.getBool(DISABLE_ANIMATIONS_KEY) ?? false;
     eInkPagedBrowsing = prefs.getBool(EINK_PAGED_BROWSING_KEY) ?? false;
+    eInkFullRefreshInterval =
+        prefs.getInt(EINK_FULL_REFRESH_INTERVAL_KEY) ?? 5;
+    unawaited(EinkEpdService.instance.setEInkActive(isEInkMode));
     novelReadingMode = (prefs.getInt(NOVEL_READING_MODE_KEY) ?? 0) == 1 ? 1 : 0;
     schemeVariantIndex = AppThemeBuilder.normalizeSchemeVariantIndex(
       prefs.getInt(SCHEME_VARIANT_KEY) ?? 0,
@@ -759,12 +793,15 @@ abstract class _UserSetting with Store {
     illustDetailSaveSkipLongPress =
         prefs.getBool(ILLUST_DETAIL_SAVE_SKIP_LONG_PRESS_KEY) ?? false;
     minimizeOnExit = prefs.getBool(MINIMIZE_ON_EXIT_KEY) ?? true;
+    eInkFullRefreshInterval =
+        prefs.getInt(EINK_FULL_REFRESH_INTERVAL_KEY) ?? 5;
+    final bool eInkActive =
+        isEInkMode || (prefs.getBool(IS_EINK_MODE_KEY) ?? false);
+    unawaited(EinkEpdService.instance.setEInkActive(eInkActive));
     if (Platform.isAndroid) {
       try {
         await SecurePlugin.configSecureWindow(nsfwMask);
-        final bool skipDisplayModeForEInk =
-            isEInkMode || (prefs.getBool(IS_EINK_MODE_KEY) ?? false);
-        if (!skipDisplayModeForEInk) {
+        if (!eInkActive) {
           var modeList = await FlutterDisplayMode.supported;
           if (displayMode != null && modeList.length > displayMode!) {
             await FlutterDisplayMode.setPreferredMode(modeList[displayMode!]);
