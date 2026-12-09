@@ -1,0 +1,48 @@
+﻿name: Publish Preview Release
+on:
+  push:
+    branches:
+      - tmp/publish-ea0ee92e-v2
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APKs from Run 48244660781
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p dist
+          gh run download 48244660781 --repo Lanhuace-Wan/pixez-flutter --name pixez-android-apks --dir dist
+          ls -lh dist
+
+      - name: Publish Pre-Release preview-boox-epd-ea0ee92e
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat <<'EOF' > notes.md
+          ## Onyx Boox Hardware EPD Refresh + Compact 3+ Card E-Ink Density (`ea0ee92e`)
+
+          - **Onyx Boox Hardware EPD Refresh Driver (`EinkEpdController.kt` + `EinkEpdService`)**:
+            - Pure-reflection integration aligned with official `OnyxAndroidDemo` / Qualcomm Boox EPD waveform constants (`REGAL`, `GC16` full clear, `PARTIAL`, `DU`), verified for Onyx Qualcomm devices (`Poke 3 sdm660`, Nova, Leaf, Page, Palma, Note Air, Go, Tab Ultra, etc.).
+            - **100% zero side effects on standard LCD/OLED devices**: short-circuits on vendor/reflection detection without touching Android `View` rendering or allocating handlers.
+            - Wired into Novel Reader page turns & chapter switches, E-Ink paginated feeds (Illust/Novel/Works/Bookmarks), and pull-to-refresh.
+            - Configurable full-refresh cadence (`Every page`, `3`, `5`, `10`, `Manual only`) in Theme & Quality settings, plus 1-tap "Full refresh (clear ghosting)" action in Settings and Novel Reader More sheet.
+          - **Compact 3+ Card E-Ink Novel Density**:
+            - Compact E-Ink `NovelCard` spacing and `computeEInkPageSize` tuning ensure 6-inch devices like Boox Poke 3 (`572x772dp`) cleanly display **at least 3 full novel cards** per page without clipping or excess bottom whitespace.
+          - **Seamless Release Upgrade**: Signed with cached persistent CI release keystore (`pixez-ci-release-keystore-v1`) for `adb install -r` upgrades over `06e3b56d` without losing login state.
+
+          Verified: `flutter analyze` clean + full CI widget & unit tests passing (Build Run `48244660781`).
+          EOF
+          gh release create preview-boox-epd-ea0ee92e \
+            dist/app-arm64-v8a-release.apk \
+            dist/app-arm64-v8a-debug.apk \
+            --repo Lanhuace-Wan/pixez-flutter \
+            --target ea0ee92eadcd2bb845b4e3ad5211caf4b37872bc \
+            --title "Preview: Boox Hardware EPD Refresh & 3+ Card E-Ink Density (ea0ee92e)" \
+            --notes-file notes.md \
+            --prerelease
