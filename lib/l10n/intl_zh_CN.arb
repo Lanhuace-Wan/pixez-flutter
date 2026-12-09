@@ -419,5 +419,10 @@
   "eink_color_mode": "电纸书颜色模式",
   "eink_color_mode_subtitle": "高对比黑白灰阶配色，适配黑白电纸书屏幕",
   "disable_animations_mode": "无过渡动画",
-  "disable_animations_mode_subtitle": "关闭页面切换、弹窗与翻页过渡动画，减少电纸书残影"
+  "disable_animations_mode_subtitle": "关闭页面切换、弹窗与翻页过渡动画，减少电纸书残影",
+  "eink_paged_browsing": "墨水屏翻页浏览",
+  "eink_paged_browsing_subtitle": "将瀑布流与作品列表更换为按屏翻页浏览，减少滑动刷新与残影",
+  "paged_browsing_prev": "上一页",
+  "paged_browsing_next": "下一页",
+  "paged_browsing_loading": "加载中..."
 }

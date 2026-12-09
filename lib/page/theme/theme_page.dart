@@ -506,6 +506,18 @@ class _ThemePageState extends State<ThemePage> {
                     I18n.of(context).disable_animations_mode_subtitle,
                   ),
                 ),
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  value: userSetting.eInkPagedBrowsing,
+                  onChanged: (v) async {
+                    HapticUtil.light();
+                    await userSetting.setEInkPagedBrowsing(v);
+                  },
+                  title: Text(I18n.of(context).eink_paged_browsing),
+                  subtitle: Text(
+                    I18n.of(context).eink_paged_browsing_subtitle,
+                  ),
+                ),
               ],
             ),
           ),

@@ -18,6 +18,7 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobx/mobx.dart';
+import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
@@ -207,11 +208,49 @@ class _LightingListState extends State<LightingList> {
     return false;
   }
 
+  Widget _buildEInkPagedBody(BuildContext context) {
+    final visibleStores = _store.iStores
+        .where((element) {
+          if (element.illusts == null) return false;
+          if (element.illusts!.hateByUser(ai: _ai)) return false;
+          if (widget.filter != null && !widget.filter!(element.illusts!)) {
+            return false;
+          }
+          return true;
+        })
+        .toList(growable: false);
+
+    return EInkPagedFeedView(
+      itemCount: visibleStores.length,
+      header: widget.header,
+      persistHeader: true,
+      resetKey: widget.source,
+      crossAxisCountBuilder: _resolveCrossAxisCount,
+      hasMore: () => _store.nextUrl != null && _store.nextUrl!.isNotEmpty,
+      onLoadMore: () => _store.fetchNext(),
+      onRefresh: () => _store.fetch(force: true),
+      emptyBuilder: (context) => AppEmptyState(
+        icon: Icons.collections_outlined,
+        title: I18n.of(context).no_result,
+        actionLabel: I18n.of(context).retry,
+        onAction: () => _store.fetch(force: true),
+      ),
+      itemBuilder: (context, index, _) => IllustCard(
+        lightingStore: _store,
+        store: visibleStores[index],
+        iStores: _store.iStores,
+      ),
+    );
+  }
+
   Widget _buildContent(BuildContext context) {
     if (_store.errorMessage != null) {
       return _buildErrorContent(context);
     }
     if (_store.iStores.isNotEmpty) {
+      if (userSetting.eInkPagedBrowsing) {
+        return _buildEInkPagedBody(context);
+      }
       return widget.header != null
           ? _buildWithHeader(context)
           : _buildWithoutHeader(context);
@@ -326,10 +365,10 @@ class _LightingListState extends State<LightingList> {
     }, childCount: _store.iStores.length);
   }
 
-  SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
+  int _resolveCrossAxisCount(double availableWidth) {
     final bool isPortrait =
         MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
-    final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
+    return AppFoldableSpec.resolveFeedCrossAxisCount(
       availableWidth: availableWidth,
       adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
       adaptWidth: isPortrait
@@ -337,8 +376,11 @@ class _LightingListState extends State<LightingList> {
           : userSetting.hCrossAdapterWidth,
       fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
     );
+  }
+
+  SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
     return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-      crossAxisCount: count,
+      crossAxisCount: _resolveCrossAxisCount(availableWidth),
     );
   }
 

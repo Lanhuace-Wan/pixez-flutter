@@ -301,6 +301,15 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                   await userSetting.setDisableAnimations(value);
                 },
               ),
+              SwitchListTile(
+                value: userSetting.eInkPagedBrowsing,
+                title: Text(l10n.eink_paged_browsing),
+                subtitle: Text(l10n.eink_paged_browsing_subtitle),
+                onChanged: (value) async {
+                  HapticUtil.light();
+                  await userSetting.setEInkPagedBrowsing(value);
+                },
+              ),
               Divider(color: colorScheme.outlineVariant),
 
               AppSectionHeader(title: l10n.more),

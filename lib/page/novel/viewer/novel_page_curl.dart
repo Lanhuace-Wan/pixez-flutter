@@ -80,6 +80,7 @@ class SpineBookCurlGeometry {
     required this.foldBottom,
     required this.turningNext,
     required this.progress,
+    this.tilt = 0.0,
   });
 
   final double spineX;
@@ -93,6 +94,7 @@ class SpineBookCurlGeometry {
   final double foldBottom;
   final bool turningNext;
   final double progress;
+  final double tilt;
 
   double get flapMinX => turningNext
       ? min(tipTop, min(tipMid, tipBottom))
@@ -163,6 +165,7 @@ SpineBookCurlGeometry computeSpineBookCurlGeometry(
       foldBottom: foldBottom,
       turningNext: true,
       progress: p,
+      tilt: t,
     );
   }
 
@@ -196,6 +199,7 @@ SpineBookCurlGeometry computeSpineBookCurlGeometry(
     foldBottom: foldBottom,
     turningNext: false,
     progress: p,
+    tilt: t,
   );
 }
 
@@ -291,9 +295,11 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   double _lastDragDeltaX = 0.0;
   bool _pendingTurnCommit = false;
 
-  // Slide bridge drag state
+  // Slide programmatic animation & bridge drag state
   Drag? _activeSlideDrag;
   bool _notifiedSlideEndOverscroll = false;
+  int? _pendingSlideTargetSlot;
+  int _slideAnimToken = 0;
 
   // E-Ink drag tracking
   double _eInkDragDeltaX = 0.0;
@@ -363,6 +369,8 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       _resetCurlState();
       if (pageTopologyChanged || modeChanged) {
         _cancelSlideBridgeDrag();
+        _pendingSlideTargetSlot = null;
+        _slideAnimToken++;
       }
     }
 
@@ -370,13 +378,15 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       final targetSlot = _currentSlot;
       if (_pageController == null || modeChanged || pageTopologyChanged) {
         _cancelSlideBridgeDrag();
+        _pendingSlideTargetSlot = null;
+        _slideAnimToken++;
         _pageController?.dispose();
         _pageController = PageController(initialPage: targetSlot);
         _slideTopologyGeneration++;
       } else if (_pageController!.hasClients) {
-        // Never fight an in-flight bridge drag when PageView fires
-        // onPageChanged mid-drag as the user crosses the 50% midpoint.
-        if (_activeSlideDrag == null) {
+        // Never fight an in-flight bridge drag or programmatic tap slide
+        // animation with an abrupt jumpToPage.
+        if (_activeSlideDrag == null && _pendingSlideTargetSlot == null) {
           final currentControllerPage = _pageController!.page?.round();
           if (currentControllerPage != targetSlot) {
             _syncPageControllerTo(targetSlot);
@@ -384,12 +394,16 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         }
       } else if (topologyChanged) {
         _cancelSlideBridgeDrag();
+        _pendingSlideTargetSlot = null;
+        _slideAnimToken++;
         _pageController?.dispose();
         _pageController = PageController(initialPage: targetSlot);
         _slideTopologyGeneration++;
       }
     } else if (modeChanged && _pageController != null) {
       _cancelSlideBridgeDrag();
+      _pendingSlideTargetSlot = null;
+      _slideAnimToken++;
       _pageController!.dispose();
       _pageController = null;
     }
@@ -434,6 +448,10 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   }
 
   void _handleCurlAnimationStatus(AnimationStatus status) {
+    // Never let AnimationController's status callback cancel or reset an active
+    // user drag (e.g. when the finger slides all the way to the limit).
+    if (_isDraggingCurl) return;
+
     if (status == AnimationStatus.completed) {
       final target = _curlTargetIndex;
       final shouldCommit = _pendingTurnCommit && target != null;
@@ -450,7 +468,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       if (shouldCommit) {
         widget.onPageChanged(target);
       }
-    } else if (status == AnimationStatus.dismissed && !_isDraggingCurl) {
+    } else if (status == AnimationStatus.dismissed) {
       if (mounted && (_curlDirection != 0 || _curlTargetIndex != null)) {
         setState(() {
           _curlDirection = 0;
@@ -504,7 +522,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
   void _goPrev() {
     if (_slotCount == 0) return;
-    final currentSlot = _currentSlot;
+    final currentSlot = _pendingSlideTargetSlot ?? _currentSlot;
     if (currentSlot <= 0) return;
     final targetSlot = currentSlot - 1;
     final targetIndex = _indexForSlot(targetSlot);
@@ -513,7 +531,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
 
   void _goNext() {
     if (_slotCount == 0) return;
-    final currentSlot = _currentSlot;
+    final currentSlot = _pendingSlideTargetSlot ?? _currentSlot;
     if (currentSlot >= _maxSlot) {
       widget.onReachedEndPastLast?.call();
       return;
@@ -542,11 +560,28 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       case NovelPageTransitionMode.slide:
         final controller = _pageController;
         if (controller != null && controller.hasClients) {
-          controller.animateToPage(
-            targetSlot,
-            duration: _slideDuration,
-            curve: Curves.easeOutCubic,
-          );
+          // Defer parent onPageChanged until the slide animation settles so
+          // PageView does not trigger a full NovelViewerPage + NovelPagedView
+          // rebuild mid-animation when crossing the 50% midpoint.
+          _pendingSlideTargetSlot = targetSlot;
+          final animToken = ++_slideAnimToken;
+          controller
+              .animateToPage(
+                targetSlot,
+                duration: _slideDuration,
+                curve: Curves.easeOutCubic,
+              )
+              .whenComplete(() {
+                if (!mounted || animToken != _slideAnimToken) return;
+                _pendingSlideTargetSlot = null;
+                final settledSlot = controller.hasClients
+                    ? (controller.page?.round() ?? targetSlot).clamp(0, _maxSlot)
+                    : targetSlot;
+                final settledIndex = _indexForSlot(settledSlot);
+                if (settledIndex != _clampedCurrentIndex) {
+                  widget.onPageChanged(settledIndex);
+                }
+              });
         } else {
           widget.onPageChanged(targetIndex);
         }
@@ -653,7 +688,11 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     final dragSpan = _usesCenterSpineCurl
         ? min(max(120.0, leafWidth * 0.85), 320.0)
         : min(max(140.0, viewportSize.width * 0.78), 340.0);
-    final rawProgress = (dxTotal.abs() / dragSpan).clamp(0.0, 1.0);
+    // Clamp slightly below 1.0 during an active drag so AnimationController
+    // does not synchronously fire AnimationStatus.completed while the user's
+    // finger is still held at the travel limit (which previously reset the
+    // turn and snapped back to the previous page).
+    final rawProgress = (dxTotal.abs() / dragSpan).clamp(0.0, 0.999);
     final height = max(1.0, viewportSize.height);
     final anchorBias = ((localPos.dy - height * 0.5) / (height * 0.5)) * 0.65;
     final verticalDragBias = ((localPos.dy - _curlStartY) / (height * 0.45)) *
@@ -668,13 +707,25 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     });
   }
 
+  void _commitCurlImmediately(int target) {
+    if (mounted) {
+      setState(() {
+        _resetCurlState();
+      });
+    } else {
+      _resetCurlState();
+    }
+    widget.onPageChanged(target);
+  }
+
   void _handleCurlDragEnd(DragEndDetails details) {
     if (!_isDraggingCurl) return;
     _isDraggingCurl = false;
 
     final velocity = details.primaryVelocity ?? 0.0;
     final currentSlot = _currentSlot;
-    if (_curlDirection == 0 || _curlTargetIndex == null) {
+    final target = _curlTargetIndex;
+    if (_curlDirection == 0 || target == null) {
       if (currentSlot >= _maxSlot &&
           (_lastDragDeltaX < -24.0 || velocity < -220.0)) {
         widget.onReachedEndPastLast?.call();
@@ -687,7 +738,10 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     final velocityMatchesDirection = _curlDirection == 1
         ? velocity <= 220.0
         : velocity >= -220.0;
+    // Once dragged past 80% (e.g. held all the way to the end of travel),
+    // commit unconditionally even if finger lift introduces tiny jitter.
     final shouldComplete =
+        progress >= 0.80 ||
         (progress >= 0.22 && velocityMatchesDirection) ||
         (_curlDirection == 1 && velocity <= -220.0) ||
         (_curlDirection == -1 && velocity >= 220.0);
@@ -695,11 +749,21 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (disableAnimations) {
-      final target = _curlTargetIndex;
       _resetCurlState();
-      if (shouldComplete && target != null) {
+      if (shouldComplete) {
         widget.onPageChanged(target);
       }
+      return;
+    }
+
+    // If the user already dragged essentially all the way to the end, commit
+    // right away without stalling on a zero-delta animation to 1.0.
+    if (shouldComplete && progress >= 0.985) {
+      _commitCurlImmediately(target);
+      return;
+    }
+    if (!shouldComplete && progress <= 0.01) {
+      setState(_resetCurlState);
       return;
     }
 
@@ -733,14 +797,41 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   void _handleCurlDragCancel() {
     if (!_isDraggingCurl) return;
     _isDraggingCurl = false;
-    if (_curlDirection == 0 || _curlTargetIndex == null) {
+    final target = _curlTargetIndex;
+    if (_curlDirection == 0 || target == null) {
       _resetCurlState();
+      return;
+    }
+    final progress = _curlController.value;
+    // If Android edge touch cancellation occurs after the user dragged most of
+    // the way across the page, finish the turn instead of snapping back.
+    if (progress >= 0.65) {
+      if (progress >= 0.985) {
+        _commitCurlImmediately(target);
+        return;
+      }
+      _pendingTurnCommit = true;
+      final remaining = (1.0 - progress).clamp(0.20, 1.0);
+      final scaledDuration = Duration(
+        milliseconds: (_curlDuration.inMilliseconds * remaining)
+            .round()
+            .clamp(90, _curlDuration.inMilliseconds),
+      );
+      _curlController.animateTo(
+        1.0,
+        duration: scaledDuration,
+        curve: Curves.easeOutCubic,
+      );
+      return;
+    }
+    if (progress <= 0.01) {
+      setState(_resetCurlState);
       return;
     }
     _pendingTurnCommit = false;
     final scaledDuration = Duration(
       milliseconds: (_curlDuration.inMilliseconds *
-              _curlController.value.clamp(0.28, 1.0))
+              progress.clamp(0.28, 1.0))
           .round()
           .clamp(90, _curlDuration.inMilliseconds),
     );
@@ -777,6 +868,10 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     if (!widget.canDrag) return;
     final controller = _pageController;
     if (controller == null || !controller.hasClients) return;
+    if (_pendingSlideTargetSlot != null) {
+      _pendingSlideTargetSlot = null;
+      _slideAnimToken++;
+    }
     _cancelSlideBridgeDrag();
     _activeSlideDrag = controller.position.drag(details, () {
       _activeSlideDrag = null;
@@ -931,6 +1026,12 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       onNotification: (notification) {
         if (notification is ScrollStartNotification) {
           _notifiedSlideEndOverscroll = false;
+          if (notification.dragDetails != null &&
+              _pendingSlideTargetSlot != null) {
+            // User grabbed the page mid-tap-animation: hand control back.
+            _pendingSlideTargetSlot = null;
+            _slideAnimToken++;
+          }
         } else if (notification is OverscrollNotification &&
             _currentSlot >= _maxSlot &&
             notification.overscroll > 24.0 &&
@@ -956,12 +1057,18 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
           child: PageView.builder(
             key: ValueKey('slide_pv_${_effectiveStep}_$_slideTopologyGeneration'),
             controller: controller,
+            // Pre-build adjacent prev/next slots (viewport cacheExtent = 1.0)
+            // so tap-to-turn slides an already-built, RepaintBoundary-cached
+            // page onto screen without a Frame-1 build/layout hitch.
+            allowImplicitScrolling: true,
             physics: widget.canDrag
                 ? const _FoldablePageScrollPhysics()
                 : const NeverScrollableScrollPhysics(),
             itemCount: _slotCount,
             onPageChanged: (slot) {
-              if (_isSyncingController) return;
+              if (_isSyncingController || _pendingSlideTargetSlot != null) {
+                return;
+              }
               widget.onPageChanged(_indexForSlot(slot));
             },
             itemBuilder: (context, slot) {
@@ -1136,8 +1243,22 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
             final Color blendedBackfaceColor = Color.lerp(
               widget.paperColor,
               widget.backfaceColor,
-              flapArch,
+              flapArch * 0.85,
             )!;
+            // Lightweight GPU-only cylindrical foreshortening + subtle paper
+            // lift applied to the already-cached RepaintBoundary leaf texture:
+            // compresses text subtly near the 90-degree apex while guaranteeing
+            // the scaled leaf always covers the entire clipped flap width.
+            final double minCoverScale = (leafWidth > 1.0)
+                ? (spineGeom.flapWidth / leafWidth).clamp(0.0, 1.0)
+                : 1.0;
+            final double foreshortenX = max(
+              minCoverScale,
+              1.0 - 0.22 * pow(flapArch, 1.35).toDouble(),
+            );
+            final double liftScaleY = 1.0 + 0.012 * flapArch;
+            final Matrix4 leafTransform = Matrix4.identity()
+              ..scaleByDouble(foreshortenX, liftScaleY, 1.0, 1.0);
 
             slot2Overlay = Positioned.fill(
               child: IgnorePointer(
@@ -1153,7 +1274,13 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
                           top: 0,
                           width: leafWidth,
                           bottom: 0,
-                          child: turningOverlayPane,
+                          child: Transform(
+                            alignment: spineGeom.turningNext
+                                ? Alignment.centerLeft
+                                : Alignment.centerRight,
+                            transform: leafTransform,
+                            child: turningOverlayPane,
+                          ),
                         ),
                       ],
                     ),
@@ -1247,6 +1374,31 @@ class _FullRectClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant _FullRectClipper oldClipper) => false;
 }
 
+void _addOrganicSpineCurve(
+  Path path, {
+  required double startX,
+  required double midX,
+  required double endX,
+  required double height,
+  required double tilt,
+  required double arch,
+  required bool topToBottom,
+}) {
+  // Asymmetric cubic S-curve bias: the corner closest to the user's thumb
+  // flexes slightly ahead while the opposite edge trails softly toward the
+  // spine, creating an organic paper-tension silhouette at negligible cost.
+  final sBias = tilt * min(10.0, height * 0.015) * arch;
+  if (topToBottom) {
+    final c1x = (startX * 0.35 + midX * 0.65) + sBias;
+    final c2x = (endX * 0.35 + midX * 0.65) - sBias;
+    path.cubicTo(c1x, height * 0.32, c2x, height * 0.68, endX, height);
+  } else {
+    final c1x = (endX * 0.35 + midX * 0.65) - sBias;
+    final c2x = (startX * 0.35 + midX * 0.65) + sBias;
+    path.cubicTo(c1x, height * 0.68, c2x, height * 0.32, startX, 0);
+  }
+}
+
 class _SpineActiveSpreadClipper extends CustomClipper<Path> {
   const _SpineActiveSpreadClipper({required this.geometry});
 
@@ -1256,23 +1408,43 @@ class _SpineActiveSpreadClipper extends CustomClipper<Path> {
   Path getClip(Size size) {
     final g = geometry;
     final h = size.height;
+    final arch = sin(g.progress.clamp(0.0, 1.0) * pi);
     if (g.turningNext) {
       // Keep currentLeft [0, spineX] + unpeeled currentRight [spineX, foldCurve].
-      return Path()
+      final path = Path()
         ..moveTo(0, 0)
-        ..lineTo(g.foldTop, 0)
-        ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
+        ..lineTo(g.foldTop, 0);
+      _addOrganicSpineCurve(
+        path,
+        startX: g.foldTop,
+        midX: g.foldMid,
+        endX: g.foldBottom,
+        height: h,
+        tilt: g.tilt,
+        arch: arch,
+        topToBottom: true,
+      );
+      return path
         ..lineTo(0, h)
         ..close();
     }
     // Keep unpeeled currentLeft [foldCurve, spineX] + currentRight [spineX, w].
-    return Path()
+    final path = Path()
       ..moveTo(g.foldTop, 0)
       ..lineTo(size.width, 0)
       ..lineTo(size.width, h)
-      ..lineTo(g.foldBottom, h)
-      ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
-      ..close();
+      ..lineTo(g.foldBottom, h);
+    _addOrganicSpineCurve(
+      path,
+      startX: g.foldTop,
+      midX: g.foldMid,
+      endX: g.foldBottom,
+      height: h,
+      tilt: -g.tilt,
+      arch: arch,
+      topToBottom: false,
+    );
+    return path..close();
   }
 
   @override
@@ -1281,6 +1453,7 @@ class _SpineActiveSpreadClipper extends CustomClipper<Path> {
     final b = geometry;
     return a.progress != b.progress ||
         a.turningNext != b.turningNext ||
+        a.tilt != b.tilt ||
         a.foldTop != b.foldTop ||
         a.foldMid != b.foldMid ||
         a.foldBottom != b.foldBottom;
@@ -1296,22 +1469,59 @@ class _SpineBackfaceFlapClipper extends CustomClipper<Path> {
   Path getClip(Size size) {
     final g = geometry;
     final h = size.height;
+    final arch = sin(g.progress.clamp(0.0, 1.0) * pi);
     if (g.turningNext) {
-      return Path()
+      final path = Path()
         ..moveTo(g.tipTop, 0)
-        ..lineTo(g.foldTop, 0)
-        ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
-        ..lineTo(g.tipBottom, h)
-        ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipTop, 0)
-        ..close();
+        ..lineTo(g.foldTop, 0);
+      _addOrganicSpineCurve(
+        path,
+        startX: g.foldTop,
+        midX: g.foldMid,
+        endX: g.foldBottom,
+        height: h,
+        tilt: g.tilt,
+        arch: arch,
+        topToBottom: true,
+      );
+      path.lineTo(g.tipBottom, h);
+      _addOrganicSpineCurve(
+        path,
+        startX: g.tipTop,
+        midX: g.tipMid,
+        endX: g.tipBottom,
+        height: h,
+        tilt: g.tilt * 1.15,
+        arch: arch,
+        topToBottom: false,
+      );
+      return path..close();
     }
-    return Path()
+    final path = Path()
       ..moveTo(g.foldTop, 0)
-      ..lineTo(g.tipTop, 0)
-      ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h)
-      ..lineTo(g.foldBottom, h)
-      ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
-      ..close();
+      ..lineTo(g.tipTop, 0);
+    _addOrganicSpineCurve(
+      path,
+      startX: g.tipTop,
+      midX: g.tipMid,
+      endX: g.tipBottom,
+      height: h,
+      tilt: -g.tilt * 1.15,
+      arch: arch,
+      topToBottom: true,
+    );
+    path.lineTo(g.foldBottom, h);
+    _addOrganicSpineCurve(
+      path,
+      startX: g.foldTop,
+      midX: g.foldMid,
+      endX: g.foldBottom,
+      height: h,
+      tilt: -g.tilt,
+      arch: arch,
+      topToBottom: false,
+    );
+    return path..close();
   }
 
   @override
@@ -1320,6 +1530,7 @@ class _SpineBackfaceFlapClipper extends CustomClipper<Path> {
     final b = geometry;
     return a.progress != b.progress ||
         a.turningNext != b.turningNext ||
+        a.tilt != b.tilt ||
         a.tipTop != b.tipTop ||
         a.tipMid != b.tipMid ||
         a.tipBottom != b.tipBottom ||
@@ -1344,6 +1555,44 @@ class _SpineBookCurlPainter extends CustomPainter {
   final Color shadowColor;
   final bool isDarkPaper;
 
+  Path _buildBandPath({
+    required double aTop,
+    required double aMid,
+    required double aBottom,
+    required double bTop,
+    required double bMid,
+    required double bBottom,
+    required double h,
+    required double tilt,
+    required double arch,
+  }) {
+    final path = Path()
+      ..moveTo(aTop, 0)
+      ..lineTo(bTop, 0);
+    _addOrganicSpineCurve(
+      path,
+      startX: bTop,
+      midX: bMid,
+      endX: bBottom,
+      height: h,
+      tilt: tilt,
+      arch: arch,
+      topToBottom: true,
+    );
+    path.lineTo(aBottom, h);
+    _addOrganicSpineCurve(
+      path,
+      startX: aTop,
+      midX: aMid,
+      endX: aBottom,
+      height: h,
+      tilt: tilt,
+      arch: arch,
+      topToBottom: false,
+    );
+    return path..close();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -1356,9 +1605,10 @@ class _SpineBookCurlPainter extends CustomPainter {
 
     final arch = sin(p * pi);
     final s = g.spineX;
+    final signedTilt = g.turningNext ? g.tilt : -g.tilt;
 
-    // 1. Physical center-spine valley shadow anchoring the paper root at `s`.
-    final spineShadowHalf = min(18.0, w * 0.025);
+    // 1. Physical center-spine valley gutter shadow anchoring the paper root.
+    final spineShadowHalf = min(24.0, w * 0.032);
     final spineRect = Rect.fromLTRB(
       max(0.0, s - spineShadowHalf),
       0,
@@ -1366,7 +1616,7 @@ class _SpineBookCurlPainter extends CustomPainter {
       h,
     );
     if (spineRect.width > 1.0) {
-      final spineAlpha = (isDarkPaper ? 0.34 : 0.16) * arch;
+      final spineAlpha = (isDarkPaper ? 0.42 : 0.22) * (0.35 + 0.65 * arch);
       canvas.drawRect(
         spineRect,
         Paint()
@@ -1375,172 +1625,185 @@ class _SpineBookCurlPainter extends CustomPainter {
             end: Alignment.centerRight,
             colors: [
               shadowColor.withValues(alpha: 0.0),
+              shadowColor.withValues(alpha: spineAlpha * 0.35),
               shadowColor.withValues(alpha: spineAlpha),
+              shadowColor.withValues(alpha: spineAlpha * 0.35),
               shadowColor.withValues(alpha: 0.0),
             ],
-            stops: const [0.0, 0.5, 1.0],
+            stops: const [0.0, 0.28, 0.5, 0.72, 1.0],
           ).createShader(spineRect),
       );
     }
 
-    // 2. Cast shadow onto the newly revealed page beyond the fold curve.
-    final castWidth = min(56.0, w * 0.09) * (0.35 + 0.65 * arch);
-    if (castWidth > 0.5) {
-      final Path castPath;
-      final Rect castRect;
-      final Alignment beginAlign;
-      final Alignment endAlign;
-
-      if (g.turningNext) {
-        final rTop = min(w, g.foldTop + castWidth);
-        final rMid = min(w, g.foldMid + castWidth);
-        final rBot = min(w, g.foldBottom + castWidth);
-        castPath = Path()
-          ..moveTo(g.foldTop, 0)
-          ..lineTo(rTop, 0)
-          ..quadraticBezierTo(rMid, h * 0.5, rBot, h)
-          ..lineTo(g.foldBottom, h)
-          ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
-          ..close();
-        castRect = Rect.fromLTRB(
-          min(g.foldTop, min(g.foldMid, g.foldBottom)),
-          0,
-          max(rTop, max(rMid, rBot)),
-          h,
-        );
-        beginAlign = Alignment.centerLeft;
-        endAlign = Alignment.centerRight;
-      } else {
-        final lTop = max(0.0, g.foldTop - castWidth);
-        final lMid = max(0.0, g.foldMid - castWidth);
-        final lBot = max(0.0, g.foldBottom - castWidth);
-        castPath = Path()
-          ..moveTo(lTop, 0)
-          ..lineTo(g.foldTop, 0)
-          ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
-          ..lineTo(lBot, h)
-          ..quadraticBezierTo(lMid, h * 0.5, lTop, 0)
-          ..close();
-        castRect = Rect.fromLTRB(
-          min(lTop, min(lMid, lBot)),
-          0,
-          max(g.foldTop, max(g.foldMid, g.foldBottom)),
-          h,
-        );
-        beginAlign = Alignment.centerRight;
-        endAlign = Alignment.centerLeft;
-      }
-
+    // 2. Two-stage physical cast shadow onto the newly revealed page beyond
+    // the fold crest: wide exponential penumbra + tight AO contact shadow.
+    final penumbraWidth = min(68.0, w * 0.11) * (0.32 + 0.68 * arch);
+    if (penumbraWidth > 0.5) {
+      final double bTop = g.turningNext
+          ? min(w, g.foldTop + penumbraWidth)
+          : max(0.0, g.foldTop - penumbraWidth);
+      final double bMid = g.turningNext
+          ? min(w, g.foldMid + penumbraWidth)
+          : max(0.0, g.foldMid - penumbraWidth);
+      final double bBot = g.turningNext
+          ? min(w, g.foldBottom + penumbraWidth)
+          : max(0.0, g.foldBottom - penumbraWidth);
+      final castPath = g.turningNext
+          ? _buildBandPath(
+              aTop: g.foldTop,
+              aMid: g.foldMid,
+              aBottom: g.foldBottom,
+              bTop: bTop,
+              bMid: bMid,
+              bBottom: bBot,
+              h: h,
+              tilt: signedTilt,
+              arch: arch,
+            )
+          : _buildBandPath(
+              aTop: bTop,
+              aMid: bMid,
+              aBottom: bBot,
+              bTop: g.foldTop,
+              bMid: g.foldMid,
+              bBottom: g.foldBottom,
+              h: h,
+              tilt: signedTilt,
+              arch: arch,
+            );
+      final castRect = Rect.fromLTRB(
+        min(min(g.foldTop, min(g.foldMid, g.foldBottom)), min(bTop, min(bMid, bBot))),
+        0,
+        max(max(g.foldTop, max(g.foldMid, g.foldBottom)), max(bTop, max(bMid, bBot))),
+        h,
+      );
       if (castRect.width > 0.5) {
+        final baseAlpha = (isDarkPaper ? 0.44 : 0.28) * (0.35 + 0.65 * arch);
         canvas.drawPath(
           castPath,
           Paint()
             ..shader = LinearGradient(
-              begin: beginAlign,
-              end: endAlign,
+              begin: g.turningNext
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              end: g.turningNext
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
               colors: [
-                shadowColor.withValues(
-                  alpha: (isDarkPaper ? 0.38 : 0.24) * arch,
-                ),
+                shadowColor.withValues(alpha: baseAlpha),
+                shadowColor.withValues(alpha: baseAlpha * 0.46),
+                shadowColor.withValues(alpha: baseAlpha * 0.14),
                 shadowColor.withValues(alpha: 0.0),
               ],
+              stops: const [0.0, 0.20, 0.54, 1.0],
             ).createShader(castRect),
         );
       }
     }
 
-    // 3. Soft ambient drop shadow cast under the hovering leading paper edge.
-    final tipShadowWidth = min(28.0, w * 0.05) * arch;
+    // 3. Soft airborne drop shadow under the hovering leading paper edge.
+    final tipShadowWidth = min(34.0, w * 0.058) * (0.25 + 0.75 * arch);
     if (tipShadowWidth > 0.5) {
-      final Path tipShadowPath;
-      final Rect tipShadowRect;
-      final Alignment beginAlign;
-      final Alignment endAlign;
-
-      if (g.turningNext) {
-        final lTop = max(0.0, g.tipTop - tipShadowWidth);
-        final lMid = max(0.0, g.tipMid - tipShadowWidth);
-        final lBot = max(0.0, g.tipBottom - tipShadowWidth);
-        tipShadowPath = Path()
-          ..moveTo(lTop, 0)
-          ..lineTo(g.tipTop, 0)
-          ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h)
-          ..lineTo(lBot, h)
-          ..quadraticBezierTo(lMid, h * 0.5, lTop, 0)
-          ..close();
-        tipShadowRect = Rect.fromLTRB(
-          min(lTop, min(lMid, lBot)),
-          0,
-          max(g.tipTop, max(g.tipMid, g.tipBottom)),
-          h,
-        );
-        beginAlign = Alignment.centerRight;
-        endAlign = Alignment.centerLeft;
-      } else {
-        final rTop = min(w, g.tipTop + tipShadowWidth);
-        final rMid = min(w, g.tipMid + tipShadowWidth);
-        final rBot = min(w, g.tipBottom + tipShadowWidth);
-        tipShadowPath = Path()
-          ..moveTo(g.tipTop, 0)
-          ..lineTo(rTop, 0)
-          ..quadraticBezierTo(rMid, h * 0.5, rBot, h)
-          ..lineTo(g.tipBottom, h)
-          ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipTop, 0)
-          ..close();
-        tipShadowRect = Rect.fromLTRB(
-          min(g.tipTop, min(g.tipMid, g.tipBottom)),
-          0,
-          max(rTop, max(rMid, rBot)),
-          h,
-        );
-        beginAlign = Alignment.centerLeft;
-        endAlign = Alignment.centerRight;
-      }
-
+      final double edgeTop = g.turningNext
+          ? max(0.0, g.tipTop - tipShadowWidth)
+          : min(w, g.tipTop + tipShadowWidth);
+      final double edgeMid = g.turningNext
+          ? max(0.0, g.tipMid - tipShadowWidth)
+          : min(w, g.tipMid + tipShadowWidth);
+      final double edgeBot = g.turningNext
+          ? max(0.0, g.tipBottom - tipShadowWidth)
+          : min(w, g.tipBottom + tipShadowWidth);
+      final tipShadowPath = g.turningNext
+          ? _buildBandPath(
+              aTop: edgeTop,
+              aMid: edgeMid,
+              aBottom: edgeBot,
+              bTop: g.tipTop,
+              bMid: g.tipMid,
+              bBottom: g.tipBottom,
+              h: h,
+              tilt: signedTilt * 1.15,
+              arch: arch,
+            )
+          : _buildBandPath(
+              aTop: g.tipTop,
+              aMid: g.tipMid,
+              aBottom: g.tipBottom,
+              bTop: edgeTop,
+              bMid: edgeMid,
+              bBottom: edgeBot,
+              h: h,
+              tilt: signedTilt * 1.15,
+              arch: arch,
+            );
+      final tipShadowRect = Rect.fromLTRB(
+        min(min(g.tipTop, min(g.tipMid, g.tipBottom)), min(edgeTop, min(edgeMid, edgeBot))),
+        0,
+        max(max(g.tipTop, max(g.tipMid, g.tipBottom)), max(edgeTop, max(edgeMid, edgeBot))),
+        h,
+      );
       if (tipShadowRect.width > 0.5) {
+        final tipAlpha = (isDarkPaper ? 0.30 : 0.18) * arch;
         canvas.drawPath(
           tipShadowPath,
           Paint()
             ..shader = LinearGradient(
-              begin: beginAlign,
-              end: endAlign,
+              begin: g.turningNext
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              end: g.turningNext
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
               colors: [
-                shadowColor.withValues(alpha: isDarkPaper ? 0.28 : 0.16),
+                shadowColor.withValues(alpha: tipAlpha),
+                shadowColor.withValues(alpha: tipAlpha * 0.32),
                 shadowColor.withValues(alpha: 0.0),
               ],
+              stops: const [0.0, 0.36, 1.0],
             ).createShader(tipShadowRect),
         );
       }
     }
 
-    // 4. Translucent cylindrical paper curvature lighting over the real
-    // backface leaf so the text visibly bends around the spine curl.
+    // 4. 5-stop cylindrical paper curvature lighting over the real backface
+    // leaf (satin roll specular peak + core shadow + tight fold AO crease).
     if (g.flapWidth > 1.0) {
       final flapPath = g.turningNext
-          ? (Path()
-              ..moveTo(g.tipTop, 0)
-              ..lineTo(g.foldTop, 0)
-              ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h)
-              ..lineTo(g.tipBottom, h)
-              ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipTop, 0)
-              ..close())
-          : (Path()
-              ..moveTo(g.foldTop, 0)
-              ..lineTo(g.tipTop, 0)
-              ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h)
-              ..lineTo(g.foldBottom, h)
-              ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldTop, 0)
-              ..close());
+          ? _buildBandPath(
+              aTop: g.tipTop,
+              aMid: g.tipMid,
+              aBottom: g.tipBottom,
+              bTop: g.foldTop,
+              bMid: g.foldMid,
+              bBottom: g.foldBottom,
+              h: h,
+              tilt: signedTilt,
+              arch: arch,
+            )
+          : _buildBandPath(
+              aTop: g.foldTop,
+              aMid: g.foldMid,
+              aBottom: g.foldBottom,
+              bTop: g.tipTop,
+              bMid: g.tipMid,
+              bBottom: g.tipBottom,
+              h: h,
+              tilt: signedTilt,
+              arch: arch,
+            );
 
       final flapRect = Rect.fromLTRB(g.flapMinX, 0, g.flapMaxX, h);
       final highlightColor = Colors.white.withValues(
-        alpha: (isDarkPaper ? 0.08 : 0.26) * arch,
+        alpha: (isDarkPaper ? 0.11 : 0.34) * arch,
+      );
+      final coreShade = shadowColor.withValues(
+        alpha: (isDarkPaper ? 0.20 : 0.10) * arch,
       );
       final creaseShade = shadowColor.withValues(
-        alpha: (isDarkPaper ? 0.36 : 0.18) * arch,
+        alpha: (isDarkPaper ? 0.44 : 0.24) * arch,
       );
       final edgeShade = shadowColor.withValues(
-        alpha: (isDarkPaper ? 0.16 : 0.07) * arch,
+        alpha: (isDarkPaper ? 0.18 : 0.08) * arch,
       );
 
       canvas.drawPath(
@@ -1557,34 +1820,61 @@ class _SpineBookCurlPainter extends CustomPainter {
               edgeShade,
               Colors.transparent,
               highlightColor,
+              coreShade,
               creaseShade,
             ],
-            stops: const [0.0, 0.45, 0.78, 1.0],
+            stops: const [0.0, 0.32, 0.68, 0.88, 1.0],
           ).createShader(flapRect),
       );
 
-      // Crisp paper edge rim along the free leading edge & soft bend crease.
-      final rimPaint = Paint()
-        ..color = isDarkPaper
-            ? Colors.white.withValues(alpha: 0.12 * arch)
-            : shadowColor.withValues(alpha: 0.18 * arch)
-        ..strokeWidth = 1.0
-        ..style = PaintingStyle.stroke;
+      // Tactile paper-edge bevel along the free leading edge & bend crest.
+      final tipEdgePath = Path()..moveTo(g.tipTop, 0);
+      _addOrganicSpineCurve(
+        tipEdgePath,
+        startX: g.tipTop,
+        midX: g.tipMid,
+        endX: g.tipBottom,
+        height: h,
+        tilt: signedTilt * 1.15,
+        arch: arch,
+        topToBottom: true,
+      );
+      canvas.drawPath(
+        tipEdgePath,
+        Paint()
+          ..color = isDarkPaper
+              ? Colors.white.withValues(alpha: 0.16 * arch)
+              : Colors.white.withValues(alpha: 0.55 * arch)
+          ..strokeWidth = 1.6
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawPath(
+        tipEdgePath,
+        Paint()
+          ..color = isDarkPaper
+              ? Colors.black.withValues(alpha: 0.30 * arch)
+              : shadowColor.withValues(alpha: 0.20 * arch)
+          ..strokeWidth = 0.8
+          ..style = PaintingStyle.stroke,
+      );
 
-      final tipEdgePath = Path()
-        ..moveTo(g.tipTop, 0)
-        ..quadraticBezierTo(g.tipMid, h * 0.5, g.tipBottom, h);
-      canvas.drawPath(tipEdgePath, rimPaint);
-
-      final foldCreasePath = Path()
-        ..moveTo(g.foldTop, 0)
-        ..quadraticBezierTo(g.foldMid, h * 0.5, g.foldBottom, h);
+      final foldCreasePath = Path()..moveTo(g.foldTop, 0);
+      _addOrganicSpineCurve(
+        foldCreasePath,
+        startX: g.foldTop,
+        midX: g.foldMid,
+        endX: g.foldBottom,
+        height: h,
+        tilt: signedTilt,
+        arch: arch,
+        topToBottom: true,
+      );
       canvas.drawPath(
         foldCreasePath,
         Paint()
           ..color = isDarkPaper
-              ? Colors.white.withValues(alpha: 0.09 * arch)
-              : shadowColor.withValues(alpha: 0.16 * arch)
+              ? Colors.white.withValues(alpha: 0.10 * arch)
+              : shadowColor.withValues(alpha: 0.18 * arch)
           ..strokeWidth = 1.0
           ..style = PaintingStyle.stroke,
       );
@@ -1597,6 +1887,7 @@ class _SpineBookCurlPainter extends CustomPainter {
     final b = geometry;
     return a.progress != b.progress ||
         a.turningNext != b.turningNext ||
+        a.tilt != b.tilt ||
         a.spineX != b.spineX ||
         a.tipTop != b.tipTop ||
         a.tipMid != b.tipMid ||
@@ -1611,22 +1902,81 @@ class _SpineBookCurlPainter extends CustomPainter {
   }
 }
 
-({double xTop, double xBottom, double xFold}) _computeCurlFoldGeometry(
+class _SinglePageCurlGeometry {
+  const _SinglePageCurlGeometry({
+    required this.foldTop,
+    required this.foldMid,
+    required this.foldBottom,
+    required this.xFold,
+    required this.flapTop,
+    required this.flapMid,
+    required this.flapBottom,
+    required this.arch,
+    required this.tilt,
+  });
+
+  final double foldTop;
+  final double foldMid;
+  final double foldBottom;
+  final double xFold;
+  final double flapTop;
+  final double flapMid;
+  final double flapBottom;
+  final double arch;
+  final double tilt;
+
+  double get flapWidth =>
+      max(0.0, max(foldTop, max(foldMid, foldBottom)) - min(flapTop, min(flapMid, flapBottom)));
+}
+
+_SinglePageCurlGeometry _computeSinglePageCurlGeometry(
   Size size, {
   required double progress,
   required bool turningNext,
   required double tilt,
+  required bool isTwoPageSpread,
 }) {
-  final w = size.width;
-  final h = size.height;
-  final clampedProgress = progress.clamp(0.0, 1.0);
-  final xFold = turningNext
-      ? w * (1.0 - clampedProgress)
-      : w * clampedProgress;
-  final tiltAmount = tilt * min(40.0, h * 0.08) * sin(clampedProgress * pi);
-  final xTop = (xFold - tiltAmount).clamp(0.0, w);
-  final xBottom = (xFold + tiltAmount).clamp(0.0, w);
-  return (xTop: xTop, xBottom: xBottom, xFold: xFold);
+  final w = max(1.0, size.width);
+  final h = max(1.0, size.height);
+  final p = progress.clamp(0.0, 1.0);
+  final arch = sin(p * pi);
+  final t = tilt.clamp(-1.0, 1.0);
+  final xFold = turningNext ? w * (1.0 - p) : w * p;
+
+  // Curved conical fold line: the corner near the user's thumb bends ahead
+  // while the center bows softly like supple book paper rather than a ruler.
+  final tiltAmount = t * min(46.0, h * 0.09) * arch;
+  final belly = min(20.0, w * 0.048) * arch;
+  final foldTop = (xFold - tiltAmount).clamp(0.0, w).toDouble();
+  final foldBottom = (xFold + tiltAmount).clamp(0.0, w).toDouble();
+  final foldMid = ((foldTop + foldBottom) * 0.5 + belly)
+      .clamp(0.0, w)
+      .toDouble();
+
+  final flapCap = isTwoPageSpread ? min(180.0, w * 0.24) : min(170.0, w * 0.36);
+  final maxFlap = turningNext
+      ? min(flapCap, (w - xFold) * 0.62)
+      : min(flapCap, xFold * 0.62);
+  final baseFlap = maxFlap * (0.25 + 0.75 * arch);
+  // Subtle conical taper: the grabbed corner rolls slightly wider than the
+  // trailing corner, with a fuller curve across the mid-section.
+  final topTaper = (1.0 - t * 0.16).clamp(0.76, 1.18);
+  final botTaper = (1.0 + t * 0.16).clamp(0.76, 1.18);
+  final flapTop = max(0.0, foldTop - baseFlap * topTaper);
+  final flapBottom = max(0.0, foldBottom - baseFlap * botTaper);
+  final flapMid = max(0.0, foldMid - baseFlap * 1.08);
+
+  return _SinglePageCurlGeometry(
+    foldTop: foldTop,
+    foldMid: foldMid,
+    foldBottom: foldBottom,
+    xFold: xFold,
+    flapTop: flapTop,
+    flapMid: flapMid,
+    flapBottom: flapBottom,
+    arch: arch,
+    tilt: t,
+  );
 }
 
 class _GeometricCurlClipper extends CustomClipper<Path> {
@@ -1642,17 +1992,29 @@ class _GeometricCurlClipper extends CustomClipper<Path> {
 
   @override
   Path getClip(Size size) {
-    final g = _computeCurlFoldGeometry(
+    final g = _computeSinglePageCurlGeometry(
       size,
       progress: progress,
       turningNext: turningNext,
       tilt: tilt,
+      isTwoPageSpread: false,
     );
-    return Path()
+    final h = size.height;
+    final path = Path()
       ..moveTo(0, 0)
-      ..lineTo(g.xTop, 0)
-      ..lineTo(g.xBottom, size.height)
-      ..lineTo(0, size.height)
+      ..lineTo(g.foldTop, 0);
+    _addOrganicSpineCurve(
+      path,
+      startX: g.foldTop,
+      midX: g.foldMid,
+      endX: g.foldBottom,
+      height: h,
+      tilt: g.tilt,
+      arch: g.arch,
+      topToBottom: true,
+    );
+    return path
+      ..lineTo(0, h)
       ..close();
   }
 
@@ -1683,6 +2045,44 @@ class _GeometricCurlPainter extends CustomPainter {
   final bool isTwoPageSpread;
   final bool isDarkPaper;
 
+  Path _buildCurvedStrip({
+    required double leftTop,
+    required double leftMid,
+    required double leftBottom,
+    required double rightTop,
+    required double rightMid,
+    required double rightBottom,
+    required double h,
+    required double tilt,
+    required double arch,
+  }) {
+    final path = Path()
+      ..moveTo(leftTop, 0)
+      ..lineTo(rightTop, 0);
+    _addOrganicSpineCurve(
+      path,
+      startX: rightTop,
+      midX: rightMid,
+      endX: rightBottom,
+      height: h,
+      tilt: tilt,
+      arch: arch,
+      topToBottom: true,
+    );
+    path.lineTo(leftBottom, h);
+    _addOrganicSpineCurve(
+      path,
+      startX: leftTop,
+      midX: leftMid,
+      endX: leftBottom,
+      height: h,
+      tilt: tilt,
+      arch: arch,
+      topToBottom: false,
+    );
+    return path..close();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -1692,70 +2092,86 @@ class _GeometricCurlPainter extends CustomPainter {
     final clampedProgress = progress.clamp(0.0, 1.0);
     if (clampedProgress <= 0.0005 || clampedProgress >= 0.9995) return;
 
-    final g = _computeCurlFoldGeometry(
+    final g = _computeSinglePageCurlGeometry(
       size,
       progress: clampedProgress,
       turningNext: turningNext,
       tilt: tilt,
+      isTwoPageSpread: isTwoPageSpread,
     );
 
-    // 1. Cast drop shadow onto the revealed page on the right side of the fold.
+    // 1. Two-stage cast shadow onto the revealed underlying page to the right
+    // of the curved fold crest (tight contact AO + wide soft penumbra).
     final castWidth =
-        min(48.0, w * 0.16) * (1.0 - clampedProgress * 0.45);
-    final castTopRight = min(w, g.xTop + castWidth);
-    final castBottomRight = min(w, g.xBottom + castWidth);
+        min(64.0, w * 0.20) * (0.35 + 0.65 * g.arch);
     if (castWidth > 0.5) {
-      final shadowPath = Path()
-        ..moveTo(g.xTop, 0)
-        ..lineTo(castTopRight, 0)
-        ..lineTo(castBottomRight, h)
-        ..lineTo(g.xBottom, h)
-        ..close();
-
-      final minX = min(g.xTop, g.xBottom);
-      final maxX = max(castTopRight, castBottomRight);
-      if (maxX > minX) {
-        final shadowPaint = Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [
-              shadowColor.withValues(alpha: isDarkPaper ? 0.32 : 0.22),
-              shadowColor.withValues(alpha: 0.0),
-            ],
-          ).createShader(Rect.fromLTRB(minX, 0, maxX, h));
-        canvas.drawPath(shadowPath, shadowPaint);
+      final rTop = min(w, g.foldTop + castWidth);
+      final rMid = min(w, g.foldMid + castWidth);
+      final rBot = min(w, g.foldBottom + castWidth);
+      final shadowPath = _buildCurvedStrip(
+        leftTop: g.foldTop,
+        leftMid: g.foldMid,
+        leftBottom: g.foldBottom,
+        rightTop: rTop,
+        rightMid: rMid,
+        rightBottom: rBot,
+        h: h,
+        tilt: g.tilt,
+        arch: g.arch,
+      );
+      final minX = min(g.foldTop, min(g.foldMid, g.foldBottom));
+      final maxX = max(rTop, max(rMid, rBot));
+      if (maxX > minX + 0.5) {
+        final baseAlpha = (isDarkPaper ? 0.42 : 0.28) * (0.4 + 0.6 * g.arch);
+        canvas.drawPath(
+          shadowPath,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                shadowColor.withValues(alpha: baseAlpha),
+                shadowColor.withValues(alpha: baseAlpha * 0.45),
+                shadowColor.withValues(alpha: baseAlpha * 0.14),
+                shadowColor.withValues(alpha: 0.0),
+              ],
+              stops: const [0.0, 0.22, 0.56, 1.0],
+            ).createShader(Rect.fromLTRB(minX, 0, maxX, h)),
+        );
       }
     }
 
-    // 2. Curled backface flap on the left side of the fold crease.
-    final availableLeft = min(g.xTop, g.xBottom);
-    final flapWidthCap = isTwoPageSpread ? min(180.0, w * 0.24) : w * 0.34;
-    final maxFlap = turningNext
-        ? min(flapWidthCap, (w - g.xFold) * 0.55)
-        : min(flapWidthCap, g.xFold * 0.55);
-    final flapWidth = min(availableLeft, maxFlap * sin(clampedProgress * pi));
-
-    if (flapWidth > 1.0) {
-      final flapLeftTop = max(0.0, g.xTop - flapWidth);
-      final flapLeftBottom = max(0.0, g.xBottom - flapWidth);
-
-      // Soft ambient shadow under the lifted flap.
-      final underShadowWidth = min(flapLeftTop, 16.0);
+    // 2. Curled cylindrical backface roll on the left side of the fold crease.
+    if (g.flapWidth > 1.0) {
+      // Soft ambient drop shadow cast underneath the lifted flap onto the
+      // remaining front page.
+      final underShadowWidth = min(
+        min(g.flapTop, min(g.flapMid, g.flapBottom)),
+        26.0 * (0.3 + 0.7 * g.arch),
+      );
       if (underShadowWidth > 0.5) {
-        final underShadowPath = Path()
-          ..moveTo(max(0.0, flapLeftTop - underShadowWidth), 0)
-          ..lineTo(flapLeftTop, 0)
-          ..lineTo(flapLeftBottom, h)
-          ..lineTo(max(0.0, flapLeftBottom - underShadowWidth), h)
-          ..close();
+        final uTop = max(0.0, g.flapTop - underShadowWidth);
+        final uMid = max(0.0, g.flapMid - underShadowWidth);
+        final uBot = max(0.0, g.flapBottom - underShadowWidth);
+        final underShadowPath = _buildCurvedStrip(
+          leftTop: uTop,
+          leftMid: uMid,
+          leftBottom: uBot,
+          rightTop: g.flapTop,
+          rightMid: g.flapMid,
+          rightBottom: g.flapBottom,
+          h: h,
+          tilt: g.tilt,
+          arch: g.arch,
+        );
         final underRect = Rect.fromLTRB(
-          max(0.0, min(flapLeftTop, flapLeftBottom) - underShadowWidth),
+          min(uTop, min(uMid, uBot)),
           0,
-          max(flapLeftTop, flapLeftBottom),
+          max(g.flapTop, max(g.flapMid, g.flapBottom)),
           h,
         );
         if (underRect.width > 0.5) {
+          final underAlpha = (isDarkPaper ? 0.30 : 0.18) * (0.35 + 0.65 * g.arch);
           canvas.drawPath(
             underShadowPath,
             Paint()
@@ -1763,33 +2179,51 @@ class _GeometricCurlPainter extends CustomPainter {
                 begin: Alignment.centerRight,
                 end: Alignment.centerLeft,
                 colors: [
-                  shadowColor.withValues(alpha: isDarkPaper ? 0.24 : 0.14),
+                  shadowColor.withValues(alpha: underAlpha),
+                  shadowColor.withValues(alpha: underAlpha * 0.35),
                   shadowColor.withValues(alpha: 0.0),
                 ],
+                stops: const [0.0, 0.38, 1.0],
               ).createShader(underRect),
           );
         }
       }
 
-      final flapPath = Path()
-        ..moveTo(flapLeftTop, 0)
-        ..lineTo(g.xTop, 0)
-        ..lineTo(g.xBottom, h)
-        ..lineTo(flapLeftBottom, h)
-        ..close();
+      final flapPath = _buildCurvedStrip(
+        leftTop: g.flapTop,
+        leftMid: g.flapMid,
+        leftBottom: g.flapBottom,
+        rightTop: g.foldTop,
+        rightMid: g.foldMid,
+        rightBottom: g.foldBottom,
+        h: h,
+        tilt: g.tilt,
+        arch: g.arch,
+      );
 
-      final flapMinX = min(flapLeftTop, flapLeftBottom);
-      final flapMaxX = max(g.xTop, g.xBottom);
+      final flapMinX = min(g.flapTop, min(g.flapMid, g.flapBottom));
+      final flapMaxX = max(g.foldTop, max(g.foldMid, g.foldBottom));
       final flapRect = Rect.fromLTRB(flapMinX, 0, flapMaxX, h);
-      final darkenedBack = Color.lerp(
+      final outerEdgeShade = Color.lerp(
         backfaceColor,
         shadowColor,
-        isDarkPaper ? 0.22 : 0.08,
+        isDarkPaper ? 0.28 : 0.12,
       )!;
-      final highlightedBack = Color.lerp(
+      final midPaper = backfaceColor;
+      final rollSpecular = Color.lerp(
         backfaceColor,
         Colors.white,
-        isDarkPaper ? 0.04 : 0.10,
+        isDarkPaper ? 0.10 : 0.36,
+      )!;
+      final innerCoreShade = Color.lerp(
+        backfaceColor,
+        shadowColor,
+        isDarkPaper ? 0.24 : 0.10,
+      )!;
+      final innerCreaseShade = Color.lerp(
+        backfaceColor,
+        shadowColor,
+        isDarkPaper ? 0.42 : 0.22,
       )!;
 
       canvas.drawPath(
@@ -1798,20 +2232,70 @@ class _GeometricCurlPainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [darkenedBack, highlightedBack, backfaceColor],
-            stops: const [0.0, 0.55, 1.0],
+            colors: [
+              outerEdgeShade,
+              midPaper,
+              rollSpecular,
+              innerCoreShade,
+              innerCreaseShade,
+            ],
+            stops: const [0.0, 0.26, 0.62, 0.86, 1.0],
           ).createShader(flapRect),
+      );
+
+      // Subtle paper-edge highlight along the free lifted edge of the roll.
+      final freeEdgePath = Path()..moveTo(g.flapTop, 0);
+      _addOrganicSpineCurve(
+        freeEdgePath,
+        startX: g.flapTop,
+        midX: g.flapMid,
+        endX: g.flapBottom,
+        height: h,
+        tilt: g.tilt,
+        arch: g.arch,
+        topToBottom: true,
+      );
+      canvas.drawPath(
+        freeEdgePath,
+        Paint()
+          ..color = isDarkPaper
+              ? Colors.white.withValues(alpha: 0.14 * g.arch)
+              : Colors.white.withValues(alpha: 0.50 * g.arch)
+          ..strokeWidth = 1.4
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawPath(
+        freeEdgePath,
+        Paint()
+          ..color = isDarkPaper
+              ? Colors.black.withValues(alpha: 0.28 * g.arch)
+              : shadowColor.withValues(alpha: 0.18 * g.arch)
+          ..strokeWidth = 0.8
+          ..style = PaintingStyle.stroke,
       );
     }
 
-    // 3. Crisp fold crease line (adds subtle rim on dark/AMOLED surfaces).
-    final creasePaint = Paint()
-      ..color = isDarkPaper
-          ? Colors.white.withValues(alpha: 0.08)
-          : shadowColor.withValues(alpha: 0.16)
-      ..strokeWidth = 1.0
-      ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(g.xTop, 0), Offset(g.xBottom, h), creasePaint);
+    // 3. Curved fold crest rim line.
+    final creasePath = Path()..moveTo(g.foldTop, 0);
+    _addOrganicSpineCurve(
+      creasePath,
+      startX: g.foldTop,
+      midX: g.foldMid,
+      endX: g.foldBottom,
+      height: h,
+      tilt: g.tilt,
+      arch: g.arch,
+      topToBottom: true,
+    );
+    canvas.drawPath(
+      creasePath,
+      Paint()
+        ..color = isDarkPaper
+            ? Colors.white.withValues(alpha: 0.10)
+            : shadowColor.withValues(alpha: 0.18)
+        ..strokeWidth = 1.0
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   @override

@@ -411,5 +411,10 @@
   "eink_color_mode": "電子紙色彩模式",
   "eink_color_mode_subtitle": "高對比黑白灰階配色，適配黑白電子紙螢幕",
   "disable_animations_mode": "無過渡動畫",
-  "disable_animations_mode_subtitle": "關閉頁面切換、彈窗與翻頁過渡動畫，減少電子紙殘影"
+  "disable_animations_mode_subtitle": "關閉頁面切換、彈窗與翻頁過渡動畫，減少電子紙殘影",
+  "eink_paged_browsing": "電子紙翻頁瀏覽",
+  "eink_paged_browsing_subtitle": "將瀑布流與作品列表替換為按頁翻頁瀏覽，減少滑動刷新與殘影",
+  "paged_browsing_prev": "上一頁",
+  "paged_browsing_next": "下一頁",
+  "paged_browsing_loading": "載入中..."
 }

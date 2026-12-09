@@ -440,5 +440,10 @@
   "eink_color_mode": "E-Ink color mode",
   "eink_color_mode_subtitle": "High-contrast black & white palette tuned for E-Ink displays",
   "disable_animations_mode": "No transition animations",
-  "disable_animations_mode_subtitle": "Disable route, sheet, and page-turn animations to reduce E-Ink ghosting"
+  "disable_animations_mode_subtitle": "Disable route, sheet, and page-turn animations to reduce E-Ink ghosting",
+  "eink_paged_browsing": "E-Ink paginated browsing",
+  "eink_paged_browsing_subtitle": "Replace waterfall and feed scrolling with page-by-page browsing to reduce screen refreshes",
+  "paged_browsing_prev": "Prev",
+  "paged_browsing_next": "Next",
+  "paged_browsing_loading": "Loading..."
 }

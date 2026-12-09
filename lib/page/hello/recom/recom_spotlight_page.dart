@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/null_hero.dart';
@@ -78,6 +79,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           futureGet: (e) => apiClient.getRecommend(), glanceKey: "recom"),
     )..easyRefreshController = _easyRefreshController;
     super.initState();
+    if (userSetting.eInkPagedBrowsing) {
+      fetchT();
+    }
     subscription = topStore.topStream.listen((event) {
       if (event == "100" && _scrollController.hasClients) {
         _scrollController.position.jumpTo(0);
@@ -140,27 +144,101 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       children: [
         _buildTopBar(context),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) => EasyRefresh.builder(
-              controller: _easyRefreshController,
-              callLoadOverOffset: Platform.isIOS ? 2 : 5,
-              header: PixezDefault.header(context),
-              footer: PixezDefault.footer(context),
-              onRefresh: () async {
-                await fetchT();
-              },
-              refreshOnStart: true,
-              onLoad: () async {
-                await _lightingStore.fetchNext();
-              },
-              childBuilder: (context, physics) => Observer(
-                builder: (context) => _buildWaterFall(
-                  context,
-                  physics,
-                  constraints.maxWidth,
+          child: Observer(
+            builder: (context) {
+              if (userSetting.eInkPagedBrowsing) {
+                final visibleStores = _lightingStore.iStores
+                    .where(
+                      (element) =>
+                          element.illusts != null &&
+                          !element.illusts!.hateByUser(),
+                    )
+                    .toList(growable: false);
+                if (_lightingStore.errorMessage?.isNotEmpty == true &&
+                    visibleStores.isEmpty) {
+                  return AppErrorState(
+                    message: _lightingStore.errorMessage?.contains("400") == true
+                        ? '${I18n.of(context).error_400_hint}\n${_lightingStore.errorMessage}'
+                        : '${_lightingStore.errorMessage}',
+                    onRetry: () => fetchT(),
+                  );
+                }
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final mediaPadding = MediaQuery.paddingOf(context);
+                    final double contentWidth =
+                        (constraints.maxWidth - mediaPadding.horizontal).clamp(
+                          0.0,
+                          double.infinity,
+                        );
+                    return EInkPagedFeedView(
+                      itemCount: visibleStores.length,
+                      header: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildFirstRow(context),
+                          _buidTagSpotlightRow(context, contentWidth),
+                          _buildSecondRow(
+                            context,
+                            I18n.of(context).recommend_for_you,
+                          ),
+                        ],
+                      ),
+                      persistHeader: false,
+                      crossAxisCountBuilder: (availW) {
+                        final bool isPortrait =
+                            MediaQuery.maybeOrientationOf(context) !=
+                            Orientation.landscape;
+                        return AppFoldableSpec.resolveFeedCrossAxisCount(
+                          availableWidth: availW,
+                          adapt: isPortrait
+                              ? userSetting.crossAdapt
+                              : userSetting.hCrossAdapt,
+                          adaptWidth: isPortrait
+                              ? userSetting.crossAdapterWidth
+                              : userSetting.hCrossAdapterWidth,
+                          fixedCount: isPortrait
+                              ? userSetting.crossCount
+                              : userSetting.hCrossCount,
+                        );
+                      },
+                      hasMore: () =>
+                          _lightingStore.nextUrl != null &&
+                          _lightingStore.nextUrl!.isNotEmpty,
+                      onLoadMore: () => _lightingStore.fetchNext(),
+                      onRefresh: () => fetchT(),
+                      itemBuilder: (context, index, _) => IllustCard(
+                        lightingStore: _lightingStore,
+                        store: visibleStores[index],
+                        iStores: _lightingStore.iStores,
+                      ),
+                    );
+                  },
+                );
+              }
+              return LayoutBuilder(
+                builder: (context, constraints) => EasyRefresh.builder(
+                  controller: _easyRefreshController,
+                  callLoadOverOffset: Platform.isIOS ? 2 : 5,
+                  header: PixezDefault.header(context),
+                  footer: PixezDefault.footer(context),
+                  onRefresh: () async {
+                    await fetchT();
+                  },
+                  refreshOnStart: true,
+                  onLoad: () async {
+                    await _lightingStore.fetchNext();
+                  },
+                  childBuilder: (context, physics) => Observer(
+                    builder: (context) => _buildWaterFall(
+                      context,
+                      physics,
+                      constraints.maxWidth,
+                    ),
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ],

@@ -34,6 +34,7 @@ abstract class _NovelLightingStoreBase with Store {
   _NovelLightingStoreBase(this.source, this.controller);
 
   String? nextUrl;
+  bool _loadingNext = false;
   ObservableList<NovelStore> novels = ObservableList();
   @observable
   String? errorMessage;
@@ -62,7 +63,9 @@ abstract class _NovelLightingStoreBase with Store {
 
   @action
   Future<void> next() async {
+    if (_loadingNext) return;
     if (nextUrl != null && nextUrl!.isNotEmpty) {
+      _loadingNext = true;
       try {
         Response response = await _client.getNext(nextUrl!);
         NovelRecomResponse novelRecomResponse =
@@ -73,6 +76,8 @@ abstract class _NovelLightingStoreBase with Store {
         controller.finishLoad(IndicatorResult.success);
       } catch (e) {
         controller.finishLoad(IndicatorResult.fail);
+      } finally {
+        _loadingNext = false;
       }
     } else {
       controller.finishLoad(IndicatorResult.noMore);

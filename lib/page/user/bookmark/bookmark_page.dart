@@ -15,10 +15,12 @@
  */
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
@@ -220,6 +222,9 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
   Future<bool>? _inFlightIllustFetch;
   int _novelFetchSeq = 0;
   Future<void>? _inFlightNovelFetch;
+  int _einkPageIndex = 0;
+  bool _einkLoadingMore = false;
+  bool _einkRefreshing = false;
 
   bool get _isNovel => _isNovelMode && widget.novelStore != null;
 
@@ -370,6 +375,256 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
     );
   }
 
+  int _resolveIllustCrossAxisCount(double availableWidth) {
+    final bool isPortrait =
+        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
+    return AppFoldableSpec.resolveFeedCrossAxisCount(
+      availableWidth: availableWidth,
+      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
+      adaptWidth: isPortrait
+          ? userSetting.crossAdapterWidth
+          : userSetting.hCrossAdapterWidth,
+      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
+    );
+  }
+
+  Future<void> _handleEInkNext({
+    required int totalCount,
+    required int pageSize,
+    required bool hasMore,
+  }) async {
+    if (_einkLoadingMore || _einkRefreshing) return;
+    final totalPages = max(1, (totalCount + pageSize - 1) ~/ max(1, pageSize));
+    if (_einkPageIndex + 1 < totalPages) {
+      setState(() => _einkPageIndex++);
+      return;
+    }
+    if (!hasMore) return;
+    final prevCount = totalCount;
+    setState(() => _einkLoadingMore = true);
+    try {
+      if (_isNovel) {
+        await widget.novelStore!.next();
+      } else {
+        await _store.fetchNext();
+      }
+    } finally {
+      if (mounted) {
+        final newCount = _isNovel
+            ? widget.novelStore!.novels
+                  .where((e) => e.novel != null && !e.novel!.hateByUser())
+                  .length
+            : _store.iStores
+                  .where(
+                    (e) => e.illusts != null && !e.illusts!.hateByUser(ai: false),
+                  )
+                  .length;
+        final nextTotal = max(1, (newCount + pageSize - 1) ~/ max(1, pageSize));
+        setState(() {
+          _einkLoadingMore = false;
+          if (newCount > prevCount && _einkPageIndex + 1 < nextTotal) {
+            _einkPageIndex++;
+          } else if (_einkPageIndex >= nextTotal) {
+            _einkPageIndex = max(0, nextTotal - 1);
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> _handleEInkRefresh() async {
+    if (_einkRefreshing || _einkLoadingMore) return;
+    setState(() => _einkRefreshing = true);
+    try {
+      if (_isNovel) {
+        await _fetchNovels();
+      } else {
+        await _fetchIllustStore(force: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _einkRefreshing = false;
+          _einkPageIndex = 0;
+        });
+      }
+    }
+  }
+
+  Widget _buildEInkPagedBookmarks(
+    BuildContext context,
+    BoxConstraints constraints,
+  ) {
+    final tokens = AppTokens.of(context);
+    final userIsMe =
+        accountStore.now != null &&
+        accountStore.now!.userId == widget.id.toString();
+    final showHeader = widget.novelStore != null || userIsMe;
+    final availW = constraints.maxWidth.isFinite
+        ? constraints.maxWidth
+        : MediaQuery.sizeOf(context).width;
+    final availH = constraints.maxHeight.isFinite
+        ? constraints.maxHeight
+        : MediaQuery.sizeOf(context).height;
+    final cols = _isNovel
+        ? novelResponsiveCrossAxisCount(availW)
+        : _resolveIllustCrossAxisCount(availW);
+    final pageSize = computeEInkPageSize(
+      availableHeight: max(200.0, availH - 120.0),
+      crossAxisCount: cols,
+      isNovelList: _isNovel,
+    );
+
+    final visibleNovels = _isNovel
+        ? widget.novelStore!.novels
+              .where((e) => e.novel != null && !e.novel!.hateByUser())
+              .toList(growable: false)
+        : const [];
+    final visibleIllusts = !_isNovel
+        ? _store.iStores
+              .where(
+                (e) => e.illusts != null && !e.illusts!.hateByUser(ai: false),
+              )
+              .toList(growable: false)
+        : const [];
+    final int totalCount =
+        _isNovel ? visibleNovels.length : visibleIllusts.length;
+    final int totalPages =
+        max(1, (totalCount + pageSize - 1) ~/ max(1, pageSize));
+    final int safePage = _einkPageIndex.clamp(0, totalPages - 1).toInt();
+    final int start = safePage * pageSize;
+    final int end = min(totalCount, start + pageSize);
+    final int sliceCount = max(0, end - start);
+    final hasMore = _isNovel
+        ? (widget.novelStore!.nextUrl != null &&
+              widget.novelStore!.nextUrl!.isNotEmpty)
+        : (_store.nextUrl != null && _store.nextUrl!.isNotEmpty);
+
+    return Column(
+      children: [
+        Expanded(
+          child: CustomScrollView(
+            key: PageStorageKey<String>('${widget.portal}_eink'),
+            slivers: [
+              showHeader
+                  ? SliverPinnedOverlapInjector(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
+                      ),
+                    )
+                  : SliverOverlapInjector(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
+                      ),
+                    ),
+              if (showHeader)
+                SliverPersistentHeader(
+                  delegate: SliverChipDelegate(
+                    Material(
+                      color: Theme.of(context).colorScheme.surface,
+                      child: Center(
+                        child: buildTopChip(context, userIsMe: userIsMe),
+                      ),
+                    ),
+                    height: 52,
+                  ),
+                  pinned: true,
+                ),
+              if (_isNovel)
+                if (_novelLoading && visibleNovels.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 200,
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  )
+                else if (widget.novelStore!.errorMessage != null &&
+                    visibleNovels.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: AppErrorState(
+                      message: widget.novelStore!.errorMessage,
+                      onRetry: _fetchNovels,
+                    ),
+                  )
+                else if (_novelHasFetched && visibleNovels.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: AppEmptyState(
+                      icon: Icons.bookmark_border_outlined,
+                      title: I18n.of(context).no_result,
+                    ),
+                  )
+                else
+                  buildResponsiveNovelSliver(
+                    itemCount: sliceCount,
+                    tokens: tokens,
+                    itemBuilder: (context, localIdx, isGrid) {
+                      final store = visibleNovels[start + localIdx];
+                      final novel = store.novel!;
+                      return NovelCard(
+                        id: novel.id,
+                        novel: novel,
+                        novelStore: store,
+                        margin: isGrid ? EdgeInsets.zero : null,
+                      );
+                    },
+                  )
+              else if (_store.errorMessage != null && visibleIllusts.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildErrorContent(context),
+                )
+              else if (_store.refreshing && visibleIllusts.isEmpty)
+                const SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 200,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: EdgeInsets.all(tokens.spacingXs),
+                  sliver: SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      crossAxisSpacing: tokens.spacingXs,
+                      mainAxisSpacing: tokens.spacingXs,
+                      childAspectRatio: 0.78,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, localIdx) => IllustCard(
+                        lightingStore: _store,
+                        store: visibleIllusts[start + localIdx],
+                        iStores: _store.iStores,
+                      ),
+                      childCount: sliceCount,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        EInkPaginationBar(
+          currentPage: safePage,
+          totalPages: totalPages,
+          hasMore: hasMore,
+          isLoadingMore: _einkLoadingMore,
+          isRefreshing: _einkRefreshing,
+          onPrev: safePage > 0
+              ? () => setState(() => _einkPageIndex = max(0, safePage - 1))
+              : null,
+          onNext: () => _handleEInkNext(
+            totalCount: totalCount,
+            pageSize: pageSize,
+            hasMore: hasMore,
+          ),
+          onRefresh: _handleEInkRefresh,
+        ),
+      ],
+    );
+  }
+
   Widget _buildWorks(BuildContext context) {
     return SafeArea(
       top: false,
@@ -377,101 +632,110 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
       child: Builder(
         builder: (BuildContext context) {
           return LayoutBuilder(
-            builder: (context, constraints) => EasyRefresh.builder(
-              controller: _isNovel
-                  ? widget.novelStore!.controller
-                  : _easyRefreshController,
-              onLoad: () {
-                if (_isNovel) {
-                  return widget.novelStore!.next();
-                } else {
-                  return _store.fetchNext();
+            builder: (context, constraints) => Observer(
+              builder: (_) {
+                if (userSetting.eInkPagedBrowsing) {
+                  return _buildEInkPagedBookmarks(context, constraints);
                 }
-              },
-              onRefresh: () {
-                if (_isNovel) {
-                  return _fetchNovels();
-                } else {
-                  return _fetchIllustStore(force: true);
-                }
-              },
-              header: PixezDefault.header(
-                context,
-                position: IndicatorPosition.locator,
-                safeArea: false,
-              ),
-              footer: PixezDefault.footer(
-                context,
-                position: IndicatorPosition.locator,
-              ),
-              childBuilder: (context, phy) {
-                return Observer(
-                  builder: (_) {
-                    final userIsMe =
-                        accountStore.now != null &&
-                        accountStore.now!.userId == widget.id.toString();
-                    final showHeader = widget.novelStore != null || userIsMe;
-                    return CustomScrollView(
-                      physics: phy,
-                      key: PageStorageKey<String>(widget.portal),
-                      slivers: [
-                        showHeader
-                            ? SliverPinnedOverlapInjector(
-                                handle:
-                                    NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                      context,
+                return EasyRefresh.builder(
+                  controller: _isNovel
+                      ? widget.novelStore!.controller
+                      : _easyRefreshController,
+                  onLoad: () {
+                    if (_isNovel) {
+                      return widget.novelStore!.next();
+                    } else {
+                      return _store.fetchNext();
+                    }
+                  },
+                  onRefresh: () {
+                    if (_isNovel) {
+                      return _fetchNovels();
+                    } else {
+                      return _fetchIllustStore(force: true);
+                    }
+                  },
+                  header: PixezDefault.header(
+                    context,
+                    position: IndicatorPosition.locator,
+                    safeArea: false,
+                  ),
+                  footer: PixezDefault.footer(
+                    context,
+                    position: IndicatorPosition.locator,
+                  ),
+                  childBuilder: (context, phy) {
+                    return Observer(
+                      builder: (_) {
+                        final userIsMe =
+                            accountStore.now != null &&
+                            accountStore.now!.userId == widget.id.toString();
+                        final showHeader = widget.novelStore != null || userIsMe;
+                        return CustomScrollView(
+                          physics: phy,
+                          key: PageStorageKey<String>(widget.portal),
+                          slivers: [
+                            showHeader
+                                ? SliverPinnedOverlapInjector(
+                                    handle:
+                                        NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                          context,
+                                        ),
+                                  )
+                                : SliverOverlapInjector(
+                                    handle:
+                                        NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                          context,
+                                        ),
+                                  ),
+                            if (showHeader)
+                              SliverPersistentHeader(
+                                delegate: SliverChipDelegate(
+                                  Material(
+                                    color: Theme.of(context).colorScheme.surface,
+                                    child: Center(
+                                      child: buildTopChip(
+                                        context,
+                                        userIsMe: userIsMe,
+                                      ),
                                     ),
-                              )
-                            : SliverOverlapInjector(
-                                handle:
-                                    NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                      context,
-                                    ),
+                                  ),
+                                  height: 52,
+                                ),
+                                pinned: true,
                               ),
-                        if (showHeader)
-                          SliverPersistentHeader(
-                            delegate: SliverChipDelegate(
-                              Material(
-                                color: Theme.of(context).colorScheme.surface,
-                                child: Center(
-                                  child: buildTopChip(
-                                    context,
-                                    userIsMe: userIsMe,
+                            const HeaderLocator.sliver(),
+                            if (_isNovel)
+                              _buildNovelSliver(context)
+                            else if (_store.errorMessage != null &&
+                                _store.iStores.isEmpty)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: _buildErrorContent(context),
+                              )
+                            else ...[
+                              if (_store.refreshing && _store.iStores.isEmpty)
+                                const SliverToBoxAdapter(
+                                  child: SizedBox(
+                                    height: 200,
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              height: 52,
-                            ),
-                            pinned: true,
-                          ),
-                        const HeaderLocator.sliver(),
-                        if (_isNovel)
-                          _buildNovelSliver(context)
-                        else if (_store.errorMessage != null &&
-                            _store.iStores.isEmpty)
-                          SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: _buildErrorContent(context),
-                          )
-                        else ...[
-                          if (_store.refreshing && _store.iStores.isEmpty)
-                            const SliverToBoxAdapter(
-                              child: SizedBox(
-                                height: 200,
-                                child: Center(
-                                  child: CircularProgressIndicator(),
+                              SliverWaterfallFlow(
+                                gridDelegate: _buildGridDelegate(
+                                  constraints.maxWidth,
+                                ),
+                                delegate: _buildSliverChildBuilderDelegate(
+                                  context,
                                 ),
                               ),
-                            ),
-                          SliverWaterfallFlow(
-                            gridDelegate: _buildGridDelegate(
-                              constraints.maxWidth,
-                            ),
-                            delegate: _buildSliverChildBuilderDelegate(context),
-                          ),
-                        ],
-                        const FooterLocator.sliver(),
-                      ],
+                            ],
+                            const FooterLocator.sliver(),
+                          ],
+                        );
+                      },
                     );
                   },
                 );
@@ -518,18 +782,8 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
   }
 
   SliverWaterfallFlowDelegate _buildGridDelegate(double availableWidth) {
-    final bool isPortrait =
-        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
-    final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
-      availableWidth: availableWidth,
-      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
-      adaptWidth: isPortrait
-          ? userSetting.crossAdapterWidth
-          : userSetting.hCrossAdapterWidth,
-      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
-    );
     return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-      crossAxisCount: count,
+      crossAxisCount: _resolveIllustCrossAxisCount(availableWidth),
     );
   }
 
@@ -570,6 +824,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                   _resetRefreshFooter();
                   setState(() {
                     _isNovelMode = nextIsNovel;
+                    _einkPageIndex = 0;
                   });
                   if (nextIsNovel &&
                       !_novelHasFetched &&
@@ -591,6 +846,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                   _resetRefreshFooter();
                   setState(() {
                     restrict = nextRestrict;
+                    _einkPageIndex = 0;
                   });
                   _store.source = ApiForceSource(
                     futureGet: (bool e) => apiClient.getBookmarksIllust(
@@ -630,6 +886,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                       setState(() {
                         currentTag = tag;
                         restrict = nextRestrict;
+                        _einkPageIndex = 0;
                       });
                       _store.source = ApiForceSource(
                         futureGet: (bool e) => apiClient.getBookmarksIllust(
@@ -655,6 +912,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                   _resetRefreshFooter();
                   setState(() {
                     _novelRestrict = nextRestrict;
+                    _einkPageIndex = 0;
                   });
                   widget.novelStore!.novels.clear();
                   widget.novelStore!.source = () =>

@@ -442,7 +442,7 @@ void main() {
     );
 
     testWidgets(
-      'compact Paged top overlay trims actions to 4 icons and exposes moved actions in overflow sheet',
+      'compact Paged top overlay pairs Heart and Bookmark together, trims Scroll mode to overflow sheet',
       (tester) async {
         await _setViewport(tester, const Size(360, 800));
         await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
@@ -453,13 +453,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Compact AppBar hides NovelBookmarkButton & Scroll mode so the title has breathing room.
+        // Compact AppBar keeps Heart + Bookmark paired together while moving
+        // Scroll mode into the overflow sheet so the title has breathing room.
         expect(
           find.descendant(
             of: find.byType(AppBar),
             matching: find.byType(NovelBookmarkButton),
           ),
-          findsNothing,
+          findsOneWidget,
         );
         expect(find.byTooltip('Scroll mode'), findsNothing);
         expect(find.byTooltip('Chapters'), findsOneWidget);
@@ -470,7 +471,7 @@ void main() {
         await tester.tap(find.byIcon(Icons.more_vert));
         await tester.pumpAndSettle();
         expect(find.text('Scroll mode'), findsOneWidget);
-        expect(find.byType(NovelBookmarkButton), findsOneWidget);
+        expect(find.byType(NovelBookmarkButton), findsAtLeastNWidgets(1));
         expect(tester.takeException(), isNull);
       },
     );

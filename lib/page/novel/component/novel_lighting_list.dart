@@ -16,10 +16,13 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/exts.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
 import 'package:pixez/theme/app_tokens.dart';
@@ -48,7 +51,9 @@ class _NovelLightingListState extends State<NovelLightingList> {
     );
     _store = NovelLightingStore(widget.futureGet, _easyRefreshController);
     super.initState();
-    if (_isNested) _store.fetch();
+    if (_isNested || userSetting.eInkPagedBrowsing) {
+      _store.fetch();
+    }
   }
 
   @override
@@ -103,14 +108,61 @@ class _NovelLightingListState extends State<NovelLightingList> {
 
   @override
   Widget build(BuildContext context) {
-    return EasyRefresh(
-      onLoad: () => _store.next(),
-      onRefresh: () => _store.fetch(),
-      refreshOnStart: !_isNested,
-      controller: _easyRefreshController,
-      header: PixezDefault.header(context),
-      footer: PixezDefault.footer(context),
-      child: Observer(builder: (context) => _buildBody(context)),
+    return Observer(
+      builder: (context) {
+        if (userSetting.eInkPagedBrowsing) {
+          if (_store.errorMessage != null) {
+            return SafeArea(
+              top: false,
+              child: AppErrorState(
+                message: _store.errorMessage,
+                onRetry: () => _store.fetch(),
+              ),
+            );
+          }
+          final visibleNovels = _store.novels
+              .where(
+                (element) =>
+                    element.novel != null && !element.novel!.hateByUser(),
+              )
+              .toList(growable: false);
+          return EInkPagedFeedView(
+            itemCount: visibleNovels.length,
+            isNovelList: true,
+            resetKey: widget.futureGet,
+            crossAxisCountBuilder: novelResponsiveCrossAxisCount,
+            hasMore: () =>
+                _store.nextUrl != null && _store.nextUrl!.isNotEmpty,
+            onLoadMore: () => _store.next(),
+            onRefresh: () => _store.fetch(),
+            emptyBuilder: (context) => AppEmptyState(
+              icon: Icons.menu_book_outlined,
+              title: I18n.of(context).no_result,
+              actionLabel: I18n.of(context).retry,
+              onAction: () => _store.fetch(),
+            ),
+            itemBuilder: (context, index, isGrid) {
+              final store = visibleNovels[index];
+              final novel = store.novel!;
+              return NovelCard(
+                id: novel.id,
+                novel: novel,
+                novelStore: store,
+                margin: isGrid ? EdgeInsets.zero : null,
+              );
+            },
+          );
+        }
+        return EasyRefresh(
+          onLoad: () => _store.next(),
+          onRefresh: () => _store.fetch(),
+          refreshOnStart: !_isNested,
+          controller: _easyRefreshController,
+          header: PixezDefault.header(context),
+          footer: PixezDefault.footer(context),
+          child: _buildBody(context),
+        );
+      },
     );
   }
 }

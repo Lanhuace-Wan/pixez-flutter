@@ -661,6 +661,8 @@ Future<void> showNovelChaptersSheet({
   required NovelPaginationResult pagination,
   required int currentPageIndex,
   required ValueChanged<int> onSelectPage,
+  SeriesNavigation? seriesNavigation,
+  ValueChanged<PrevNovel>? onOpenChapter,
   bool isEInk = false,
 }) async {
   final totalPages = pagination.pages.length;
@@ -677,6 +679,11 @@ Future<void> showNovelChaptersSheet({
       }
     }
   }
+
+  final prevChapter = seriesNavigation?.prevNovel;
+  final nextChapter = seriesNavigation?.nextNovel;
+  final hasSeriesChapters =
+      onOpenChapter != null && (prevChapter != null || nextChapter != null);
 
   await _showSafeNovelSheet<void>(
     hostContext: hostContext,
@@ -695,6 +702,47 @@ Future<void> showNovelChaptersSheet({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (hasSeriesChapters) ...[
+                AppSectionHeader(
+                  title:
+                      '${l10n?.pre ?? 'Previous'} / ${l10n?.next ?? 'Next'}',
+                ),
+                if (prevChapter != null)
+                  ListTile(
+                    leading: const Icon(Icons.skip_previous_outlined),
+                    title: Text(
+                      prevChapter.title ?? prevChapter.contentOrder,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(l10n?.pre ?? 'Previous'),
+                    enabled: prevChapter.viewable,
+                    onTap: prevChapter.viewable
+                        ? () {
+                            Navigator.of(sheetContext).pop();
+                            onOpenChapter(prevChapter);
+                          }
+                        : null,
+                  ),
+                if (nextChapter != null)
+                  ListTile(
+                    leading: const Icon(Icons.skip_next_outlined),
+                    title: Text(
+                      nextChapter.title ?? nextChapter.contentOrder,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(l10n?.next ?? 'Next'),
+                    enabled: nextChapter.viewable,
+                    onTap: nextChapter.viewable
+                        ? () {
+                            Navigator.of(sheetContext).pop();
+                            onOpenChapter(nextChapter);
+                          }
+                        : null,
+                  ),
+                Divider(height: 1, color: colorScheme.outlineVariant),
+              ],
               AppSectionHeader(
                 title: l10n?.novel_reader_chapters ?? 'Chapters',
               ),
@@ -836,6 +884,7 @@ Future<void> showNovelMoreSheet({
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            // Group 1: Novel info + Heart collection + Reading bookmark
             ListTile(
               title: Text(
                 novel.title,
@@ -856,38 +905,6 @@ Future<void> showNovelMoreSheet({
               trailing: NovelBookmarkButton(novel: novel, animate: !isEInk),
               onTap: openAuthor,
             ),
-            Divider(height: 1, color: colorScheme.outlineVariant),
-            AppSectionHeader(title: l10n?.pre ?? 'Previous'),
-            buildChapterTile(seriesNavigation?.prevNovel),
-            AppSectionHeader(title: l10n?.next ?? 'Next'),
-            buildChapterTile(seriesNavigation?.nextNovel),
-            Divider(height: 1, color: colorScheme.outlineVariant),
-            if (readingMode != null && onToggleReadingMode != null)
-              ListTile(
-                title: Text(
-                  readingMode == NovelReadingMode.paged
-                      ? (l10n?.novel_reader_scroll_mode ?? 'Scroll mode')
-                      : (l10n?.novel_reader_paged_mode ?? 'Paged mode'),
-                ),
-                leading: Icon(
-                  readingMode == NovelReadingMode.paged
-                      ? Icons.view_day_outlined
-                      : Icons.auto_stories_outlined,
-                ),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  onToggleReadingMode();
-                },
-              ),
-            if (Platform.isAndroid || Platform.isIOS)
-              ListTile(
-                title: Text(l10n?.export ?? 'Export'),
-                leading: const Icon(Icons.folder_zip_outlined),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  onExport();
-                },
-              ),
             ListTile(
               title: Text(
                 positionBooked
@@ -911,6 +928,31 @@ Future<void> showNovelMoreSheet({
                 onToggleBookPosition();
               },
             ),
+            Divider(height: 1, color: colorScheme.outlineVariant),
+            // Group 2: Series chapter switching
+            AppSectionHeader(title: l10n?.pre ?? 'Previous'),
+            buildChapterTile(seriesNavigation?.prevNovel),
+            AppSectionHeader(title: l10n?.next ?? 'Next'),
+            buildChapterTile(seriesNavigation?.nextNovel),
+            Divider(height: 1, color: colorScheme.outlineVariant),
+            // Group 3: Reading mode & settings
+            if (readingMode != null && onToggleReadingMode != null)
+              ListTile(
+                title: Text(
+                  readingMode == NovelReadingMode.paged
+                      ? (l10n?.novel_reader_scroll_mode ?? 'Scroll mode')
+                      : (l10n?.novel_reader_paged_mode ?? 'Paged mode'),
+                ),
+                leading: Icon(
+                  readingMode == NovelReadingMode.paged
+                      ? Icons.view_day_outlined
+                      : Icons.auto_stories_outlined,
+                ),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onToggleReadingMode();
+                },
+              ),
             ListTile(
               title: Text(l10n?.setting ?? 'Settings'),
               leading: const Icon(Icons.text_fields_rounded),
@@ -919,6 +961,17 @@ Future<void> showNovelMoreSheet({
                 onOpenSettings();
               },
             ),
+            Divider(height: 1, color: colorScheme.outlineVariant),
+            // Group 4: Export & Share utilities
+            if (Platform.isAndroid || Platform.isIOS)
+              ListTile(
+                title: Text(l10n?.export ?? 'Export'),
+                leading: const Icon(Icons.folder_zip_outlined),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  onExport();
+                },
+              ),
             Builder(
               builder: (btnContext) {
                 return ListTile(

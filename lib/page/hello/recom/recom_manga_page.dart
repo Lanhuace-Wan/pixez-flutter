@@ -1,6 +1,7 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -61,6 +62,80 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
           return AppErrorState(
             message: _store.errorMessage,
             onRetry: () => _store.fetch(force: true),
+          );
+        }
+
+        Widget buildMangaCard(int index) {
+          final illust = _store.iStores[index].illusts;
+          if (illust == null) return const SizedBox.shrink();
+          return Card(
+            elevation: 0,
+            color: colorScheme.surfaceContainerLow,
+            clipBehavior: Clip.antiAlias,
+            margin: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(tokens.radiusMd),
+              side: userSetting.isEInkMode
+                  ? BorderSide(
+                      color: colorScheme.outlineVariant,
+                      width: 1,
+                    )
+                  : BorderSide.none,
+            ),
+            child: InkWell(
+              onTap: () {
+                Leader.push(
+                  context,
+                  IllustLightingPage(id: illust.id),
+                );
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: PixivImage(
+                      illust.imageUrls.medium,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.all(tokens.spacingSm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          illust.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall,
+                        ),
+                        SizedBox(height: tokens.spacingXs),
+                        Text(
+                          illust.user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        if (userSetting.eInkPagedBrowsing && _store.iStores.isNotEmpty) {
+          return EInkPagedFeedView(
+            itemCount: _store.iStores.length,
+            crossAxisCountBuilder: (w) =>
+                AppFoldableSpec.waterfallCrossAxisCount(w, minColumns: 2),
+            hasMore: () => _store.nextUrl != null && _store.nextUrl!.isNotEmpty,
+            onLoadMore: () => _store.fetchNext(),
+            onRefresh: () => _store.fetch(force: true),
+            itemBuilder: (context, index, _) => buildMangaCard(index),
           );
         }
 

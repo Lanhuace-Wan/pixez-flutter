@@ -1109,6 +1109,19 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
+  Widget _buildAppBarGroupDivider(NovelReaderPalette palette) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Center(
+        child: Container(
+          width: 1,
+          height: 18,
+          color: palette.divider,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPagedTopOverlay(
     BuildContext context,
     NovelReaderPalette palette,
@@ -1128,6 +1141,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ? (l10n?.novel_reader_remove_bookmark_position ??
               'Remove reading bookmark')
         : (l10n?.novel_reader_bookmark_position ?? 'Bookmark reading position');
+    final seriesNav = _novelStore.novelTextResponse?.seriesNavigation;
+    final prevChapter = seriesNav?.prevNovel;
+    final nextChapter = seriesNav?.nextNovel;
 
     return Material(
       color: palette.cardSurface,
@@ -1162,28 +1178,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                   .copyWith(color: palette.foreground),
             ),
             actions: <Widget>[
-              if (!isCompactWidth) ...[
-                NovelBookmarkButton(
-                  novel: _novelStore.novel!,
-                  animate: !isEInk,
-                ),
-                IconButton(
-                  visualDensity: actionDensity,
-                  tooltip: l10n?.novel_reader_scroll_mode ?? 'Scroll mode',
-                  icon: Icon(
-                    Icons.view_day_outlined,
-                    color: palette.foreground,
-                  ),
-                  onPressed: () => _toggleReadingMode(context),
-                ),
-              ],
-              IconButton(
-                visualDensity: actionDensity,
-                tooltip: l10n?.novel_reader_chapters ?? 'Chapters',
-                icon: Icon(Icons.toc_outlined, color: palette.foreground),
-                onPressed: _latestPagination == null
-                    ? null
-                    : () => _showChapters(context),
+              // Group 1: Collection (Heart) & Reading Bookmark (Ribbon)
+              NovelBookmarkButton(
+                novel: _novelStore.novel!,
+                animate: !isEInk,
               ),
               IconButton(
                 visualDensity: actionDensity,
@@ -1194,6 +1192,56 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 ),
                 color: isMarked ? palette.accent : palette.mutedForeground,
               ),
+              if (!isCompactWidth) _buildAppBarGroupDivider(palette),
+              // Group 2: Series Chapters & In-Novel Sections (TOC)
+              if (!isCompactWidth && prevChapter != null)
+                IconButton(
+                  visualDensity: actionDensity,
+                  tooltip: prevChapter.title ?? (l10n?.pre ?? 'Previous'),
+                  icon: Icon(
+                    Icons.skip_previous_outlined,
+                    color: prevChapter.viewable
+                        ? palette.foreground
+                        : palette.mutedForeground.withValues(alpha: 0.4),
+                  ),
+                  onPressed: prevChapter.viewable
+                      ? () => _openChapter(context, prevChapter)
+                      : null,
+                ),
+              IconButton(
+                visualDensity: actionDensity,
+                tooltip: l10n?.novel_reader_chapters ?? 'Chapters',
+                icon: Icon(Icons.toc_outlined, color: palette.foreground),
+                onPressed: _latestPagination == null
+                    ? null
+                    : () => _showChapters(context),
+              ),
+              if (!isCompactWidth && nextChapter != null)
+                IconButton(
+                  visualDensity: actionDensity,
+                  tooltip: nextChapter.title ?? (l10n?.next ?? 'Next'),
+                  icon: Icon(
+                    Icons.skip_next_outlined,
+                    color: nextChapter.viewable
+                        ? palette.foreground
+                        : palette.mutedForeground.withValues(alpha: 0.4),
+                  ),
+                  onPressed: nextChapter.viewable
+                      ? () => _openChapter(context, nextChapter)
+                      : null,
+                ),
+              if (!isCompactWidth) _buildAppBarGroupDivider(palette),
+              // Group 3: Reading Mode & Typography/Layout Settings
+              if (!isCompactWidth)
+                IconButton(
+                  visualDensity: actionDensity,
+                  tooltip: l10n?.novel_reader_scroll_mode ?? 'Scroll mode',
+                  icon: Icon(
+                    Icons.view_day_outlined,
+                    color: palette.foreground,
+                  ),
+                  onPressed: () => _toggleReadingMode(context),
+                ),
               IconButton(
                 visualDensity: actionDensity,
                 tooltip: l10n?.setting ?? 'Settings',
@@ -1655,6 +1703,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ? (l10n?.novel_reader_remove_bookmark_position ??
               'Remove reading bookmark')
         : (l10n?.novel_reader_bookmark_position ?? 'Bookmark reading position');
+    final seriesNav = _novelStore.novelTextResponse?.seriesNavigation;
+    final prevChapter = seriesNav?.prevNovel;
+    final nextChapter = seriesNav?.nextNovel;
+    final hasSeriesActions =
+        !isCompactWidth && (prevChapter != null || nextChapter != null);
     return AppBar(
       elevation: 0.0,
       scrolledUnderElevation: 0.0,
@@ -1679,10 +1732,54 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             )
           : null,
       actions: <Widget>[
+        // Group 1: Collection (Heart) & Reading Bookmark (Ribbon)
         NovelBookmarkButton(
           novel: _novelStore.novel!,
           animate: !(_settings.isEInkMode || userSetting.isEInkMode),
         ),
+        IconButton(
+          visualDensity: actionDensity,
+          tooltip: bookmarkTooltip,
+          onPressed: () => _toggleBookPosition(context),
+          icon: Icon(
+            isMarked ? Icons.bookmark : Icons.bookmark_border,
+          ),
+          color: isMarked ? palette.accent : palette.mutedForeground,
+        ),
+        // Group 2: Series Chapters (when available on wider screens)
+        if (hasSeriesActions) ...[
+          _buildAppBarGroupDivider(palette),
+          if (prevChapter != null)
+            IconButton(
+              visualDensity: actionDensity,
+              tooltip: prevChapter.title ?? (l10n?.pre ?? 'Previous'),
+              icon: Icon(
+                Icons.skip_previous_outlined,
+                color: prevChapter.viewable
+                    ? palette.foreground
+                    : palette.mutedForeground.withValues(alpha: 0.4),
+              ),
+              onPressed: prevChapter.viewable
+                  ? () => _openChapter(context, prevChapter)
+                  : null,
+            ),
+          if (nextChapter != null)
+            IconButton(
+              visualDensity: actionDensity,
+              tooltip: nextChapter.title ?? (l10n?.next ?? 'Next'),
+              icon: Icon(
+                Icons.skip_next_outlined,
+                color: nextChapter.viewable
+                    ? palette.foreground
+                    : palette.mutedForeground.withValues(alpha: 0.4),
+              ),
+              onPressed: nextChapter.viewable
+                  ? () => _openChapter(context, nextChapter)
+                  : null,
+            ),
+        ],
+        if (!isCompactWidth) _buildAppBarGroupDivider(palette),
+        // Group 3: Reading Mode & Typography/Layout Settings
         IconButton(
           visualDensity: actionDensity,
           tooltip: l10n?.novel_reader_paged_mode ?? 'Paged mode',
@@ -1694,15 +1791,6 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           tooltip: l10n?.setting ?? 'Settings',
           icon: Icon(Icons.text_fields_rounded, color: palette.foreground),
           onPressed: () => _showSettings(context),
-        ),
-        IconButton(
-          visualDensity: actionDensity,
-          tooltip: bookmarkTooltip,
-          onPressed: () => _toggleBookPosition(context),
-          icon: Icon(
-            isMarked ? Icons.bookmark : Icons.bookmark_border,
-          ),
-          color: isMarked ? palette.accent : palette.mutedForeground,
         ),
         Builder(
           builder: (buttonContext) {
@@ -2158,6 +2246,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       pagination: pagination,
       currentPageIndex: _focusedPageIndex,
       onSelectPage: _jumpToPage,
+      seriesNavigation: _novelStore.novelTextResponse?.seriesNavigation,
+      onOpenChapter: (chapter) => _openChapter(context, chapter),
       isEInk: _settings.isEInkMode || userSetting.isEInkMode,
     );
   }

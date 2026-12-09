@@ -111,6 +111,7 @@ abstract class _UserSetting with Store {
   static const String MINIMIZE_ON_EXIT_KEY = "minimize_on_exit";
   static const String IS_EINK_MODE_KEY = "is_eink_mode";
   static const String DISABLE_ANIMATIONS_KEY = "disable_animations";
+  static const String EINK_PAGED_BROWSING_KEY = "eink_paged_browsing";
   static const String NOVEL_READING_MODE_KEY = "novel_reader_mode";
 
   @observable
@@ -171,6 +172,22 @@ abstract class _UserSetting with Store {
   set disableAnimations(bool value) {
     _disableAnimationsAtom.reportWrite(value, _disableAnimations, () {
       _disableAnimations = value;
+    });
+  }
+
+  late final Atom _eInkPagedBrowsingAtom = Atom(
+    name: '_UserSetting.eInkPagedBrowsing',
+    context: context,
+  );
+  bool _eInkPagedBrowsing = false;
+  bool get eInkPagedBrowsing {
+    _eInkPagedBrowsingAtom.reportRead();
+    return _eInkPagedBrowsing;
+  }
+
+  set eInkPagedBrowsing(bool value) {
+    _eInkPagedBrowsingAtom.reportWrite(value, _eInkPagedBrowsing, () {
+      _eInkPagedBrowsing = value;
     });
   }
 
@@ -447,6 +464,12 @@ abstract class _UserSetting with Store {
   }
 
   @action
+  Future<void> setEInkPagedBrowsing(bool v) async {
+    await prefs.setBool(EINK_PAGED_BROWSING_KEY, v);
+    eInkPagedBrowsing = v;
+  }
+
+  @action
   Future<void> setNovelReadingMode(int v) async {
     final normalized = v == 1 ? 1 : 0;
     await prefs.setInt(NOVEL_READING_MODE_KEY, normalized);
@@ -562,6 +585,7 @@ abstract class _UserSetting with Store {
     isAMOLED = prefs.getBool(IS_AMOLED_KEY) ?? false;
     isEInkMode = prefs.getBool(IS_EINK_MODE_KEY) ?? false;
     disableAnimations = prefs.getBool(DISABLE_ANIMATIONS_KEY) ?? false;
+    eInkPagedBrowsing = prefs.getBool(EINK_PAGED_BROWSING_KEY) ?? false;
     novelReadingMode = (prefs.getInt(NOVEL_READING_MODE_KEY) ?? 0) == 1 ? 1 : 0;
     schemeVariantIndex = AppThemeBuilder.normalizeSchemeVariantIndex(
       prefs.getInt(SCHEME_VARIANT_KEY) ?? 0,

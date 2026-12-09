@@ -18,6 +18,7 @@ import 'dart:async';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/exts.dart';
@@ -55,6 +56,9 @@ class _NovelRecomPageState extends State<NovelRecomPage>
       _easyRefreshController,
     );
     super.initState();
+    if (userSetting.eInkPagedBrowsing) {
+      _store.fetch();
+    }
     _topSubscription = topStore.topStream.listen((event) {
       if (event == '100' && _scrollController.hasClients) {
         _scrollController.jumpTo(0);
@@ -76,62 +80,54 @@ class _NovelRecomPageState extends State<NovelRecomPage>
     final tokens = AppTokens.of(context);
     final showSwitcher = shouldShowNovelInlineModeSwitcher(context);
 
-    return Scaffold(
-      body: EasyRefresh.builder(
-        header: PixezDefault.header(context),
-        footer: PixezDefault.footer(context),
-        onRefresh: () => _store.fetch(),
-        onLoad: () => _store.next(),
-        controller: _easyRefreshController,
-        callRefreshOverOffset: 10,
-        refreshOnStart: true,
-        childBuilder: (context, physics) => Observer(
-          builder: (context) {
-            final visibleNovels = _store.novels
-                .where(
-                  (element) =>
-                      element.novel != null && !element.novel!.hateByUser(),
-                )
-                .toList(growable: false);
-
-            return CustomScrollView(
-              controller: _scrollController,
-              physics: physics,
-              slivers: [
-                SliverAppBar(
-                  pinned: true,
-                  automaticallyImplyLeading: false,
-                  title: Text(
-                    I18n.of(context).recommend,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+    return Observer(
+      builder: (context) {
+        if (userSetting.eInkPagedBrowsing) {
+          final visibleNovels = _store.novels
+              .where(
+                (element) =>
+                    element.novel != null && !element.novel!.hateByUser(),
+              )
+              .toList(growable: false);
+          return Scaffold(
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              title: Text(
+                I18n.of(context).recommend,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                if (showSwitcher)
+                  Padding(
+                    padding: EdgeInsetsDirectional.only(end: tokens.spacingMd),
+                    child: const ContentModeSwitcher(),
                   ),
-                  actions: [
-                    if (showSwitcher)
-                      Padding(
-                        padding: EdgeInsetsDirectional.only(
-                          end: tokens.spacingMd,
-                        ),
-                        child: const ContentModeSwitcher(),
-                      ),
-                  ],
-                ),
-                if (_store.errorMessage != null)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: SafeArea(
-                      top: false,
-                      child: AppErrorState(
-                        message: _store.errorMessage,
-                        onRetry: () => _store.fetch(),
-                      ),
+              ],
+            ),
+            body: _store.errorMessage != null
+                ? SafeArea(
+                    top: false,
+                    child: AppErrorState(
+                      message: _store.errorMessage,
+                      onRetry: () => _store.fetch(),
                     ),
                   )
-                else if (visibleNovels.isNotEmpty)
-                  buildResponsiveNovelSliver(
+                : EInkPagedFeedView(
                     itemCount: visibleNovels.length,
-                    tokens: tokens,
-                    itemBuilder: (BuildContext context, int index, bool isGrid) {
+                    isNovelList: true,
+                    crossAxisCountBuilder: novelResponsiveCrossAxisCount,
+                    hasMore: () =>
+                        _store.nextUrl != null && _store.nextUrl!.isNotEmpty,
+                    onLoadMore: () => _store.next(),
+                    onRefresh: () => _store.fetch(),
+                    emptyBuilder: (context) => AppEmptyState(
+                      icon: Icons.menu_book_outlined,
+                      title: I18n.of(context).no_result,
+                      actionLabel: I18n.of(context).retry,
+                      onAction: () => _store.fetch(),
+                    ),
+                    itemBuilder: (context, index, isGrid) {
                       final store = visibleNovels[index];
                       final novel = store.novel!;
                       return NovelCard(
@@ -142,11 +138,83 @@ class _NovelRecomPageState extends State<NovelRecomPage>
                       );
                     },
                   ),
-              ],
-            );
-          },
-        ),
-      ),
+          );
+        }
+
+        return Scaffold(
+          body: EasyRefresh.builder(
+            header: PixezDefault.header(context),
+            footer: PixezDefault.footer(context),
+            onRefresh: () => _store.fetch(),
+            onLoad: () => _store.next(),
+            controller: _easyRefreshController,
+            callRefreshOverOffset: 10,
+            refreshOnStart: true,
+            childBuilder: (context, physics) => Observer(
+              builder: (context) {
+                final visibleNovels = _store.novels
+                    .where(
+                      (element) =>
+                          element.novel != null && !element.novel!.hateByUser(),
+                    )
+                    .toList(growable: false);
+
+                return CustomScrollView(
+                  controller: _scrollController,
+                  physics: physics,
+                  slivers: [
+                    SliverAppBar(
+                      pinned: true,
+                      automaticallyImplyLeading: false,
+                      title: Text(
+                        I18n.of(context).recommend,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      actions: [
+                        if (showSwitcher)
+                          Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              end: tokens.spacingMd,
+                            ),
+                            child: const ContentModeSwitcher(),
+                          ),
+                      ],
+                    ),
+                    if (_store.errorMessage != null)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: SafeArea(
+                          top: false,
+                          child: AppErrorState(
+                            message: _store.errorMessage,
+                            onRetry: () => _store.fetch(),
+                          ),
+                        ),
+                      )
+                    else if (visibleNovels.isNotEmpty)
+                      buildResponsiveNovelSliver(
+                        itemCount: visibleNovels.length,
+                        tokens: tokens,
+                        itemBuilder:
+                            (BuildContext context, int index, bool isGrid) {
+                          final store = visibleNovels[index];
+                          final novel = store.novel!;
+                          return NovelCard(
+                            id: novel.id,
+                            novel: novel,
+                            novelStore: store,
+                            margin: isGrid ? EdgeInsets.zero : null,
+                          );
+                        },
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 
