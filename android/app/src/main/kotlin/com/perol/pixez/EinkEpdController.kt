@@ -6,6 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowManager
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -36,7 +38,7 @@ class EinkEpdController(activity: Activity) {
         const val MODE_FULL =
             EINK_WAVEFORM_UPDATE_FULL + EINK_WAVEFORM_MODE_WAIT + EINK_WAVEFORM_MODE_GC16 // 98
         const val MODE_REGAL =
-            EINK_WAVEFORM_UPDATE_FULL + EINK_WAVEFORM_MODE_REAGL // 38
+            EINK_WAVEFORM_UPDATE_PARTIAL + EINK_WAVEFORM_MODE_REAGL // 6
         const val MODE_PARTIAL =
             EINK_WAVEFORM_UPDATE_PARTIAL + EINK_WAVEFORM_MODE_GC16 // 2
         const val MODE_FAST =
@@ -61,6 +63,10 @@ class EinkEpdController(activity: Activity) {
 
     @Volatile
     var driverName: String = "none"
+        private set
+
+    @Volatile
+    var hasSchemeControl: Boolean = false
         private set
 
     @Volatile
@@ -89,6 +95,7 @@ class EinkEpdController(activity: Activity) {
             if (!vendor.contains("onyx") && !vendor.contains("boox")) {
                 isSupported = false
                 driverName = "none"
+                hasSchemeControl = false
                 return
             }
 
@@ -124,6 +131,7 @@ class EinkEpdController(activity: Activity) {
                 refreshScreenMethod = refreshMethod
                 setWaveformAndSchemeMethod = waveformSchemeMethod
                 setDefaultUpdateModeMethod = defaultUpdateModeMethod
+                hasSchemeControl = waveformSchemeMethod != null
                 handler = Handler(Looper.getMainLooper())
                 isSupported = true
                 driverName = "onyx_qualcomm_epd"
@@ -138,6 +146,7 @@ class EinkEpdController(activity: Activity) {
                 refreshScreenMethod = null
                 setWaveformAndSchemeMethod = null
                 setDefaultUpdateModeMethod = null
+                hasSchemeControl = false
                 handler = null
                 isSupported = false
                 driverName = "none"
@@ -208,10 +217,14 @@ class EinkEpdController(activity: Activity) {
                     val h = if (targetView.height > 0) targetView.height else dm.heightPixels
                     if (w <= 0 || h <= 0) return
 
+                    val topInset = resolveStatusBarTopInset(activity, targetView)
+                    val y = topInset.coerceIn(0, (h - 1).coerceAtLeast(0))
+                    val refreshH = (h - y).coerceAtLeast(1)
+
                     invokeWaveformAndScheme(targetView)
                     try {
-                        refreshMethod.invoke(targetView, 0, 0, w, h, waveformCode)
-                        Log.i(TAG, "refresh mode=$normalizedMode waveform=$waveformCode ${w}x${h}")
+                        refreshMethod.invoke(targetView, 0, y, w, refreshH, waveformCode)
+                        Log.i(TAG, "refresh mode=$normalizedMode waveform=$waveformCode rect=0,$y,${w}x${refreshH}")
                     } catch (t: Throwable) {
                         Log.w(TAG, "refreshScreen failed mode=$normalizedMode", t)
                     }
@@ -234,6 +247,35 @@ class EinkEpdController(activity: Activity) {
             pendingRunnable = null
         }
         activityRef.clear()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveStatusBarTopInset(activity: Activity, targetView: View): Int {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val insets = targetView.rootWindowInsets
+                if (insets?.isVisible(WindowInsets.Type.statusBars()) == true) {
+                    insets.getInsets(WindowInsets.Type.statusBars()).top
+                } else {
+                    0
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val window = activity.window ?: return 0
+                val isSystemUiVisible =
+                    (targetView.systemUiVisibility and View.SYSTEM_UI_FLAG_FULLSCREEN) == 0
+                val isWindowFlagVisible =
+                    ((window.attributes?.flags ?: 0) and WindowManager.LayoutParams.FLAG_FULLSCREEN) == 0
+                if (isSystemUiVisible && isWindowFlagVisible) {
+                    targetView.rootWindowInsets?.systemWindowInsetTop ?: 0
+                } else {
+                    0
+                }
+            } else {
+                0
+            }
+        } catch (_: Throwable) {
+            0
+        }
     }
 
     private fun cancelPending() {

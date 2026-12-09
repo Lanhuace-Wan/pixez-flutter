@@ -304,7 +304,12 @@ class _WorksPageState extends State<WorksPage>
     if (_einkPageIndex + 1 < totalPages) {
       setState(() => _einkPageIndex++);
       if (userSetting.isEInkMode) {
-        unawaited(EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel));
+        unawaited(
+          EinkEpdService.instance.onPageTurn(
+            isTextHeavy: false,
+            allowAutoFullRefresh: false,
+          ),
+        );
       }
       return;
     }
@@ -340,7 +345,12 @@ class _WorksPageState extends State<WorksPage>
           }
         });
         if (didAdvance && userSetting.isEInkMode) {
-          unawaited(EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel));
+          unawaited(
+            EinkEpdService.instance.onPageTurn(
+              isTextHeavy: false,
+              allowAutoFullRefresh: false,
+            ),
+          );
         }
       }
     }
@@ -424,7 +434,10 @@ class _WorksPageState extends State<WorksPage>
               setState(() => _einkPageIndex = max(0, safePage - 1));
               if (userSetting.isEInkMode) {
                 unawaited(
-                  EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel),
+                  EinkEpdService.instance.onPageTurn(
+                    isTextHeavy: false,
+                    allowAutoFullRefresh: false,
+                  ),
                 );
               }
             }

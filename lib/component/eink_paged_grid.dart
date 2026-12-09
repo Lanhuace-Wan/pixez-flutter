@@ -299,7 +299,8 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
         if (userSetting.isEInkMode) {
           unawaited(
             EinkEpdService.instance.onPageTurn(
-              isTextHeavy: widget.isNovelList,
+              isTextHeavy: false,
+              allowAutoFullRefresh: false,
             ),
           );
         }
@@ -321,7 +322,10 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     });
     if (userSetting.isEInkMode) {
       unawaited(
-        EinkEpdService.instance.onPageTurn(isTextHeavy: widget.isNovelList),
+        EinkEpdService.instance.onPageTurn(
+          isTextHeavy: false,
+          allowAutoFullRefresh: false,
+        ),
       );
     }
   }
@@ -336,7 +340,10 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
       });
       if (userSetting.isEInkMode) {
         unawaited(
-          EinkEpdService.instance.onPageTurn(isTextHeavy: widget.isNovelList),
+          EinkEpdService.instance.onPageTurn(
+            isTextHeavy: false,
+            allowAutoFullRefresh: false,
+          ),
         );
       }
       return;
@@ -370,7 +377,8 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
         if (didAdvance && userSetting.isEInkMode) {
           unawaited(
             EinkEpdService.instance.onPageTurn(
-              isTextHeavy: widget.isNovelList,
+              isTextHeavy: false,
+              allowAutoFullRefresh: false,
             ),
           );
         }

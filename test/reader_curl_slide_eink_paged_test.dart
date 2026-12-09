@@ -553,10 +553,11 @@ void main() {
     );
 
     testWidgets(
-      'EinkEpdService is zero-op on non-Boox devices and drives Regal/Partial/Full GC16 cadence on Boox',
+      'EinkEpdService avoids double-flash on Boox OS 3.5 (scheme=false), supports partial/regal on scheme=true, and reads battery info',
       (tester) async {
         final calls = <MethodCall>[];
         bool mockSupported = false;
+        bool mockHasSchemeControl = false;
         const testChannel = MethodChannel('com.perol.pixez/eink_epd_test');
 
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -567,7 +568,11 @@ void main() {
               return <String, dynamic>{
                 'supported': mockSupported,
                 'driver': mockSupported ? 'onyx_qualcomm_epd' : 'none',
+                'hasSchemeControl': mockHasSchemeControl,
               };
+            }
+            if (call.method == 'getBatteryInfo') {
+              return <String, dynamic>{'level': 87, 'charging': false};
             }
             return true;
           },
@@ -592,10 +597,14 @@ void main() {
           calls.where((c) => c.method == 'refresh'),
           isEmpty,
         );
+        final battery = await EinkEpdService.instance.getBatteryInfo();
+        expect(battery?.level, equals(87));
+        expect(battery?.charging, isFalse);
 
         // 2) Boox device with E-Ink mode OFF -> zero refresh calls.
         calls.clear();
         mockSupported = true;
+        mockHasSchemeControl = false;
         userSetting.isEInkMode = false;
         EinkEpdService.instance.debugResetForTest(
           channelOverride: testChannel,
@@ -605,24 +614,113 @@ void main() {
         await EinkEpdService.instance.refreshFull();
         expect(calls.where((c) => c.method == 'refresh'), isEmpty);
 
-        // 3) Boox device with E-Ink mode ON and cadence=3 -> regal, regal, full, then partial.
+        // 3) Boox OS 3.5 (hasSchemeControl=false): feed turns NEVER flash;
+        //    reader turns only emit GC16 full clear on cadence (zero double-flash!).
         calls.clear();
         userSetting.isEInkMode = true;
         await userSetting.setEInkFullRefreshInterval(3);
         expect(userSetting.eInkFullRefreshInterval, equals(3));
         expect(userSetting.prefs.getInt('eink_full_refresh_interval'), equals(3));
 
+        await EinkEpdService.instance.onPageTurn(
+          isTextHeavy: false,
+          allowAutoFullRefresh: false,
+        );
+        await EinkEpdService.instance.onPageTurn(
+          isTextHeavy: false,
+          allowAutoFullRefresh: false,
+        );
         await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
         await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
         await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
-        await EinkEpdService.instance.onPageTurn(isTextHeavy: false);
         await tester.pump();
 
-        final modes = calls
+        final boox35Modes = calls
             .where((c) => c.method == 'refresh')
             .map((c) => (c.arguments as Map)['mode'])
             .toList();
-        expect(modes, equals(<String>['regal', 'regal', 'full', 'partial']));
+        expect(boox35Modes, equals(<String>['full']));
+
+        // 4) Legacy Boox with hasSchemeControl=true: regal, regal, full, then partial on feed.
+        calls.clear();
+        mockHasSchemeControl = true;
+        EinkEpdService.instance.debugResetForTest(
+          channelOverride: testChannel,
+          forceAndroidPlatform: true,
+        );
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.onPageTurn(isTextHeavy: true);
+        await EinkEpdService.instance.onPageTurn(
+          isTextHeavy: false,
+          allowAutoFullRefresh: false,
+        );
+        await tester.pump();
+
+        final legacyModes = calls
+            .where((c) => c.method == 'refresh')
+            .map((c) => (c.arguments as Map)['mode'])
+            .toList();
+        expect(legacyModes, equals(<String>['regal', 'regal', 'full', 'partial']));
+      },
+    );
+
+    testWidgets(
+      'NovelViewerPage renders in-app top reading status bar with title, clock, and battery',
+      (tester) async {
+        tester.view.physicalSize = const Size(572, 772);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        const testChannel = MethodChannel('com.perol.pixez/eink_epd_status_test');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          testChannel,
+          (call) async {
+            if (call.method == 'getBatteryInfo') {
+              return <String, dynamic>{'level': 92, 'charging': false};
+            }
+            if (call.method == 'getCapabilities') {
+              return <String, dynamic>{
+                'supported': true,
+                'driver': 'onyx_qualcomm_epd',
+                'hasSchemeControl': false,
+              };
+            }
+            return true;
+          },
+        );
+        addTearDown(() {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            testChannel,
+            null,
+          );
+          EinkEpdService.instance.debugResetForTest();
+        });
+
+        userSetting.isEInkMode = true;
+        EinkEpdService.instance.debugResetForTest(
+          channelOverride: testChannel,
+          forceAndroidPlatform: true,
+        );
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+
+        final store = _TestNovelStore(
+          5201,
+          _makeNovel(),
+          response: _makeResponse(),
+        );
+        await tester.pumpWidget(
+          _wrapApp(
+            NovelViewerPage(key: UniqueKey(), id: 5201, novelStore: store),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('92%'), findsWidgets);
+        expect(find.textContaining(RegExp(r'^\d{2}:\d{2}$')), findsWidgets);
+        expect(find.textContaining('Paper Fold & E-Ink Chronicle'), findsWidgets);
+        expect(tester.takeException(), isNull);
       },
     );
 

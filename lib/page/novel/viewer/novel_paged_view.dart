@@ -39,6 +39,7 @@ import 'package:pixez/page/novel/viewer/image_text.dart';
 import 'package:pixez/page/novel/viewer/novel_page_curl.dart';
 import 'package:pixez/page/novel/viewer/novel_paginator.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_status_bar.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
@@ -198,17 +199,25 @@ class NovelSpreadLayoutSpec {
     final effectiveAreaHeight = isTabletopMode
         ? tabletopTopPaneHeight!
         : rawUsableHeight;
-    final baseVerticalPadding = isTabletopMode
-        ? (effectiveAreaHeight >= 480.0 ? tokens.spacingLg : tokens.spacingMd)
-        : (viewportSize.height >= 720.0 ? tokens.spacingXl : tokens.spacingLg);
+    final double baseVerticalPadding;
+    if (userSetting.isEInkMode) {
+      baseVerticalPadding = isTabletopMode ? tokens.spacingSm : tokens.spacingMd;
+    } else if (isTabletopMode) {
+      baseVerticalPadding =
+          effectiveAreaHeight >= 480.0 ? tokens.spacingLg : tokens.spacingMd;
+    } else {
+      baseVerticalPadding =
+          viewportSize.height >= 720.0 ? tokens.spacingXl : tokens.spacingLg;
+    }
     final verticalPadding = min(
       baseVerticalPadding,
       effectiveAreaHeight * (isTabletopMode ? 0.12 : 0.15),
     );
+    const headerReserve = 22.0;
     const footerReserve = 28.0;
     final pageContentHeight = max(
       1.0,
-      effectiveAreaHeight - verticalPadding * 2 - footerReserve,
+      effectiveAreaHeight - verticalPadding * 2 - headerReserve - footerReserve,
     );
 
     if (useTwoPage) {
@@ -957,6 +966,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final hasSelection = _hasActiveSelection;
 
     final activeChapter = page.activeChapterTitle?.trim();
+    final novelTitle = widget.novel?.title ?? widget.novelTextResponse.title;
     final hasChapterHeadingOnPage = page.elements.any(
       (e) => e is NovelTextParagraphElement && e.isChapterHeading,
     );
@@ -976,35 +986,46 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         );
       }
     }
-    final showFooterChapter =
+    final showRunningChapter =
         activeChapter != null &&
         activeChapter.isNotEmpty &&
         !hasChapterHeadingOnPage &&
         !partnerHasSameChapterHeading;
+    final isLeftSpreadLeaf =
+        layout.isTwoPageSpread && footerAlignment == Alignment.centerLeft;
+    final topTitle = (!isLeftSpreadLeaf && showRunningChapter)
+        ? activeChapter
+        : novelTitle;
+    final showDeviceInfo =
+        !layout.isTwoPageSpread || footerAlignment == Alignment.centerRight;
+
     final pageCounter = Text(
       '${pageIndex + 1} / ${result.pages.length}',
       style: labelSmall,
     );
+    final progressPercent =
+        (((pageIndex + 1) / max(1, result.pages.length)) * 100).round();
+    final progressText = Text(
+      '$progressPercent%',
+      style: labelSmall,
+    );
     final Widget footerChild;
-    if (showFooterChapter) {
-      final chapterWidget = Expanded(
-        child: Text(
-          activeChapter,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: footerAlignment == Alignment.centerLeft
-              ? TextAlign.right
-              : TextAlign.left,
-          style: labelSmall,
-        ),
-      );
+    if (!layout.isTwoPageSpread) {
       footerChild = Row(
-        children: footerAlignment == Alignment.centerLeft
-            ? [pageCounter, const SizedBox(width: 12), chapterWidget]
-            : [chapterWidget, const SizedBox(width: 12), pageCounter],
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [pageCounter, progressText],
       );
+    } else if (footerAlignment == Alignment.centerLeft) {
+      footerChild = Align(alignment: Alignment.centerLeft, child: pageCounter);
     } else {
-      footerChild = Align(alignment: footerAlignment, child: pageCounter);
+      footerChild = Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          progressText,
+          const SizedBox(width: 10),
+          pageCounter,
+        ],
+      );
     }
 
     final paneColumn = Padding(
@@ -1012,6 +1033,15 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          SizedBox(
+            width: effectiveContentWidth,
+            height: 22.0,
+            child: NovelReaderTopStatusBar(
+              title: topTitle,
+              foregroundColor: widget.palette.mutedForeground,
+              showDeviceInfo: showDeviceInfo,
+            ),
+          ),
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,

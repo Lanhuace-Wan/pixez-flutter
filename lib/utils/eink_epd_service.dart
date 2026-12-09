@@ -26,6 +26,7 @@ class EinkEpdService {
   Future<bool>? _initFuture;
   bool _isSupported = false;
   String _driverName = 'none';
+  bool _hasSchemeControl = false;
   int _turnsSinceFullRefresh = 0;
 
   MethodChannel get _channel => _channelOverride ?? _defaultChannel;
@@ -43,6 +44,8 @@ class EinkEpdService {
   bool get isSupported => _isSupported;
 
   String get driverName => _driverName;
+
+  bool get hasSchemeControl => _hasSchemeControl;
 
   int get turnsSinceFullRefresh => _turnsSinceFullRefresh;
 
@@ -64,6 +67,7 @@ class EinkEpdService {
       if (!_isAndroidTarget) {
         _isSupported = false;
         _driverName = 'none';
+        _hasSchemeControl = false;
         _initialized = true;
         return false;
       }
@@ -75,25 +79,50 @@ class EinkEpdService {
       final driver = result?['driver'] as String?;
       _isSupported = supported;
       _driverName = supported ? (driver ?? 'onyx_qualcomm_epd') : 'none';
+      _hasSchemeControl = supported && result?['hasSchemeControl'] == true;
       _initialized = true;
       return _isSupported;
     } on MissingPluginException {
       _isSupported = false;
       _driverName = 'none';
+      _hasSchemeControl = false;
       _initialized = true;
       return false;
     } on PlatformException {
       _isSupported = false;
       _driverName = 'none';
+      _hasSchemeControl = false;
       _initialized = true;
       return false;
     } catch (_) {
       _isSupported = false;
       _driverName = 'none';
+      _hasSchemeControl = false;
       _initialized = true;
       return false;
     } finally {
       _initFuture = null;
+    }
+  }
+
+  Future<({int level, bool charging})?> getBatteryInfo() async {
+    if (!_isAndroidTarget) return null;
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'getBatteryInfo',
+      );
+      if (result == null) return null;
+      final rawLevel = result['level'];
+      if (rawLevel is! num) return null;
+      final level = rawLevel.toInt().clamp(0, 100);
+      final charging = result['charging'] == true;
+      return (level: level, charging: charging);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -128,28 +157,36 @@ class EinkEpdService {
   Future<void> onPageTurn({
     required bool isTextHeavy,
     int? fullRefreshInterval,
+    bool allowAutoFullRefresh = true,
   }) async {
     if (!userSetting.isEInkMode) return;
-    final supported = await ensureInitialized();
-    if (!supported) return;
+    if (!await ensureInitialized()) return;
 
-    final interval = fullRefreshInterval ?? userSetting.eInkFullRefreshInterval;
-    _turnsSinceFullRefresh++;
+    final interval = allowAutoFullRefresh
+        ? (fullRefreshInterval ?? userSetting.eInkFullRefreshInterval)
+        : 0;
 
-    final bool shouldFullRefresh =
-        interval > 0 && _turnsSinceFullRefresh >= interval;
-    if (shouldFullRefresh) {
-      _turnsSinceFullRefresh = 0;
-    }
-
-    Future<void> dispatch() {
-      if (!userSetting.isEInkMode) return Future<void>.value();
-      if (shouldFullRefresh) {
-        return _requestRefresh('full');
+    if (interval > 0) {
+      _turnsSinceFullRefresh++;
+      if (_turnsSinceFullRefresh >= interval) {
+        _turnsSinceFullRefresh = 0;
+        await _schedulePostFrame(() {
+          if (!userSetting.isEInkMode) return Future<void>.value();
+          return _requestRefresh('full');
+        });
+        return;
       }
-      return isTextHeavy ? refreshRegal() : refreshPartial();
     }
 
+    if (!_hasSchemeControl) return;
+
+    await _schedulePostFrame(() {
+      if (!userSetting.isEInkMode) return Future<void>.value();
+      return isTextHeavy ? refreshRegal() : refreshPartial();
+    });
+  }
+
+  Future<void> _schedulePostFrame(Future<void> Function() action) async {
     WidgetsBinding? binding;
     try {
       binding = WidgetsBinding.instance;
@@ -160,12 +197,12 @@ class EinkEpdService {
     if (binding == null ||
         (binding.schedulerPhase == SchedulerPhase.idle &&
             !binding.hasScheduledFrame)) {
-      await dispatch();
+      await action();
       return;
     }
 
     binding.addPostFrameCallback((_) {
-      unawaited(dispatch());
+      unawaited(action());
     });
   }
 
@@ -200,6 +237,7 @@ class EinkEpdService {
     _initFuture = null;
     _isSupported = false;
     _driverName = 'none';
+    _hasSchemeControl = false;
     _turnsSinceFullRefresh = 0;
   }
 }

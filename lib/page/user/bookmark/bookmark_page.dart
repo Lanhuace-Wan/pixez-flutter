@@ -399,7 +399,12 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
     if (_einkPageIndex + 1 < totalPages) {
       setState(() => _einkPageIndex++);
       if (userSetting.isEInkMode) {
-        unawaited(EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel));
+        unawaited(
+          EinkEpdService.instance.onPageTurn(
+            isTextHeavy: false,
+            allowAutoFullRefresh: false,
+          ),
+        );
       }
       return;
     }
@@ -435,7 +440,12 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
           }
         });
         if (didAdvance && userSetting.isEInkMode) {
-          unawaited(EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel));
+          unawaited(
+            EinkEpdService.instance.onPageTurn(
+              isTextHeavy: false,
+              allowAutoFullRefresh: false,
+            ),
+          );
         }
       }
     }
@@ -523,7 +533,10 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
               setState(() => _einkPageIndex = max(0, safePage - 1));
               if (userSetting.isEInkMode) {
                 unawaited(
-                  EinkEpdService.instance.onPageTurn(isTextHeavy: _isNovel),
+                  EinkEpdService.instance.onPageTurn(
+                    isTextHeavy: false,
+                    allowAutoFullRefresh: false,
+                  ),
                 );
               }
             }

@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -48,6 +49,7 @@ import 'package:pixez/page/novel/viewer/novel_paged_view.dart';
 import 'package:pixez/page/novel/viewer/novel_paginator.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_sheets.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_status_bar.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
@@ -78,6 +80,7 @@ class NovelViewerPage extends StatefulWidget {
 class _NovelViewerPageState extends State<NovelViewerPage> {
   static const Duration _progressSaveDelay = Duration(milliseconds: 400);
   static const double _scrollTitleRevealOffset = 180.0;
+  static int _activeReaderCount = 0;
 
   ScrollController? _controller;
   late NovelStore _novelStore;
@@ -125,6 +128,29 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Future<void> _fetchOffsetSafely() async {
     try {
       await _novelStore.fetchOffset();
+    } catch (_) {}
+  }
+
+  void _applyReaderSystemUi() {
+    _activeReaderCount++;
+    if (kIsWeb) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    try {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+      );
+    } catch (_) {}
+  }
+
+  void _restoreSystemUi() {
+    _activeReaderCount = max(0, _activeReaderCount - 1);
+    if (_activeReaderCount > 0) return;
+    if (kIsWeb) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    try {
+      unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+      );
     } catch (_) {}
   }
 
@@ -185,11 +211,13 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     }
 
     super.initState();
+    _applyReaderSystemUi();
     initMethod();
   }
 
   @override
   void dispose() {
+    _restoreSystemUi();
     _progressSaveDebounce?.cancel();
     _offsetDisposer?.call();
     if (_settings.readingMode == NovelReadingMode.paged) {
@@ -782,6 +810,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     }
                   });
                 }
+                final novelTitle =
+                    _novelStore.novel?.title ??
+                    _novelStore.novelTextResponse?.title ??
+                    '';
+                final scrollTokens = AppTokens.of(observerContext);
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: palette.systemOverlayStyle,
                   child: Focus(
@@ -790,9 +823,44 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                         _handleScrollKeyEvent(observerContext, node, event),
                     child: Scaffold(
                       backgroundColor: palette.background,
-                      appBar: _buildAppbar(observerContext, palette),
+                      appBar: _hudVisible
+                          ? _buildAppbar(observerContext, palette)
+                          : null,
                       extendBodyBehindAppBar: false,
-                      body: _buildBody(observerContext, palette, textStyle),
+                      body: _hudVisible
+                          ? _buildBody(observerContext, palette, textStyle)
+                          : Column(
+                              children: [
+                                SafeArea(
+                                  bottom: false,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      setState(() {
+                                        _hudVisible = true;
+                                      });
+                                    },
+                                    child: _wrapScrollReadingWidth(
+                                      NovelReaderTopStatusBar(
+                                        title: novelTitle,
+                                        foregroundColor:
+                                            palette.mutedForeground,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: scrollTokens.spacingLg,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _buildBody(
+                                    observerContext,
+                                    palette,
+                                    textStyle,
+                                  ),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 );
