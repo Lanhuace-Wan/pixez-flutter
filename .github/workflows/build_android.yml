@@ -88,6 +88,37 @@ jobs:
           EOF
           fi
 
+      - name: Configure Gradle GCS Maven Central mirror (avoid Maven 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/gcs-maven-mirror.gradle
+          def gcsUrl = "https://maven-central.storage-download.googleapis.com/maven2"
+          def redirectMavenCentral = { repos ->
+              repos.all { repo ->
+                  if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                      def u = repo.url?.toString() ?: ""
+                      if (u.startsWith("https://repo.maven.apache.org/maven2") || u.startsWith("https://repo1.maven.org/maven2")) {
+                          repo.url = new URI(gcsUrl)
+                      }
+                  }
+              }
+              def mirror = repos.maven {
+                  name = "GoogleMavenCentralMirror"
+                  url = new URI(gcsUrl)
+              }
+              repos.remove(mirror)
+              repos.addFirst(mirror)
+          }
+          settingsEvaluated { settings ->
+              redirectMavenCentral(settings.pluginManagement.repositories)
+              redirectMavenCentral(settings.dependencyResolutionManagement.repositories)
+          }
+          allprojects { proj ->
+              redirectMavenCentral(proj.buildscript.repositories)
+              redirectMavenCentral(proj.repositories)
+          }
+          EOF
+
       - name: Cache Gradle dependencies
         uses: actions/cache@v5
         with:

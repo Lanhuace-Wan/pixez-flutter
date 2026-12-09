@@ -361,6 +361,7 @@ void main() {
       userSetting.prefs = await SharedPreferences.getInstance();
       userSetting.themeMode = ThemeMode.system;
       userSetting.isAMOLED = false;
+      userSetting.isEInkMode = false;
       userSetting.useDynamicColor = false;
       userSetting.schemeVariantIndex = 0;
       userSetting.seedColor = testSeed;
@@ -403,7 +404,7 @@ void main() {
         expect(find.byType(SwitchListTile), findsNWidgets(5));
         if (find.byType(ChoiceChip).evaluate().isEmpty) {
           await tester.scrollUntilVisible(
-            find.text('Tonal Spot'),
+            find.byType(ChoiceChip).first,
             250,
             scrollable: find.byType(Scrollable).first,
           );
