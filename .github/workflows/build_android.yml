@@ -111,7 +111,6 @@ jobs:
           }
           settingsEvaluated { settings ->
               redirectMavenCentral(settings.pluginManagement.repositories)
-              redirectMavenCentral(settings.dependencyResolutionManagement.repositories)
           }
           allprojects { proj ->
               redirectMavenCentral(proj.buildscript.repositories)
