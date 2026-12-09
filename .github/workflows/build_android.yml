@@ -113,7 +113,12 @@ jobs:
               repos.addFirst(mirror)
           }
           settingsEvaluated { settings ->
-              prependAndRewrite(settings.pluginManagement.repositories)
+              def pmRepos = settings.pluginManagement.repositories
+              def wasEmpty = pmRepos.isEmpty()
+              prependAndRewrite(pmRepos)
+              if (wasEmpty) {
+                  pmRepos.gradlePluginPortal()
+              }
               rewriteExistingOnly(settings.dependencyResolutionManagement.repositories)
           }
           allprojects { proj ->
