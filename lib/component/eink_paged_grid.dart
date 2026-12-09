@@ -21,28 +21,22 @@ import 'package:pixez/main.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
 
-/// Compact high-contrast bottom pagination bar tuned for E-Ink displays.
-class EInkPaginationBar extends StatelessWidget {
-  const EInkPaginationBar({
+/// Compact zero-layout-height page indicator pill overlaid at bottom-right so
+/// E-Ink paginated browsing preserves 100% of vertical screen real estate.
+class EInkPageIndicatorBadge extends StatelessWidget {
+  const EInkPageIndicatorBadge({
     super.key,
     required this.currentPage,
     required this.totalPages,
     required this.hasMore,
     required this.isLoadingMore,
-    required this.onPrev,
-    required this.onNext,
-    this.onRefresh,
     this.isRefreshing = false,
   });
 
-  /// Zero-based page index.
   final int currentPage;
   final int totalPages;
   final bool hasMore;
   final bool isLoadingMore;
-  final VoidCallback? onPrev;
-  final VoidCallback? onNext;
-  final VoidCallback? onRefresh;
   final bool isRefreshing;
 
   @override
@@ -53,99 +47,174 @@ class EInkPaginationBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final safeTotal = max(1, totalPages);
     final displayPage = (currentPage + 1).clamp(1, safeTotal);
-    final canPrev = currentPage > 0 && !isLoadingMore && !isRefreshing;
-    final canNext =
-        (currentPage + 1 < safeTotal || hasMore) &&
-        !isLoadingMore &&
-        !isRefreshing;
 
-    final String pageText = isLoadingMore || isRefreshing
+    final String label = (isLoadingMore || isRefreshing)
         ? (l10n?.paged_browsing_loading ?? 'Loading...')
         : '$displayPage / $safeTotal${hasMore ? '+' : ''}';
 
-    final BorderSide borderSide = BorderSide(
-      color: userSetting.isEInkMode
-          ? colorScheme.outline
-          : colorScheme.outlineVariant,
-      width: 1,
-    );
-
-    return Material(
-      color: colorScheme.surface,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      child: DecoratedBox(
-        decoration: BoxDecoration(border: Border(top: borderSide)),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spacingSm,
-              vertical: tokens.spacingXs,
+    return IgnorePointer(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(
+            right: tokens.spacingSm,
+            bottom: tokens.spacingXs,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colorScheme.surface.withValues(
+                alpha: userSetting.isEInkMode ? 0.96 : 0.88,
+              ),
+              borderRadius: BorderRadius.circular(tokens.radiusSm),
+              border: Border.all(
+                color: userSetting.isEInkMode
+                    ? colorScheme.outline
+                    : colorScheme.outlineVariant,
+                width: 1,
+              ),
             ),
-            child: Row(
-              children: [
-                if (onRefresh != null)
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: l10n?.retry ?? 'Refresh',
-                    onPressed: (isRefreshing || isLoadingMore)
-                        ? null
-                        : onRefresh,
-                    icon: const Icon(Icons.refresh, size: 20),
-                  ),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: canPrev ? onPrev : null,
-                    style: OutlinedButton.styleFrom(
-                      side: borderSide,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tokens.spacingSm,
-                        vertical: tokens.spacingXs,
-                      ),
-                    ),
-                    icon: const Icon(Icons.chevron_left, size: 18),
-                    label: Text(
-                      l10n?.paged_browsing_prev ?? 'Prev',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              child: Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: tokens.spacingMd),
-                  child: Text(
-                    pageText,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colorScheme.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: canNext ? onNext : null,
-                    style: OutlinedButton.styleFrom(
-                      side: borderSide,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tokens.spacingSm,
-                        vertical: tokens.spacingXs,
-                      ),
-                    ),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.chevron_right, size: 18),
-                    label: Text(
-                      l10n?.paged_browsing_next ?? 'Next',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Wraps a paginated E-Ink feed pane with natural vertical-swipe page turns
+/// (swipe UP -> next page, swipe DOWN -> previous page / refresh on page 1),
+/// keyboard/page-turner keys, and a zero-height floating page indicator badge.
+class EInkVerticalSwipePageWrapper extends StatefulWidget {
+  const EInkVerticalSwipePageWrapper({
+    super.key,
+    required this.currentPage,
+    required this.totalPages,
+    required this.hasMore,
+    required this.isLoadingMore,
+    required this.onPrev,
+    required this.onNext,
+    required this.child,
+    this.onRefresh,
+    this.isRefreshing = false,
+  });
+
+  final int currentPage;
+  final int totalPages;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final VoidCallback? onPrev;
+  final VoidCallback? onNext;
+  final VoidCallback? onRefresh;
+  final bool isRefreshing;
+  final Widget child;
+
+  @override
+  State<EInkVerticalSwipePageWrapper> createState() =>
+      _EInkVerticalSwipePageWrapperState();
+}
+
+class _EInkVerticalSwipePageWrapperState
+    extends State<EInkVerticalSwipePageWrapper> {
+  static const double _swipeDistanceThreshold = 36.0;
+  static const double _swipeVelocityThreshold = 220.0;
+  static const double _refreshDistanceThreshold = 64.0;
+  static const double _refreshVelocityThreshold = 320.0;
+
+  double _dragDy = 0.0;
+
+  void _handleDragStart(DragStartDetails details) {
+    _dragDy = 0.0;
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    _dragDy += details.delta.dy;
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    final dy = _dragDy;
+    _dragDy = 0.0;
+    if (widget.isLoadingMore || widget.isRefreshing) return;
+
+    final velocity = details.primaryVelocity ?? 0.0;
+    // Swipe UP (finger moves toward top, negative dy) -> next page (downward).
+    if (dy <= -_swipeDistanceThreshold ||
+        (dy < -8.0 && velocity <= -_swipeVelocityThreshold)) {
+      widget.onNext?.call();
+      return;
+    }
+    // Swipe DOWN (finger moves toward bottom, positive dy) -> previous page
+    // (upward), or pull-to-refresh when already on page 1.
+    if (dy >= _swipeDistanceThreshold ||
+        (dy > 8.0 && velocity >= _swipeVelocityThreshold)) {
+      if (widget.currentPage > 0) {
+        widget.onPrev?.call();
+      } else if (dy >= _refreshDistanceThreshold ||
+          velocity >= _refreshVelocityThreshold) {
+        widget.onRefresh?.call();
+      }
+    }
+  }
+
+  void _handleDragCancel() {
+    _dragDy = 0.0;
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.mediaTrackNext) {
+      widget.onNext?.call();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.pageUp ||
+        key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.mediaTrackPrevious) {
+      widget.onPrev?.call();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      onKeyEvent: _handleKeyEvent,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragStart: _handleDragStart,
+        onVerticalDragUpdate: _handleDragUpdate,
+        onVerticalDragEnd: _handleDragEnd,
+        onVerticalDragCancel: _handleDragCancel,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.child,
+            Align(
+              alignment: Alignment.bottomRight,
+              child: EInkPageIndicatorBadge(
+                currentPage: widget.currentPage,
+                totalPages: widget.totalPages,
+                hasMore: widget.hasMore,
+                isLoadingMore: widget.isLoadingMore,
+                isRefreshing: widget.isRefreshing,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -162,7 +231,7 @@ int computeEInkPageSize({
   final cols = max(1, crossAxisCount);
   final usableHeight = max(200.0, availableHeight);
   if (isNovelList) {
-    final rows = (usableHeight / 172.0).floor().clamp(3, 6);
+    final rows = (usableHeight / 184.0).floor().clamp(2, 6);
     return cols * rows;
   }
   final rows = (usableHeight / 220.0).floor().clamp(2, 4);
@@ -171,7 +240,8 @@ int computeEInkPageSize({
 
 /// Discrete page-by-page browsing container for illustration grids and novel
 /// lists, replacing continuous waterfall scrolling on E-Ink displays to cut
-/// partial/full screen refreshes and ghosting.
+/// partial/full screen refreshes and ghosting while keeping full screen height
+/// via vertical swipe turns (swipe UP -> next page, swipe DOWN -> previous).
 class EInkPagedFeedView extends StatefulWidget {
   const EInkPagedFeedView({
     super.key,
@@ -298,115 +368,91 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     }
   }
 
-  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.pageDown ||
-        key == LogicalKeyboardKey.arrowRight ||
-        key == LogicalKeyboardKey.mediaTrackNext) {
-      _goNext(_lastPageSize);
-      return KeyEventResult.handled;
-    }
-    if (key == LogicalKeyboardKey.pageUp ||
-        key == LogicalKeyboardKey.arrowLeft ||
-        key == LogicalKeyboardKey.mediaTrackPrevious) {
-      _goPrev();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final mediaPadding = MediaQuery.paddingOf(context);
 
-    return Focus(
-      onKeyEvent: _handleKeyEvent,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final maxW = constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : MediaQuery.sizeOf(context).width;
-          final maxH = constraints.maxHeight.isFinite
-              ? constraints.maxHeight
-              : MediaQuery.sizeOf(context).height;
-          final contentWidth = max(120.0, maxW - mediaPadding.horizontal);
-          final cols = max(1, widget.crossAxisCountBuilder(contentWidth));
-          final isGrid = cols > 1;
-          const barReserve = 58.0;
-          final gridAreaHeight = max(180.0, maxH - barReserve);
-          final pageSize = computeEInkPageSize(
-            availableHeight: gridAreaHeight,
-            crossAxisCount: cols,
-            isNovelList: widget.isNovelList,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final maxH = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : MediaQuery.sizeOf(context).height;
+        final contentWidth = max(120.0, maxW - mediaPadding.horizontal);
+        final cols = max(1, widget.crossAxisCountBuilder(contentWidth));
+        final isGrid = cols > 1;
+        final gridAreaHeight = max(180.0, maxH - mediaPadding.bottom);
+        final pageSize = computeEInkPageSize(
+          availableHeight: gridAreaHeight,
+          crossAxisCount: cols,
+          isNovelList: widget.isNovelList,
+        );
+        _lastPageSize = pageSize;
+
+        final int totalPages = _totalPagesFor(pageSize);
+        final int safePage = _pageIndex.clamp(0, max(0, totalPages - 1)).toInt();
+        final int startIndex = safePage * pageSize;
+        final int endIndex = min(widget.itemCount, startIndex + pageSize);
+        final int sliceCount = max(0, endIndex - startIndex);
+        final showHeader =
+            widget.header != null && (widget.persistHeader || safePage == 0);
+
+        final Widget pageBody;
+        if (widget.itemCount == 0 && widget.emptyBuilder != null) {
+          pageBody = widget.emptyBuilder!(context);
+        } else if (widget.isNovelList) {
+          pageBody = _buildNovelPageBody(
+            context,
+            tokens: tokens,
+            mediaPadding: mediaPadding,
+            cols: cols,
+            isGrid: isGrid,
+            startIndex: startIndex,
+            sliceCount: sliceCount,
           );
-          _lastPageSize = pageSize;
+        } else {
+          pageBody = LayoutBuilder(
+            builder: (gridContext, gridConstraints) {
+              final availH = gridConstraints.maxHeight.isFinite
+                  ? gridConstraints.maxHeight
+                  : gridAreaHeight;
+              return _buildIllustPageBody(
+                gridContext,
+                tokens: tokens,
+                mediaPadding: mediaPadding,
+                cols: cols,
+                isGrid: isGrid,
+                startIndex: startIndex,
+                sliceCount: sliceCount,
+                pageSize: pageSize,
+                contentWidth: contentWidth,
+                gridAreaHeight: availH,
+              );
+            },
+          );
+        }
 
-          final int totalPages = _totalPagesFor(pageSize);
-          final int safePage = _pageIndex.clamp(0, max(0, totalPages - 1)).toInt();
-          final int startIndex = safePage * pageSize;
-          final int endIndex = min(widget.itemCount, startIndex + pageSize);
-          final int sliceCount = max(0, endIndex - startIndex);
-          final showHeader =
-              widget.header != null && (widget.persistHeader || safePage == 0);
-
-          final Widget pageBody;
-          if (widget.itemCount == 0 && widget.emptyBuilder != null) {
-            pageBody = widget.emptyBuilder!(context);
-          } else if (widget.isNovelList) {
-            pageBody = _buildNovelPageBody(
-              context,
-              tokens: tokens,
-              mediaPadding: mediaPadding,
-              cols: cols,
-              isGrid: isGrid,
-              startIndex: startIndex,
-              sliceCount: sliceCount,
-            );
-          } else {
-            pageBody = LayoutBuilder(
-              builder: (gridContext, gridConstraints) {
-                final availH = gridConstraints.maxHeight.isFinite
-                    ? gridConstraints.maxHeight
-                    : gridAreaHeight;
-                return _buildIllustPageBody(
-                  gridContext,
-                  tokens: tokens,
-                  mediaPadding: mediaPadding,
-                  cols: cols,
-                  isGrid: isGrid,
-                  startIndex: startIndex,
-                  sliceCount: sliceCount,
-                  pageSize: pageSize,
-                  contentWidth: contentWidth,
-                  gridAreaHeight: availH,
-                );
-              },
-            );
-          }
-
-          return Column(
+        return EInkVerticalSwipePageWrapper(
+          currentPage: safePage,
+          totalPages: totalPages,
+          hasMore: widget.hasMore?.call() ?? false,
+          isLoadingMore: _loadingMore,
+          isRefreshing: _refreshing,
+          onPrev: safePage > 0 ? _goPrev : null,
+          onNext: () => _goNext(pageSize),
+          onRefresh: widget.onRefresh != null ? _handleRefresh : null,
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (showHeader) widget.header!,
               Expanded(child: pageBody),
-              EInkPaginationBar(
-                currentPage: safePage,
-                totalPages: totalPages,
-                hasMore: widget.hasMore?.call() ?? false,
-                isLoadingMore: _loadingMore,
-                isRefreshing: _refreshing,
-                onPrev: safePage > 0 ? _goPrev : null,
-                onNext: () => _goNext(pageSize),
-                onRefresh: widget.onRefresh != null ? _handleRefresh : null,
-              ),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -425,7 +471,7 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     final rows = max(1, (pageSize / cols).ceil());
     final spacing = tokens.spacingXs;
     final horizontalPad = spacing * 2;
-    final verticalPad = spacing * 2;
+    final verticalPad = spacing * 2 + mediaPadding.bottom;
     final effectiveHeight = max(160.0, gridAreaHeight);
     final cellWidth = max(
       48.0,
@@ -444,7 +490,7 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
         spacing + mediaPadding.left,
         spacing,
         spacing + mediaPadding.right,
-        spacing,
+        spacing + mediaPadding.bottom,
       ),
       itemCount: sliceCount,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -472,12 +518,12 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     if (!isGrid) {
       return SingleChildScrollView(
         key: ValueKey<String>('eink_novel_list_page_$startIndex'),
-        physics: const ClampingScrollPhysics(),
+        physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
           mediaPadding.left,
           spacing,
           mediaPadding.right,
-          spacing,
+          spacing + mediaPadding.bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -492,12 +538,12 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     final rowCount = (sliceCount + cols - 1) ~/ cols;
     return SingleChildScrollView(
       key: ValueKey<String>('eink_novel_grid_page_$startIndex'),
-      physics: const ClampingScrollPhysics(),
+      physics: const NeverScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         tokens.spacingMd + mediaPadding.left,
         spacing,
         tokens.spacingMd + mediaPadding.right,
-        spacing,
+        spacing + mediaPadding.bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

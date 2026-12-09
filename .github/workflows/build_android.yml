@@ -67,6 +67,14 @@ jobs:
         continue-on-error: true
         run: flutter test --no-pub
 
+      - name: Cache persistent CI release keystore
+        uses: actions/cache@v5
+        with:
+          path: |
+            android/app/ci-test.jks
+            android/key.properties
+          key: pixez-ci-release-keystore-v1
+
       - name: Configure ephemeral test signing keystore (when absent)
         run: |
           if [ ! -f android/key.properties ]; then

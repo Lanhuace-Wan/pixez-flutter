@@ -400,117 +400,112 @@ class _WorksPageState extends State<WorksPage>
               widget.novelStore!.nextUrl!.isNotEmpty)
         : (_store.nextUrl != null && _store.nextUrl!.isNotEmpty);
 
-    return Column(
-      children: [
-        Expanded(
-          child: CustomScrollView(
-            key: PageStorageKey<String>('${widget.portal}_eink'),
-            slivers: [
-              SliverPinnedOverlapInjector(
-                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-              ),
-              SliverPersistentHeader(
-                delegate: SliverChipDelegate(
-                  Material(
-                    color: Theme.of(context).colorScheme.surface,
-                    child: Center(child: _buildSortChip()),
-                  ),
-                  height: 52,
-                ),
-                pinned: true,
-              ),
-              if (_isNovel)
-                if (_novelLoading && visibleNovels.isEmpty)
-                  const SliverToBoxAdapter(
-                    child: SizedBox(
-                      height: 200,
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  )
-                else if (widget.novelStore!.errorMessage != null &&
-                    visibleNovels.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: AppErrorState(
-                      message: widget.novelStore!.errorMessage,
-                      onRetry: _fetchNovels,
-                    ),
-                  )
-                else if (_novelHasFetched && visibleNovels.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: AppEmptyState(
-                      icon: Icons.menu_book_outlined,
-                      title: I18n.of(context).no_result,
-                    ),
-                  )
-                else
-                  buildResponsiveNovelSliver(
-                    itemCount: sliceCount,
-                    tokens: tokens,
-                    itemBuilder: (context, localIdx, isGrid) {
-                      final store = visibleNovels[start + localIdx];
-                      final novel = store.novel!;
-                      return NovelCard(
-                        id: novel.id,
-                        novel: novel,
-                        novelStore: store,
-                        margin: isGrid ? EdgeInsets.zero : null,
-                      );
-                    },
-                  )
-              else if (_store.errorMessage != null && visibleIllusts.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _buildErrorContent(context),
-                )
-              else if (_store.refreshing && visibleIllusts.isEmpty)
-                const SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 200,
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: EdgeInsets.all(tokens.spacingXs),
-                  sliver: SliverGrid(
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: cols,
-                      crossAxisSpacing: tokens.spacingXs,
-                      mainAxisSpacing: tokens.spacingXs,
-                      childAspectRatio: 0.78,
-                    ),
-                    delegate: SliverChildBuilderDelegate(
-                      (context, localIdx) => IllustCard(
-                        lightingStore: _store,
-                        store: visibleIllusts[start + localIdx],
-                        iStores: _store.iStores,
-                      ),
-                      childCount: sliceCount,
-                    ),
-                  ),
-                ),
-            ],
+    return EInkVerticalSwipePageWrapper(
+      currentPage: safePage,
+      totalPages: totalPages,
+      hasMore: hasMore,
+      isLoadingMore: _einkLoadingMore,
+      isRefreshing: _einkRefreshing,
+      onPrev: safePage > 0
+          ? () => setState(() => _einkPageIndex = max(0, safePage - 1))
+          : null,
+      onNext: () => _handleEInkNext(
+        totalCount: totalCount,
+        pageSize: pageSize,
+        hasMore: hasMore,
+      ),
+      onRefresh: _handleEInkRefresh,
+      child: CustomScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        key: PageStorageKey<String>('${widget.portal}_eink'),
+        slivers: [
+          SliverPinnedOverlapInjector(
+            handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
           ),
-        ),
-        EInkPaginationBar(
-          currentPage: safePage,
-          totalPages: totalPages,
-          hasMore: hasMore,
-          isLoadingMore: _einkLoadingMore,
-          isRefreshing: _einkRefreshing,
-          onPrev: safePage > 0
-              ? () => setState(() => _einkPageIndex = max(0, safePage - 1))
-              : null,
-          onNext: () => _handleEInkNext(
-            totalCount: totalCount,
-            pageSize: pageSize,
-            hasMore: hasMore,
+          SliverPersistentHeader(
+            delegate: SliverChipDelegate(
+              Material(
+                color: Theme.of(context).colorScheme.surface,
+                child: Center(child: _buildSortChip()),
+              ),
+              height: 52,
+            ),
+            pinned: true,
           ),
-          onRefresh: _handleEInkRefresh,
-        ),
-      ],
+          if (_isNovel)
+            if (_novelLoading && visibleNovels.isEmpty)
+              const SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 200,
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              )
+            else if (widget.novelStore!.errorMessage != null &&
+                visibleNovels.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: AppErrorState(
+                  message: widget.novelStore!.errorMessage,
+                  onRetry: _fetchNovels,
+                ),
+              )
+            else if (_novelHasFetched && visibleNovels.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: AppEmptyState(
+                  icon: Icons.menu_book_outlined,
+                  title: I18n.of(context).no_result,
+                ),
+              )
+            else
+              buildResponsiveNovelSliver(
+                itemCount: sliceCount,
+                tokens: tokens,
+                itemBuilder: (context, localIdx, isGrid) {
+                  final store = visibleNovels[start + localIdx];
+                  final novel = store.novel!;
+                  return NovelCard(
+                    id: novel.id,
+                    novel: novel,
+                    novelStore: store,
+                    margin: isGrid ? EdgeInsets.zero : null,
+                  );
+                },
+              )
+          else if (_store.errorMessage != null && visibleIllusts.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: _buildErrorContent(context),
+            )
+          else if (_store.refreshing && visibleIllusts.isEmpty)
+            const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 200,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: EdgeInsets.all(tokens.spacingXs),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: tokens.spacingXs,
+                  mainAxisSpacing: tokens.spacingXs,
+                  childAspectRatio: 0.78,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, localIdx) => IllustCard(
+                    lightingStore: _store,
+                    store: visibleIllusts[start + localIdx],
+                    iStores: _store.iStores,
+                  ),
+                  childCount: sliceCount,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 

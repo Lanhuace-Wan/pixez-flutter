@@ -446,12 +446,12 @@ void main() {
           crossAxisCount: 1,
           isNovelList: true,
         ),
-        equals(4),
+        equals(3),
       );
     });
 
     testWidgets(
-      'EInkPagedFeedView slices discrete pages, steps prev/next, and loads more on last page',
+      'EInkPagedFeedView uses full-screen vertical swipe (up=next, down=prev/refresh) with no Prev/Next buttons',
       (tester) async {
         tester.view.physicalSize = const Size(412, 820);
         tester.view.devicePixelRatio = 1.0;
@@ -461,6 +461,7 @@ void main() {
         var items = List<int>.generate(8, (i) => i);
         var hasMore = true;
         var loadMoreCalls = 0;
+        var refreshCalls = 0;
 
         await tester.pumpWidget(
           _wrapApp(
@@ -478,6 +479,9 @@ void main() {
                         hasMore = false;
                       });
                     },
+                    onRefresh: () async {
+                      refreshCalls++;
+                    },
                     itemBuilder: (context, index, _) =>
                         Center(child: Text('Item #$index')),
                   ),
@@ -488,29 +492,45 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Page 1 shows first 6 items (2 cols x 3 rows) and 1 / 2+ indicator.
+        // No space-consuming Prev/Next buttons should exist.
+        expect(find.text('Prev'), findsNothing);
+        expect(find.text('Next'), findsNothing);
+
+        // Page 1 shows first 6 items (2 cols x 3 rows) and 1 / 2+ badge.
         expect(find.text('Item #0'), findsOneWidget);
         expect(find.text('Item #5'), findsOneWidget);
         expect(find.text('Item #6'), findsNothing);
         expect(find.text('1 / 2+'), findsOneWidget);
 
-        // Tap Next -> Page 2 (items 6..7).
-        await tester.tap(find.text('Next'));
+        // Swipe DOWN on Page 1 -> triggers refresh.
+        await tester.drag(find.byType(EInkPagedFeedView), const Offset(0, 140));
+        await tester.pumpAndSettle();
+        expect(refreshCalls, equals(1));
+        expect(find.text('1 / 2+'), findsOneWidget);
+
+        // Swipe UP -> Page 2 (items 6..7).
+        await tester.drag(
+          find.byType(EInkPagedFeedView),
+          const Offset(0, -140),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Item #6'), findsOneWidget);
         expect(find.text('Item #7'), findsOneWidget);
         expect(find.text('Item #0'), findsNothing);
         expect(find.text('2 / 2+'), findsOneWidget);
 
-        // Tap Next on last buffered page -> triggers onLoadMore and advances to Page 3.
-        await tester.tap(find.text('Next'));
+        // Swipe UP on last buffered page -> triggers onLoadMore and advances to Page 3.
+        await tester.drag(
+          find.byType(EInkPagedFeedView),
+          const Offset(0, -140),
+        );
         await tester.pumpAndSettle();
         expect(loadMoreCalls, equals(1));
         expect(find.text('Item #12'), findsOneWidget);
         expect(find.text('3 / 3'), findsOneWidget);
 
-        // Tap Prev -> returns to Page 2.
-        await tester.tap(find.text('Prev'));
+        // Swipe DOWN -> returns to Page 2.
+        await tester.drag(find.byType(EInkPagedFeedView), const Offset(0, 140));
         await tester.pumpAndSettle();
         expect(find.text('Item #6'), findsOneWidget);
         expect(find.text('2 / 3'), findsOneWidget);
