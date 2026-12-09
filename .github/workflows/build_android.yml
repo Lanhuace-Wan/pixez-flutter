@@ -88,8 +88,26 @@ jobs:
           EOF
           fi
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: pixez-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            pixez-gradle-
+
       - name: Build Android Release APKs
-        run: flutter build apk --release --target-platform android-arm64 --no-pub
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64 --no-pub; then
+              exit 0
+            fi
+            echo "Release APK build attempt $attempt failed (likely transient Maven 429); retrying in 20s..."
+            sleep 20
+          done
+          exit 1
 
       - name: Cache persistent CI debug keystore
         uses: actions/cache@v5
@@ -98,12 +116,21 @@ jobs:
           key: pixez-ci-debug-keystore-v1
 
       - name: Build Android Debug APKs (side-by-side installable)
-        run: flutter build apk --debug --target-platform android-arm64 --no-pub
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --debug --target-platform android-arm64 --no-pub; then
+              exit 0
+            fi
+            echo "Debug APK build attempt $attempt failed; retrying in 15s..."
+            sleep 15
+          done
+          exit 1
 
       - name: Upload Android APKs
         uses: actions/upload-artifact@v7
         with:
           name: pixez-android-apks
+          retention-days: 3
           path: |
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             build/app/outputs/flutter-apk/app-universal-release.apk

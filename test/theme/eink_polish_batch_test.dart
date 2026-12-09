@@ -264,7 +264,7 @@ void main() {
     );
 
     testWidgets(
-      'ThemePage disables AMOLED SwitchListTile in E-Ink mode while keeping 4 SwitchListTiles',
+      'ThemePage disables AMOLED SwitchListTile in E-Ink mode while keeping 5 SwitchListTiles',
       (tester) async {
         userSetting.isEInkMode = true;
         final ThemeData theme = AppThemeBuilder.build(
@@ -279,7 +279,7 @@ void main() {
         await tester.pumpWidget(_wrapMaterial(const ThemePage(), theme: theme));
         await tester.pumpAndSettle();
 
-        expect(find.byType(SwitchListTile), findsNWidgets(4));
+        expect(find.byType(SwitchListTile), findsNWidgets(5));
         final SwitchListTile amoledTile = tester.widget<SwitchListTile>(
           find.ancestor(
             of: find.text('AMOLED'),
