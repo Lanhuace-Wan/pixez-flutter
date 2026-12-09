@@ -404,7 +404,7 @@ void main() {
         expect(find.byType(SwitchListTile), findsNWidgets(5));
         if (find.byType(ChoiceChip).evaluate().isEmpty) {
           await tester.scrollUntilVisible(
-            find.byType(ChoiceChip),
+            find.widgetWithText(ChoiceChip, 'Tonal Spot'),
             250,
             scrollable: find.byType(Scrollable).first,
           );

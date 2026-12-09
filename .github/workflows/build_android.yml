@@ -93,7 +93,7 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cat <<'EOF' > ~/.gradle/init.d/gcs-maven-mirror.gradle
           def gcsUrl = "https://maven-central.storage-download.googleapis.com/maven2"
-          def redirectMavenCentral = { repos ->
+          def rewriteExistingOnly = { repos ->
               repos.all { repo ->
                   if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
                       def u = repo.url?.toString() ?: ""
@@ -102,6 +102,9 @@ jobs:
                       }
                   }
               }
+          }
+          def prependAndRewrite = { repos ->
+              rewriteExistingOnly(repos)
               def mirror = repos.maven {
                   name = "GoogleMavenCentralMirror"
                   url = new URI(gcsUrl)
@@ -110,11 +113,12 @@ jobs:
               repos.addFirst(mirror)
           }
           settingsEvaluated { settings ->
-              redirectMavenCentral(settings.pluginManagement.repositories)
+              prependAndRewrite(settings.pluginManagement.repositories)
+              rewriteExistingOnly(settings.dependencyResolutionManagement.repositories)
           }
           allprojects { proj ->
-              redirectMavenCentral(proj.buildscript.repositories)
-              redirectMavenCentral(proj.repositories)
+              prependAndRewrite(proj.buildscript.repositories)
+              rewriteExistingOnly(proj.repositories)
           }
           EOF
 
