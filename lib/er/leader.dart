@@ -35,6 +35,7 @@ import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -46,13 +47,24 @@ class Leader {
 
   static bool get _isFluent => debugOverrideIsFluent ?? Constants.isFluent;
 
+  static Route<T> buildRoute<T>(Widget widget) {
+    if (widget is NovelViewerPage) {
+      return Md3SharedAxisPageRoute<T>.novelReveal(
+        builder: (context) => widget,
+      );
+    }
+    return Md3SharedAxisPageRoute<T>.sharedAxisX(
+      builder: (context) => widget,
+    );
+  }
+
   static Future<void> pushUntilHome(BuildContext context) async {
     if (_isFluent) {
       FluentLeader.pushUntilHome(context);
       return;
     }
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const MainShell()),
+      buildRoute<void>(const MainShell()),
       (route) => false,
     );
   }
@@ -83,17 +95,14 @@ class Leader {
       }
     }
     if (link.host == "script" && link.scheme == "pixez") {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) {
-            return SaveEvalPage(
-              eval: link.queryParameters["code"] != null
-                  ? String.fromCharCodes(
-                      base64Decode(link.queryParameters["code"]!),
-                    )
-                  : null,
-            );
-          },
+      Leader.push(
+        context,
+        SaveEvalPage(
+          eval: link.queryParameters["code"] != null
+              ? String.fromCharCodes(
+                  base64Decode(link.queryParameters["code"]!),
+                )
+              : null,
         ),
       );
       return true;
@@ -103,13 +112,7 @@ class Leader {
         link.pathSegments.last.split(".").first.split("_").first,
       );
       if (id != null) {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return IllustLightingPage(id: id);
-            },
-          ),
-        );
+        Leader.push(context, IllustLightingPage(id: id));
         return true;
       }
     }
@@ -202,38 +205,20 @@ class Leader {
       var idSource = link.pathSegments.last;
       try {
         int id = int.parse(idSource);
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return IllustLightingPage(id: id);
-            },
-          ),
-        );
+        Leader.push(context, IllustLightingPage(id: id), rootNavigator: true);
       } catch (e) {}
       return true;
     } else if (link.host.contains('user')) {
       var idSource = link.pathSegments.last;
       try {
         int id = int.parse(idSource);
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return UsersPage(id: id);
-            },
-          ),
-        );
+        Leader.push(context, UsersPage(id: id), rootNavigator: true);
       } catch (e) {}
       return true;
     } else if (link.host.contains("novel")) {
       try {
         int id = int.parse(link.pathSegments.last);
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return NovelViewerPage(id: id);
-            },
-          ),
-        );
+        Leader.push(context, NovelViewerPage(id: id), rootNavigator: true);
         return true;
       } catch (e) {
         LPrinter.d(e);
@@ -245,12 +230,10 @@ class Leader {
         if (index != -1) {
           try {
             int id = int.parse(paths[index + 1]);
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return IllustLightingPage(id: id);
-                },
-              ),
+            Leader.push(
+              context,
+              IllustLightingPage(id: id),
+              rootNavigator: true,
             );
             return true;
           } catch (e) {
@@ -269,11 +252,10 @@ class Leader {
                 : link.path.contains('manga')
                 ? 'manga'
                 : null;
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) =>
-                    UsersPage(id: id, initialWorkType: initialWorkType),
-              ),
+            Leader.push(
+              context,
+              UsersPage(id: id, initialWorkType: initialWorkType),
+              rootNavigator: true,
             );
             return true;
           } catch (e) {
@@ -287,15 +269,12 @@ class Leader {
         if (index != -1 && index + 1 < paths.length) {
           final String tag = paths[index + 1];
           if (tag.isNotEmpty) {
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  if (link.path.contains('novels')) {
-                    return NovelResultPage(word: tag);
-                  }
-                  return ResultPage(word: tag);
-                },
-              ),
+            Leader.push(
+              context,
+              link.path.contains('novels')
+                  ? NovelResultPage(word: tag)
+                  : ResultPage(word: tag),
+              rootNavigator: true,
             );
             return true;
           }
@@ -327,22 +306,19 @@ class Leader {
         }
         try {
           var id = link.queryParameters['id'];
-          if (!link.path.contains("novel"))
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return UsersPage(id: int.parse(id!));
-                },
-              ),
+          if (!link.path.contains("novel")) {
+            Leader.push(
+              context,
+              UsersPage(id: int.parse(id!)),
+              rootNavigator: true,
             );
-          else
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return NovelViewerPage(id: int.parse(id!), novelStore: null);
-                },
-              ),
+          } else {
+            Leader.push(
+              context,
+              NovelViewerPage(id: int.parse(id!), novelStore: null),
+              rootNavigator: true,
             );
+          }
           return true;
         } catch (e) {}
       }
@@ -357,27 +333,18 @@ class Leader {
         } else if (i == "u") {
           try {
             int id = int.parse(link.pathSegments[link.pathSegments.length - 1]);
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return UsersPage(id: id);
-                },
-              ),
-            );
+            Leader.push(context, UsersPage(id: id), rootNavigator: true);
             return true;
           } catch (e) {}
         } else if (i == "tags") {
           try {
             String tag = link.pathSegments[link.pathSegments.length - 1];
-            Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  if (link.path.contains('novels')) {
-                    return NovelResultPage(word: tag);
-                  }
-                  return ResultPage(word: tag);
-                },
-              ),
+            Leader.push(
+              context,
+              link.path.contains('novels')
+                  ? NovelResultPage(word: tag)
+                  : ResultPage(word: tag),
+              rootNavigator: true,
             );
             return true;
           } catch (e) {}
@@ -392,6 +359,7 @@ class Leader {
     Widget widget, {
     Widget? icon,
     Widget? title,
+    bool rootNavigator = false,
   }) {
     if (_isFluent) {
       return FluentLeader.pushWithScaffold(
@@ -403,7 +371,8 @@ class Leader {
     }
     return Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (context) => Scaffold(body: widget)));
+      rootNavigator: rootNavigator,
+    ).push(buildRoute<dynamic>(Scaffold(body: widget)));
   }
 
   static Future<dynamic> push(
@@ -412,6 +381,7 @@ class Leader {
     Widget? icon,
     Widget? title,
     bool forceSkipWrap = false,
+    bool rootNavigator = false,
   }) {
     if (_isFluent) {
       return FluentLeader.push(
@@ -424,6 +394,7 @@ class Leader {
     }
     return Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (context) => widget));
+      rootNavigator: rootNavigator,
+    ).push(buildRoute<dynamic>(widget));
   }
 }

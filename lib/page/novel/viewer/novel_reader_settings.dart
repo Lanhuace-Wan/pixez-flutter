@@ -313,9 +313,7 @@ class NovelReaderPalette {
     final colorScheme = theme?.colorScheme;
     final brightness = _resolveViewerBrightness(context);
     final isDark = brightness == Brightness.dark;
-    final accent =
-        colorScheme?.primary ??
-        (isDark ? const Color(0xFFD0BCFF) : const Color(0xFF6750A4));
+    final isEInk = userSetting.isEInkMode;
     final shadow = colorScheme?.shadow ?? Colors.black;
 
     return switch (preset) {
@@ -325,7 +323,7 @@ class NovelReaderPalette {
         mutedForeground: const Color(0xFF6E5D4F),
         cardSurface: const Color(0xFFEBE2CE),
         divider: const Color(0xFFD8CCB4),
-        accent: accent,
+        accent: isEInk ? const Color(0xFF000000) : const Color(0xFF7A4419),
         backfaceColor: const Color(0xFFE9E0CB),
         shadowColor: shadow,
         brightness: Brightness.light,
@@ -336,7 +334,7 @@ class NovelReaderPalette {
         mutedForeground: const Color(0xFF526654),
         cardSurface: const Color(0xFFDCE7D8),
         divider: const Color(0xFFC5D5C0),
-        accent: accent,
+        accent: isEInk ? const Color(0xFF000000) : const Color(0xFF1F5E3B),
         backfaceColor: const Color(0xFFDDE7D9),
         shadowColor: shadow,
         brightness: Brightness.light,
@@ -347,7 +345,7 @@ class NovelReaderPalette {
         mutedForeground: const Color(0xFFA0A1AC),
         cardSurface: const Color(0xFF22242A),
         divider: const Color(0xFF343740),
-        accent: accent,
+        accent: isEInk ? const Color(0xFFFFFFFF) : const Color(0xFF8AB4F8),
         backfaceColor: const Color(0xFF202228),
         shadowColor: shadow,
         brightness: Brightness.dark,
@@ -358,7 +356,7 @@ class NovelReaderPalette {
         mutedForeground: const Color(0xFF8E8E96),
         cardSurface: const Color(0xFF121216),
         divider: const Color(0xFF26262C),
-        accent: accent,
+        accent: isEInk ? const Color(0xFFFFFFFF) : const Color(0xFF9EC5FE),
         backfaceColor: const Color(0xFF0E0E12),
         shadowColor: shadow,
         brightness: Brightness.dark,
@@ -367,8 +365,9 @@ class NovelReaderPalette {
         final surface =
             colorScheme?.surface ??
             (isDark ? const Color(0xFF141218) : const Color(0xFFFEF7FF));
+        final isDarkSurface = surface.computeLuminance() < 0.5;
         final isAmoledSurface =
-            isDark && surface.toARGB32() == 0xFF000000 && !userSetting.isEInkMode;
+            isDark && surface.toARGB32() == 0xFF000000 && !isEInk;
         final fg = isAmoledSurface
             ? const Color(0xFFD4D4DA)
             : (colorScheme?.onSurface ??
@@ -388,13 +387,20 @@ class NovelReaderPalette {
             ? const Color(0xFF0F0F13)
             : (colorScheme?.surfaceContainer ??
                   (isDark ? const Color(0xFF211F26) : const Color(0xFFF3EDF7)));
+        final systemAccent = isEInk
+            ? (isDarkSurface
+                  ? const Color(0xFFFFFFFF)
+                  : const Color(0xFF000000))
+            : (isDarkSurface
+                  ? const Color(0xFF8AB4F8)
+                  : const Color(0xFF1A56A8));
         return NovelReaderPalette(
           background: surface,
           foreground: fg,
           mutedForeground: muted,
           cardSurface: card,
           divider: div,
-          accent: accent,
+          accent: systemAccent,
           backfaceColor: backface,
           shadowColor: shadow,
           brightness: brightness,

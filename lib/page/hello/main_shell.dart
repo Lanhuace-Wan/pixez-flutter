@@ -44,6 +44,7 @@ import 'package:pixez/page/webview/saucenao_webview_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez_deep_link/pixez_deep_link.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -208,7 +209,7 @@ class ContentModeSwitcher extends StatelessWidget {
         final ButtonStyle? styleOverride = switch (layout) {
           ContentModeSwitcherLayout.iconOnly => const ButtonStyle(
             visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            tapTargetSize: MaterialTapTargetSize.padded,
             padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
               EdgeInsets.symmetric(horizontal: 6),
             ),
@@ -923,7 +924,7 @@ class _MainShellState extends State<MainShell> {
     final int activeSlot = _slotIndexFor(mode, _selectedIndex);
     _builtSlots[activeSlot] ??= _createSlotWidget(context, activeSlot);
 
-    return IndexedStack(
+    return Md3FadeThroughIndexedStack(
       index: activeSlot,
       children: List<Widget>.generate(
         _totalSlots,

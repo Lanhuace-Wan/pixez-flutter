@@ -134,10 +134,9 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
             InkWell(
               borderRadius: BorderRadius.circular(tokens.radiusSm),
               onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => IllustSeriesPage(id: data.series!.id),
-                  ),
+                Leader.push(
+                  context,
+                  IllustSeriesPage(id: data.series!.id),
                 );
               },
               child: Text(
@@ -468,14 +467,11 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
           ),
         ),
         onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) {
-                return ResultPage(
-                  word: f.name,
-                  translatedName: f.translatedName ?? "",
-                );
-              },
+          Leader.push(
+            context,
+            ResultPage(
+              word: f.name,
+              translatedName: f.translatedName ?? "",
             ),
           );
         },

@@ -54,6 +54,7 @@ import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 import 'package:pixez_saf/pixez_saf.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
 import 'package:share_plus/share_plus.dart';
@@ -66,11 +67,16 @@ class NovelViewerPage extends StatefulWidget {
   /// from `NovelMarkersPage`).
   final int? initialMarkerPage;
 
+  /// Optional title displayed immediately in the loading AppBar while chapter
+  /// data is being fetched.
+  final String? initialTitle;
+
   const NovelViewerPage({
     super.key,
     required this.id,
     this.novelStore,
     this.initialMarkerPage,
+    this.initialTitle,
   });
 
   @override
@@ -94,9 +100,14 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   late NovelReaderSettings _settings;
   int _focusedPageIndex = 0;
   bool _hasRestoredPagedInitial = false;
+  bool _hasRestoredScrollInitial = false;
+  bool _scrollRestoredFromHigherPriority = false;
+  bool _hadSelectionAtScrollTapDown = false;
+  DateTime? _lastEndTurnAttemptAt;
   NovelPaginationResult? _latestPagination;
   NovelSpreadLayoutSpec? _latestLayout;
   NovelProgressAnchor? _pendingAnchorRestore;
+  NovelProgressAnchor? _authoritativeAnchor;
   double? _pendingScrollFraction;
   int _paginationRevision = 0;
   Timer? _progressSaveDebounce;
@@ -170,6 +181,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     _offsetDisposer = reaction((_) => _novelStore.bookedOffset, (double offset) {
       LPrinter.d('jump to $offset');
       if (_settings.readingMode == NovelReadingMode.scroll &&
+          !_scrollRestoredFromHigherPriority &&
           _pendingScrollFraction == null &&
           _controller?.hasClients == true) {
         _controller!.jumpTo(offset);
@@ -186,6 +198,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           bookedOffset: offset,
         );
         if (restored != null) {
+          final pages = _latestPagination!.pages;
+          if (pages.isNotEmpty) {
+            _authoritativeAnchor =
+                pages[restored.clamp(0, pages.length - 1)].anchor;
+          }
           setState(() {
             _hasRestoredPagedInitial = true;
             _focusedPageIndex = restored;
@@ -305,6 +322,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final total = _latestPagination?.pages.length ?? 0;
     final clamped = total > 0 ? nextPageIndex.clamp(0, total - 1) : 0;
     if (clamped == _focusedPageIndex && _scrubberPreviewValue == null) return;
+    _lastEndTurnAttemptAt = null;
+    _authoritativeAnchor = _currentPagedAnchor(clamped);
     setState(() {
       _focusedPageIndex = clamped;
       _scrubberPreviewValue = null;
@@ -312,7 +331,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     _schedulePagedProgressSave(clamped);
   }
 
-  void _jumpToPage(int targetPageIndex) {
+  void _jumpToPage(int targetPageIndex, {bool persistImmediately = true}) {
     final result = _latestPagination;
     if (result == null || result.pages.isEmpty) return;
     final clamped = targetPageIndex.clamp(0, result.pages.length - 1);
@@ -320,15 +339,83 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final normalized = (layout != null && layout.isTwoPageSpread)
         ? layout.alignedLeftIndex(clamped, result.pages.length)
         : clamped;
+    _lastEndTurnAttemptAt = null;
+    _authoritativeAnchor = _currentPagedAnchor(normalized);
     setState(() {
       _focusedPageIndex = normalized;
       _scrubberPreviewValue = null;
     });
-    _progressSaveDebounce?.cancel();
-    NovelReaderProgressStore.save(widget.id, _currentPagedAnchor(normalized));
+    if (persistImmediately) {
+      _progressSaveDebounce?.cancel();
+      NovelReaderProgressStore.save(widget.id, _currentPagedAnchor(normalized));
+    } else {
+      _schedulePagedProgressSave(normalized);
+    }
   }
 
-  void _turnRelative(int deltaSlots) {
+  void _handleReachedEndPastLast(BuildContext context) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final nextNovel =
+        _novelStore.novelTextResponse?.seriesNavigation?.nextNovel;
+    if (nextNovel == null || !nextNovel.viewable) {
+      _lastEndTurnAttemptAt = null;
+      AppFeedback.showMessage(
+        l10n?.no_more ?? 'No more',
+        context: context,
+        duration: const Duration(milliseconds: 1200),
+      );
+      return;
+    }
+    final now = DateTime.now();
+    final last = _lastEndTurnAttemptAt;
+    if (last != null &&
+        now.difference(last) <= const Duration(milliseconds: 2500)) {
+      _lastEndTurnAttemptAt = null;
+      _openChapter(context, nextNovel);
+      return;
+    }
+    _lastEndTurnAttemptAt = now;
+    final nextTitle = nextNovel.title?.trim();
+    final hint = (nextTitle != null && nextTitle.isNotEmpty)
+        ? '${l10n?.next ?? 'Next'}: $nextTitle'
+        : (l10n?.next ?? 'Next');
+    AppFeedback.showMessage(
+      hint,
+      context: context,
+      duration: const Duration(milliseconds: 2000),
+    );
+  }
+
+  void _handleReachedStartBeforeFirst(BuildContext context) {
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final prevNovel =
+        _novelStore.novelTextResponse?.seriesNavigation?.prevNovel;
+    if (prevNovel == null || !prevNovel.viewable) {
+      AppFeedback.showMessage(
+        l10n?.no_more ?? 'No more',
+        context: context,
+        duration: const Duration(milliseconds: 1200),
+      );
+      return;
+    }
+    final prevTitle = prevNovel.title?.trim();
+    final hint = (prevTitle != null && prevTitle.isNotEmpty)
+        ? '${l10n?.pre ?? 'Previous'}: $prevTitle'
+        : (l10n?.pre ?? 'Previous');
+    AppFeedback.showMessage(
+      hint,
+      context: context,
+      duration: const Duration(milliseconds: 1500),
+    );
+  }
+
+  void _turnRelative(int deltaSlots, [BuildContext? actionContext]) {
     final result = _latestPagination;
     if (result == null || result.pages.isEmpty) return;
     final step = _latestLayout?.step ?? 1;
@@ -339,6 +426,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final maxLeft = (_latestLayout != null && _latestLayout!.isTwoPageSpread)
         ? ((total - 1) ~/ 2) * 2
         : total - 1;
+    final ctx = actionContext ?? context;
+    if (deltaSlots > 0 && currentLeft >= maxLeft) {
+      _handleReachedEndPastLast(ctx);
+      return;
+    }
+    if (deltaSlots < 0 && currentLeft <= 0) {
+      _handleReachedStartBeforeFirst(ctx);
+      return;
+    }
     final nextIndex = (currentLeft + deltaSlots * step).clamp(0, maxLeft);
     if (nextIndex == currentLeft) return;
     _jumpToPage(nextIndex);
@@ -355,6 +451,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
     if (_pendingAnchorRestore != null) {
       nextFocused = result.pageIndexForAnchor(_pendingAnchorRestore!);
+      _authoritativeAnchor = _pendingAnchorRestore;
       _pendingAnchorRestore = null;
       _hasRestoredPagedInitial = true;
     } else if (!_hasRestoredPagedInitial) {
@@ -382,18 +479,29 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       } else {
         nextFocused = 0;
       }
-    } else if (prevResult != null && !identical(prevResult, result)) {
-      final prevAnchor = prevResult.pages.isNotEmpty
-          ? prevResult.pages[_focusedPageIndex.clamp(
-                  0,
-                  prevResult.pages.length - 1,
-                )]
-                .anchor
-          : const NovelProgressAnchor(
-              spanIndex: -1,
-              charOffset: 0,
-              fraction: 0.0,
-            );
+      if (result.pages.isNotEmpty) {
+        _authoritativeAnchor =
+            result.pages[nextFocused.clamp(0, result.pages.length - 1)].anchor;
+      }
+    } else if ((prevResult != null && !identical(prevResult, result)) ||
+        (prevLayout != null &&
+            (prevLayout.isTwoPageSpread != layout.isTwoPageSpread ||
+                prevLayout.isTabletopMode != layout.isTabletopMode))) {
+      final prevAnchor =
+          _authoritativeAnchor ??
+          (prevResult != null && prevResult.pages.isNotEmpty
+              ? prevResult
+                    .pages[_focusedPageIndex.clamp(
+                      0,
+                      prevResult.pages.length - 1,
+                    )]
+                    .anchor
+              : const NovelProgressAnchor(
+                  spanIndex: -1,
+                  charOffset: 0,
+                  fraction: 0.0,
+                ));
+      _authoritativeAnchor ??= prevAnchor;
       nextFocused = result.pageIndexForAnchor(prevAnchor);
     }
 
@@ -447,6 +555,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 (fraction * _latestPagination!.totalBodyChars).round(),
               );
         final anchor = _latestPagination!.pages[targetPage].anchor;
+        _authoritativeAnchor = anchor;
         NovelReaderProgressStore.save(widget.id, anchor);
         setState(() {
           _settings = next;
@@ -467,6 +576,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 charOffset: 0,
                 fraction: fraction,
               );
+        _authoritativeAnchor = anchor;
         NovelReaderProgressStore.save(widget.id, anchor);
         setState(() {
           _settings = next;
@@ -488,34 +598,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       NovelReaderProgressStore.save(widget.id, anchor);
       final targetFraction = anchor.fraction.clamp(0.0, 1.0);
       _pendingScrollFraction = targetFraction;
+      _hasRestoredScrollInitial = true;
+      _scrollRestoredFromHigherPriority = true;
       setState(() {
         _settings = next;
       });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _settings.readingMode != NovelReadingMode.scroll) {
-          _pendingScrollFraction = null;
-          return;
-        }
-        final controller = _controller;
-        if (controller != null &&
-            controller.hasClients &&
-            controller.position.hasContentDimensions) {
-          final maxExtent = controller.position.maxScrollExtent;
-          final targetOffset = (targetFraction * maxExtent).clamp(
-            0.0,
-            maxExtent,
-          );
-          controller.jumpTo(targetOffset);
-          _localOffset = targetOffset;
-          final shouldShowTitle = targetOffset > _scrollTitleRevealOffset;
-          if (shouldShowTitle != _showScrollAppBarTitle) {
-            setState(() {
-              _showScrollAppBarTitle = shouldShowTitle;
-            });
-          }
-          _pendingScrollFraction = null;
-        }
-      });
+      _schedulePendingScrollFractionJump();
       return;
     }
 
@@ -640,24 +728,80 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     }
   }
 
+  double? _resolveInitialScrollFraction() {
+    final rawText = _novelStore.novelTextResponse?.text ?? '';
+    final explicitMarkerPage = widget.initialMarkerPage;
+    if (explicitMarkerPage != null && explicitMarkerPage >= 1) {
+      if (explicitMarkerPage == 1 || rawText.isEmpty) return 0.0;
+      final targetChar = charOffsetForPixivMarkerPage(
+        rawText,
+        explicitMarkerPage,
+      );
+      return (targetChar / rawText.length).clamp(0.0, 1.0);
+    }
+    final saved = NovelReaderProgressStore.get(widget.id);
+    if (saved != null) {
+      return saved.spanIndex < 0 ? 0.0 : saved.fraction.clamp(0.0, 1.0);
+    }
+    final cloudMarkerPage =
+        _novelStore.cloudMarkerPage ??
+        parseNovelMarkerPage(_novelStore.novelTextResponse?.marker);
+    if (cloudMarkerPage != null && cloudMarkerPage > 1 && rawText.isNotEmpty) {
+      final targetChar = charOffsetForPixivMarkerPage(rawText, cloudMarkerPage);
+      return (targetChar / rawText.length).clamp(0.0, 1.0);
+    }
+    return null;
+  }
+
+  void _schedulePendingScrollFractionJump() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final targetFraction = _pendingScrollFraction;
+      if (!mounted ||
+          targetFraction == null ||
+          _settings.readingMode != NovelReadingMode.scroll) {
+        _pendingScrollFraction = null;
+        return;
+      }
+      final controller = _controller;
+      if (controller != null &&
+          controller.hasClients &&
+          controller.position.hasContentDimensions) {
+        final maxExtent = controller.position.maxScrollExtent;
+        final targetOffset = (targetFraction * maxExtent).clamp(0.0, maxExtent);
+        controller.jumpTo(targetOffset);
+        _localOffset = targetOffset;
+        final shouldShowTitle = targetOffset > _scrollTitleRevealOffset;
+        if (shouldShowTitle != _showScrollAppBarTitle) {
+          setState(() {
+            _showScrollAppBarTitle = shouldShowTitle;
+          });
+        }
+        _pendingScrollFraction = null;
+      }
+    });
+  }
+
   void _openChapter(BuildContext context, PrevNovel chapter) {
+    final nextTitle = chapter.title ?? chapter.contentOrder;
     if (Constants.isFluent) {
       Leader.push(
         context,
         NovelViewerPage(
           id: chapter.id,
           novelStore: NovelStore(chapter.id, null),
+          initialTitle: nextTitle,
         ),
         icon: const Icon(Icons.menu_book_outlined),
-        title: Text(chapter.title ?? chapter.contentOrder),
+        title: Text(nextTitle),
       );
       return;
     }
     Navigator.of(context, rootNavigator: true).pushReplacement(
-      MaterialPageRoute(
+      Md3SharedAxisPageRoute.sharedAxisX(
         builder: (BuildContext context) => NovelViewerPage(
           id: chapter.id,
           novelStore: NovelStore(chapter.id, null),
+          initialTitle: nextTitle,
         ),
       ),
     );
@@ -684,15 +828,17 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.pageDown ||
         key == LogicalKeyboardKey.space ||
-        key == LogicalKeyboardKey.mediaTrackNext) {
-      _turnRelative(1);
+        key == LogicalKeyboardKey.mediaTrackNext ||
+        key == LogicalKeyboardKey.audioVolumeDown) {
+      _turnRelative(1, context);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.pageUp ||
-        key == LogicalKeyboardKey.mediaTrackPrevious) {
-      _turnRelative(-1);
+        key == LogicalKeyboardKey.mediaTrackPrevious ||
+        key == LogicalKeyboardKey.audioVolumeUp) {
+      _turnRelative(-1, context);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -720,12 +866,14 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.pageDown ||
         key == LogicalKeyboardKey.space ||
-        key == LogicalKeyboardKey.mediaTrackNext) {
+        key == LogicalKeyboardKey.mediaTrackNext ||
+        key == LogicalKeyboardKey.audioVolumeDown) {
       direction = 1;
     } else if (key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.pageUp ||
-        key == LogicalKeyboardKey.mediaTrackPrevious) {
+        key == LogicalKeyboardKey.mediaTrackPrevious ||
+        key == LogicalKeyboardKey.audioVolumeUp) {
       direction = -1;
     } else {
       return KeyEventResult.ignored;
@@ -786,9 +934,25 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 }
 
                 if (_controller == null) {
-                  final initialOffset = _pendingScrollFraction != null
-                      ? 0.0
-                      : _novelStore.bookedOffset;
+                  double initialOffset = 0.0;
+                  if (_pendingScrollFraction != null) {
+                    _hasRestoredScrollInitial = true;
+                    _scrollRestoredFromHigherPriority = true;
+                  } else if (!_hasRestoredScrollInitial) {
+                    _hasRestoredScrollInitial = true;
+                    final restoredFraction = _resolveInitialScrollFraction();
+                    if (restoredFraction != null) {
+                      _scrollRestoredFromHigherPriority = true;
+                      if (restoredFraction > 0.0) {
+                        _pendingScrollFraction = restoredFraction;
+                        _schedulePendingScrollFractionJump();
+                      }
+                    } else {
+                      initialOffset = _novelStore.bookedOffset;
+                    }
+                  } else {
+                    initialOffset = _novelStore.bookedOffset;
+                  }
                   LPrinter.d('init Controller $initialOffset');
                   _showScrollAppBarTitle =
                       initialOffset > _scrollTitleRevealOffset;
@@ -865,6 +1029,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                   ),
                 );
               }
+              final loadingTitle =
+                  _novelStore.novel?.title ??
+                  _novelStore.novelTextResponse?.title ??
+                  widget.initialTitle;
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: palette.systemOverlayStyle,
                 child: Scaffold(
@@ -876,6 +1044,19 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     backgroundColor: palette.background,
                     foregroundColor: palette.foreground,
                     systemOverlayStyle: palette.systemOverlayStyle,
+                    title: (loadingTitle != null && loadingTitle.isNotEmpty)
+                        ? Text(
+                            loadingTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                (Theme.of(
+                                          observerContext,
+                                        ).textTheme.titleMedium ??
+                                        const TextStyle(fontSize: 16))
+                                    .copyWith(color: palette.foreground),
+                          )
+                        : null,
                   ),
                   body: const Center(child: CircularProgressIndicator()),
                 ),
@@ -912,7 +1093,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         : clampedFocused;
     final displayRightIndex = displayLeftIndex + 1;
     final deferScrubCommit =
-        userSetting.isEInkMode || userSetting.disableAnimations;
+        _settings.isEInkMode ||
+        userSetting.isEInkMode ||
+        userSetting.disableAnimations;
     final int hudPreviewLeftIndex =
         (deferScrubCommit && _scrubberPreviewValue != null && totalPages > 0)
         ? (isSpread
@@ -987,6 +1170,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         autofocus: true,
         onKeyEvent: (node, event) => _handlePagedKeyEvent(context, node, event),
         child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: palette.background,
         body: Stack(
           children: [
@@ -1000,6 +1184,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 palette: palette,
                 focusedPageIndex: clampedFocused,
                 paginationRevision: _paginationRevision,
+                hudVisible: _hudVisible,
                 onFocusedPageChanged: _handleFocusedPageChanged,
                 onToggleHud: () {
                   setState(() {
@@ -1008,18 +1193,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                   });
                 },
                 onOpenChapter: (chapter) => _openChapter(context, chapter),
-                onReachedEndPastLast: () {
-                  if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
-                    return;
-                  }
-                  final nextNovel = _novelStore
-                      .novelTextResponse
-                      ?.seriesNavigation
-                      ?.nextNovel;
-                  if (nextNovel != null && nextNovel.viewable) {
-                    _openChapter(context, nextNovel);
-                  }
-                },
+                onReachedEndPastLast: () => _handleReachedEndPastLast(context),
                 onOpenComments: () {
                   Leader.push(
                     context,
@@ -1355,7 +1529,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
     final canGoPrev = totalPages > 0 && displayLeftIndex > 0;
     final canGoNext = totalPages > 0 && (displayLeftIndex + step) < totalPages;
-    final deferCommit = userSetting.isEInkMode || userSetting.disableAnimations;
+    final deferCommit =
+        _settings.isEInkMode ||
+        userSetting.isEInkMode ||
+        userSetting.disableAnimations;
 
     final double sliderMax = isSpread
         ? max(1, maxSpread).toDouble()
@@ -1397,15 +1574,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               });
             } else {
               final target = isSpread ? value.round() * 2 : value.round();
-              _jumpToPage(target);
+              _jumpToPage(target, persistImmediately: false);
             }
           }
         : null;
-    final ValueChanged<double>? onSliderChangeEnd = (canScrub && deferCommit)
+    final ValueChanged<double>? onSliderChangeEnd = canScrub
         ? (value) {
             final target = isSpread ? value.round() * 2 : value.round();
             _scrubberPreviewValue = null;
-            _jumpToPage(target);
+            _jumpToPage(target, persistImmediately: true);
           }
         : null;
 
@@ -1413,7 +1590,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       children: [
         IconButton(
           tooltip: l10n?.novel_reader_previous_page ?? 'Previous page',
-          onPressed: canGoPrev ? () => _turnRelative(-1) : null,
+          onPressed: canGoPrev ? () => _turnRelative(-1, context) : null,
           icon: Icon(
             Icons.chevron_left,
             color: canGoPrev
@@ -1433,7 +1610,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ),
         IconButton(
           tooltip: l10n?.novel_reader_next_page ?? 'Next page',
-          onPressed: canGoNext ? () => _turnRelative(1) : null,
+          onPressed: canGoNext ? () => _turnRelative(1, context) : null,
           icon: Icon(
             Icons.chevron_right,
             color: canGoNext
@@ -1526,6 +1703,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     BuildContext context,
     NovelReaderPalette palette,
   ) {
+    final fallbackTitle =
+        _novelStore.novel?.title ??
+        _novelStore.novelTextResponse?.title ??
+        widget.initialTitle;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: palette.systemOverlayStyle,
       child: Scaffold(
@@ -1537,6 +1718,17 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           backgroundColor: palette.background,
           foregroundColor: palette.foreground,
           systemOverlayStyle: palette.systemOverlayStyle,
+          title: (fallbackTitle != null && fallbackTitle.isNotEmpty)
+              ? Text(
+                  fallbackTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      (Theme.of(context).textTheme.titleMedium ??
+                              const TextStyle(fontSize: 16))
+                          .copyWith(color: palette.foreground),
+                )
+              : null,
         ),
         body: SafeArea(
           child: AppErrorState(
@@ -1731,13 +1923,29 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               }
               final blockEnd = blocks.length;
               if (index <= blockEnd) {
-                return _wrapScrollReadingWidth(
-                  _buildScrollBlock(
-                    context,
-                    blocks[index - 1],
-                    palette,
-                    textStyle,
-                  ),
+                final block = blocks[index - 1];
+                final blockChild = _wrapScrollReadingWidth(
+                  _buildScrollBlock(context, block, palette, textStyle),
+                );
+                if (block is _ScrollImageBlock) {
+                  return blockChild;
+                }
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (_) {
+                    _hadSelectionAtScrollTapDown = _selectedText.isNotEmpty;
+                  },
+                  onTap: () {
+                    if (_hadSelectionAtScrollTapDown ||
+                        _selectedText.isNotEmpty) {
+                      _hadSelectionAtScrollTapDown = false;
+                      return;
+                    }
+                    setState(() {
+                      _hudVisible = !_hudVisible;
+                    });
+                  },
+                  child: blockChild,
                 );
               }
               final footerIndex = index - blockEnd - 1;

@@ -25,6 +25,7 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
+import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/theme/app_tokens.dart';
 
 class NovelLightingList extends StatefulWidget {
@@ -40,20 +41,16 @@ class NovelLightingList extends StatefulWidget {
 class _NovelLightingListState extends State<NovelLightingList> {
   late EasyRefreshController _easyRefreshController;
   late NovelLightingStore _store;
-  late bool _isNested;
 
   @override
   void initState() {
-    _isNested = widget.isNested ?? false;
     _easyRefreshController = EasyRefreshController(
       controlFinishLoad: true,
       controlFinishRefresh: true,
     );
     _store = NovelLightingStore(widget.futureGet, _easyRefreshController);
     super.initState();
-    if (_isNested || userSetting.eInkPagedBrowsing) {
-      _store.fetch();
-    }
+    _store.fetch();
   }
 
   @override
@@ -71,25 +68,8 @@ class _NovelLightingListState extends State<NovelLightingList> {
     super.dispose();
   }
 
-  Widget _buildBody(BuildContext context) {
-    if (_store.errorMessage != null) {
-      return SafeArea(
-        top: false,
-        child: AppErrorState(
-          message: _store.errorMessage,
-          onRetry: () => _store.fetch(),
-        ),
-      );
-    }
-    return _buildListBody(context);
-  }
-
-  Widget _buildListBody(BuildContext context) {
+  Widget _buildListBody(BuildContext context, List<NovelStore> visibleNovels) {
     final tokens = AppTokens.of(context);
-    final visibleNovels = _store.novels
-        .where((element) => element.novel != null && !element.novel!.hateByUser())
-        .toList(growable: false);
-
     return buildResponsiveNovelListView(
       itemCount: visibleNovels.length,
       tokens: tokens,
@@ -110,25 +90,28 @@ class _NovelLightingListState extends State<NovelLightingList> {
   Widget build(BuildContext context) {
     return Observer(
       builder: (context) {
+        if (_store.errorMessage != null) {
+          return SafeArea(
+            top: false,
+            child: AppErrorState(
+              message: _store.errorMessage,
+              onRetry: () => _store.fetch(),
+            ),
+          );
+        }
+        final visibleNovels = _store.novels
+            .where(
+              (element) =>
+                  element.novel != null && !element.novel!.hateByUser(),
+            )
+            .toList(growable: false);
+        final isInitialLoading = _store.isLoading || !_store.hasFetched;
+
         if (userSetting.eInkPagedBrowsing) {
-          if (_store.errorMessage != null) {
-            return SafeArea(
-              top: false,
-              child: AppErrorState(
-                message: _store.errorMessage,
-                onRetry: () => _store.fetch(),
-              ),
-            );
-          }
-          final visibleNovels = _store.novels
-              .where(
-                (element) =>
-                    element.novel != null && !element.novel!.hateByUser(),
-              )
-              .toList(growable: false);
           return EInkPagedFeedView(
             itemCount: visibleNovels.length,
             isNovelList: true,
+            isLoading: isInitialLoading,
             resetKey: widget.futureGet,
             crossAxisCountBuilder: novelResponsiveCrossAxisCount,
             hasMore: () =>
@@ -153,14 +136,29 @@ class _NovelLightingListState extends State<NovelLightingList> {
             },
           );
         }
+
+        if (visibleNovels.isEmpty) {
+          if (isInitialLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return SafeArea(
+            top: false,
+            child: AppEmptyState(
+              icon: Icons.menu_book_outlined,
+              title: I18n.of(context).no_result,
+              actionLabel: I18n.of(context).retry,
+              onAction: () => _store.fetch(),
+            ),
+          );
+        }
+
         return EasyRefresh(
           onLoad: () => _store.next(),
           onRefresh: () => _store.fetch(),
-          refreshOnStart: !_isNested,
           controller: _easyRefreshController,
           header: PixezDefault.header(context),
           footer: PixezDefault.footer(context),
-          child: _buildBody(context),
+          child: _buildListBody(context, visibleNovels),
         );
       },
     );

@@ -17,6 +17,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -42,6 +44,7 @@ class PictureListPage extends StatefulWidget {
 
 class _PictureListPageState extends State<PictureListPage> {
   late PageController _pageController;
+  late int _initialPosition;
   late int nowPosition;
   late LightingStore? _lightingStore;
   late List<IllustStore> _iStores;
@@ -53,7 +56,9 @@ class _PictureListPageState extends State<PictureListPage> {
     _store = widget.store;
     _iStores = widget.iStores;
     _lightingStore = widget.lightingStore;
-    nowPosition = _iStores.indexOf(_store);
+    final int initialIndex = _iStores.indexOf(_store);
+    _initialPosition = initialIndex >= 0 ? initialIndex : 0;
+    nowPosition = _initialPosition;
     _pageController = PageController(initialPage: nowPosition);
     super.initState();
   }
@@ -87,6 +92,13 @@ class _PictureListPageState extends State<PictureListPage> {
             physics: userSetting.swipeChangeArtwork
                 ? null
                 : NeverScrollableScrollPhysics(),
+            onPageChanged: (int page) {
+              if (nowPosition != page) {
+                setState(() {
+                  nowPosition = page;
+                });
+              }
+            },
             itemBuilder: (BuildContext context, int index) {
               if (index == _iStores.length && _lightingStore != null) {
                 return PictureListNextPage(
@@ -94,7 +106,10 @@ class _PictureListPageState extends State<PictureListPage> {
                 );
               }
               final f = _iStores[index];
-              String? tag = nowPosition == index ? widget.heroString : null;
+              final String? tag =
+                  (index == _initialPosition && nowPosition == _initialPosition)
+                      ? widget.heroString
+                      : null;
               return MediaQuery(
                 data: MediaQuery.of(context).copyWith(
                     gestureSettings:
@@ -109,7 +124,8 @@ class _PictureListPageState extends State<PictureListPage> {
                 ),
               );
             },
-            itemCount: _iStores.length + 1,
+            itemCount:
+                _lightingStore != null ? _iStores.length + 1 : _iStores.length,
           ),
         ),
       );
@@ -156,7 +172,9 @@ class _PictureListNextPageState extends State<PictureListNextPage> {
   }
 
   _maybeFetch(bool firstIn) async {
-    if (_lightingStore.nextUrl == null) return;
+    if (_lightingStore.nextUrl == null || _lightingStore.nextUrl!.isEmpty) {
+      return;
+    }
     try {
       if (!firstIn) {
         setState(() {
@@ -174,29 +192,28 @@ class _PictureListNextPageState extends State<PictureListNextPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_lightingStore.nextUrl == null) {
+    if (_lightingStore.nextUrl == null || _lightingStore.nextUrl!.isEmpty) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: Text("No More")),
+        body: AppEmptyState(
+          icon: Icons.collections_outlined,
+          title: I18n.of(context).no_more,
+        ),
       );
     }
     if (loadResult == false) {
       return Scaffold(
         appBar: AppBar(),
-        body: Container(
-            child: Center(
-          child: Column(children: [
-            Text("Load Failed"),
-            TextButton(
-                onPressed: () {
-                  _maybeFetch(false);
-                },
-                child: Text("Retry"))
-          ]),
-        )),
+        body: AppErrorState(
+          title: I18n.of(context).loading_failed_retry_message,
+          retryLabel: I18n.of(context).retry,
+          onRetry: () {
+            _maybeFetch(false);
+          },
+        ),
       );
     }
-    return Scaffold(
+    return const Scaffold(
       body: Center(
         child: CircularProgressIndicator(),
       ),

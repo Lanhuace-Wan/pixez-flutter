@@ -44,6 +44,7 @@ import 'package:pixez/page/novel/marker/novel_markers_page.dart';
 import 'package:pixez/page/shield/shield_page.dart';
 import 'package:pixez/page/task/job_page.dart';
 import 'package:pixez/page/theme/theme_page.dart';
+import 'package:pixez/page/user/bookmark/personal_favorites_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 
@@ -130,6 +131,20 @@ class _SettingPageState extends State<SettingPage> {
           ),
           _buildDivider(colorScheme),
           ListTile(
+            leading: const Icon(Icons.favorite_border),
+            title: Text(l10n.bookmark),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Leader.push(
+              context,
+              PersonalFavoritesPage(
+                initialTabIndex: Constants.type == 1 ? 1 : 0,
+              ),
+              icon: const Icon(Icons.favorite_border),
+              title: Text(l10n.bookmark),
+            ),
+          ),
+          _buildDivider(colorScheme),
+          ListTile(
             leading: const Icon(Icons.bookmark_border),
             title: Text(l10n.novel_markers),
             trailing: const Icon(Icons.chevron_right),
@@ -145,7 +160,7 @@ class _SettingPageState extends State<SettingPage> {
           ),
           _buildDivider(colorScheme),
           ListTile(
-            leading: const Icon(Icons.favorite_border),
+            leading: const Icon(Icons.label_outline),
             title: Text(l10n.favorited_tag),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Leader.push(context, BookTagPage()),
@@ -401,42 +416,52 @@ class _SettingPageState extends State<SettingPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          InkWell(
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(builder: (_) => AccountSelectPage()),
-              );
-            },
-            child: Padding(
-              padding: EdgeInsets.all(tokens.spacingLg),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  PainterAvatar(
-                    url: account.userImage,
-                    id: userId,
-                    size: const Size(52, 52),
-                  ),
-                  SizedBox(width: tokens.spacingMd),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    Leader.push(
+                      context,
+                      AccountSelectPage(),
+                      rootNavigator: true,
+                    );
+                  },
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg,
+                      tokens.spacingLg,
+                      account.mailAddress.isNotEmpty
+                          ? tokens.spacingXs
+                          : tokens.spacingLg,
+                      tokens.spacingLg,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Text(
-                          account.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        PainterAvatar(
+                          url: account.userImage,
+                          id: userId,
+                          size: const Size(52, 52),
                         ),
-                        if (account.mailAddress.isNotEmpty) ...[
-                          SizedBox(height: tokens.spacingXs),
-                          Row(
+                        SizedBox(width: tokens.spacingMd),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Flexible(
-                                child: Text(
+                              Text(
+                                account.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (account.mailAddress.isNotEmpty) ...[
+                                SizedBox(height: tokens.spacingXs),
+                                Text(
                                   _hideEmail
                                       ? account.hiddenEmail()
                                       : account.mailAddress,
@@ -446,45 +471,66 @@ class _SettingPageState extends State<SettingPage> {
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
-                              ),
-                              SizedBox(width: tokens.spacingSm),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  tokens.radiusSm,
-                                ),
-                                onTap: () {
-                                  setState(() {
-                                    _hideEmail = !_hideEmail;
-                                  });
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 2,
-                                  ),
-                                  child: Text(
-                                    _hideEmail ? l10n.reveal : l10n.hide,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: colorScheme.primary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              ],
                             ],
                           ),
-                        ],
+                        ),
+                        SizedBox(width: tokens.spacingSm),
+                        Icon(
+                          Icons.switch_account_outlined,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
                       ],
                     ),
                   ),
-                  SizedBox(width: tokens.spacingSm),
-                  Icon(
-                    Icons.switch_account_outlined,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ],
+                ),
               ),
-            ),
+              if (account.mailAddress.isNotEmpty)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: tokens.spacingXs),
+                  child: IconButton(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    tooltip: _hideEmail ? l10n.reveal : l10n.hide,
+                    onPressed: () {
+                      setState(() {
+                        _hideEmail = !_hideEmail;
+                      });
+                    },
+                    icon: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _hideEmail
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                          color: colorScheme.primary,
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 64),
+                          child: Text(
+                            _hideEmail ? l10n.reveal : l10n.hide,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ),
           _buildDivider(colorScheme),
           ListTile(

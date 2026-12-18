@@ -177,6 +177,7 @@ class NovelPaginationKey {
     required this.pageContentHeight,
     required this.textScaler,
     required this.localeLanguageTag,
+    this.anchorCharOffset,
   });
 
   final int novelId;
@@ -188,6 +189,7 @@ class NovelPaginationKey {
   final double pageContentHeight;
   final TextScaler textScaler;
   final String? localeLanguageTag;
+  final int? anchorCharOffset;
 
   @override
   bool operator ==(Object other) {
@@ -201,7 +203,8 @@ class NovelPaginationKey {
         other.pageContentWidth == pageContentWidth &&
         other.pageContentHeight == pageContentHeight &&
         other.textScaler == textScaler &&
-        other.localeLanguageTag == localeLanguageTag;
+        other.localeLanguageTag == localeLanguageTag &&
+        other.anchorCharOffset == anchorCharOffset;
   }
 
   @override
@@ -215,6 +218,7 @@ class NovelPaginationKey {
     pageContentHeight,
     textScaler,
     localeLanguageTag,
+    anchorCharOffset,
   );
 }
 
@@ -345,6 +349,25 @@ class RubyMetrics {
   final double rubyHeight;
 }
 
+const int _maxRubyMetricsCacheEntries = 512;
+
+final Map<
+  ({
+    String base,
+    String ruby,
+    double fontSize,
+    double? height,
+    String? fontFamily,
+    FontWeight? fontWeight,
+    double? letterSpacing,
+    TextScaler textScaler,
+    String? localeTag,
+    double maxWidth,
+  }),
+  RubyMetrics
+>
+_rubyMetricsCache = {};
+
 /// Shared ruby measurement helper used by both [NovelPaginator] and
 /// `NovelPagedView` to ensure 1:1 geometry across any [TextScaler] and [Locale].
 RubyMetrics measureRubyDimensions({
@@ -353,13 +376,32 @@ RubyMetrics measureRubyDimensions({
   required TextStyle bodyStyle,
   required TextScaler textScaler,
   Locale? locale,
+  double maxWidth = double.infinity,
 }) {
+  final cacheKey = (
+    base: base,
+    ruby: ruby,
+    fontSize: bodyStyle.fontSize ?? 16.0,
+    height: bodyStyle.height,
+    fontFamily: bodyStyle.fontFamily,
+    fontWeight: bodyStyle.fontWeight,
+    letterSpacing: bodyStyle.letterSpacing,
+    textScaler: textScaler,
+    localeTag: locale?.toLanguageTag(),
+    maxWidth: maxWidth,
+  );
+  final cached = _rubyMetricsCache.remove(cacheKey);
+  if (cached != null) {
+    _rubyMetricsCache[cacheKey] = cached;
+    return cached;
+  }
+
   final basePainter = TextPainter(
     text: TextSpan(text: base, style: bodyStyle),
     textDirection: TextDirection.ltr,
     textScaler: textScaler,
     locale: locale,
-  )..layout();
+  )..layout(maxWidth: maxWidth);
 
   final rubyStyle = bodyStyle.copyWith(
     fontSize: (bodyStyle.fontSize ?? 16.0) * 0.52,
@@ -370,7 +412,7 @@ RubyMetrics measureRubyDimensions({
     textDirection: TextDirection.ltr,
     textScaler: textScaler,
     locale: locale,
-  )..layout();
+  )..layout(maxWidth: maxWidth);
 
   final baseWidth = basePainter.width;
   final baseHeight = basePainter.height;
@@ -383,13 +425,18 @@ RubyMetrics measureRubyDimensions({
   basePainter.dispose();
   rubyPainter.dispose();
 
-  return RubyMetrics(
+  final metrics = RubyMetrics(
     width: max(baseWidth, rubyWidth),
     height: rubyHeight + baseHeight,
     baselineOffset: rubyHeight + baseBaseline,
     baseHeight: baseHeight,
     rubyHeight: rubyHeight,
   );
+  if (_rubyMetricsCache.length >= _maxRubyMetricsCacheEntries) {
+    _rubyMetricsCache.remove(_rubyMetricsCache.keys.first);
+  }
+  _rubyMetricsCache[cacheKey] = metrics;
+  return metrics;
 }
 
 sealed class _LayoutItem {
@@ -457,17 +504,32 @@ class NovelPaginator {
   NovelPaginator._();
 
   static const int _maxCacheEntries = 8;
+  static const int _maxTextHashCacheEntries = 8;
   static final Map<NovelPaginationKey, NovelPaginationResult> _cache = {};
+  static final Map<List<NovelSpansData>, ({int length, int hash})>
+      _textHashCache =
+          Map<List<NovelSpansData>, ({int length, int hash})>.identity();
 
-  static void clearCache() => _cache.clear();
+  static void clearCache() {
+    _cache.clear();
+    _textHashCache.clear();
+    _rubyMetricsCache.clear();
+  }
 
   static int computeTextHash(List<NovelSpansData> spans) {
-    return Object.hash(
+    final cached = _textHashCache[spans];
+    if (cached != null && cached.length == spans.length) {
+      _textHashCache.remove(spans);
+      _textHashCache[spans] = cached;
+      return cached.hash;
+    }
+    final computed = Object.hash(
       spans.length,
       Object.hashAll(
         spans.map((s) {
           return switch (s) {
             RubySpanData() => Object.hash(s.type, s.base, s.ruby),
+            JumpUriSpanData() => Object.hash(s.type, s.title, s.url),
             PixivImageSpanData() => Object.hash(
               s.type,
               s.illustId,
@@ -479,6 +541,11 @@ class NovelPaginator {
         }),
       ),
     );
+    if (_textHashCache.length >= _maxTextHashCacheEntries) {
+      _textHashCache.remove(_textHashCache.keys.first);
+    }
+    _textHashCache[spans] = (length: spans.length, hash: computed);
+    return computed;
   }
 
   static NovelPaginationResult paginate({
@@ -489,9 +556,14 @@ class NovelPaginator {
     required double pageContentHeight,
     TextScaler textScaler = TextScaler.noScaling,
     Locale? locale,
+    int? anchorCharOffset,
   }) {
     final effectiveWidth = max(40.0, pageContentWidth);
     final effectiveHeight = max(40.0, pageContentHeight);
+    final normalizedAnchor =
+        (anchorCharOffset != null && anchorCharOffset > 0)
+            ? anchorCharOffset
+            : null;
     final textHash = computeTextHash(spans);
     final key = NovelPaginationKey(
       novelId: novelId,
@@ -503,6 +575,7 @@ class NovelPaginator {
       pageContentHeight: effectiveHeight,
       textScaler: textScaler,
       localeLanguageTag: locale?.toLanguageTag(),
+      anchorCharOffset: normalizedAnchor,
     );
 
     final cached = _cache.remove(key);
@@ -518,6 +591,7 @@ class NovelPaginator {
       effectiveHeight: effectiveHeight,
       textScaler: textScaler,
       locale: locale,
+      anchorCharOffset: normalizedAnchor,
     );
 
     if (_cache.length >= _maxCacheEntries) {
@@ -534,6 +608,7 @@ class NovelPaginator {
     required double effectiveHeight,
     required TextScaler textScaler,
     required Locale? locale,
+    int? anchorCharOffset,
   }) {
     final items = <_LayoutItem>[];
     final currentLine = <NovelInlineToken>[];
@@ -596,15 +671,19 @@ class NovelPaginator {
           );
           charCursor += span.text.length;
         case NovelSpansType.jumpUri:
+          final displayText = span is JumpUriSpanData
+              ? span.displayText
+              : span.text;
+          final targetUrl = span is JumpUriSpanData ? span.url : span.text;
           currentLine.add(
             NovelInlineToken(
-              text: span.text,
-              jumpUri: span.text,
+              text: displayText,
+              jumpUri: targetUrl,
               spanIndex: i,
               globalCharStart: charCursor,
             ),
           );
-          charCursor += span.text.length;
+          charCursor += displayText.length;
         case NovelSpansType.rb:
           // Fallback in case a raw NovelSpansData(NovelSpansType.rb, ...) is injected.
           currentLine.add(
@@ -694,8 +773,9 @@ class NovelPaginator {
       pageStartChapterTitle = activeChapterTitle;
     }
 
-    for (final item in items) {
-      switch (item) {
+    void paginateItemSlice(List<_LayoutItem> slice) {
+      for (final item in slice) {
+        switch (item) {
         case _NewPageItem():
           flushPage();
           currentPixivPage++;
@@ -981,9 +1061,25 @@ class NovelPaginator {
             tokens = split.suffix;
           }
       }
+      }
     }
 
-    flushPage();
+    if (anchorCharOffset != null &&
+        anchorCharOffset > 0 &&
+        anchorCharOffset < totalBodyChars) {
+      // Deterministic anchor-pinned repagination: force an exact page boundary
+      // at `anchorCharOffset` so the paragraph/character the user was reading
+      // remains pinned at the top of the current page across rotations and
+      // viewport/typography changes.
+      final split = _splitLayoutItemsAtCharOffset(items, anchorCharOffset);
+      paginateItemSlice(split.before);
+      flushPage();
+      paginateItemSlice(split.after);
+      flushPage();
+    } else {
+      paginateItemSlice(items);
+      flushPage();
+    }
 
     pages.add(
       NovelPageData(
@@ -1004,6 +1100,105 @@ class NovelPaginator {
       chapters: List<NovelChapterEntry>.unmodifiable(chapters),
       totalBodyChars: totalBodyChars,
     );
+  }
+
+  static ({List<_LayoutItem> before, List<_LayoutItem> after})
+  _splitLayoutItemsAtCharOffset(List<_LayoutItem> items, int anchorCharOffset) {
+    final before = <_LayoutItem>[];
+    final after = <_LayoutItem>[];
+    var reachedAnchor = false;
+
+    for (final item in items) {
+      if (reachedAnchor) {
+        after.add(item);
+        continue;
+      }
+
+      switch (item) {
+        case _NewPageItem():
+        case _BlankLineItem():
+          before.add(item);
+        case _ChapterItem():
+          if (item.charStart < anchorCharOffset) {
+            before.add(item);
+          } else {
+            reachedAnchor = true;
+            after.add(item);
+          }
+        case _PixivImageItem():
+          if (item.charStart < anchorCharOffset) {
+            before.add(item);
+          } else {
+            reachedAnchor = true;
+            after.add(item);
+          }
+        case _UploadedImageItem():
+          if (item.charStart < anchorCharOffset) {
+            before.add(item);
+          } else {
+            reachedAnchor = true;
+            after.add(item);
+          }
+        case _ParagraphItem():
+          final beforeTokens = <NovelInlineToken>[];
+          final afterTokens = <NovelInlineToken>[];
+          for (final token in item.tokens) {
+            if (reachedAnchor || token.globalCharStart >= anchorCharOffset) {
+              reachedAnchor = true;
+              afterTokens.add(token);
+              continue;
+            }
+            if (token.rubyText != null || token.jumpUri != null) {
+              beforeTokens.add(token);
+              continue;
+            }
+            final tokenEnd = token.globalCharStart + token.text.length;
+            if (tokenEnd <= anchorCharOffset) {
+              beforeTokens.add(token);
+              continue;
+            }
+            final rawOffset = anchorCharOffset - token.globalCharStart;
+            var snapped = 0;
+            for (final grapheme in Characters(token.text)) {
+              final next = snapped + grapheme.length;
+              if (next <= rawOffset) {
+                snapped = next;
+              } else {
+                break;
+              }
+            }
+            reachedAnchor = true;
+            if (snapped <= 0) {
+              afterTokens.add(token);
+            } else if (snapped >= token.text.length) {
+              beforeTokens.add(token);
+            } else {
+              beforeTokens.add(
+                NovelInlineToken(
+                  text: token.text.substring(0, snapped),
+                  spanIndex: token.spanIndex,
+                  globalCharStart: token.globalCharStart,
+                ),
+              );
+              afterTokens.add(
+                NovelInlineToken(
+                  text: token.text.substring(snapped),
+                  spanIndex: token.spanIndex,
+                  globalCharStart: token.globalCharStart + snapped,
+                ),
+              );
+            }
+          }
+          if (beforeTokens.isNotEmpty) {
+            before.add(_ParagraphItem(beforeTokens));
+          }
+          if (afterTokens.isNotEmpty) {
+            after.add(_ParagraphItem(afterTokens));
+          }
+      }
+    }
+
+    return (before: before, after: after);
   }
 
   static double _measureSingleLineHeight({

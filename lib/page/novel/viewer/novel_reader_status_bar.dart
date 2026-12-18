@@ -45,19 +45,100 @@ class NovelReaderTopStatusBar extends StatefulWidget {
       _NovelReaderTopStatusBarState();
 }
 
-class _NovelReaderTopStatusBarState extends State<NovelReaderTopStatusBar> {
+typedef _DeviceStatusSnapshot = ({
+  String timeText,
+  ({int level, bool charging})? batteryInfo,
+});
+
+/// Shared singleton hub for the novel reader status bar clock and battery info.
+///
+/// Uses a reference-counted single periodic timer so prebuilt adjacent pages
+/// and two-page spreads never spawn duplicate timers or redundant platform
+/// channel calls to `EinkEpdService.getBatteryInfo()`.
+class _NovelReaderDeviceStatusHub {
+  _NovelReaderDeviceStatusHub._();
+
+  static final _NovelReaderDeviceStatusHub instance =
+      _NovelReaderDeviceStatusHub._();
+
   static const Duration _refreshInterval = Duration(seconds: 30);
 
+  late final ValueNotifier<_DeviceStatusSnapshot> notifier =
+      ValueNotifier<_DeviceStatusSnapshot>((
+        timeText: _formatTime(DateTime.now()),
+        batteryInfo: null,
+      ));
+
+  int _refCount = 0;
   Timer? _timer;
-  late String _timeText;
-  ({int level, bool charging})? _batteryInfo;
+  bool _inFlight = false;
+
+  static String _formatTime(DateTime now) {
+    final hour = now.hour.toString().padLeft(2, '0');
+    final minute = now.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  void attach() {
+    _refCount++;
+    _syncClockOnly();
+    if (_refCount == 1) {
+      unawaited(_refresh());
+      _timer = Timer.periodic(_refreshInterval, (_) {
+        unawaited(_refresh());
+      });
+    }
+  }
+
+  void detach() {
+    if (_refCount <= 0) return;
+    _refCount--;
+    if (_refCount == 0) {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  void _syncClockOnly() {
+    final nextTime = _formatTime(DateTime.now());
+    final current = notifier.value;
+    if (current.timeText != nextTime) {
+      notifier.value = (
+        timeText: nextTime,
+        batteryInfo: current.batteryInfo,
+      );
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (_inFlight || _refCount <= 0) return;
+    _inFlight = true;
+    try {
+      final nextTime = _formatTime(DateTime.now());
+      final nextBattery = await EinkEpdService.instance.getBatteryInfo();
+      if (_refCount <= 0) return;
+      final current = notifier.value;
+      final timeChanged = nextTime != current.timeText;
+      final batteryChanged =
+          nextBattery?.level != current.batteryInfo?.level ||
+          nextBattery?.charging != current.batteryInfo?.charging;
+      if (timeChanged || batteryChanged) {
+        notifier.value = (timeText: nextTime, batteryInfo: nextBattery);
+      }
+    } finally {
+      _inFlight = false;
+    }
+  }
+}
+
+class _NovelReaderTopStatusBarState extends State<NovelReaderTopStatusBar> {
+  bool _attachedToHub = false;
 
   @override
   void initState() {
     super.initState();
-    _timeText = _formatTime(DateTime.now());
     if (widget.showDeviceInfo) {
-      _startDeviceInfoUpdates();
+      _attachHub();
     }
   }
 
@@ -66,54 +147,29 @@ class _NovelReaderTopStatusBarState extends State<NovelReaderTopStatusBar> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.showDeviceInfo != widget.showDeviceInfo) {
       if (widget.showDeviceInfo) {
-        _timeText = _formatTime(DateTime.now());
-        _startDeviceInfoUpdates();
+        _attachHub();
       } else {
-        _stopDeviceInfoUpdates();
+        _detachHub();
       }
     }
   }
 
   @override
   void dispose() {
-    _stopDeviceInfoUpdates();
+    _detachHub();
     super.dispose();
   }
 
-  void _startDeviceInfoUpdates() {
-    _timer?.cancel();
-    unawaited(_refreshDeviceInfo());
-    _timer = Timer.periodic(_refreshInterval, (_) {
-      unawaited(_refreshDeviceInfo());
-    });
+  void _attachHub() {
+    if (_attachedToHub) return;
+    _attachedToHub = true;
+    _NovelReaderDeviceStatusHub.instance.attach();
   }
 
-  void _stopDeviceInfoUpdates() {
-    _timer?.cancel();
-    _timer = null;
-  }
-
-  static String _formatTime(DateTime now) {
-    final hour = now.hour.toString().padLeft(2, '0');
-    final minute = now.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
-  }
-
-  Future<void> _refreshDeviceInfo() async {
-    final nextTime = _formatTime(DateTime.now());
-    final nextBattery = await EinkEpdService.instance.getBatteryInfo();
-    if (!mounted || !widget.showDeviceInfo) return;
-
-    final timeChanged = nextTime != _timeText;
-    final batteryChanged =
-        nextBattery?.level != _batteryInfo?.level ||
-        nextBattery?.charging != _batteryInfo?.charging;
-    if (timeChanged || batteryChanged) {
-      setState(() {
-        _timeText = nextTime;
-        _batteryInfo = nextBattery;
-      });
-    }
+  void _detachHub() {
+    if (!_attachedToHub) return;
+    _attachedToHub = false;
+    _NovelReaderDeviceStatusHub.instance.detach();
   }
 
   IconData _batteryIconFor(({int level, bool charging}) info) {
@@ -138,7 +194,6 @@ class _NovelReaderTopStatusBarState extends State<NovelReaderTopStatusBar> {
     final tabularStyle = labelStyle.copyWith(
       fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
     );
-    final battery = _batteryInfo;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.2,
@@ -157,20 +212,31 @@ class _NovelReaderTopStatusBarState extends State<NovelReaderTopStatusBar> {
                   style: labelStyle,
                 ),
               ),
-              if (widget.showDeviceInfo) ...[
-                const SizedBox(width: 8),
-                Text(_timeText, style: tabularStyle),
-                if (battery != null) ...[
-                  const SizedBox(width: 6),
-                  Icon(
-                    _batteryIconFor(battery),
-                    size: 13,
-                    color: widget.foregroundColor,
-                  ),
-                  const SizedBox(width: 1),
-                  Text('${battery.level}%', style: tabularStyle),
-                ],
-              ],
+              if (widget.showDeviceInfo)
+                ValueListenableBuilder<_DeviceStatusSnapshot>(
+                  valueListenable: _NovelReaderDeviceStatusHub.instance.notifier,
+                  builder: (context, status, _) {
+                    final battery = status.batteryInfo;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const SizedBox(width: 8),
+                        Text(status.timeText, style: tabularStyle),
+                        if (battery != null) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            _batteryIconFor(battery),
+                            size: 13,
+                            color: widget.foregroundColor,
+                          ),
+                          const SizedBox(width: 1),
+                          Text('${battery.level}%', style: tabularStyle),
+                        ],
+                      ],
+                    );
+                  },
+                ),
             ],
           ),
         ),

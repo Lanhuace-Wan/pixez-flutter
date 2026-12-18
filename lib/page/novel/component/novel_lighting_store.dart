@@ -39,10 +39,20 @@ abstract class _NovelLightingStoreBase with Store {
   @observable
   String? errorMessage;
 
+  final Observable<bool> _isLoading = Observable<bool>(false);
+  final Observable<bool> _hasFetched = Observable<bool>(false);
+
+  bool get isLoading => _isLoading.value;
+  set isLoading(bool value) => runInAction(() => _isLoading.value = value);
+
+  bool get hasFetched => _hasFetched.value;
+  set hasFetched(bool value) => runInAction(() => _hasFetched.value = value);
+
   @action
   Future<void> fetch() async {
     nextUrl = null;
     errorMessage = null;
+    isLoading = true;
     try {
       Response response = await source();
       NovelRecomResponse novelRecomResponse =
@@ -58,6 +68,9 @@ abstract class _NovelLightingStoreBase with Store {
       print(e);
       errorMessage = e.toString();
       controller.finishRefresh(IndicatorResult.fail);
+    } finally {
+      isLoading = false;
+      hasFetched = true;
     }
   }
 

@@ -31,6 +31,7 @@ import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/hoster.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
@@ -200,11 +201,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                   subtitle: '${widget.id}',
                   action: FilledButton.tonal(
                     onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (BuildContext context) => ShieldPage(),
-                        ),
-                      );
+                      Leader.push(context, ShieldPage());
                     },
                     child: Text(I18n.of(context).shielding_settings),
                   ),
@@ -355,8 +352,42 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildTopBarActionBackdrop(
+    BuildContext context, {
+    required Widget child,
+    required bool showBackdrop,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isEInk = userSetting.isEInkMode;
+    return SizedBox(
+      width: 48,
+      height: 48,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (showBackdrop)
+            IgnorePointer(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colorScheme.surface.withValues(alpha: 0.72),
+                  shape: BoxShape.circle,
+                  border: isEInk
+                      ? Border.all(color: colorScheme.outline, width: 1)
+                      : null,
+                ),
+              ),
+            ),
+          child,
+        ],
+      ),
+    );
+  }
+
   List<Widget> _HeaderSlivers(bool? innerBoxIsScrolled, BuildContext context) {
     final metrics = _resolveHeaderMetrics(context);
+    final showTopBarBackdrop = !backToTopVisible;
     return [
       SliverOverlapAbsorber(
         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -365,26 +396,38 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           elevation: 0.0,
           forceElevated: innerBoxIsScrolled ?? false,
           expandedHeight: metrics.expandedHeight,
-          leading: CommonBackArea(),
+          leading: _buildTopBarActionBackdrop(
+            context,
+            showBackdrop: showTopBarBackdrop,
+            child: CommonBackArea(),
+          ),
           actions: <Widget>[
             Builder(
               builder: (context) {
-                return IconButton(
-                  icon: Icon(Icons.share),
-                  onPressed: () {
-                    final box = context.findRenderObject() as RenderBox?;
-                    final pos = box != null
-                        ? box.localToGlobal(Offset.zero) & box.size
-                        : null;
-                    final link = "https://www.pixiv.net/users/${widget.id}";
-                    SharePlus.instance.share(
-                      ShareParams(text: link, sharePositionOrigin: pos),
-                    );
-                  },
+                return _buildTopBarActionBackdrop(
+                  context,
+                  showBackdrop: showTopBarBackdrop,
+                  child: IconButton(
+                    icon: Icon(Icons.share),
+                    onPressed: () {
+                      final box = context.findRenderObject() as RenderBox?;
+                      final pos = box != null
+                          ? box.localToGlobal(Offset.zero) & box.size
+                          : null;
+                      final link = "https://www.pixiv.net/users/${widget.id}";
+                      SharePlus.instance.share(
+                        ShareParams(text: link, sharePositionOrigin: pos),
+                      );
+                    },
+                  ),
                 );
               },
             ),
-            _buildPopMenu(context),
+            _buildTopBarActionBackdrop(
+              context,
+              showBackdrop: showTopBarBackdrop,
+              child: _buildPopMenu(context),
+            ),
           ],
           flexibleSpace: FlexibleSpaceBar(
             collapseMode: CollapseMode.pin,
@@ -627,7 +670,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                       ),
                     ),
                   )
-                : Container(color: Theme.of(context).colorScheme.secondary)
+                : Container(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  )
           : Container(),
     );
   }
@@ -710,18 +755,13 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             }
             break;
           case 5:
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (BuildContext context) {
-                  return Scaffold(
-                    appBar: AppBar(
-                      title: Text(I18n.of(context).related_users),
-                    ),
-                    body: PainterList(
-                      futureGet: () => apiClient.getUserRelated(widget.id),
-                    ),
-                  );
-                },
+            Leader.push(
+              context,
+              Scaffold(
+                appBar: AppBar(title: Text(I18n.of(context).related_users)),
+                body: PainterList(
+                  futureGet: () => apiClient.getUserRelated(widget.id),
+                ),
               ),
             );
           default:
@@ -817,19 +857,14 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
               ),
               InkWell(
                 onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (BuildContext context) {
-                        return Scaffold(
-                          appBar: AppBar(
-                            title: Text(I18n.of(context).followed),
-                          ),
-                          body: FollowList(
-                            id: widget.id,
-                            isNovel: _userWorkType == 'novel',
-                          ),
-                        );
-                      },
+                  Leader.push(
+                    context,
+                    Scaffold(
+                      appBar: AppBar(title: Text(I18n.of(context).followed)),
+                      body: FollowList(
+                        id: widget.id,
+                        isNovel: _userWorkType == 'novel',
+                      ),
                     ),
                   );
                 },

@@ -57,6 +57,7 @@ class PixivImage extends StatefulWidget {
   final bool? enableMemoryCache;
   final double? height;
   final double? width;
+  final double? cacheWidth;
   final String? host;
   final PixEzCacheHeaderData? cacheHeaderData;
 
@@ -69,6 +70,7 @@ class PixivImage extends StatefulWidget {
     this.height,
     this.host,
     this.width,
+    this.cacheWidth,
     this.cacheHeaderData,
   });
 
@@ -182,24 +184,13 @@ class _PixivImageState extends State<PixivImage> {
     super.dispose();
   }
 
+  static const int _maxMemCacheWidth = 1200;
+
   late String url;
-  bool already = false;
-  bool? enableMemoryCache;
-  double? width;
-  double? height;
-  BoxFit? fit;
-  bool fade = true;
-  Widget? placeWidget;
 
   @override
   void initState() {
     url = widget.url;
-    enableMemoryCache = widget.enableMemoryCache ?? true;
-    width = widget.width;
-    height = widget.height;
-    fit = widget.fit;
-    fade = widget.fade;
-    placeWidget = widget.placeWidget;
     super.initState();
     _loadRevision = PixivImage._networkRevision.value;
     PixivImage._networkRevision.addListener(_networkChanged);
@@ -213,18 +204,29 @@ class _PixivImageState extends State<PixivImage> {
         url = widget.url;
         _failed = false;
         _loadRevision = PixivImage._networkRevision.value;
-        width = widget.width;
-        height = widget.height;
       });
     }
   }
 
+  int? _resolveMemCacheWidth(BuildContext context) {
+    final double? logicalWidth = widget.cacheWidth ?? widget.width;
+    if (logicalWidth == null || !logicalWidth.isFinite || logicalWidth <= 0) {
+      return null;
+    }
+    final double dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final int rawPx = (logicalWidth * dpr).round();
+    if (rawPx <= 0) return null;
+    if (rawPx >= _maxMemCacheWidth) return _maxMemCacheWidth;
+    final int bucketed = ((rawPx + 63) ~/ 64) * 64;
+    return min(bucketed, _maxMemCacheWidth);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final size = min(min(width ?? 36, height ?? 36), 36.0);
     final bool disableImageAnim =
         userSetting.isEInkMode || userSetting.disableAnimations;
     final bool shouldFade = widget.fade && !disableImageAnim;
+    final int? memCacheWidth = _resolveMemCacheWidth(context);
     return CachedNetworkImage(
       key: ValueKey('$url:$_attempt'),
       errorListener: (error) {
@@ -235,30 +237,17 @@ class _PixivImageState extends State<PixivImage> {
       },
       placeholder: (context, url) =>
           widget.placeWidget ??
-          (disableImageAnim
-              ? SizedBox(
-                  width: width,
-                  height: height,
-                  child: ColoredBox(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  ),
-                )
-              : SizedBox(
-                  width: width,
-                  height: height,
-                  child: Center(
-                    child: SizedBox(
-                      width: size,
-                      height: size,
-                      child: const Padding(
-                        padding: EdgeInsets.all(6.0),
-                        child: CircularProgressIndicator(strokeWidth: 2.5),
-                      ),
-                    ),
-                  ),
-                )),
+          SizedBox(
+            width: widget.width,
+            height: widget.height,
+            child: ColoredBox(
+              color: disableImageAnim
+                  ? Theme.of(context).colorScheme.surfaceContainerLow
+                  : Theme.of(context).colorScheme.surfaceContainer,
+            ),
+          ),
       errorWidget: (context, url, error) => Container(
-        height: height,
+        height: widget.height,
         child: Center(
           child: Tooltip(
             message:
@@ -278,13 +267,12 @@ class _PixivImageState extends State<PixivImage> {
       fadeInDuration: shouldFade
           ? const Duration(milliseconds: 500)
           : Duration.zero,
-      // memCacheWidth: width?.toInt(),
-      // memCacheHeight: height?.toInt(),
+      memCacheWidth: memCacheWidth,
       imageUrl: url,
       cacheManager: pixivCacheManager,
-      height: height,
-      width: width,
-      fit: fit ?? BoxFit.fitWidth,
+      height: widget.height,
+      width: widget.width,
+      fit: widget.fit ?? BoxFit.fitWidth,
       httpHeaders: {...Hoster.header(url: url)},
     );
   }

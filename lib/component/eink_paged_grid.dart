@@ -33,6 +33,10 @@ class EInkPageIndicatorBadge extends StatelessWidget {
     required this.hasMore,
     required this.isLoadingMore,
     this.isRefreshing = false,
+    this.onTapPrev,
+    this.onTapNext,
+    this.statusHint,
+    this.statusHintIsError = false,
   });
 
   final int currentPage;
@@ -40,6 +44,10 @@ class EInkPageIndicatorBadge extends StatelessWidget {
   final bool hasMore;
   final bool isLoadingMore;
   final bool isRefreshing;
+  final VoidCallback? onTapPrev;
+  final VoidCallback? onTapNext;
+  final String? statusHint;
+  final bool statusHintIsError;
 
   @override
   Widget build(BuildContext context) {
@@ -54,38 +62,98 @@ class EInkPageIndicatorBadge extends StatelessWidget {
         ? (l10n?.paged_browsing_loading ?? 'Loading...')
         : '$displayPage / $safeTotal${hasMore ? '+' : ''}';
 
-    return IgnorePointer(
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.only(
-            right: tokens.spacingSm,
-            bottom: tokens.spacingXs,
+    final bool isEInk = userSetting.isEInkMode;
+    final badgeDecoration = BoxDecoration(
+      color: colorScheme.surface.withValues(alpha: isEInk ? 0.96 : 0.88),
+      borderRadius: BorderRadius.circular(tokens.radiusSm),
+      border: Border.all(
+        color: isEInk ? colorScheme.outline : colorScheme.outlineVariant,
+        width: 1,
+      ),
+    );
+
+    final Widget badgePill = DecoratedBox(
+      decoration: badgeDecoration,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: colorScheme.onSurface,
+            fontWeight: FontWeight.w600,
           ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colorScheme.surface.withValues(
-                alpha: userSetting.isEInkMode ? 0.96 : 0.88,
-              ),
-              borderRadius: BorderRadius.circular(tokens.radiusSm),
-              border: Border.all(
-                color: userSetting.isEInkMode
-                    ? colorScheme.outline
-                    : colorScheme.outlineVariant,
-                width: 1,
-              ),
+        ),
+      ),
+    );
+
+    final bool hasTapHandler = onTapPrev != null || onTapNext != null;
+    final Widget interactiveBadge = hasTapHandler
+        ? Builder(
+            builder: (badgeContext) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (TapUpDetails details) {
+                if (isLoadingMore || isRefreshing) return;
+                final box = badgeContext.findRenderObject() as RenderBox?;
+                final width = box?.size.width ?? 0.0;
+                if (width > 0 && details.localPosition.dx < width * 0.5) {
+                  onTapPrev?.call();
+                } else {
+                  onTapNext?.call();
+                }
+              },
+              child: badgePill,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              child: Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: colorScheme.onSurface,
-                  fontWeight: FontWeight.w600,
+          )
+        : IgnorePointer(child: badgePill);
+
+    final bool showHint = statusHint != null && statusHint!.isNotEmpty;
+    final Color hintBg = statusHintIsError && !isEInk
+        ? colorScheme.errorContainer
+        : colorScheme.surface.withValues(alpha: isEInk ? 0.96 : 0.90);
+    final Color hintFg = statusHintIsError && !isEInk
+        ? colorScheme.onErrorContainer
+        : colorScheme.onSurfaceVariant;
+    final Color hintBorder = statusHintIsError && !isEInk
+        ? colorScheme.error.withValues(alpha: 0.4)
+        : (isEInk ? colorScheme.outline : colorScheme.outlineVariant);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          right: tokens.spacingSm,
+          bottom: tokens.spacingXs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showHint) ...[
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: hintBg,
+                    borderRadius: BorderRadius.circular(tokens.radiusSm),
+                    border: Border.all(color: hintBorder, width: 1),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      statusHint!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: hintFg,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+              SizedBox(width: tokens.spacingXs),
+            ],
+            interactiveBadge,
+          ],
         ),
       ),
     );
@@ -107,6 +175,9 @@ class EInkVerticalSwipePageWrapper extends StatefulWidget {
     required this.child,
     this.onRefresh,
     this.isRefreshing = false,
+    this.onBoundaryPrev,
+    this.statusHint,
+    this.statusHintIsError = false,
   });
 
   final int currentPage;
@@ -117,6 +188,9 @@ class EInkVerticalSwipePageWrapper extends StatefulWidget {
   final VoidCallback? onNext;
   final VoidCallback? onRefresh;
   final bool isRefreshing;
+  final VoidCallback? onBoundaryPrev;
+  final String? statusHint;
+  final bool statusHintIsError;
   final Widget child;
 
   @override
@@ -159,9 +233,12 @@ class _EInkVerticalSwipePageWrapperState
         (dy > 8.0 && velocity >= _swipeVelocityThreshold)) {
       if (widget.currentPage > 0) {
         widget.onPrev?.call();
-      } else if (dy >= _refreshDistanceThreshold ||
-          velocity >= _refreshVelocityThreshold) {
-        widget.onRefresh?.call();
+      } else if (widget.onRefresh != null &&
+          (dy >= _refreshDistanceThreshold ||
+              velocity >= _refreshVelocityThreshold)) {
+        widget.onRefresh!.call();
+      } else {
+        widget.onBoundaryPrev?.call();
       }
     }
   }
@@ -186,7 +263,11 @@ class _EInkVerticalSwipePageWrapperState
         key == LogicalKeyboardKey.arrowUp ||
         key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.mediaTrackPrevious) {
-      widget.onPrev?.call();
+      if (widget.currentPage > 0 && widget.onPrev != null) {
+        widget.onPrev!.call();
+      } else {
+        widget.onBoundaryPrev?.call();
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -214,6 +295,16 @@ class _EInkVerticalSwipePageWrapperState
                 hasMore: widget.hasMore,
                 isLoadingMore: widget.isLoadingMore,
                 isRefreshing: widget.isRefreshing,
+                onTapPrev: () {
+                  if (widget.currentPage > 0) {
+                    widget.onPrev?.call();
+                  } else {
+                    widget.onBoundaryPrev?.call();
+                  }
+                },
+                onTapNext: widget.onNext,
+                statusHint: widget.statusHint,
+                statusHintIsError: widget.statusHintIsError,
               ),
             ),
           ],
@@ -224,19 +315,25 @@ class _EInkVerticalSwipePageWrapperState
 }
 
 /// Computes an optimal discrete page size for an E-Ink grid or novel list given
-/// viewport dimensions, avoiding partial scrollbars and excessive refreshes.
+/// viewport dimensions and text scale factor, avoiding partial scrollbars,
+/// large-font clipping, and excessive refreshes.
 int computeEInkPageSize({
   required double availableHeight,
   required int crossAxisCount,
   required bool isNovelList,
+  double textScaleFactor = 1.0,
 }) {
   final cols = max(1, crossAxisCount);
   final usableHeight = max(200.0, availableHeight);
+  final safeScale = textScaleFactor.clamp(1.0, 2.5);
   if (isNovelList) {
-    final rows = (usableHeight / 140.0).floor().clamp(3, 6);
+    final estimatedRowHeight = 140.0 * (1.0 + (safeScale - 1.0) * 0.75);
+    final minRows = safeScale > 1.15 ? 2 : 3;
+    final rows = (usableHeight / estimatedRowHeight).floor().clamp(minRows, 6);
     return cols * rows;
   }
-  final rows = (usableHeight / 220.0).floor().clamp(2, 4);
+  final estimatedRowHeight = 220.0 * (1.0 + (safeScale - 1.0) * 0.25);
+  final rows = (usableHeight / estimatedRowHeight).floor().clamp(2, 4);
   return cols * rows;
 }
 
@@ -251,6 +348,7 @@ class EInkPagedFeedView extends StatefulWidget {
     required this.crossAxisCountBuilder,
     required this.itemBuilder,
     this.isNovelList = false,
+    this.isLoading = false,
     this.header,
     this.persistHeader = false,
     this.hasMore,
@@ -265,6 +363,7 @@ class EInkPagedFeedView extends StatefulWidget {
   final Widget Function(BuildContext context, int index, bool isGrid)
   itemBuilder;
   final bool isNovelList;
+  final bool isLoading;
   final Widget? header;
   final bool persistHeader;
   final bool Function()? hasMore;
@@ -284,6 +383,38 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
   int _lastPageSize = 6;
   bool _pendingAdvanceAfterLoad = false;
   int _countBeforeLoadMore = 0;
+  Timer? _statusHintTimer;
+  String? _statusHint;
+  bool _statusHintIsError = false;
+
+  void _showStatusHint(String message, {bool isError = false}) {
+    _statusHintTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _statusHint = message;
+      _statusHintIsError = isError;
+    });
+    _statusHintTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (!mounted) return;
+      setState(() {
+        _statusHint = null;
+        _statusHintIsError = false;
+      });
+    });
+  }
+
+  void _clearStatusHint() {
+    _statusHintTimer?.cancel();
+    _statusHintTimer = null;
+    _statusHint = null;
+    _statusHintIsError = false;
+  }
+
+  @override
+  void dispose() {
+    _statusHintTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant EInkPagedFeedView oldWidget) {
@@ -291,11 +422,13 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     if (oldWidget.resetKey != widget.resetKey) {
       _pageIndex = 0;
       _pendingAdvanceAfterLoad = false;
+      _clearStatusHint();
     } else if (_pendingAdvanceAfterLoad &&
         widget.itemCount > _countBeforeLoadMore) {
       final nextTotalPages = _totalPagesFor(_lastPageSize);
       if (_pageIndex + 1 < nextTotalPages) {
         _pageIndex++;
+        _clearStatusHint();
         if (userSetting.isEInkMode) {
           unawaited(
             EinkEpdService.instance.onPageTurn(
@@ -314,10 +447,21 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     return (widget.itemCount + pageSize - 1) ~/ max(1, pageSize);
   }
 
+  void _handleBoundaryPrev() {
+    if (_loadingMore || _refreshing) return;
+    final isZh = Localizations.maybeLocaleOf(context)?.languageCode == 'zh';
+    _showStatusHint(isZh ? '已是首页' : 'First page');
+  }
+
   void _goPrev() {
-    if (_pageIndex <= 0 || _loadingMore || _refreshing) return;
+    if (_loadingMore || _refreshing) return;
+    if (_pageIndex <= 0) {
+      _handleBoundaryPrev();
+      return;
+    }
     setState(() {
       _pendingAdvanceAfterLoad = false;
+      _clearStatusHint();
       _pageIndex = max(0, _pageIndex - 1);
     });
     if (userSetting.isEInkMode) {
@@ -336,6 +480,7 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     if (_pageIndex + 1 < totalPages) {
       setState(() {
         _pendingAdvanceAfterLoad = false;
+        _clearStatusHint();
         _pageIndex++;
       });
       if (userSetting.isEInkMode) {
@@ -349,22 +494,32 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
       return;
     }
     final canLoadMore = widget.hasMore?.call() ?? false;
-    if (!canLoadMore || widget.onLoadMore == null) return;
+    if (!canLoadMore || widget.onLoadMore == null) {
+      final l10n = AppLocalizations.of(context);
+      _showStatusHint(l10n?.no_more_data ?? 'No more');
+      return;
+    }
 
     _countBeforeLoadMore = widget.itemCount;
     _pendingAdvanceAfterLoad = true;
     setState(() {
+      _clearStatusHint();
       _loadingMore = true;
     });
+    bool loadFailed = false;
     try {
       await widget.onLoadMore!();
+    } catch (_) {
+      loadFailed = true;
     } finally {
       if (mounted) {
         final nextTotalPages = _totalPagesFor(pageSize);
         bool didAdvance = false;
         setState(() {
           _loadingMore = false;
-          if (_pendingAdvanceAfterLoad &&
+          if (loadFailed) {
+            _pendingAdvanceAfterLoad = false;
+          } else if (_pendingAdvanceAfterLoad &&
               widget.itemCount > _countBeforeLoadMore &&
               _pageIndex + 1 < nextTotalPages) {
             _pageIndex++;
@@ -374,7 +529,10 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
             _pageIndex = max(0, nextTotalPages - 1);
           }
         });
-        if (didAdvance && userSetting.isEInkMode) {
+        if (loadFailed) {
+          final l10n = AppLocalizations.of(context);
+          _showStatusHint(l10n?.failed ?? 'Load failed', isError: true);
+        } else if (didAdvance && userSetting.isEInkMode) {
           unawaited(
             EinkEpdService.instance.onPageTurn(
               isTextHeavy: false,
@@ -390,27 +548,72 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
     if (_refreshing || _loadingMore || widget.onRefresh == null) return;
     setState(() {
       _pendingAdvanceAfterLoad = false;
+      _clearStatusHint();
       _refreshing = true;
     });
+    bool refreshFailed = false;
     try {
       await widget.onRefresh!();
+    } catch (_) {
+      refreshFailed = true;
     } finally {
       if (mounted) {
         setState(() {
           _refreshing = false;
-          _pageIndex = 0;
+          if (!refreshFailed) {
+            _pageIndex = 0;
+          }
         });
-        if (userSetting.isEInkMode) {
+        if (refreshFailed) {
+          final l10n = AppLocalizations.of(context);
+          _showStatusHint(l10n?.failed ?? 'Load failed', isError: true);
+        } else if (userSetting.isEInkMode) {
           unawaited(EinkEpdService.instance.refreshFull());
         }
       }
     }
   }
 
+  Widget _buildLoadingPlaceholder(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final label = l10n?.paged_browsing_loading ?? 'Loading...';
+    if (userSetting.isEInkMode || userSetting.disableAnimations) {
+      return Center(
+        child: Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final mediaPadding = MediaQuery.paddingOf(context);
+    final textScaleFactor = MediaQuery.textScalerOf(context).scale(1.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -428,6 +631,7 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
           availableHeight: gridAreaHeight,
           crossAxisCount: cols,
           isNovelList: widget.isNovelList,
+          textScaleFactor: textScaleFactor,
         );
         _lastPageSize = pageSize;
 
@@ -438,9 +642,12 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
         final int sliceCount = max(0, endIndex - startIndex);
         final showHeader =
             widget.header != null && (widget.persistHeader || safePage == 0);
+        final bool isInitialLoading = widget.isLoading && widget.itemCount == 0;
 
         final Widget pageBody;
-        if (widget.itemCount == 0 && widget.emptyBuilder != null) {
+        if (isInitialLoading) {
+          pageBody = _buildLoadingPlaceholder(context);
+        } else if (widget.itemCount == 0 && widget.emptyBuilder != null) {
           pageBody = widget.emptyBuilder!(context);
         } else if (widget.isNovelList) {
           pageBody = _buildNovelPageBody(
@@ -479,10 +686,13 @@ class _EInkPagedFeedViewState extends State<EInkPagedFeedView> {
           totalPages: totalPages,
           hasMore: widget.hasMore?.call() ?? false,
           isLoadingMore: _loadingMore,
-          isRefreshing: _refreshing,
+          isRefreshing: _refreshing || isInitialLoading,
           onPrev: safePage > 0 ? _goPrev : null,
+          onBoundaryPrev: _handleBoundaryPrev,
           onNext: () => _goNext(pageSize),
           onRefresh: widget.onRefresh != null ? _handleRefresh : null,
+          statusHint: _statusHint,
+          statusHintIsError: _statusHintIsError,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

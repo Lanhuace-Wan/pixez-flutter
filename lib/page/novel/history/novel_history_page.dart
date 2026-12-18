@@ -47,6 +47,9 @@ class NovelHistoryBody extends StatefulWidget {
 }
 
 class _NovelHistoryBodyState extends State<NovelHistoryBody> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -55,10 +58,58 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
     }
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadHistory() async {
     try {
       await novelHistoryStore.fetch();
     } catch (_) {}
+  }
+
+  Future<void> _deleteItem(
+    BuildContext context,
+    NovelPersist novel, {
+    required bool hasMaterial,
+  }) async {
+    if (!hasMaterial) {
+      HapticUtil.selectionClick();
+      await novelHistoryStore.delete(novel.novelId);
+      return;
+    }
+    HapticUtil.heavy();
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
+      builder: (dialogContext) {
+        final dl10n = AppLocalizations.of(dialogContext);
+        return AlertDialog(
+          title: Text('${dl10n?.delete ?? l10n?.delete ?? 'Delete'}?'),
+          content: Text(
+            novel.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          actions: <Widget>[
+            TextButton(
+              child: Text(dl10n?.cancel ?? 'Cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+            ),
+            FilledButton(
+              child: Text(dl10n?.ok ?? 'OK'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed == true) {
+      await novelHistoryStore.delete(novel.novelId);
+    }
   }
 
   @override
@@ -67,6 +118,13 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
     final theme = candidateTheme.extension<AppTokens>() != null
         ? candidateTheme
         : null;
+    final hasMaterial =
+        theme != null &&
+        Localizations.of<MaterialLocalizations>(
+              context,
+              MaterialLocalizations,
+            ) !=
+            null;
     final colorScheme = theme?.colorScheme;
     final textTheme = theme?.textTheme;
     final tokens = AppTokens.of(context);
@@ -93,144 +151,216 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
 
     return Observer(
       builder: (_) {
-        final items = novelHistoryStore.data;
-        if (items.isEmpty) {
-          return AppEmptyState(
-            icon: Icons.menu_book_outlined,
-            title: l10n?.novel_history ?? 'Novel history',
-            subtitle: l10n?.history_record,
-          );
-        }
+        final allItems = novelHistoryStore.data;
+        final query = _searchQuery.trim().toLowerCase();
+        final items = query.isEmpty
+            ? allItems
+            : allItems
+                  .where(
+                    (n) =>
+                        n.title.toLowerCase().contains(query) ||
+                        n.userName.toLowerCase().contains(query),
+                  )
+                  .toList(growable: false);
 
-        return buildResponsiveNovelListView(
-          itemCount: items.length,
-          tokens: tokens,
-          itemBuilder: (context, index, isGrid) {
-            final NovelPersist novel = items[index];
-            return Padding(
-              padding: isGrid
-                  ? EdgeInsets.zero
-                  : EdgeInsets.symmetric(
-                      horizontal: tokens.spacingMd,
-                      vertical: tokens.spacingXs,
-                    ),
-              child: Card(
-                elevation: 0,
-                margin: EdgeInsets.zero,
-                color: cardColor,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                ),
-                child: InkWell(
-                  onTap: () {
-                    HapticUtil.selectionClick();
-                    Leader.push(
-                      context,
-                      NovelViewerPage(id: novel.novelId),
-                      icon: const Icon(Icons.menu_book_outlined),
-                      title: Text(novel.title),
-                    );
-                  },
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: tokens.spacingMd,
-                      vertical: tokens.spacingSm,
-                    ),
-                    child: Row(
-                      children: [
-                        if (novel.pictureUrl.isNotEmpty) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              tokens.radiusSm,
-                            ),
-                            child: ColoredBox(
-                              color: placeholderColor,
-                              child: PixivImage(
-                                novel.pictureUrl,
-                                width: 48,
-                                height: 64,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
+        final Widget content = items.isEmpty
+            ? AppEmptyState(
+                icon: Icons.menu_book_outlined,
+                title: l10n?.novel_history ?? 'Novel history',
+                subtitle: query.isNotEmpty
+                    ? (l10n?.no_result ?? 'No results')
+                    : l10n?.history_record,
+              )
+            : buildResponsiveNovelListView(
+                itemCount: items.length,
+                tokens: tokens,
+                itemBuilder: (context, index, isGrid) {
+                  final NovelPersist novel = items[index];
+                  return Padding(
+                    padding: isGrid
+                        ? EdgeInsets.zero
+                        : EdgeInsets.symmetric(
+                            horizontal: tokens.spacingMd,
+                            vertical: tokens.spacingXs,
                           ),
-                          SizedBox(width: tokens.spacingMd),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
+                    child: Card(
+                      elevation: 0,
+                      margin: EdgeInsets.zero,
+                      color: cardColor,
+                      clipBehavior: Clip.antiAlias,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      ),
+                      child: InkWell(
+                        onTap: () {
+                          HapticUtil.selectionClick();
+                          Leader.push(
+                            context,
+                            NovelViewerPage(id: novel.novelId),
+                            icon: const Icon(Icons.menu_book_outlined),
+                            title: Text(novel.title),
+                          );
+                        },
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: tokens.spacingMd,
+                            vertical: tokens.spacingSm,
+                          ),
+                          child: Row(
                             children: [
-                              Text(
-                                novel.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    (textTheme?.titleMedium ??
-                                            const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w500,
-                                            ))
-                                        .copyWith(color: onSurface),
+                              if (novel.pictureUrl.isNotEmpty) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    tokens.radiusSm,
+                                  ),
+                                  child: ColoredBox(
+                                    color: placeholderColor,
+                                    child: PixivImage(
+                                      novel.pictureUrl,
+                                      width: 48,
+                                      height: 64,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: tokens.spacingMd),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      novel.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          (textTheme?.titleMedium ??
+                                                  const TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w500,
+                                                  ))
+                                              .copyWith(color: onSurface),
+                                    ),
+                                    SizedBox(height: tokens.spacingXs),
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: novel.userId > 0
+                                          ? () {
+                                              HapticUtil.selectionClick();
+                                              Leader.push(
+                                                context,
+                                                UsersPage(
+                                                  id: novel.userId,
+                                                  initialWorkType: 'novel',
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.person_outline,
+                                                ),
+                                                title: Text(novel.userName),
+                                              );
+                                            }
+                                          : null,
+                                      child: Text(
+                                        novel.userName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            (textTheme?.bodySmall ??
+                                                    const TextStyle(
+                                                      fontSize: 12,
+                                                    ))
+                                                .copyWith(
+                                                  color: novel.userId > 0
+                                                      ? authorColor
+                                                      : onSurfaceVariant,
+                                                  fontWeight: novel.userId > 0
+                                                      ? FontWeight.w500
+                                                      : null,
+                                                ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              SizedBox(height: tokens.spacingXs),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: novel.userId > 0
-                                    ? () {
-                                        HapticUtil.selectionClick();
-                                        Leader.push(
-                                          context,
-                                          UsersPage(
-                                            id: novel.userId,
-                                            initialWorkType: 'novel',
-                                          ),
-                                          icon: const Icon(
-                                            Icons.person_outline,
-                                          ),
-                                          title: Text(novel.userName),
-                                        );
-                                      }
-                                    : null,
-                                child: Text(
-                                  novel.userName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style:
-                                      (textTheme?.bodySmall ??
-                                              const TextStyle(fontSize: 12))
-                                          .copyWith(
-                                            color: novel.userId > 0
-                                                ? authorColor
-                                                : onSurfaceVariant,
-                                            fontWeight: novel.userId > 0
-                                                ? FontWeight.w500
-                                                : null,
-                                          ),
+                              SizedBox(width: tokens.spacingXs),
+                              IconButton(
+                                tooltip: l10n?.delete ?? 'Delete',
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  color: onSurfaceVariant,
+                                ),
+                                onPressed: () => _deleteItem(
+                                  context,
+                                  novel,
+                                  hasMaterial: hasMaterial,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        SizedBox(width: tokens.spacingXs),
-                        IconButton(
-                          tooltip: l10n?.delete ?? 'Delete',
-                          icon: Icon(
-                            Icons.delete_outline,
-                            color: onSurfaceVariant,
-                          ),
-                          onPressed: () {
-                            HapticUtil.selectionClick();
-                            novelHistoryStore.delete(novel.novelId);
-                          },
-                        ),
-                      ],
+                      ),
                     ),
+                  );
+                },
+              );
+
+        if (!hasMaterial) {
+          return content;
+        }
+
+        return Column(
+          children: [
+            AppReadableContainer(
+              maxWidth: 720,
+              padding: EdgeInsets.fromLTRB(
+                tokens.spacingLg,
+                tokens.spacingMd,
+                tokens.spacingLg,
+                tokens.spacingSm,
+              ),
+              child: TextField(
+                controller: _searchController,
+                onChanged: (value) {
+                  setState(() {
+                    _searchQuery = value;
+                  });
+                },
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: l10n?.search_word_hint ?? 'Search',
+                  isDense: true,
+                  filled: true,
+                  fillColor: colorScheme?.surfaceContainerHigh,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    borderSide: BorderSide.none,
                   ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    borderSide: BorderSide.none,
+                  ),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close),
+                          tooltip: l10n?.clear ?? 'Clear',
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _searchQuery = '';
+                            });
+                          },
+                        )
+                      : null,
                 ),
               ),
-            );
-          },
+            ),
+            Expanded(child: content),
+          ],
         );
       },
     );

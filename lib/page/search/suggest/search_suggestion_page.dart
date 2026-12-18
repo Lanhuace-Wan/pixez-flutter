@@ -27,6 +27,7 @@ import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class SearchSuggestionPage extends StatefulWidget {
@@ -54,13 +55,12 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
     _sauceStore.observableStream.listen((event) {
       if (event != null && _sauceStore.results.isNotEmpty) {
         if (!mounted) return;
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) => PageView(
-              children: _sauceStore.results
-                  .map((element) => IllustLightingPage(id: element))
-                  .toList(),
-            ),
+        Leader.push(
+          context,
+          PageView(
+            children: _sauceStore.results
+                .map((element) => IllustLightingPage(id: element))
+                .toList(),
           ),
         );
       } else {
@@ -103,142 +103,143 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
           children: [
             Divider(height: 1, thickness: 1, color: colorScheme.outlineVariant),
             Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  if (tagGroup.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: tokens.spacingLg,
-                          vertical: tokens.spacingSm,
-                        ),
-                        child: Wrap(
-                          spacing: tokens.spacingSm,
-                          runSpacing: tokens.spacingXs,
-                          children: [
-                            for (String i in tagGroup)
-                              ActionChip(
-                                label: Text(i),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () {
-                                  final start = _filter.text.indexOf(i);
-                                  if (start != -1) {
-                                    _filter.selection =
-                                        TextSelection.fromPosition(
-                                      TextPosition(offset: start + i.length),
-                                    );
-                                  }
-                                },
-                              ),
-                          ],
+              child: AppReadableContainer(
+                maxWidth: 720,
+                child: CustomScrollView(
+                  slivers: [
+                    if (tagGroup.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: tokens.spacingLg,
+                            vertical: tokens.spacingSm,
+                          ),
+                          child: Wrap(
+                            spacing: tokens.spacingSm,
+                            runSpacing: tokens.spacingXs,
+                            children: [
+                              for (String i in tagGroup)
+                                ActionChip(
+                                  label: Text(i),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    final start = _filter.text.indexOf(i);
+                                    if (start != -1) {
+                                      _filter.selection =
+                                          TextSelection.fromPosition(
+                                        TextPosition(offset: start + i.length),
+                                      );
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  SliverVisibility(
-                    visible: idV,
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        if (index == 0) {
-                          return ListTile(
-                            leading: const Icon(Icons.image_outlined),
-                            title: Text(_filter.text),
-                            subtitle: Text(I18n.of(context).illust_id),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => IllustLightingPage(
+                    SliverVisibility(
+                      visible: idV,
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          if (index == 0) {
+                            return ListTile(
+                              leading: const Icon(Icons.image_outlined),
+                              title: Text(_filter.text),
+                              subtitle: Text(I18n.of(context).illust_id),
+                              onTap: () {
+                                Leader.push(
+                                  context,
+                                  IllustLightingPage(
                                     id: int.tryParse(_filter.text)!,
                                   ),
-                                ),
-                              );
-                            },
-                          );
-                        }
-                        if (index == 1) {
-                          return ListTile(
-                            leading: const Icon(Icons.person_outline),
-                            title: Text(_filter.text),
-                            subtitle: Text(I18n.of(context).painter_id),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => UsersPage(
-                                    id: int.tryParse(_filter.text)!,
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        }
-                        if (index == 2 && _filter.text.length < 5) {
-                          return ListTile(
-                            leading: const Icon(Icons.article_outlined),
-                            title: Text(_filter.text),
-                            subtitle: const Text("Pixivision Id"),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => SoupPage(
+                                );
+                              },
+                            );
+                          }
+                          if (index == 1) {
+                            return ListTile(
+                              leading: const Icon(Icons.person_outline),
+                              title: Text(_filter.text),
+                              subtitle: Text(I18n.of(context).painter_id),
+                              onTap: () {
+                                Leader.push(
+                                  context,
+                                  UsersPage(id: int.tryParse(_filter.text)!),
+                                );
+                              },
+                            );
+                          }
+                          if (index == 2 && _filter.text.length < 5) {
+                            return ListTile(
+                              leading: const Icon(Icons.article_outlined),
+                              title: Text(_filter.text),
+                              subtitle: const Text("Pixivision Id"),
+                              onTap: () {
+                                Leader.push(
+                                  context,
+                                  SoupPage(
                                     url:
                                         "https://www.pixivision.net/zh/a/${_filter.text.trim()}",
                                     spotlight: null,
                                   ),
-                                ),
+                                );
+                              },
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        }, childCount: 3),
+                      ),
+                    ),
+                    if (_suggestionStore.autoWords != null &&
+                        _suggestionStore.autoWords!.tags.isNotEmpty)
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final tags = _suggestionStore.autoWords!.tags;
+                          final tag = tags[index];
+                          return ListTile(
+                            leading: const Icon(Icons.tag, size: 20),
+                            onLongPress: () {
+                              HapticUtil.heavy();
+                              Clipboard.setData(ClipboardData(text: tag.name));
+                              AppFeedback.showMessage(
+                                I18n.of(context).copied_to_clipboard,
+                                context: context,
                               );
                             },
+                            onTap: () {
+                              if (tagGroup.length > 1) {
+                                tagGroup.last = tag.name;
+                                var text = tagGroup.join(" ");
+                                _filter.text = text;
+                                _filter.selection = TextSelection.fromPosition(
+                                  TextPosition(offset: text.length),
+                                );
+                                setState(() {});
+                              } else {
+                                FocusScope.of(context).unfocus();
+                                Leader.push(
+                                  context,
+                                  ResultPage(
+                                    word: tag.name,
+                                    translatedName: tag.translated_name ?? "",
+                                  ),
+                                  rootNavigator: true,
+                                );
+                              }
+                            },
+                            title: Text(tag.name),
+                            subtitle: (tag.translated_name ?? '').isNotEmpty
+                                ? Text(tag.translated_name!)
+                                : null,
                           );
-                        }
-                        return const SizedBox.shrink();
-                      }, childCount: 3),
+                        }, childCount: _suggestionStore.autoWords!.tags.length),
+                      ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: MediaQuery.paddingOf(context).bottom + 72,
+                      ),
                     ),
-                  ),
-                  if (_suggestionStore.autoWords != null &&
-                      _suggestionStore.autoWords!.tags.isNotEmpty)
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final tags = _suggestionStore.autoWords!.tags;
-                        final tag = tags[index];
-                        return ListTile(
-                          leading: const Icon(Icons.tag, size: 20),
-                          onLongPress: () {
-                            HapticUtil.heavy();
-                            Clipboard.setData(ClipboardData(text: tag.name));
-                            AppFeedback.showMessage(
-                              I18n.of(context).copied_to_clipboard,
-                              context: context,
-                            );
-                          },
-                          onTap: () {
-                            if (tagGroup.length > 1) {
-                              tagGroup.last = tag.name;
-                              var text = tagGroup.join(" ");
-                              _filter.text = text;
-                              _filter.selection = TextSelection.fromPosition(
-                                TextPosition(offset: text.length),
-                              );
-                              setState(() {});
-                            } else {
-                              FocusScope.of(context).unfocus();
-                              Navigator.of(context, rootNavigator: true).push(
-                                MaterialPageRoute(
-                                  builder: (context) {
-                                    return ResultPage(
-                                      word: tag.name,
-                                      translatedName: tag.translated_name ?? "",
-                                    );
-                                  },
-                                ),
-                              );
-                            }
-                          },
-                          title: Text(tag.name),
-                          subtitle: (tag.translated_name ?? '').isNotEmpty
-                              ? Text(tag.translated_name!)
-                              : null,
-                        );
-                      }, childCount: _suggestionStore.autoWords!.tags.length),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -330,11 +331,7 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
       onSubmitted: (s) {
         var word = s.trim();
         if (word.isEmpty) return;
-        Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(
-            builder: (context) => ResultPage(word: word),
-          ),
-        );
+        Leader.push(context, ResultPage(word: word), rootNavigator: true);
       },
       decoration: InputDecoration(
         filled: false,

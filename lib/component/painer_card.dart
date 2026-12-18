@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/constants.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/models/user_preview.dart';
 import 'package:pixez/network/api_client.dart';
@@ -69,16 +70,14 @@ class _PainterCardState extends State<PainterCard> {
       shape: Theme.of(context).cardTheme.shape,
       child: InkWell(
         onTap: () async {
-          await Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute(
-              builder: (BuildContext context) {
-                return UsersPage(
-                  id: _user.user.id,
-                  userStore: UserStore(_user.user.id, null, _user.user),
-                  initialWorkType: showNovels ? 'novel' : null,
-                );
-              },
+          await Leader.push(
+            context,
+            UsersPage(
+              id: _user.user.id,
+              userStore: UserStore(_user.user.id, null, _user.user),
+              initialWorkType: showNovels ? 'novel' : null,
             ),
+            rootNavigator: true,
           );
           if (mounted) {
             setState(() {});
@@ -98,95 +97,105 @@ class _PainterCardState extends State<PainterCard> {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
 
-    return showNovels
-        ? Row(
-            children: [
-              for (var i = 0; i < 3; i++)
-                Expanded(
-                  child: i < _user.novels.length
-                      ? AspectRatio(
-                          aspectRatio: 1.0,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              PixivImage(
-                                _user.novels[i].imageUrls.squareMedium,
-                                fit: BoxFit.cover,
-                              ),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      tokens.scrimDark,
-                                    ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double? tileWidth =
+            constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                ? constraints.maxWidth / 3.0
+                : null;
+        return showNovels
+            ? Row(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Expanded(
+                      child: i < _user.novels.length
+                          ? AspectRatio(
+                              aspectRatio: 1.0,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  PixivImage(
+                                    _user.novels[i].imageUrls.squareMedium,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: tileWidth,
                                   ),
-                                ),
-                              ),
-                              Align(
-                                alignment: Alignment.bottomLeft,
-                                child: Padding(
-                                  padding: EdgeInsets.all(tokens.spacingSm),
-                                  child: Text(
-                                    _user.novels[i].title,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelMedium
-                                        ?.copyWith(
-                                          color: tokens.badgeOnContainer,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.transparent,
+                                          tokens.scrimDark,
+                                        ],
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  Align(
+                                    alignment: Alignment.bottomLeft,
+                                    child: Padding(
+                                      padding: EdgeInsets.all(tokens.spacingSm),
+                                      child: Text(
+                                        _user.novels[i].title,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              color: tokens.badgeOnContainer,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        )
-                      : AspectRatio(
-                          aspectRatio: 1.0,
-                          child: ColoredBox(
-                            color: colorScheme.surfaceContainer,
-                          ),
-                        ),
-                ),
-            ],
-          )
-        : Row(
-            children: [
-              for (var i = 0; i < 3; i++)
-                Expanded(
-                  child: i < _user.illusts.length
-                      ? AspectRatio(
-                          aspectRatio: 1.0,
-                          child: Observer(
-                            builder: (_) {
-                              final illust = _user.illusts[i];
-                              if (illust.hIsNotAllow()) {
-                                return Image.asset(
-                                  Constants.no_h,
-                                  fit: BoxFit.cover,
-                                );
-                              }
-                              return PixivImage(
-                                illust.imageUrls.squareMedium,
-                                fit: BoxFit.cover,
-                              );
-                            },
-                          ),
-                        )
-                      : AspectRatio(
-                          aspectRatio: 1.0,
-                          child: ColoredBox(
-                            color: colorScheme.surfaceContainer,
-                          ),
-                        ),
-                ),
-            ],
-          );
+                            )
+                          : AspectRatio(
+                              aspectRatio: 1.0,
+                              child: ColoredBox(
+                                color: colorScheme.surfaceContainer,
+                              ),
+                            ),
+                    ),
+                ],
+              )
+            : Row(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Expanded(
+                      child: i < _user.illusts.length
+                          ? AspectRatio(
+                              aspectRatio: 1.0,
+                              child: Observer(
+                                builder: (_) {
+                                  final illust = _user.illusts[i];
+                                  if (illust.hIsNotAllow()) {
+                                    return Image.asset(
+                                      Constants.no_h,
+                                      fit: BoxFit.cover,
+                                    );
+                                  }
+                                  return PixivImage(
+                                    illust.imageUrls.squareMedium,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: tileWidth,
+                                  );
+                                },
+                              ),
+                            )
+                          : AspectRatio(
+                              aspectRatio: 1.0,
+                              child: ColoredBox(
+                                color: colorScheme.surfaceContainer,
+                              ),
+                            ),
+                    ),
+                ],
+              );
+      },
+    );
   }
 
   Widget buildPadding(BuildContext context, bool showNovels) {
@@ -207,17 +216,15 @@ class _PainterCardState extends State<PainterCard> {
               url: _user.user.profileImageUrls.medium,
               id: _user.user.id,
               onTap: () {
-                Navigator.of(context, rootNavigator: true).push(
-                  MaterialPageRoute(
-                    builder: (BuildContext context) {
-                      return UsersPage(
-                        id: _user.user.id,
-                        userStore: UserStore(_user.user.id, null, _user.user),
-                        heroTag: hashCode.toString(),
-                        initialWorkType: showNovels ? 'novel' : null,
-                      );
-                    },
+                Leader.push(
+                  context,
+                  UsersPage(
+                    id: _user.user.id,
+                    userStore: UserStore(_user.user.id, null, _user.user),
+                    heroTag: hashCode.toString(),
+                    initialWorkType: showNovels ? 'novel' : null,
                   ),
+                  rootNavigator: true,
                 );
               },
             ),

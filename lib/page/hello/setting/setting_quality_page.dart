@@ -112,6 +112,7 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
     final l10n = I18n.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = AppTokens.of(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.quality_setting)),
@@ -128,7 +129,12 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
           return AppReadableContainer(
             maxWidth: 720.0,
             child: ListView(
-              padding: EdgeInsets.only(bottom: tokens.spacingXl),
+              padding: EdgeInsets.fromLTRB(
+                mediaPadding.left,
+                0,
+                mediaPadding.right,
+                tokens.spacingXl + mediaPadding.bottom,
+              ),
               children: [
               AppSectionHeader(title: l10n.setting),
               if (Platform.isAndroid)

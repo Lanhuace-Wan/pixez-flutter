@@ -12,17 +12,21 @@ import 'package:pixez/er/prefer.dart';
 import 'package:pixez/main.dart' show novelHistoryStore, userSetting;
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_web_response.dart';
+import 'package:pixez/page/hello/setting/setting_page.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
+import 'package:pixez/page/novel/viewer/image_text.dart';
 import 'package:pixez/page/novel/viewer/novel_page_curl.dart';
 import 'package:pixez/page/novel/viewer/novel_paged_view.dart';
 import 'package:pixez/page/novel/viewer/novel_paginator.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
+import 'package:pixez/page/user/bookmark/personal_favorites_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 import 'package:pixez/utils/eink_epd_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -909,4 +913,540 @@ void main() {
       },
     );
   });
+
+  group('Deterministic anchor pagination, stable status bar insets & spine shadow occlusion', () {
+    test('NovelPaginator.paginate with anchorCharOffset pins exact page start losslessly', () {
+      final response = _makeResponse(includeSeries: false);
+      final spans = NovelSpansGenerator().buildSpans(response);
+      const bodyStyle = TextStyle(fontSize: 16.0, height: 1.7);
+
+      final baseline = NovelPaginator.paginate(
+        novelId: 5201,
+        spans: spans,
+        bodyStyle: bodyStyle,
+        pageContentWidth: 320,
+        pageContentHeight: 520,
+      );
+      expect(baseline.pages.length, greaterThan(5));
+      final targetAnchor = baseline.pages[3].anchor.charOffset;
+      expect(targetAnchor, greaterThan(0));
+
+      String flattenBody(NovelPaginationResult res) {
+        final sb = StringBuffer();
+        for (final page in res.pages) {
+          if (page.kind != NovelPageKind.body) continue;
+          for (final el in page.elements) {
+            if (el is NovelTextParagraphElement) {
+              for (final t in el.tokens) {
+                sb.write(t.text);
+              }
+            }
+          }
+        }
+        return sb.toString();
+      }
+
+      // Repaginate at a very different viewport geometry (landscape) pinned to targetAnchor.
+      final rotated = NovelPaginator.paginate(
+        novelId: 5201,
+        spans: spans,
+        bodyStyle: bodyStyle,
+        pageContentWidth: 460,
+        pageContentHeight: 360,
+        anchorCharOffset: targetAnchor,
+      );
+      final landedIdx = rotated.pageIndexForCharOffset(targetAnchor);
+      expect(rotated.pages[landedIdx].anchor.charOffset, equals(targetAnchor));
+      expect(flattenBody(rotated), equals(flattenBody(baseline)));
+    });
+
+    testWidgets(
+      'Transient status bar peek (padding spike) triggers zero repagination and keeps exact page',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 880);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+        await NovelReaderPrefs.savePageTransition(NovelPageTransitionMode.eInk);
+
+        final store = _TestNovelStore(
+          5201,
+          _makeNovel(),
+          response: _makeResponse(),
+        );
+        final paddingNotifier = ValueNotifier<EdgeInsets>(EdgeInsets.zero);
+        addTearDown(paddingNotifier.dispose);
+
+        await tester.pumpWidget(
+          ValueListenableBuilder<EdgeInsets>(
+            valueListenable: paddingNotifier,
+            builder: (context, pad, _) {
+              return MediaQuery(
+                data: MediaQueryData(
+                  size: const Size(412, 880),
+                  padding: pad,
+                  viewPadding: pad,
+                ),
+                child: _wrapApp(
+                  NovelViewerPage(id: 5201, novelStore: store),
+                ),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Hide HUD and advance to Page 3.
+        await tester.tapAt(const Offset(206, 440));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(380, 440));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(380, 440));
+        await tester.pumpAndSettle();
+
+        final counterBefore = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byType(NovelPagedView),
+                matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+              ),
+            )
+            .first
+            .data!;
+        expect(counterBefore, startsWith('3 / '));
+
+        // Simulate user swiping down to briefly peek at Android status bar + nav bar.
+        paddingNotifier.value = const EdgeInsets.only(top: 40, bottom: 48);
+        await tester.pumpAndSettle();
+
+        final counterDuringPeek = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byType(NovelPagedView),
+                matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+              ),
+            )
+            .first
+            .data!;
+        expect(counterDuringPeek, equals(counterBefore));
+
+        // Transient status bar auto-hides back to immersive zero.
+        paddingNotifier.value = EdgeInsets.zero;
+        await tester.pumpAndSettle();
+
+        final counterAfterHide = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byType(NovelPagedView),
+                matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+              ),
+            )
+            .first
+            .data!;
+        expect(counterAfterHide, equals(counterBefore));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Unfolded portrait <-> landscape rotation pins current page anchor deterministically with zero drift',
+      (tester) async {
+        tester.view.physicalSize = const Size(674, 841);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+        await NovelReaderPrefs.savePageTransition(NovelPageTransitionMode.eInk);
+        await NovelReaderPrefs.saveSpreadLayout(NovelSpreadLayoutMode.spread);
+
+        final store = _TestNovelStore(
+          5201,
+          _makeNovel(),
+          response: _makeResponse(),
+        );
+
+        await tester.pumpWidget(
+          _wrapApp(
+            NovelViewerPage(id: 5201, novelStore: store),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Hide HUD and turn forward two spreads into body text.
+        await tester.tapAt(const Offset(337, 420));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(620, 420));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(620, 420));
+        await tester.pumpAndSettle();
+
+        // Capture visible text snippet on current spread before rotation.
+        final portraitCounterBefore = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byType(NovelPagedView),
+                matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+              ),
+            )
+            .map((t) => t.data!)
+            .toList();
+        expect(portraitCounterBefore.first, startsWith('5 / '));
+
+        // Rotate unfolded foldable Portrait (674x841) -> Landscape (841x674).
+        tester.view.physicalSize = const Size(841, 674);
+        await tester.pumpAndSettle();
+
+        // Rotate back Landscape (841x674) -> Portrait (674x841): must return
+        // cleanly without backward page drift!
+        tester.view.physicalSize = const Size(674, 841);
+        await tester.pumpAndSettle();
+
+        final portraitCounterAfter = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: find.byType(NovelPagedView),
+                matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+              ),
+            )
+            .map((t) => t.data!)
+            .toList();
+        expect(portraitCounterAfter.first, equals(portraitCounterBefore.first));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Center-spine curl paints spine valley shadow strictly beneath the turning backface leaf',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 768);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+        await NovelReaderPrefs.savePageTransition(NovelPageTransitionMode.curl);
+
+        final store = _TestNovelStore(
+          5201,
+          _makeNovel(),
+          response: _makeResponse(),
+        );
+        await tester.pumpWidget(
+          _wrapApp(
+            NovelViewerPage(key: UniqueKey(), id: 5201, novelStore: store),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Start a center-spine curl drag and hold mid-turn across the spine.
+        final gesture = await tester.startGesture(
+          const Offset(820, 480),
+          kind: PointerDeviceKind.touch,
+        );
+        for (var i = 1; i <= 10; i++) {
+          await gesture.moveBy(
+            const Offset(-26.0, 0.0),
+            timeStamp: Duration(milliseconds: 16 * i),
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+
+        final underShadowFinder = find.byKey(
+          const ValueKey<String>('spine_under_leaf_shadow'),
+        );
+        final overLightingFinder = find.byKey(
+          const ValueKey<String>('spine_over_leaf_lighting'),
+        );
+        expect(underShadowFinder, findsOneWidget);
+        expect(overLightingFinder, findsOneWidget);
+
+        // Inspect Stack child order: Slot 1b (under-leaf spine shadow) MUST sit
+        // strictly BEFORE Slot 2 (lifted backface leaf with Transform), and
+        // Slot 3 (over-leaf lighting) strictly AFTER Slot 2.
+        final curlStack = tester.widget<Stack>(
+          find.ancestor(
+            of: underShadowFinder,
+            matching: find.byType(Stack),
+          ).first,
+        );
+        int indexOfChildContaining(Key targetKey) {
+          for (var i = 0; i < curlStack.children.length; i++) {
+            final child = curlStack.children[i];
+            if (child is Positioned &&
+                child.child is IgnorePointer &&
+                (child.child as IgnorePointer).child?.key == targetKey) {
+              return i;
+            }
+          }
+          return -1;
+        }
+        int indexOfBackfaceSlot() {
+          for (var i = 0; i < curlStack.children.length; i++) {
+            final child = curlStack.children[i];
+            if (child is Positioned &&
+                child.child is IgnorePointer &&
+                (child.child as IgnorePointer).child is ClipPath) {
+              return i;
+            }
+          }
+          return -1;
+        }
+
+        final underIdx = indexOfChildContaining(
+          const ValueKey<String>('spine_under_leaf_shadow'),
+        );
+        final leafIdx = indexOfBackfaceSlot();
+        final overIdx = indexOfChildContaining(
+          const ValueKey<String>('spine_over_leaf_lighting'),
+        );
+
+        expect(underIdx, greaterThanOrEqualTo(0));
+        expect(leafIdx, greaterThan(underIdx));
+        expect(overIdx, greaterThan(leafIdx));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Fold (single-page) -> multi-frame Unfold (spread) -> Fold preserves exact page anchor in Slide and Curl modes',
+      (tester) async {
+        for (final mode in const [
+          NovelPageTransitionMode.slide,
+          NovelPageTransitionMode.curl,
+        ]) {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+          await NovelReaderProgressStore.remove(5201);
+          tester.view.physicalSize = const Size(412, 880);
+          tester.view.devicePixelRatio = 1.0;
+
+          await NovelReaderPrefs.saveReadingMode(NovelReadingMode.paged);
+          await NovelReaderPrefs.savePageTransition(mode);
+          await NovelReaderPrefs.saveSpreadLayout(NovelSpreadLayoutMode.auto);
+
+          final store = _TestNovelStore(
+            5201,
+            _makeNovel(),
+            response: _makeResponse(),
+          );
+          await tester.pumpWidget(
+            _wrapApp(
+              NovelViewerPage(key: UniqueKey(), id: 5201, novelStore: store),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Hide HUD and advance to Page 4 on folded cover screen.
+          await tester.tapAt(const Offset(206, 440));
+          await tester.pumpAndSettle();
+          for (var i = 0; i < 3; i++) {
+            await tester.tapAt(const Offset(380, 440));
+            await tester.pumpAndSettle();
+          }
+
+          final foldedBefore = tester
+              .widgetList<Text>(
+                find.descendant(
+                  of: find.byType(NovelPagedView),
+                  matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+                ),
+              )
+              .first
+              .data!;
+          expect(foldedBefore, startsWith('4 / '));
+
+          // Simulate multi-frame Galaxy Z Fold unfold (intermediate size -> final spread).
+          tester.view.physicalSize = const Size(674, 841);
+          await tester.pump();
+          tester.view.physicalSize = const Size(900, 768);
+          await tester.pumpAndSettle();
+
+          // Fold back to cover screen: must land on exact same page with zero drift!
+          tester.view.physicalSize = const Size(412, 880);
+          await tester.pumpAndSettle();
+
+          final foldedAfter = tester
+              .widgetList<Text>(
+                find.descendant(
+                  of: find.byType(NovelPagedView),
+                  matching: find.textContaining(RegExp(r'^\d+ / \d+$')),
+                ),
+              )
+              .first
+              .data!;
+          expect(foldedAfter, equals(foldedBefore));
+          expect(tester.takeException(), isNull);
+        }
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      },
+    );
+
+    testWidgets(
+      'SettingPage personal section includes Pixiv heart-favorites entry opening PersonalFavoritesPage',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 880);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(_wrapApp(const SettingPage()));
+        await tester.pumpAndSettle();
+
+        final favTile = find.widgetWithIcon(ListTile, Icons.favorite_border);
+        expect(favTile, findsOneWidget);
+        await tester.tap(favTile);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PersonalFavoritesPage), findsOneWidget);
+        // When signed out, PersonalFavoritesPage hides the dead TabBar and
+        // presents an actionable login CTA instead.
+        expect(find.byType(TabBar), findsNothing);
+        expect(find.byType(FilledButton), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Md3FadeThroughIndexedStack preserves child State across animated tab switches and collapses cleanly in E-Ink mode',
+      (tester) async {
+        int activeTab = 0;
+        late StateSetter setOuterState;
+        int tab0Builds = 0;
+        int tab0Inits = 0;
+
+        await tester.pumpWidget(
+          _wrapApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                setOuterState = setState;
+                return Scaffold(
+                  body: Md3FadeThroughIndexedStack(
+                    index: activeTab,
+                    children: [
+                      _StatefulCounterProbe(
+                        label: 'Tab0',
+                        onInit: () => tab0Inits++,
+                        onBuild: () => tab0Builds++,
+                      ),
+                      const Center(child: Text('Tab1')),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tab0Inits, equals(1));
+        expect(find.text('Tab0'), findsOneWidget);
+
+        // Switch 0 -> 1 with normal MD3 Fade-Through nonlinear animation.
+        setOuterState(() => activeTab = 1);
+        await tester.pump();
+        // Mid-transition (~120ms): both outgoing and incoming stay cleanly mounted.
+        await tester.pump(const Duration(milliseconds: 120));
+        await tester.pumpAndSettle();
+        expect(find.text('Tab1'), findsOneWidget);
+        // Tab0 must NEVER be unmounted/re-initialized after animation settles!
+        expect(tab0Inits, equals(1));
+
+        // Switch back 1 -> 0 in E-Ink mode: collapses to Duration.zero immediately.
+        userSetting.isEInkMode = true;
+        setOuterState(() => activeTab = 0);
+        await tester.pump();
+        expect(find.text('Tab0'), findsOneWidget);
+        expect(tab0Inits, equals(1));
+        expect(tab0Builds, greaterThanOrEqualTo(1));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Leader.push uses Md3SharedAxisPageRoute.novelReveal for NovelViewerPage with zero unmount on settle and instant swap in E-Ink',
+      (tester) async {
+        tester.view.physicalSize = const Size(412, 880);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final store = _TestNovelStore(
+          5201,
+          _makeNovel(),
+          response: _makeResponse(),
+        );
+        final route = Md3SharedAxisPageRoute<void>.novelReveal(
+          builder: (_) => NovelViewerPage(id: 5201, novelStore: store),
+        );
+        expect(route.transitionDuration, greaterThan(Duration.zero));
+
+        await tester.pumpWidget(
+          _wrapApp(
+            Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: FilledButton(
+                    onPressed: () => Leader.push(
+                      context,
+                      NovelViewerPage(id: 5201, novelStore: store),
+                    ),
+                    child: const Text('Open Novel'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Open Novel'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(find.byType(NovelViewerPage), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.byType(NovelViewerPage), findsOneWidget);
+
+        // Verify E-Ink mode collapses route duration to Duration.zero.
+        userSetting.isEInkMode = true;
+        expect(route.transitionDuration, equals(Duration.zero));
+        expect(route.reverseTransitionDuration, equals(Duration.zero));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+}
+
+class _StatefulCounterProbe extends StatefulWidget {
+  const _StatefulCounterProbe({
+    required this.label,
+    required this.onInit,
+    required this.onBuild,
+  });
+
+  final String label;
+  final VoidCallback onInit;
+  final VoidCallback onBuild;
+
+  @override
+  State<_StatefulCounterProbe> createState() => _StatefulCounterProbeState();
+}
+
+class _StatefulCounterProbeState extends State<_StatefulCounterProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    widget.onBuild();
+    return Center(child: Text(widget.label));
+  }
 }

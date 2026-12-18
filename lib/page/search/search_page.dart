@@ -272,7 +272,23 @@ class _SearchPageState extends State<SearchPage>
               title: I18n.of(context).recommand_tag,
             ),
           ),
-          if (_trendTagsStore.visibleTrendTags.isNotEmpty)
+          if (_trendTagsStore.isLoading &&
+              _trendTagsStore.visibleTrendTags.isEmpty)
+            const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 200,
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          else if (_trendTagsStore.errorMessage != null &&
+              _trendTagsStore.visibleTrendTags.isEmpty)
+            SliverToBoxAdapter(
+              child: AppErrorState(
+                message: _trendTagsStore.errorMessage,
+                onRetry: () => _trendTagsStore.fetch(),
+              ),
+            )
+          else if (_trendTagsStore.visibleTrendTags.isNotEmpty)
             SliverPadding(
               padding: EdgeInsets.symmetric(
                 horizontal: tokens.spacingMd,
@@ -298,19 +314,17 @@ class _SearchPageState extends State<SearchPage>
                     ),
                     child: InkWell(
                       onTap: () {
-                        Navigator.of(context, rootNavigator: true).push(
-                          MaterialPageRoute(
-                            builder: (_) => ResultPage(word: item.tag),
-                          ),
+                        Leader.push(
+                          context,
+                          ResultPage(word: item.tag),
+                          rootNavigator: true,
                         );
                       },
                       onLongPress: () {
-                        Navigator.of(context, rootNavigator: true).push(
-                          MaterialPageRoute(
-                            builder: (_) => IllustLightingPage(
-                              id: item.illust.id,
-                            ),
-                          ),
+                        Leader.push(
+                          context,
+                          IllustLightingPage(id: item.illust.id),
+                          rootNavigator: true,
                         );
                       },
                       child: Stack(
@@ -423,11 +437,10 @@ class _SearchPageState extends State<SearchPage>
         label: Text(f.name),
         visualDensity: VisualDensity.compact,
         onPressed: () {
-          Navigator.of(context, rootNavigator: true).push(
-            MaterialPageRoute(
-              builder: (context) =>
-                  ResultPage(word: f.name, translatedName: f.translatedName),
-            ),
+          Leader.push(
+            context,
+            ResultPage(word: f.name, translatedName: f.translatedName),
+            rootNavigator: true,
           );
         },
         onDeleted: f.id != null ? () => tagHistoryStore.delete(f.id!) : null,

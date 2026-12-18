@@ -249,7 +249,7 @@ void main() {
         );
         final AppTokens normalTokens = AppTokens.fromColorScheme(normalDark);
         expect(normalTokens.onR18Badge, equals(const Color(0xFFFFFFFF)));
-        expect(normalTokens.onAiBadge, equals(const Color(0xFFFFFFFF)));
+        expect(normalTokens.onAiBadge, equals(normalDark.onTertiary));
 
         final AppTokens modified = darkTokens.copyWith(
           onR18Badge: const Color(0xFF111111),

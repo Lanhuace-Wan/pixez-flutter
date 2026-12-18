@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/follow/follow_list.dart';
@@ -26,6 +27,7 @@ import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/new/illust/new_illust_page.dart';
 import 'package:pixez/page/preview/preview_page.dart';
 import 'package:pixez/page/user/bookmark/bookmark_page.dart';
+import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/page/watchlist/watchlist.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
@@ -135,20 +137,41 @@ class _NewPageState extends State<NewPage>
             actions: showAvatarAction
                 ? <Widget>[
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                      child: Container(
-                        height: 28,
-                        width: 28,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: colorScheme.outlineVariant,
-                            width: 1.5,
+                      padding: const EdgeInsetsDirectional.only(end: 4.0),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: InkResponse(
+                          radius: 24,
+                          onTap: () {
+                            HapticUtil.selectionClick();
+                            Leader.push(
+                              context,
+                              UsersPage(
+                                id: int.parse(accountStore.now!.userId),
+                              ),
+                              rootNavigator: true,
+                            );
+                          },
+                          child: Center(
+                            child: Container(
+                              height: 28,
+                              width: 28,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colorScheme.outlineVariant,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child: IgnorePointer(
+                                child: PainterAvatar(
+                                  url: accountStore.now!.userImage,
+                                  id: int.parse(accountStore.now!.userId),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        child: PainterAvatar(
-                          url: accountStore.now!.userImage,
-                          id: int.parse(accountStore.now!.userId),
                         ),
                       ),
                     ),

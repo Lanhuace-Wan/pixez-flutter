@@ -14,6 +14,8 @@
  *
  */
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -34,11 +36,35 @@ class ResultPage extends StatefulWidget {
   _ResultPageState createState() => _ResultPageState();
 }
 
-class _ResultPageState extends State<ResultPage> {
+class _ResultPageState extends State<ResultPage>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  int _lastIndex = 0;
+  bool _changedViaController = false;
+
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(_onTabControllerChanged);
     _recordTagHistory();
+  }
+
+  void _onTabControllerChanged() {
+    if (_tabController.index != _lastIndex) {
+      _changedViaController = true;
+      _lastIndex = _tabController.index;
+      scheduleMicrotask(() {
+        _changedViaController = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_onTabControllerChanged);
+    _tabController.dispose();
+    super.dispose();
   }
 
   Future<void> _recordTagHistory() async {
@@ -49,40 +75,43 @@ class _ResultPageState extends State<ResultPage> {
     } catch (_) {}
   }
 
-  int index = 0;
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          titleSpacing: 0,
-          title: TabBar(
-            indicatorSize: TabBarIndicatorSize.label,
-            dividerColor: colorScheme.outlineVariant,
-            onTap: (i) {
-              HapticUtil.selectionClick();
-              if (i == index) {
-                topStore.setTop("401");
-              }
-              index = i;
-            },
-            tabs: [
-              Tab(text: I18n.of(context).illust),
-              Tab(text: I18n.of(context).novel),
-              Tab(text: I18n.of(context).painter),
-            ],
-          ),
+    final l10n = I18n.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.word,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        body: TabBarView(children: [
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: colorScheme.outlineVariant,
+          onTap: (i) {
+            HapticUtil.selectionClick();
+            if (!_changedViaController && i == _lastIndex) {
+              topStore.setTop("401");
+            }
+            _changedViaController = false;
+            _lastIndex = i;
+          },
+          tabs: [
+            Tab(text: l10n.illust),
+            Tab(text: l10n.novel),
+            Tab(text: l10n.painter),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
           ResultIllustList(word: widget.word),
           NovelResultList(word: widget.word),
-          SearchResultPainterPage(
-            word: widget.word,
-          ),
-        ]),
+          SearchResultPainterPage(word: widget.word),
+        ],
       ),
     );
   }

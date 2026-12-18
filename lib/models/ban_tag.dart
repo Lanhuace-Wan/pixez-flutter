@@ -25,7 +25,33 @@ class BanTagPersist {
   @JsonKey(name: 'translate_name')
   String translateName;
 
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? _cachedRegexSource;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  RegExp? _cachedRegex;
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  bool _regexCompiled = false;
+
   BanTagPersist({this.id, required this.name, required this.translateName});
+
+  RegExp? get compiledRegex {
+    if (_regexCompiled && _cachedRegexSource == name) {
+      return _cachedRegex;
+    }
+    _cachedRegexSource = name;
+    _regexCompiled = true;
+    if (name.length < 3 || !name.startsWith('r\'') || !name.endsWith('\'')) {
+      _cachedRegex = null;
+      return null;
+    }
+    try {
+      final str = name.substring(2, name.length - 1);
+      _cachedRegex = RegExp(str);
+    } catch (_) {
+      _cachedRegex = null;
+    }
+    return _cachedRegex;
+  }
 
   factory BanTagPersist.fromJson(Map<String, dynamic> json) =>
       _$BanTagPersistFromJson(json);
@@ -37,16 +63,11 @@ extension BanTagPersistExtension on BanTagPersist {
     if (name == tag) {
       return true;
     }
-    if (!name.startsWith('r\'') || !name.endsWith('\'')) {
+    final regex = compiledRegex;
+    if (regex == null) {
       return false;
     }
-    try {
-      final str = name.substring(2, name.length - 1);
-      final regex = RegExp(str);
-      return regex.hasMatch(tag);
-    } catch (e) {
-      return false;
-    }
+    return regex.hasMatch(tag);
   }
 }
 

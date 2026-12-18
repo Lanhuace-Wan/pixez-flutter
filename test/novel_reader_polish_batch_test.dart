@@ -460,7 +460,19 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Next Chapter'), findsOneWidget);
 
-        // Swipe left past the End page -> triggers onReachedEndPastLast -> pushes NovelViewerPage(id: 7002).
+        // First swipe left past the End page arms the 2-step confirmation
+        // (preventing accidental chapter jumps on blank endleaves) and stays on 7001.
+        await tester.drag(
+          find.byType(NovelPageTurnContainer),
+          const Offset(-160, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<NovelViewerPage>(find.byType(NovelViewerPage)).id,
+          equals(7001),
+        );
+
+        // Second swipe within the confirmation window commits to next chapter 7002.
         await tester.drag(
           find.byType(NovelPageTurnContainer),
           const Offset(-160, 0),

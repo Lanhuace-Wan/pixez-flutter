@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/selectable_html.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_tag.dart';
@@ -266,12 +267,9 @@ class IllustDetailBody extends StatelessWidget {
               icon: const Icon(Icons.comment_outlined, size: 18),
               label: Text(I18n.of(context).view_comment),
               onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (BuildContext context) => CommentPage(
-                      id: illust.id,
-                    ),
-                  ),
+                Leader.push(
+                  context,
+                  CommentPage(id: illust.id),
                 );
               },
             ),
@@ -305,14 +303,11 @@ class IllustDetailBody extends StatelessWidget {
           ),
         ),
         onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) {
-                return ResultPage(
-                  word: f.name,
-                  translatedName: f.translatedName ?? "",
-                );
-              },
+          Leader.push(
+            context,
+            ResultPage(
+              word: f.name,
+              translatedName: f.translatedName ?? "",
             ),
           );
         },

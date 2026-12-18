@@ -25,6 +25,7 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/illust_cacher.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
@@ -156,24 +157,21 @@ class _IllustCardState extends State<IllustCard> {
   }
 
   Future<dynamic> _buildTap(BuildContext context) {
-    return Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) {
-          if (iStores != null) {
-            return PictureListPage(
+    return Leader.push(
+      context,
+      iStores != null
+          ? PictureListPage(
               iStores: iStores!,
               store: store,
               lightingStore: _lightingStore,
               heroString: tag,
-            );
-          }
-          return IllustLightingPage(
-            id: store.illusts!.id,
-            heroString: tag,
-            store: store,
-          );
-        },
-      ),
+            )
+          : IllustLightingPage(
+              id: store.illusts!.id,
+              heroString: tag,
+              store: store,
+            ),
+      rootNavigator: true,
     );
   }
 
@@ -197,7 +195,7 @@ class _IllustCardState extends State<IllustCard> {
     return const Text('');
   }
 
-  Widget _buildPic(String tag, bool tooLong) {
+  Widget _buildPic(String tag, bool tooLong, {double? cacheWidth}) {
     final url = switch (userSetting.feedPreviewQuality) {
       0 => store.illusts!.imageUrls.medium,
       1 => store.illusts!.imageUrls.large,
@@ -215,6 +213,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               store.illusts!.imageUrls.squareMedium,
               fit: BoxFit.fitWidth,
+              cacheWidth: cacheWidth,
             ),
           )
         : NullHero(
@@ -222,6 +221,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               url,
               fit: BoxFit.fitWidth,
+              cacheWidth: cacheWidth,
               cacheHeaderData: PixEzCacheHeaderData(key: tag, quality: quality),
             ),
           );
@@ -258,24 +258,32 @@ class _IllustCardState extends State<IllustCard> {
           children: <Widget>[
             AspectRatio(
               aspectRatio: radio,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: _buildPic(tag, tooLong)),
-                  if (showAIBadge || showTypeBadge)
-                    Positioned(
-                      top: tokens.spacingSm,
-                      right: tokens.spacingSm,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (showAIBadge) _buildAIBadge(context),
-                          if (showAIBadge && showTypeBadge)
-                            SizedBox(width: tokens.spacingXs),
-                          if (showTypeBadge) _buildVisibility(context),
-                        ],
+              child: LayoutBuilder(
+                builder: (context, constraints) => Stack(
+                  children: [
+                    Positioned.fill(
+                      child: _buildPic(
+                        tag,
+                        tooLong,
+                        cacheWidth: constraints.maxWidth,
                       ),
                     ),
-                ],
+                    if (showAIBadge || showTypeBadge)
+                      Positioned(
+                        top: tokens.spacingSm,
+                        right: tokens.spacingSm,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (showAIBadge) _buildAIBadge(context),
+                            if (showAIBadge && showTypeBadge)
+                              SizedBox(width: tokens.spacingXs),
+                            if (showTypeBadge) _buildVisibility(context),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
             Column(
@@ -285,11 +293,9 @@ class _IllustCardState extends State<IllustCard> {
                 if (store.illusts?.series != null) ...[
                   GestureDetector(
                     onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              IllustSeriesPage(id: store.illusts!.series!.id),
-                        ),
+                      Leader.push(
+                        context,
+                        IllustSeriesPage(id: store.illusts!.series!.id),
                       );
                     },
                     behavior: HitTestBehavior.opaque,
@@ -383,24 +389,21 @@ class _IllustCardState extends State<IllustCard> {
 
   Future<void> _buildInkTap(BuildContext context, String heroTag) async {
     HapticUtil.selectionClick();
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) {
-          if (iStores != null) {
-            return PictureListPage(
+    await Leader.push(
+      context,
+      iStores != null
+          ? PictureListPage(
               heroString: heroTag,
               store: store,
               lightingStore: _lightingStore,
               iStores: iStores!,
-            );
-          }
-          return IllustLightingPage(
-            id: store.illusts!.id,
-            heroString: heroTag,
-            store: store,
-          );
-        },
-      ),
+            )
+          : IllustLightingPage(
+              id: store.illusts!.id,
+              heroString: heroTag,
+              store: store,
+            ),
+      rootNavigator: true,
     );
   }
 

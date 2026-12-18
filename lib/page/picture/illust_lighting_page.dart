@@ -164,7 +164,8 @@ class _IllustLightingPageState extends State<IllustLightingPage>
   late EasyRefreshController _refreshController;
   bool tempView = false;
   final GlobalKey _detailKey = GlobalKey();
-  double? _liveDragRatioOffset;
+  late final ValueNotifier<double?> _liveDragRatioOffsetNotifier =
+      ValueNotifier<double?>(null);
   IllustDetailLayoutMode? _lastLayoutMode;
   late AnimationController _modeFadeController;
   late Animation<double> _modeFadeAnimation;
@@ -252,6 +253,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     _artworkScrollController.dispose();
     _refreshController.dispose();
     _modeFadeController.dispose();
+    _liveDragRatioOffsetNotifier.dispose();
     super.dispose();
   }
 
@@ -308,12 +310,59 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     return 'illust_zoom_${data.id}_${index}_${identityHashCode(this)}';
   }
 
-  Widget _buildAppbar(BuildContext context, IllustDetailLayoutMode mode) {
+  Widget _buildAppbar(
+    BuildContext context,
+    IllustDetailLayoutMode mode, {
+    required bool hasSideBySideSplit,
+  }) {
     final Duration motionDuration = AppMotion.resolve(
       context,
       AppMotion.short4,
     );
     final bool showJumpButton = mode == IllustDetailLayoutMode.vertical;
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final IconButtonThemeData overlayButtonTheme = IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: Colors.white,
+        backgroundColor: Colors.black.withValues(alpha: 0.38),
+      ),
+    );
+
+    final Widget moreButton = Builder(
+      builder: (buttonContext) {
+        return IconButton(
+          icon: const Icon(Icons.more_vert),
+          color: hasSideBySideSplit ? colorScheme.onSurface : null,
+          onPressed: () {
+            final illust = _illustStore.illusts;
+            if (illust == null) return;
+            HapticUtil.selectionClick();
+            buildShowModalBottomSheet(buttonContext, illust);
+          },
+        );
+      },
+    );
+
+    if (hasSideBySideSplit) {
+      return SafeArea(
+        bottom: false,
+        child: Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            IconTheme(
+              data: const IconThemeData(color: Colors.white),
+              child: IconButtonTheme(
+                data: overlayButtonTheme,
+                child: const CommonBackArea(),
+              ),
+            ),
+            moreButton,
+          ],
+        ),
+      );
+    }
 
     return DecoratedBox(
       key: const Key('illust_top_appbar_scrim'),
@@ -330,12 +379,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       child: IconTheme(
         data: const IconThemeData(color: Colors.white),
         child: IconButtonTheme(
-          data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: Colors.black.withValues(alpha: 0.38),
-            ),
-          ),
+          data: overlayButtonTheme,
           child: SafeArea(
             bottom: false,
             child: Row(
@@ -357,19 +401,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                             )
                           : const SizedBox.shrink(),
                     ),
-                    Builder(
-                      builder: (buttonContext) {
-                        return IconButton(
-                          icon: const Icon(Icons.more_vert),
-                          onPressed: () {
-                            final illust = _illustStore.illusts;
-                            if (illust == null) return;
-                            HapticUtil.selectionClick();
-                            buildShowModalBottomSheet(buttonContext, illust);
-                          },
-                        );
-                      },
-                    ),
+                    moreButton,
                   ],
                 ),
               ],
@@ -467,6 +499,10 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             if (banWidget != null) {
               return banWidget;
             }
+            final bool hasSideBySideSplit =
+                mode == IllustDetailLayoutMode.sideBySide &&
+                _illustStore.illusts != null &&
+                _illustStore.errorMessage == null;
             return Stack(
               children: [
                 FadeTransition(
@@ -482,7 +518,11 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   top: 0,
                   left: 0,
                   right: 0,
-                  child: _buildAppbar(observerContext, mode),
+                  child: _buildAppbar(
+                    observerContext,
+                    mode,
+                    hasSideBySideSplit: hasSideBySideSplit,
+                  ),
                 ),
               ],
             );
@@ -676,182 +716,233 @@ class _IllustLightingPageState extends State<IllustLightingPage>
         spec.hasVerticalHinge &&
         spec.leftPaneWidth > 0 &&
         spec.rightPaneWidth > 0;
-
-    final double gapWidth;
-    final double artworkPaneWidth;
-    final double detailPaneWidth;
-
-    if (hasVerticalHinge) {
-      final double scale = spec.viewportSize.width > 0
-          ? (totalWidth / spec.viewportSize.width).clamp(0.0, 1.0)
-          : 1.0;
-      gapWidth = (spec.hingeGapWidth * scale).clamp(1.0, totalWidth * 0.25);
-      final double maxLeft = math.max(0.0, totalWidth - gapWidth);
-      artworkPaneWidth = (spec.leftPaneWidth * scale).clamp(0.0, maxLeft);
-      detailPaneWidth = math.max(0.0, totalWidth - artworkPaneWidth - gapWidth);
-    } else {
-      gapWidth = 1.0;
-      final double dragOffset = _liveDragRatioOffset ?? userSetting.dragStartX;
-      artworkPaneWidth = computeClampedArtworkPaneWidth(
-        totalWidth: totalWidth,
-        dragOffset: dragOffset,
-        dividerWidth: gapWidth,
-      );
-      detailPaneWidth = math.max(0.0, totalWidth - artworkPaneWidth - gapWidth);
-    }
-
-    final double artworkContentWidth = math.max(
-      0.0,
-      artworkPaneWidth - padding.left,
-    );
-    final double detailContentWidth = math.max(
-      0.0,
-      detailPaneWidth - padding.right,
-    );
+    const double handleHitWidth = 24.0;
     final double aspectRatio = data.width > 0
         ? (data.height.toDouble() / data.width)
         : 1.0;
-    final double estimatedImageHeight = aspectRatio * artworkContentWidth;
     final double availableArtworkHeight = math.max(
       0.0,
       totalHeight - padding.top - padding.bottom,
     );
-    final bool centerSinglePage =
-        data.type != "ugoira" &&
-        data.pageCount == 1 &&
-        estimatedImageHeight <= availableArtworkHeight;
-    const double handleHitWidth = 24.0;
 
-    return Stack(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ValueListenableBuilder<double?>(
+      valueListenable: _liveDragRatioOffsetNotifier,
+      builder: (BuildContext splitContext, double? liveDragOffset, _) {
+        final double gapWidth;
+        final double artworkPaneWidth;
+        final double detailPaneWidth;
+
+        if (hasVerticalHinge) {
+          final double scale = spec.viewportSize.width > 0
+              ? (totalWidth / spec.viewportSize.width).clamp(0.0, 1.0)
+              : 1.0;
+          gapWidth = (spec.hingeGapWidth * scale).clamp(1.0, totalWidth * 0.25);
+          final double maxLeft = math.max(0.0, totalWidth - gapWidth);
+          artworkPaneWidth = (spec.leftPaneWidth * scale).clamp(0.0, maxLeft);
+          detailPaneWidth = math.max(
+            0.0,
+            totalWidth - artworkPaneWidth - gapWidth,
+          );
+        } else {
+          gapWidth = 1.0;
+          final double dragOffset = liveDragOffset ?? userSetting.dragStartX;
+          artworkPaneWidth = computeClampedArtworkPaneWidth(
+            totalWidth: totalWidth,
+            dragOffset: dragOffset,
+            dividerWidth: gapWidth,
+          );
+          detailPaneWidth = math.max(
+            0.0,
+            totalWidth - artworkPaneWidth - gapWidth,
+          );
+        }
+
+        final double artworkContentWidth = math.max(
+          0.0,
+          artworkPaneWidth - padding.left,
+        );
+        final double detailContentWidth = math.max(
+          0.0,
+          detailPaneWidth - padding.right,
+        );
+        final double estimatedImageHeight = aspectRatio * artworkContentWidth;
+        final bool centerSinglePage =
+            data.type != "ugoira" &&
+            data.pageCount == 1 &&
+            estimatedImageHeight <= availableArtworkHeight;
+
+        return Stack(
           children: [
-            SizedBox(
-              key: const Key('illust_side_artwork_pane'),
-              width: artworkPaneWidth,
-              child: Padding(
-                padding: EdgeInsets.only(left: padding.left),
-                child: CustomScrollView(
-                  controller: _artworkScrollController,
-                  slivers: [
-                    SliverToBoxAdapter(child: SizedBox(height: padding.top)),
-                    ..._buildPhotoList(
-                      context,
-                      data,
-                      paneWidth: artworkContentWidth,
-                      centerSinglePage: centerSinglePage,
-                      maxSinglePageHeight: availableArtworkHeight,
-                      centeredBottomPadding: padding.bottom,
-                    ),
-                    if (!centerSinglePage)
-                      SliverToBoxAdapter(
-                        child: SizedBox(height: padding.bottom),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(
-              key: const Key('illust_side_hinge_gutter'),
-              width: gapWidth,
-              child: Center(
-                child: ColoredBox(
-                  color: colorScheme.outlineVariant,
-                  child: const SizedBox(width: 1.0, height: double.infinity),
-                ),
-              ),
-            ),
-            SizedBox(
-              key: const Key('illust_side_detail_pane'),
-              width: detailPaneWidth,
-              child: Material(
-                color: colorScheme.surfaceContainerLow,
-                child: Padding(
-                  padding: EdgeInsets.only(right: padding.right),
-                  child: EasyRefresh(
-                    controller: _refreshController,
-                    header: PixezDefault.header(context),
-                    footer: PixezDefault.footer(context),
-                    onLoad: () {
-                      _aboutStore.next();
-                    },
-                    child: CustomScrollView(
-                      controller: _scrollController,
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: padding.top),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  key: const Key('illust_side_artwork_pane'),
+                  width: artworkPaneWidth,
+                  child: Stack(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(left: padding.left),
+                        child: CustomScrollView(
+                          controller: _artworkScrollController,
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: SizedBox(height: padding.top),
+                            ),
+                            ..._buildPhotoList(
+                              splitContext,
+                              data,
+                              paneWidth: artworkContentWidth,
+                              centerSinglePage: centerSinglePage,
+                              maxSinglePageHeight: availableArtworkHeight,
+                              centeredBottomPadding: padding.bottom,
+                            ),
+                            if (!centerSinglePage)
+                              SliverToBoxAdapter(
+                                child: SizedBox(height: padding.bottom),
+                              ),
+                          ],
                         ),
-                        SliverToBoxAdapter(
-                          child: IllustDetailContent(
-                            illusts: data,
-                            userStore: userStore,
-                            illustStore: _illustStore,
-                            loadAbout: _loadAbout,
+                      ),
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: padding.top + kToolbarHeight,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            key: const Key('illust_top_appbar_scrim'),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.45),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                        _buildRelatedSliverGrid(context, detailContentWidth),
-                        SliverToBoxAdapter(
-                          child: SizedBox(height: padding.bottom + 72),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  key: const Key('illust_side_hinge_gutter'),
+                  width: gapWidth,
+                  child: Center(
+                    child: ColoredBox(
+                      color: colorScheme.outlineVariant,
+                      child: const SizedBox(
+                        width: 1.0,
+                        height: double.infinity,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  key: const Key('illust_side_detail_pane'),
+                  width: detailPaneWidth,
+                  child: Material(
+                    color: colorScheme.surfaceContainerLow,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: padding.right),
+                      child: EasyRefresh(
+                        controller: _refreshController,
+                        header: PixezDefault.header(splitContext),
+                        footer: PixezDefault.footer(splitContext),
+                        onLoad: () {
+                          _aboutStore.next();
+                        },
+                        child: CustomScrollView(
+                          controller: _scrollController,
+                          slivers: [
+                            SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: padding.top + kToolbarHeight,
+                              ),
+                            ),
+                            SliverToBoxAdapter(
+                              child: IllustDetailContent(
+                                illusts: data,
+                                userStore: userStore,
+                                illustStore: _illustStore,
+                                loadAbout: _loadAbout,
+                              ),
+                            ),
+                            _buildRelatedSliverGrid(
+                              splitContext,
+                              detailContentWidth,
+                            ),
+                            SliverToBoxAdapter(
+                              child: SizedBox(height: padding.bottom + 72),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (!hasVerticalHinge && totalWidth > handleHitWidth)
+              Positioned(
+                left: (artworkPaneWidth - handleHitWidth * 0.5).clamp(
+                  0.0,
+                  math.max(0.0, totalWidth - handleHitWidth),
+                ),
+                top: 0,
+                bottom: 0,
+                width: handleHitWidth,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: GestureDetector(
+                    key: const Key('illust_split_drag_handle'),
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragUpdate: (DragUpdateDetails details) {
+                      final double usable = math.max(
+                        1.0,
+                        totalWidth - gapWidth,
+                      );
+                      final double targetOffset =
+                          ((artworkPaneWidth + details.delta.dx) / usable) -
+                          _kDefaultArtworkSplitRatio;
+                      final double clampedWidth =
+                          computeClampedArtworkPaneWidth(
+                            totalWidth: totalWidth,
+                            dragOffset: targetOffset,
+                            dividerWidth: gapWidth,
+                          );
+                      _liveDragRatioOffsetNotifier.value =
+                          ((clampedWidth / usable) -
+                                  _kDefaultArtworkSplitRatio)
+                              .clamp(-0.35, 0.35);
+                    },
+                    onHorizontalDragEnd: (_) {
+                      final double? offset = _liveDragRatioOffsetNotifier.value;
+                      if (offset != null) {
+                        userSetting.setDragStartX(offset);
+                      }
+                    },
+                    child: Center(
+                      child: Container(
+                        width: 4,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: colorScheme.outlineVariant.withValues(
+                            alpha: 0.8,
+                          ),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
-        ),
-        if (!hasVerticalHinge && totalWidth > handleHitWidth)
-          Positioned(
-            left: (artworkPaneWidth - handleHitWidth * 0.5).clamp(
-              0.0,
-              math.max(0.0, totalWidth - handleHitWidth),
-            ),
-            top: 0,
-            bottom: 0,
-            width: handleHitWidth,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                key: const Key('illust_split_drag_handle'),
-                behavior: HitTestBehavior.translucent,
-                onHorizontalDragUpdate: (DragUpdateDetails details) {
-                  final double usable = math.max(1.0, totalWidth - gapWidth);
-                  final double targetOffset =
-                      ((artworkPaneWidth + details.delta.dx) / usable) -
-                      _kDefaultArtworkSplitRatio;
-                  final double clampedWidth = computeClampedArtworkPaneWidth(
-                    totalWidth: totalWidth,
-                    dragOffset: targetOffset,
-                    dividerWidth: gapWidth,
-                  );
-                  setState(() {
-                    _liveDragRatioOffset =
-                        ((clampedWidth / usable) - _kDefaultArtworkSplitRatio)
-                            .clamp(-0.35, 0.35);
-                  });
-                },
-                onHorizontalDragEnd: (_) {
-                  final double? offset = _liveDragRatioOffset;
-                  if (offset != null) {
-                    userSetting.setDragStartX(offset);
-                  }
-                },
-                child: Center(
-                  child: Container(
-                    width: 4,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+        );
+      },
     );
   }
 
@@ -1015,6 +1106,8 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                     illusts: data,
                     illustStore: _illustStore,
                     heroTag: _heroTagForPage(data, index),
+                    heroTagBuilder: (pageIndex) =>
+                        _heroTagForPage(data, pageIndex),
                   ),
                 );
               },
@@ -1039,7 +1132,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     );
   }
 
-  SliverGrid _buildRelatedSliverGrid(
+  Widget _buildRelatedSliverGrid(
     BuildContext context,
     double availableWidth,
   ) {
@@ -1050,68 +1143,82 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       minColumns: 2,
       maxColumns: 6,
     );
-    return SliverGrid(
-      delegate: SliverChildBuilderDelegate((BuildContext itemContext, int index) {
-        final list = _aboutStore.illusts
-            .map((element) => IllustStore(element.id, element))
-            .toList();
-        return InkWell(
-          onTap: () {
-            HapticUtil.selectionClick();
-            Leader.push(
-              itemContext,
-              PictureListPage(
-                iStores: list,
-                lightingStore: null,
-                store: list[index],
+    final double? tileWidth = availableWidth > 0 && crossAxisCount > 0
+        ? availableWidth / crossAxisCount
+        : null;
+    return Observer(
+      builder: (_) {
+        final illusts = _aboutStore.illusts;
+        return SliverGrid(
+          delegate: SliverChildBuilderDelegate((
+            BuildContext itemContext,
+            int index,
+          ) {
+            final illust = illusts[index];
+            return InkWell(
+              onTap: () {
+                HapticUtil.selectionClick();
+                final list = _aboutStore.illusts
+                    .map((element) => IllustStore(element.id, element))
+                    .toList(growable: false);
+                Leader.push(
+                  itemContext,
+                  PictureListPage(
+                    iStores: list,
+                    lightingStore: null,
+                    store: list[index],
+                  ),
+                );
+              },
+              onLongPress: () async {
+                HapticUtil.heavy();
+                if (userSetting.longPressSaveConfirm) {
+                  final result = await showDialog<bool>(
+                    context: itemContext,
+                    anchorPoint: AppFoldableSpec.of(
+                      itemContext,
+                    ).dialogAnchorPoint,
+                    builder: (dialogContext) {
+                      return AlertDialog(
+                        title: Text(I18n.of(dialogContext).save),
+                        content: Text(illust.title),
+                        actions: <Widget>[
+                          TextButton(
+                            child: Text(I18n.of(dialogContext).cancel),
+                            onPressed: () {
+                              Navigator.of(dialogContext).pop(false);
+                            },
+                          ),
+                          TextButton(
+                            child: Text(I18n.of(dialogContext).ok),
+                            onPressed: () {
+                              Navigator.of(dialogContext).pop(true);
+                            },
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                  if (result != true) {
+                    return;
+                  }
+                }
+                saveStore.saveImage(illust);
+                await _autoBookmarkAfterSave(illust);
+              },
+              child: PixivImage(
+                illust.imageUrls.squareMedium,
+                enableMemoryCache: false,
+                cacheWidth: tileWidth,
+                fit: BoxFit.cover,
               ),
             );
-          },
-          onLongPress: () async {
-            HapticUtil.heavy();
-            if (userSetting.longPressSaveConfirm) {
-              final result = await showDialog<bool>(
-                context: itemContext,
-                anchorPoint: AppFoldableSpec.of(itemContext).dialogAnchorPoint,
-                builder: (dialogContext) {
-                  return AlertDialog(
-                    title: Text(I18n.of(dialogContext).save),
-                    content: Text(list[index].illusts?.title ?? ""),
-                    actions: <Widget>[
-                      TextButton(
-                        child: Text(I18n.of(dialogContext).cancel),
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop(false);
-                        },
-                      ),
-                      TextButton(
-                        child: Text(I18n.of(dialogContext).ok),
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop(true);
-                        },
-                      ),
-                    ],
-                  );
-                },
-              );
-              if (result != true) {
-                return;
-              }
-            }
-            final illust = _aboutStore.illusts[index];
-            saveStore.saveImage(illust);
-            await _autoBookmarkAfterSave(illust);
-          },
-          child: PixivImage(
-            _aboutStore.illusts[index].imageUrls.squareMedium,
-            enableMemoryCache: false,
-            fit: BoxFit.cover,
+          }, childCount: illusts.length),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossAxisCount,
           ),
         );
-      }, childCount: _aboutStore.illusts.length),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-      ),
+      },
     );
   }
 
@@ -1183,6 +1290,8 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                           illusts: data,
                           illustStore: _illustStore,
                           heroTag: _heroTagForPage(data, index),
+                          heroTagBuilder: (pageIndex) =>
+                              _heroTagForPage(data, pageIndex),
                         ),
                       );
                     },
@@ -1265,6 +1374,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             illusts: data,
             illustStore: _illustStore,
             heroTag: heroTag,
+            heroTagBuilder: (pageIndex) => _heroTagForPage(data, pageIndex),
           ),
         );
       },
@@ -1625,6 +1735,11 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                                               illust,
                                               index,
                                             ),
+                                            heroTagBuilder: (pageIndex) =>
+                                                _heroTagForPage(
+                                                  illust,
+                                                  pageIndex,
+                                                ),
                                           ),
                                         );
                                       },

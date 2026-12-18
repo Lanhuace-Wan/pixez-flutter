@@ -67,7 +67,7 @@ class _UserFollowButtonState extends State<UserFollowButton> {
     final colorScheme = Theme.of(context).colorScheme;
     final ButtonStyle compactStyle = const ButtonStyle(
       visualDensity: VisualDensity.compact,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      tapTargetSize: MaterialTapTargetSize.padded,
       minimumSize: WidgetStatePropertyAll<Size>(Size(72, 36)),
       padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
         EdgeInsets.symmetric(horizontal: 16),

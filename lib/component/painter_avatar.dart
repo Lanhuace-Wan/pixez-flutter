@@ -18,6 +18,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/page/user/users_page.dart';
 
 class PainterAvatar extends StatefulWidget {
@@ -36,28 +37,45 @@ class PainterAvatar extends StatefulWidget {
 
 class _PainterAvatarState extends State<PainterAvatar> {
   void pushToUserPage() {
-    Navigator.of(context, rootNavigator: true)
-        .push(MaterialPageRoute(builder: (_) {
-      return UsersPage(id: widget.id);
-    }));
+    Leader.push(
+      context,
+      UsersPage(id: widget.id),
+      rootNavigator: true,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final double w = widget.size?.width ?? 60.0;
     final double h = widget.size?.height ?? 60.0;
+    final double dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+    final int? memCacheWidth = w.isFinite && w > 0
+        ? (w * dpr).round().clamp(1, 1200)
+        : null;
+    final int? memCacheHeight = h.isFinite && h > 0
+        ? (h * dpr).round().clamp(1, 1200)
+        : null;
+    final colorScheme = Theme.of(context).colorScheme;
+    final Widget placeholderAvatar = Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: colorScheme.surfaceContainerHigh,
+      ),
+    );
     final Widget fallbackAvatar = Container(
       width: w,
       height: h,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        color: colorScheme.surfaceContainerHigh,
       ),
       alignment: Alignment.center,
       child: Icon(
         Icons.person_outline,
         size: w * 0.5,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+        color: colorScheme.onSurfaceVariant,
       ),
     );
 
@@ -77,6 +95,9 @@ class _PainterAvatarState extends State<PainterAvatar> {
               cacheManager: pixivCacheManager,
               width: widget.size?.width,
               height: widget.size?.height,
+              memCacheWidth: memCacheWidth,
+              memCacheHeight: memCacheHeight,
+              placeholder: (context, url) => placeholderAvatar,
               errorWidget: (context, url, error) => fallbackAvatar,
               imageBuilder: (context, imageProvider) => Container(
                 width: w,

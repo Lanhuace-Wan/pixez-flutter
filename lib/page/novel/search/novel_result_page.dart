@@ -13,6 +13,8 @@
  * this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -33,11 +35,35 @@ class NovelResultPage extends StatefulWidget {
   State<NovelResultPage> createState() => _NovelResultPageState();
 }
 
-class _NovelResultPageState extends State<NovelResultPage> {
+class _NovelResultPageState extends State<NovelResultPage>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  int _lastIndex = 0;
+  bool _changedViaController = false;
+
   @override
   void initState() {
     super.initState();
+    _tabController = TabController(length: 3, vsync: this);
+    _tabController.addListener(_onTabControllerChanged);
     _recordTagHistory();
+  }
+
+  void _onTabControllerChanged() {
+    if (_tabController.index != _lastIndex) {
+      _changedViaController = true;
+      _lastIndex = _tabController.index;
+      scheduleMicrotask(() {
+        _changedViaController = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_onTabControllerChanged);
+    _tabController.dispose();
+    super.dispose();
   }
 
   Future<void> _recordTagHistory() async {
@@ -54,37 +80,43 @@ class _NovelResultPageState extends State<NovelResultPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = I18n.of(context);
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(
-            widget.word,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          bottom: TabBar(
-            indicatorSize: TabBarIndicatorSize.label,
-            onTap: (i) {
-              HapticUtil.selectionClick();
-            },
-            tabs: [
-              Tab(text: l10n.novel),
-              Tab(text: l10n.illust),
-              Tab(text: l10n.painter),
-            ],
-          ),
+    final colorScheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.word,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        body: TabBarView(
-          children: [
-            NovelResultList(word: widget.word),
-            ResultIllustList(word: widget.word),
-            PainterList(
-              futureGet: () => apiClient.getSearchUser(widget.word),
-              isNovel: true,
-            ),
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: colorScheme.outlineVariant,
+          onTap: (i) {
+            HapticUtil.selectionClick();
+            if (!_changedViaController && i == _lastIndex) {
+              topStore.setTop("401");
+            }
+            _changedViaController = false;
+            _lastIndex = i;
+          },
+          tabs: [
+            Tab(text: l10n.novel),
+            Tab(text: l10n.illust),
+            Tab(text: l10n.painter),
           ],
         ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          NovelResultList(word: widget.word),
+          ResultIllustList(word: widget.word),
+          PainterList(
+            futureGet: () => apiClient.getSearchUser(widget.word),
+            isNovel: true,
+          ),
+        ],
       ),
     );
   }

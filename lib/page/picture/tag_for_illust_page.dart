@@ -5,6 +5,7 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/models/bookmark_detail.dart';
 import 'package:pixez/page/picture/tag_for_illust_store.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class TagForIllustPage extends StatefulWidget {
   final int id;
@@ -35,6 +36,7 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     return Observer(builder: (_) {
       return Column(
@@ -65,62 +67,77 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
               ),
             ],
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spacingLg,
-              vertical: tokens.spacingSm,
-            ),
-            child: TextField(
-              controller: textEditingController,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (raw) {
-                final value = raw.trim();
-                if (value.isNotEmpty) {
-                  _store.insert(TagsR(isRegistered: true, name: value));
-                }
-                textEditingController.clear();
-              },
-              decoration: InputDecoration(
-                hintText: I18n.of(context).tag,
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.add),
-                  onPressed: () {
-                    final value = textEditingController.value.text.trim();
-                    if (value.isNotEmpty) {
-                      _store.insert(TagsR(isRegistered: true, name: value));
-                    }
-                    textEditingController.clear();
-                  },
-                ),
+          Expanded(
+            child: AppReadableContainer(
+              maxWidth: 720,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingLg + mediaPadding.left,
+                      tokens.spacingSm,
+                      tokens.spacingLg + mediaPadding.right,
+                      tokens.spacingSm,
+                    ),
+                    child: TextField(
+                      controller: textEditingController,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (raw) {
+                        final value = raw.trim();
+                        if (value.isNotEmpty) {
+                          _store.insert(TagsR(isRegistered: true, name: value));
+                        }
+                        textEditingController.clear();
+                      },
+                      decoration: InputDecoration(
+                        hintText: I18n.of(context).tag,
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.add),
+                          onPressed: () {
+                            final value =
+                                textEditingController.value.text.trim();
+                            if (value.isNotEmpty) {
+                              _store.insert(
+                                TagsR(isRegistered: true, name: value),
+                              );
+                            }
+                            textEditingController.clear();
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  Divider(height: 1, color: colorScheme.outlineVariant),
+                  Expanded(
+                    child: _store.errorMessage == null
+                        ? ListView.builder(
+                            padding: EdgeInsets.fromLTRB(
+                              mediaPadding.left,
+                              0,
+                              mediaPadding.right,
+                              mediaPadding.bottom + tokens.spacingSm,
+                            ),
+                            itemCount: _store.checkList.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              return CheckboxListTile(
+                                title: Text(_store.tags[index].name),
+                                value: _store.checkList[index],
+                                onChanged: (bool? value) {
+                                  if (value != null) {
+                                    _store.check(index, value);
+                                  }
+                                },
+                              );
+                            },
+                          )
+                        : AppErrorState(
+                            message: _store.errorMessage,
+                            onRetry: () => _store.fetch(),
+                          ),
+                  ),
+                ],
               ),
             ),
-          ),
-          Divider(height: 1, color: colorScheme.outlineVariant),
-          Expanded(
-            child: _store.errorMessage == null
-                ? ListView.builder(
-                    padding: EdgeInsets.only(
-                      bottom: (MediaQuery.maybeOf(context)?.padding.bottom ??
-                              0.0) +
-                          tokens.spacingSm,
-                    ),
-                    itemCount: _store.checkList.length,
-                    itemBuilder: (BuildContext context, int index) {
-                      return CheckboxListTile(
-                        title: Text(_store.tags[index].name),
-                        value: _store.checkList[index],
-                        onChanged: (bool? value) {
-                          if (value != null) {
-                            _store.check(index, value);
-                          }
-                        },
-                      );
-                    },
-                  )
-                : AppErrorState(
-                    message: _store.errorMessage,
-                    onRetry: () => _store.fetch(),
-                  ),
           ),
         ],
       );

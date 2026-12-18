@@ -385,6 +385,7 @@ class NovelPagedView extends StatefulWidget {
     this.contentSafePadding,
     this.paginationRevision = 0,
     this.tabletopBottomBuilder,
+    this.hudVisible = true,
   });
 
   final int novelId;
@@ -415,6 +416,7 @@ class NovelPagedView extends StatefulWidget {
     int focusedPageIndex,
   )?
   tabletopBottomBuilder;
+  final bool hudVisible;
 
   @override
   State<NovelPagedView> createState() => _NovelPagedViewState();
@@ -433,9 +435,102 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   bool _pendingSelectionUpdateScheduled = false;
   bool _pendingContextMenuDismissScheduled = false;
   late int _lastEpdPageIndex;
+  Size? _stableInsetViewportSize;
+  List<DisplayFeature>? _stableInsetDisplayFeatures;
+  EdgeInsets? _stableMediaPadding;
+  int? _pinnedAnchorCharOffset;
+  NovelProgressAnchor? _activeReadingAnchor;
+  bool _userNavigatedSinceLayoutPin = true;
+  int _paginationNotifyToken = 0;
+  ({
+    double width,
+    double height,
+    double fontSize,
+    double lineHeight,
+    String? fontFamily,
+    TextScaler textScaler,
+    String? localeTag,
+  })? _lastPaginationMetrics;
 
   bool get _hasActiveSelection =>
       _paneSelectionActive.values.any((active) => active);
+
+  static bool _sameDisplayFeatures(
+    List<DisplayFeature>? a,
+    List<DisplayFeature> b,
+  ) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final fa = a[i];
+      final fb = b[i];
+      if (fa.type != fb.type || fa.state != fb.state) return false;
+      if ((fa.bounds.left - fb.bounds.left).abs() > 0.5 ||
+          (fa.bounds.top - fb.bounds.top).abs() > 0.5 ||
+          (fa.bounds.right - fb.bounds.right).abs() > 0.5 ||
+          (fa.bounds.bottom - fb.bounds.bottom).abs() > 0.5) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Locks the reader's safe padding for the current `(viewportSize,
+  /// displayFeatures)` to shield against transient `immersiveSticky` status and
+  /// navigation bar peeks without permanently zeroing flipped cutouts on 180°
+  /// rotations or equal-size split-screen swaps.
+  EdgeInsets _resolveStableSafePadding({
+    required Size viewportSize,
+    required List<DisplayFeature> displayFeatures,
+    required EdgeInsets rawPadding,
+    required EdgeInsets rawViewPadding,
+  }) {
+    if (widget.contentSafePadding != null) {
+      return widget.contentSafePadding!;
+    }
+    final candidate = EdgeInsets.fromLTRB(
+      max(rawPadding.left, rawViewPadding.left),
+      max(rawPadding.top, rawViewPadding.top),
+      max(rawPadding.right, rawViewPadding.right),
+      max(rawPadding.bottom, rawViewPadding.bottom),
+    );
+    final prevSize = _stableInsetViewportSize;
+    final bool viewportChanged =
+        prevSize == null ||
+        (prevSize.width - viewportSize.width).abs() > 0.5 ||
+        (prevSize.height - viewportSize.height).abs() > 0.5 ||
+        !_sameDisplayFeatures(_stableInsetDisplayFeatures, displayFeatures);
+    if (viewportChanged || _stableMediaPadding == null) {
+      _stableInsetViewportSize = viewportSize;
+      _stableInsetDisplayFeatures = List<DisplayFeature>.unmodifiable(
+        displayFeatures,
+      );
+      _stableMediaPadding = candidate;
+      return candidate;
+    }
+    final prev = _stableMediaPadding!;
+    final bool horizontalEdgeFlipped =
+        (prev.left > candidate.left + 0.5 &&
+            candidate.right > prev.right + 0.5) ||
+        (prev.right > candidate.right + 0.5 &&
+            candidate.left > prev.left + 0.5);
+    final bool verticalEdgeFlipped =
+        (prev.top > candidate.top + 0.5 &&
+            candidate.bottom > prev.bottom + 0.5) ||
+        (prev.bottom > candidate.bottom + 0.5 &&
+            candidate.top > prev.top + 0.5);
+    if (horizontalEdgeFlipped || verticalEdgeFlipped) {
+      _stableMediaPadding = candidate;
+      return candidate;
+    }
+    final stabilized = EdgeInsets.fromLTRB(
+      max(min(prev.left, candidate.left), rawViewPadding.left),
+      min(prev.top, candidate.top),
+      max(min(prev.right, candidate.right), rawViewPadding.right),
+      min(prev.bottom, candidate.bottom),
+    );
+    _stableMediaPadding = stabilized;
+    return stabilized;
+  }
 
   @override
   void initState() {
@@ -444,6 +539,12 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   }
 
   void _handleFocusedPageChanged(int nextPageIndex) {
+    _userNavigatedSinceLayoutPin = true;
+    final built = _lastBuiltResult;
+    if (built != null && built.pages.isNotEmpty) {
+      _activeReadingAnchor =
+          built.pages[nextPageIndex.clamp(0, built.pages.length - 1)].anchor;
+    }
     if (nextPageIndex != _lastEpdPageIndex) {
       _lastEpdPageIndex = nextPageIndex;
       if (userSetting.isEInkMode) {
@@ -468,6 +569,14 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       _pendingAnchorFocus = null;
       _pendingAnchorResult = null;
       _staleFocusedWhenAnchored = null;
+      _stableInsetViewportSize = null;
+      _stableInsetDisplayFeatures = null;
+      _stableMediaPadding = null;
+      _pinnedAnchorCharOffset = null;
+      _activeReadingAnchor = null;
+      _userNavigatedSinceLayoutPin = true;
+      _paginationNotifyToken++;
+      _lastPaginationMetrics = null;
       _lastEpdPageIndex = widget.focusedPageIndex;
       if (userSetting.isEInkMode) {
         unawaited(EinkEpdService.instance.refreshFull());
@@ -476,9 +585,26 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         oldWidget.settings.spreadLayout != widget.settings.spreadLayout) {
       _paneSelectionActive.clear();
       if (oldWidget.focusedPageIndex != widget.focusedPageIndex) {
-        _pendingAnchorFocus = null;
-        _pendingAnchorResult = null;
-        _staleFocusedWhenAnchored = null;
+        final bool isAnchorSyncAck =
+            _pendingAnchorFocus != null &&
+            identical(_pendingAnchorResult, _lastBuiltResult) &&
+            widget.focusedPageIndex == _pendingAnchorFocus;
+        if (isAnchorSyncAck) {
+          _pendingAnchorFocus = null;
+          _pendingAnchorResult = null;
+          _staleFocusedWhenAnchored = null;
+        } else {
+          _pendingAnchorFocus = null;
+          _pendingAnchorResult = null;
+          _staleFocusedWhenAnchored = null;
+          _userNavigatedSinceLayoutPin = true;
+          final built = _lastBuiltResult;
+          if (built != null && built.pages.isNotEmpty) {
+            _activeReadingAnchor = built
+                .pages[widget.focusedPageIndex.clamp(0, built.pages.length - 1)]
+                .anchor;
+          }
+        }
         if (widget.focusedPageIndex != _lastEpdPageIndex) {
           _lastEpdPageIndex = widget.focusedPageIndex;
           if (userSetting.isEInkMode) {
@@ -551,8 +677,9 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     _lastNotifiedLayout = layout;
     final callback = widget.onPaginationChanged;
     if (callback == null) return;
+    final token = ++_paginationNotifyToken;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || token != _paginationNotifyToken) return;
       callback(result, layout);
     });
   }
@@ -564,8 +691,8 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       Builder(
         builder: (materialContext) {
           final tokens = AppTokens.of(materialContext);
-          final safePadding =
-              widget.contentSafePadding ?? MediaQuery.paddingOf(materialContext);
+          final rawMediaPadding = MediaQuery.paddingOf(materialContext);
+          final rawViewPadding = MediaQuery.viewPaddingOf(materialContext);
           final displayFeatures = MediaQuery.displayFeaturesOf(materialContext);
           final textScaler = MediaQuery.textScalerOf(materialContext);
           final locale = Localizations.maybeLocaleOf(materialContext);
@@ -588,6 +715,13 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                     : mediaSize.height,
               );
 
+              final safePadding = _resolveStableSafePadding(
+                viewportSize: viewportSize,
+                displayFeatures: displayFeatures,
+                rawPadding: rawMediaPadding,
+                rawViewPadding: rawViewPadding,
+              );
+
               final layout = NovelSpreadLayoutSpec.resolve(
                 viewportSize,
                 displayFeatures,
@@ -595,6 +729,59 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 safePadding,
                 tokens,
               );
+
+              final currentMetrics = (
+                width: layout.pageContentWidth,
+                height: layout.pageContentHeight,
+                fontSize: bodyStyle.fontSize ?? 16.0,
+                lineHeight: bodyStyle.height ?? 1.7,
+                fontFamily: bodyStyle.fontFamily,
+                textScaler: textScaler,
+                localeTag: locale?.toLanguageTag(),
+              );
+              final prevMetrics = _lastPaginationMetrics;
+              final bool metricsChanged =
+                  prevMetrics != null &&
+                  ((prevMetrics.width - currentMetrics.width).abs() > 0.5 ||
+                      (prevMetrics.height - currentMetrics.height).abs() > 0.5 ||
+                      prevMetrics.fontSize != currentMetrics.fontSize ||
+                      prevMetrics.lineHeight != currentMetrics.lineHeight ||
+                      prevMetrics.fontFamily != currentMetrics.fontFamily ||
+                      prevMetrics.textScaler != currentMetrics.textScaler ||
+                      prevMetrics.localeTag != currentMetrics.localeTag);
+
+              final prevResult = _lastBuiltResult;
+              final prevLayout = _lastBuiltLayout;
+              final bool preTopologyFlipped =
+                  prevLayout != null &&
+                  (prevLayout.isTwoPageSpread != layout.isTwoPageSpread ||
+                      prevLayout.isTabletopMode != layout.isTabletopMode);
+              if ((metricsChanged || preTopologyFlipped) &&
+                  prevResult != null &&
+                  prevResult.pages.isNotEmpty) {
+                if (_userNavigatedSinceLayoutPin ||
+                    _activeReadingAnchor == null) {
+                  final int effectivePrevIdx =
+                      (_pendingAnchorFocus != null &&
+                          identical(_pendingAnchorResult, prevResult) &&
+                          _staleFocusedWhenAnchored == widget.focusedPageIndex)
+                      ? _pendingAnchorFocus!
+                      : widget.focusedPageIndex;
+                  final prevPage = prevResult.pages[effectivePrevIdx.clamp(
+                    0,
+                    prevResult.pages.length - 1,
+                  )];
+                  _activeReadingAnchor = prevPage.anchor;
+                  if (prevPage.kind == NovelPageKind.body &&
+                      prevPage.anchor.charOffset > 0) {
+                    _pinnedAnchorCharOffset = prevPage.anchor.charOffset;
+                  } else {
+                    _pinnedAnchorCharOffset = null;
+                  }
+                  _userNavigatedSinceLayoutPin = false;
+                }
+              }
+              _lastPaginationMetrics = currentMetrics;
 
               final result = NovelPaginator.paginate(
                 novelId: widget.novelId,
@@ -604,25 +791,31 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 pageContentHeight: layout.pageContentHeight,
                 textScaler: textScaler,
                 locale: locale,
+                anchorCharOffset: _pinnedAnchorCharOffset,
               );
 
-              final prevResult = _lastBuiltResult;
-              final prevLayout = _lastBuiltLayout;
               final bool resultChanged =
                   prevResult != null && !identical(prevResult, result);
-              final bool topologyFlipped =
-                  prevLayout != null &&
-                  (prevLayout.isTwoPageSpread != layout.isTwoPageSpread ||
-                      prevLayout.isTabletopMode != layout.isTabletopMode);
+              final bool topologyFlipped = preTopologyFlipped;
 
               if (resultChanged || topologyFlipped) {
-                if (resultChanged && prevResult.pages.isNotEmpty) {
-                  final prevIdx = widget.focusedPageIndex.clamp(
+                if ((resultChanged || topologyFlipped) &&
+                    prevResult != null &&
+                    prevResult.pages.isNotEmpty) {
+                  final int effectivePrevIdx =
+                      (_pendingAnchorFocus != null &&
+                          identical(_pendingAnchorResult, prevResult) &&
+                          _staleFocusedWhenAnchored == widget.focusedPageIndex)
+                      ? _pendingAnchorFocus!
+                      : widget.focusedPageIndex;
+                  final prevIdx = effectivePrevIdx.clamp(
                     0,
                     prevResult.pages.length - 1,
                   );
+                  final anchorToPreserve =
+                      _activeReadingAnchor ?? prevResult.pages[prevIdx].anchor;
                   _pendingAnchorFocus = result.pageIndexForAnchor(
-                    prevResult.pages[prevIdx].anchor,
+                    anchorToPreserve,
                   );
                   _pendingAnchorResult = result;
                   _staleFocusedWhenAnchored = widget.focusedPageIndex;
@@ -689,6 +882,18 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                     return !isNext || widget.onReachedEndPastLast != null;
                   }
                   return false;
+                },
+                onTapSideBlocked: (pageIndex, {required bool isNext}) {
+                  if (hasSelection ||
+                      pageIndex < 0 ||
+                      pageIndex >= result.pages.length) {
+                    return;
+                  }
+                  if (!isNext &&
+                      result.pages[pageIndex].kind == NovelPageKind.cover &&
+                      !widget.hudVisible) {
+                    widget.onToggleHud();
+                  }
                 },
                 onCenterTap: () {
                   if (!hasSelection) {
@@ -1295,22 +1500,26 @@ class _NovelPagedViewState extends State<NovelPagedView> {
             ],
             if (caption.trim().isNotEmpty) ...[
               SizedBox(height: tokens.spacingMd),
-              Card(
-                elevation: 0,
-                margin: EdgeInsets.zero,
-                color: widget.palette.cardSurface,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                  side: isEInk
-                      ? BorderSide(color: widget.palette.divider)
-                      : BorderSide.none,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.all(tokens.spacingMd),
-                  child: DefaultTextStyle.merge(
-                    style: TextStyle(color: widget.palette.foreground),
-                    child: SelectableHtml(data: caption),
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  color: widget.palette.cardSurface,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(tokens.radiusMd),
+                    side: isEInk
+                        ? BorderSide(color: widget.palette.divider)
+                        : BorderSide.none,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(tokens.spacingMd),
+                    child: DefaultTextStyle.merge(
+                      style: TextStyle(color: widget.palette.foreground),
+                      child: SelectableHtml(data: caption),
+                    ),
                   ),
                 ),
               ),
@@ -1576,6 +1785,12 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                       maxHeight: element.reservedHeight,
                     ),
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _showUploadedImagePreview(
+                        context,
+                        element.imageUrl,
+                        fade: !isEInk,
+                      ),
                       onLongPress: () =>
                           UploadedImageSpan.showSaveUploadedImageDialog(
                             context,
@@ -1594,6 +1809,102 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         ),
       ),
     );
+  }
+
+  Future<void> _showUploadedImagePreview(
+    BuildContext hostContext,
+    String imageUrl, {
+    required bool fade,
+  }) async {
+    Widget buildPreview(BuildContext innerContext) {
+      final l10n = AppLocalizations.of(innerContext);
+      return Material(
+        color: Colors.black.withValues(alpha: 0.92),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(innerContext).pop(),
+                  child: InteractiveViewer(
+                    minScale: 0.5,
+                    maxScale: 4.0,
+                    child: Center(
+                      child: PixivImage(
+                        imageUrl,
+                        fade: fade,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: l10n?.save ?? 'Save',
+                      icon: const Icon(
+                        Icons.download_outlined,
+                        color: Colors.white,
+                      ),
+                      onPressed: () {
+                        UploadedImageSpan.saveUploadedImage(
+                          innerContext,
+                          imageUrl,
+                        );
+                      },
+                    ),
+                    IconButton(
+                      tooltip: l10n?.cancel ?? 'Close',
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      onPressed: () => Navigator.of(innerContext).pop(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final navigatorContext = Navigator.of(hostContext).context;
+    final navHasMaterialL10n =
+        Localizations.of<MaterialLocalizations>(
+          navigatorContext,
+          MaterialLocalizations,
+        ) !=
+        null;
+
+    if (navHasMaterialL10n) {
+      await showDialog<void>(
+        context: hostContext,
+        useSafeArea: false,
+        barrierColor: Colors.black87,
+        builder: (dialogContext) => ensureMaterialViewerContext(
+          dialogContext,
+          Builder(builder: buildPreview),
+          hintContext: hostContext,
+        ),
+      );
+    } else {
+      await showGeneralDialog<void>(
+        context: hostContext,
+        barrierDismissible: true,
+        barrierLabel: 'Dismiss',
+        barrierColor: Colors.black87,
+        pageBuilder: (dialogContext, _, _) => ensureMaterialViewerContext(
+          dialogContext,
+          Builder(builder: buildPreview),
+          hintContext: hostContext,
+        ),
+      );
+    }
   }
 
   Widget _buildEndPage(

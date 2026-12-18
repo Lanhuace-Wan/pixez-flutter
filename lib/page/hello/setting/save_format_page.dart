@@ -21,6 +21,7 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class SaveFormatPage extends StatefulWidget {
@@ -86,6 +87,7 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
     final tokens = AppTokens.of(context);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     final placeholders = <(String, String)>[
       ('{illust_id}', l10n.illust_id),
@@ -131,9 +133,16 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.all(tokens.spacingLg),
-        children: [
+      body: AppReadableContainer(
+        maxWidth: 720.0,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg + mediaPadding.left,
+            tokens.spacingLg,
+            tokens.spacingLg + mediaPadding.right,
+            tokens.spacingLg + mediaPadding.bottom,
+          ),
+          children: [
           TextField(
             controller: _textEditingController,
             decoration: const InputDecoration(
@@ -221,6 +230,7 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

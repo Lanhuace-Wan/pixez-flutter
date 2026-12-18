@@ -25,6 +25,7 @@ import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_page.dart';
@@ -38,6 +39,7 @@ import 'package:pixez/page/user/works/works_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/eink_epd_service.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class BookmarkPage extends StatefulWidget {
@@ -89,15 +91,26 @@ class _BookmarkPageState extends State<BookmarkPage> {
   Widget build(BuildContext context) {
     if (accountStore.now != null) {
       if (int.parse(accountStore.now!.userId) == widget.id) {
-        return Stack(
+        final colorScheme = Theme.of(context).colorScheme;
+        return Column(
           children: [
-            LightingList(
-              source: futureGet,
-              scrollController: _scrollController,
-              isNested: widget.isNested,
-              header: Container(height: 45),
+            Material(
+              color: colorScheme.surface,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8.0,
+                  vertical: 4.0,
+                ),
+                child: buildTopChip(context),
+              ),
             ),
-            buildTopChip(context),
+            Expanded(
+              child: LightingList(
+                source: futureGet,
+                scrollController: _scrollController,
+                isNested: widget.isNested,
+              ),
+            ),
           ],
         );
       }
@@ -122,7 +135,9 @@ class _BookmarkPageState extends State<BookmarkPage> {
           children: [
             SortGroup(
               children: [I18n.of(context).public, I18n.of(context).private],
+              initIndex: restrict == 'private' ? 1 : 0,
               onChange: (index) {
+                HapticUtil.selectionClick();
                 if (index == 0)
                   setState(() {
                     futureGet = ApiForceSource(
@@ -160,17 +175,16 @@ class _BookmarkPageState extends State<BookmarkPage> {
                 selected: currentTag != null,
                 visualDensity: VisualDensity.compact,
                 onSelected: (_) async {
-                  final result = await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          UserBookmarkTagPage(currentTag: currentTag),
-                    ),
+                  final result = await Leader.push(
+                    context,
+                    UserBookmarkTagPage(currentTag: currentTag),
                   );
-                  if (result != null) {
+                  if (result != null && mounted) {
                     String? tag = result['tag'];
-                    String restrict = result['restrict'];
+                    String nextRestrict = result['restrict'];
                     setState(() {
                       currentTag = tag;
+                      restrict = nextRestrict;
                       futureGet = ApiForceSource(
                         futureGet: (bool e) => apiClient.getBookmarksIllust(
                           widget.id,
@@ -870,6 +884,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                 onChange: (index) {
                   final nextRestrict = index == 1 ? 'private' : 'public';
                   if (restrict == nextRestrict) return;
+                  HapticUtil.selectionClick();
                   _resetRefreshFooter();
                   setState(() {
                     restrict = nextRestrict;
@@ -900,11 +915,9 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                   selected: currentTag != null,
                   visualDensity: VisualDensity.compact,
                   onSelected: (_) async {
-                    final result = await Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            UserBookmarkTagPage(currentTag: currentTag),
-                      ),
+                    final result = await Leader.push(
+                      context,
+                      UserBookmarkTagPage(currentTag: currentTag),
                     );
                     if (result != null && mounted) {
                       String? tag = result['tag'];
@@ -936,6 +949,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage>
                 onChange: (index) {
                   final nextRestrict = index == 1 ? 'private' : 'public';
                   if (_novelRestrict == nextRestrict) return;
+                  HapticUtil.selectionClick();
                   _resetRefreshFooter();
                   setState(() {
                     _novelRestrict = nextRestrict;

@@ -48,6 +48,8 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
   late TextEditingController _textEditingController;
   List<TrendTags> _tags = [];
   int? _id;
+  bool _isLoading = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -60,15 +62,30 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
   }
 
   Future<void> fetch() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    } else {
+      _isLoading = true;
+      _errorMessage = null;
+    }
     try {
       Response response = await apiClient.getNovelTrendTags();
       TrendingTag trendingTag = TrendingTag.fromJson(response.data);
       if (!mounted) return;
       setState(() {
         _tags = trendingTag.trend_tags;
+        _isLoading = false;
       });
     } catch (e) {
       LPrinter.d(e);
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
     }
   }
 
@@ -234,8 +251,11 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
               .where((element) => element.type == 1)
               .toList(growable: false);
 
-          return CustomScrollView(
-            slivers: [
+          return RefreshIndicator(
+            onRefresh: fetch,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
               if (showSwitcher)
                 SliverAppBar(
                   pinned: true,
@@ -410,7 +430,21 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   child: AppSectionHeader(title: l10n.recommand_tag),
                 ),
               ),
-              if (_tags.isNotEmpty)
+              if (_isLoading && _tags.isEmpty)
+                const SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 200,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (_errorMessage != null && _tags.isEmpty)
+                SliverToBoxAdapter(
+                  child: AppErrorState(
+                    message: _errorMessage,
+                    onRetry: fetch,
+                  ),
+                )
+              else if (_tags.isNotEmpty)
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     tokens.spacingMd + safePadding.left,
@@ -435,6 +469,7 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   child: SizedBox(height: safePadding.bottom),
                 ),
             ],
+            ),
           );
         },
       ),

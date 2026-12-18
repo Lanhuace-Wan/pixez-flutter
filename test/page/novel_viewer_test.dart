@@ -1064,15 +1064,17 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tapAt(const Offset(400, 400));
         await tester.pumpAndSettle();
-        final linkFinder = find.text(
-          'https://www.pixiv.net/novels/show.php?id=1',
-        );
+        final linkFinder = find.text('Pixiv');
         expect(linkFinder, findsOneWidget);
         await tester.tapAt(tester.getTopLeft(linkFinder) + const Offset(20, 10));
         await tester.pumpAndSettle();
 
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(find.text('External link'), findsOneWidget);
+        expect(
+          find.text('https://www.pixiv.net/novels/show.php?id=1'),
+          findsOneWidget,
+        );
         final linkDialogCtx = tester.element(find.byType(AlertDialog));
         expect(Theme.of(linkDialogCtx).brightness, equals(Brightness.dark));
         expect(AppLocalizations.of(linkDialogCtx), isNotNull);

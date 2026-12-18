@@ -108,10 +108,10 @@ class AppTokens extends ThemeExtension<AppTokens> {
       favoriteActive: isDark
           ? const Color(0xFFFF5A79)
           : const Color(0xFFE53955),
-      r18Badge: isDark ? const Color(0xFFFF6B6B) : const Color(0xFFD32F2F),
+      r18Badge: isDark ? const Color(0xFFB3261E) : const Color(0xFFD32F2F),
       onR18Badge: const Color(0xFFFFFFFF),
       aiBadge: scheme.tertiary,
-      onAiBadge: const Color(0xFFFFFFFF),
+      onAiBadge: scheme.onTertiary,
     );
   }
 

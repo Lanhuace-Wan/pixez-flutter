@@ -75,14 +75,8 @@ abstract class _LightingStoreBase with Store {
   GlanceIllustPersistProvider glanceIllustPersistProvider =
       GlanceIllustPersistProvider();
 
-  dispose() {
-    // iStores.forEach((element) {
-    //   final provider = ExtendedNetworkImageProvider(
-    //     element.illusts.imageUrls.medium,
-    //   );
-    //   provider.evict();
-    // });
-    // iStores.clear();
+  void dispose() {
+    easyRefreshController = null;
   }
 
   @observable

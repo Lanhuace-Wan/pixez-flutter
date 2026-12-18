@@ -21,6 +21,7 @@ import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/user/bookmark/tag/bookmark_tag_store.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class UserBookmarkTagPage extends StatefulWidget {
@@ -85,106 +86,115 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: _buildTabBar(context), elevation: 0.0),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 8.0,
-            ),
-            child: TextField(
-              controller: _tagController,
-              textInputAction: TextInputAction.done,
-              decoration: InputDecoration(
-                hintText: I18n.of(context).tag,
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
+      body: SafeArea(
+        top: false,
+        child: AppReadableContainer(
+          maxWidth: 720,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 8.0,
+                ),
+                child: TextField(
+                  controller: _tagController,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    hintText: I18n.of(context).tag,
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
+                          IconButton(
+                            onPressed: () {
+                              setState(() {
+                                _suggestedTag = null;
+                                _tagController.clear();
+                              });
+                            },
+                            icon: const Icon(Icons.clear),
+                          ),
+                        IconButton(
+                          icon: const Icon(Icons.check),
+                          onPressed: () {
+                            final text = _tagController.text.trim();
+                            if (text.isEmpty) {
+                              return;
+                            }
+                            Navigator.of(context).pop({
+                              'tag': text,
+                              'restrict':
+                                  _tabController.index == 0
+                                      ? 'public'
+                                      : 'private',
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  onSubmitted: (v) {
+                    Navigator.of(context).pop({
+                      'tag': v,
+                      'restrict':
+                          _tabController.index == 0 ? 'public' : 'private',
+                    });
+                  },
+                  onChanged: (v) {
+                    setState(() {
+                      _suggestedTag = v;
+                    });
+                  },
+                ),
+              ),
+              Observer(
+                builder: (_) {
+                  final query = _tagController.text.trim().toLowerCase();
+                  final suggestions = _currentTagStore.bookmarkTags
+                      .where((tag) => tag.name.toLowerCase().contains(query))
+                      .take(8)
+                      .toList();
+                  if (query.isEmpty || suggestions.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 200),
+                    child: ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final tag in suggestions)
+                          ListTile(
+                            dense: true,
+                            title: Text(tag.name),
+                            trailing: Text(tag.count.toString()),
+                            onTap: () => _chooseTag(tag.name),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
                   children: [
-                    if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
-                      IconButton(
-                        onPressed: () {
-                          setState(() {
-                            _suggestedTag = null;
-                            _tagController.clear();
-                          });
-                        },
-                        icon: const Icon(Icons.clear),
-                      ),
-                    IconButton(
-                      icon: const Icon(Icons.check),
-                      onPressed: () {
-                        final text = _tagController.text.trim();
-                        if (text.isEmpty) {
-                          return;
-                        }
-                        Navigator.of(context).pop({
-                          'tag': text,
-                          'restrict':
-                              _tabController.index == 0 ? 'public' : 'private',
-                        });
-                      },
+                    NewWidget(
+                      restrict: "public",
+                      tagStore: _publicTagStore,
+                      refreshController: _publicRefreshController,
+                    ),
+                    NewWidget(
+                      restrict: "private",
+                      tagStore: _privateTagStore,
+                      refreshController: _privateRefreshController,
                     ),
                   ],
                 ),
               ),
-              onSubmitted: (v) {
-                Navigator.of(context).pop({
-                  'tag': v,
-                  'restrict': _tabController.index == 0 ? 'public' : 'private',
-                });
-              },
-              onChanged: (v) {
-                setState(() {
-                  _suggestedTag = v;
-                });
-              },
-            ),
+            ],
           ),
-          Observer(
-            builder: (_) {
-              final query = _tagController.text.trim().toLowerCase();
-              final suggestions = _currentTagStore.bookmarkTags
-                  .where((tag) => tag.name.toLowerCase().contains(query))
-                  .take(8)
-                  .toList();
-              if (query.isEmpty || suggestions.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return SizedBox(
-                height: suggestions.length * 48.0,
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    for (final tag in suggestions)
-                      ListTile(
-                        dense: true,
-                        title: Text(tag.name),
-                        trailing: Text(tag.count.toString()),
-                        onTap: () => _chooseTag(tag.name),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                NewWidget(
-                  restrict: "public",
-                  tagStore: _publicTagStore,
-                  refreshController: _publicRefreshController,
-                ),
-                NewWidget(
-                  restrict: "private",
-                  tagStore: _privateTagStore,
-                  refreshController: _privateRefreshController,
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

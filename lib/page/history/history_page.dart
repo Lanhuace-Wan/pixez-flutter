@@ -19,6 +19,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust_persist.dart';
@@ -130,15 +131,13 @@ class HistoryPage extends HookConsumerWidget {
                           child: InkWell(
                             onTap: () {
                               HapticUtil.selectionClick();
-                              Navigator.of(context, rootNavigator: true).push(
-                                MaterialPageRoute(
-                                  builder: (BuildContext context) {
-                                    return IllustLightingPage(
-                                      id: item.illustId,
-                                      store: IllustStore(item.illustId, null),
-                                    );
-                                  },
+                              Leader.push(
+                                context,
+                                IllustLightingPage(
+                                  id: item.illustId,
+                                  store: IllustStore(item.illustId, null),
                                 ),
+                                rootNavigator: true,
                               );
                             },
                             onLongPress: () async {

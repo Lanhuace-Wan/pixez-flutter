@@ -17,6 +17,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
@@ -35,9 +37,13 @@ class NovelBookmarkButton extends StatefulWidget {
 }
 
 class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
+  bool _submitting = false;
+
   Future<void> _toggleBookmark({required bool forcePrivate}) async {
-    if (!widget.novel.isBookmarked) {
-      try {
+    if (_submitting) return;
+    _submitting = true;
+    try {
+      if (!widget.novel.isBookmarked) {
         final restrict = forcePrivate || userSetting.defaultPrivateLike
             ? 'private'
             : 'public';
@@ -51,16 +57,24 @@ class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
         setState(() {
           widget.novel.isBookmarked = true;
         });
-      } catch (_) {}
-    } else {
-      try {
+      } else {
         await apiClient.postNovelBookmarkDelete(widget.novel.id);
         HapticUtil.light();
         if (!mounted) return;
         setState(() {
           widget.novel.isBookmarked = false;
         });
-      } catch (_) {}
+      }
+    } catch (_) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        AppFeedback.showError(
+          l10n?.failed ?? 'Failed',
+          context: context,
+        );
+      }
+    } finally {
+      _submitting = false;
     }
   }
 

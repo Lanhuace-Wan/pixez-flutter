@@ -19,38 +19,47 @@ class DataExportPage extends HookConsumerWidget {
     final l10n = I18n.of(context);
     final errorColor = Theme.of(context).colorScheme.error;
     final tokens = AppTokens.of(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.app_data)),
-      body: ListView(
-        padding: EdgeInsets.all(tokens.spacingLg),
-        children: [
-          Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: _buildColumn(context, ref),
+      body: AppReadableContainer(
+        maxWidth: 720.0,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg + mediaPadding.left,
+            tokens.spacingLg,
+            tokens.spacingLg + mediaPadding.right,
+            tokens.spacingLg + mediaPadding.bottom,
           ),
-          SizedBox(height: tokens.spacingLg),
-          Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              leading: Icon(
-                Icons.cleaning_services_outlined,
-                color: errorColor,
-              ),
-              title: Text(
-                l10n.clear_all_cache,
-                style: TextStyle(color: errorColor),
-              ),
-              onTap: () async {
-                try {
-                  await _showClearCacheDialog(context);
-                } catch (_) {}
-              },
+          children: [
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: _buildColumn(context, ref),
             ),
-          ),
-        ],
+            SizedBox(height: tokens.spacingLg),
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                leading: Icon(
+                  Icons.cleaning_services_outlined,
+                  color: errorColor,
+                ),
+                title: Text(
+                  l10n.clear_all_cache,
+                  style: TextStyle(color: errorColor),
+                ),
+                onTap: () async {
+                  try {
+                    await _showClearCacheDialog(context);
+                  } catch (_) {}
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

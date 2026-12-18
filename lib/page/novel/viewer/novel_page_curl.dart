@@ -226,6 +226,7 @@ class NovelPageTurnContainer extends StatefulWidget {
     this.allowTapZoneTurn = true,
     this.canTapTurnPage,
     this.canTapTurnSide,
+    this.onTapSideBlocked,
     this.paginationRevision = 0,
   });
 
@@ -251,6 +252,7 @@ class NovelPageTurnContainer extends StatefulWidget {
   final bool allowTapZoneTurn;
   final bool Function(int pageIndex)? canTapTurnPage;
   final bool Function(int pageIndex, {required bool isNext})? canTapTurnSide;
+  final void Function(int pageIndex, {required bool isNext})? onTapSideBlocked;
   final int paginationRevision;
 
   static NovelPageTurnGestureBridge? gestureBridgeOf(BuildContext context) {
@@ -281,19 +283,27 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   static const Duration _slideDuration = Duration(milliseconds: 240);
 
   late final AnimationController _curlController;
+  late final Listenable _curlRepaintListenable;
   PageController? _pageController;
   bool _isSyncingController = false;
+  bool _suppressSlidePageChangeForTopology = false;
   int _slideTopologyGeneration = 0;
 
   // Curl state
   bool _isDraggingCurl = false;
   int _curlDirection = 0; // 1 = next, -1 = prev, 0 = idle
   int? _curlTargetIndex;
-  double _dragTilt = 0.0; // [-1.0, 1.0]
+  final ValueNotifier<double> _dragTilt = ValueNotifier<double>(0.0); // [-1, 1]
   double _curlStartX = 0.0;
   double _curlStartY = 0.0;
   double _lastDragDeltaX = 0.0;
   bool _pendingTurnCommit = false;
+
+  // Cached gesture bridge to prevent InheritedWidget notification churn.
+  NovelPageTurnGestureBridge? _cachedBridge;
+  Size? _cachedBridgeViewportSize;
+  bool? _cachedBridgeCanDrag;
+  NovelPageTransitionMode? _cachedBridgeMode;
 
   // Slide programmatic animation & bridge drag state
   Drag? _activeSlideDrag;
@@ -345,6 +355,10 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       vsync: this,
       duration: _curlDuration,
     );
+    _curlRepaintListenable = Listenable.merge(<Listenable>[
+      _curlController,
+      _dragTilt,
+    ]);
     _curlController.addStatusListener(_handleCurlAnimationStatus);
     if (widget.transitionMode == NovelPageTransitionMode.slide) {
       _pageController = PageController(initialPage: _currentSlot);
@@ -371,6 +385,12 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         _cancelSlideBridgeDrag();
         _pendingSlideTargetSlot = null;
         _slideAnimToken++;
+        _suppressSlidePageChangeForTopology = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _suppressSlidePageChangeForTopology = false;
+          }
+        });
       }
     }
 
@@ -413,6 +433,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
   void dispose() {
     _curlController.removeStatusListener(_handleCurlAnimationStatus);
     _curlController.dispose();
+    _dragTilt.dispose();
     _cancelSlideBridgeDrag();
     _pageController?.dispose();
     super.dispose();
@@ -437,7 +458,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     _isDraggingCurl = false;
     _curlDirection = 0;
     _curlTargetIndex = null;
-    _dragTilt = 0.0;
+    _dragTilt.value = 0.0;
     _pendingTurnCommit = false;
     _lastDragDeltaX = 0.0;
   }
@@ -461,7 +482,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
           _isDraggingCurl = false;
           _curlDirection = 0;
           _curlTargetIndex = null;
-          _dragTilt = 0.0;
+          _dragTilt.value = 0.0;
           _pendingTurnCommit = false;
         });
       }
@@ -473,7 +494,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         setState(() {
           _curlDirection = 0;
           _curlTargetIndex = null;
-          _dragTilt = 0.0;
+          _dragTilt.value = 0.0;
           _pendingTurnCommit = false;
         });
       }
@@ -510,10 +531,20 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     if (fraction < 0.30) {
       if (_canTurnAtSide(isNext: false)) {
         _goPrev();
+      } else if (widget.allowTapZoneTurn) {
+        widget.onTapSideBlocked?.call(_clampedCurrentIndex, isNext: false);
       }
     } else if (fraction > 0.70) {
       if (_canTurnAtSide(isNext: true)) {
         _goNext();
+      } else if (widget.allowTapZoneTurn) {
+        final targetCheckIndex = _effectiveStep == 1
+            ? _clampedCurrentIndex
+            : min(
+                max(0, widget.totalCount - 1),
+                _clampedCurrentIndex + _effectiveStep - 1,
+              );
+        widget.onTapSideBlocked?.call(targetCheckIndex, isNext: true);
       }
     } else {
       widget.onCenterTap?.call();
@@ -599,7 +630,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
           _curlDirection = direction;
           _curlTargetIndex = targetIndex;
           // Gentle natural corner lead when turning via tap or keyboard.
-          _dragTilt = 0.25;
+          _dragTilt.value = 0.25;
           _pendingTurnCommit = true;
         });
         _curlController.value = 0.0;
@@ -634,7 +665,10 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     _pendingTurnCommit = false;
     // Seed paper bend from where the user's thumb grabs vertically (top vs
     // bottom corner) so the nearest corner flexes ahead naturally.
-    _dragTilt = (((localPos.dy - h * 0.5) / (h * 0.5)) * 0.75).clamp(-1.0, 1.0);
+    _dragTilt.value = (((localPos.dy - h * 0.5) / (h * 0.5)) * 0.75).clamp(
+      -1.0,
+      1.0,
+    );
   }
 
   void _handleCurlDragUpdate(DragUpdateDetails details, Size viewportSize) {
@@ -699,12 +733,16 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
         0.55;
     final dyNorm = (anchorBias + verticalDragBias).clamp(-1.0, 1.0);
 
-    setState(() {
-      _curlDirection = desiredDir;
-      _curlTargetIndex = targetIndex;
-      _curlController.value = rawProgress;
-      _dragTilt = dyNorm;
-    });
+    final targetChanged =
+        _curlDirection != desiredDir || _curlTargetIndex != targetIndex;
+    _curlController.value = rawProgress;
+    _dragTilt.value = dyNorm;
+    if (targetChanged) {
+      setState(() {
+        _curlDirection = desiredDir;
+        _curlTargetIndex = targetIndex;
+      });
+    }
   }
 
   void _commitCurlImmediately(int target) {
@@ -959,6 +997,22 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
     };
   }
 
+  NovelPageTurnGestureBridge _getOrBuildBridge(Size viewportSize) {
+    final cached = _cachedBridge;
+    if (cached != null &&
+        _cachedBridgeViewportSize == viewportSize &&
+        _cachedBridgeCanDrag == widget.canDrag &&
+        _cachedBridgeMode == widget.transitionMode) {
+      return cached;
+    }
+    final next = _buildBridge(viewportSize);
+    _cachedBridge = next;
+    _cachedBridgeViewportSize = viewportSize;
+    _cachedBridgeCanDrag = widget.canDrag;
+    _cachedBridgeMode = widget.transitionMode;
+    return next;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.totalCount <= 0) {
@@ -975,7 +1029,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
               ? constraints.maxHeight
               : MediaQuery.sizeOf(context).height,
         );
-        final bridge = _buildBridge(viewportSize);
+        final bridge = _getOrBuildBridge(viewportSize);
         final child = switch (widget.transitionMode) {
           NovelPageTransitionMode.eInk => _buildEInkView(
             context,
@@ -1066,7 +1120,9 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
                 : const NeverScrollableScrollPhysics(),
             itemCount: _slotCount,
             onPageChanged: (slot) {
-              if (_isSyncingController || _pendingSlideTargetSlot != null) {
+              if (_isSyncingController ||
+                  _pendingSlideTargetSlot != null ||
+                  _suppressSlidePageChangeForTopology) {
                 return;
               }
               widget.onPageChanged(_indexForSlot(slot));
@@ -1189,10 +1245,11 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
       onHorizontalDragEnd: bridge.onHorizontalDragEnd,
       onHorizontalDragCancel: bridge.onHorizontalDragCancel,
       child: AnimatedBuilder(
-        animation: _curlController,
+        animation: _curlRepaintListenable,
         child: activePane,
         builder: (context, cachedActivePane) {
           final progress = _curlController.value;
+          final dragTilt = _dragTilt.value;
           final isCurling = hasCurlTarget && progress > 0.0005;
 
           final SpineBookCurlGeometry? spineGeom =
@@ -1202,7 +1259,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
                   spineX: spineX,
                   progress: progress,
                   turningNext: turningNext,
-                  tilt: _dragTilt,
+                  tilt: dragTilt,
                 )
               : null;
 
@@ -1215,7 +1272,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
             activeClipper = _GeometricCurlClipper(
               progress: progress,
               turningNext: true,
-              tilt: _dragTilt,
+              tilt: dragTilt,
             );
           } else {
             // Single-page PREV: keep activePane intact at Slot 1 while
@@ -1298,7 +1355,7 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
                   clipper: _GeometricCurlClipper(
                     progress: progress,
                     turningNext: false,
-                    tilt: _dragTilt,
+                    tilt: dragTilt,
                   ),
                   child: turningOverlayPane,
                 ),
@@ -1306,32 +1363,63 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
             );
           }
 
+          Widget slot1bUnderLeafPaint = const SizedBox.shrink();
           Widget slot3Paint = const SizedBox.shrink();
           if (isCurling) {
-            slot3Paint = Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  size: viewportSize,
-                  painter: spineGeom != null
-                      ? _SpineBookCurlPainter(
-                          geometry: spineGeom,
-                          paperColor: widget.paperColor,
-                          backfaceColor: widget.backfaceColor,
-                          shadowColor: widget.shadowColor,
-                          isDarkPaper: isDarkPaper,
-                        )
-                      : _GeometricCurlPainter(
-                          progress: progress,
-                          turningNext: turningNext,
-                          tilt: _dragTilt,
-                          backfaceColor: widget.backfaceColor,
-                          shadowColor: widget.shadowColor,
-                          isTwoPageSpread: _effectiveStep > 1,
-                          isDarkPaper: isDarkPaper,
-                        ),
+            if (spineGeom != null) {
+              // Paint center-spine valley shadow and under-page cast/drop
+              // shadows BELOW the lifted backface leaf (Slot 2) so the arched
+              // turning page naturally occludes the spine shadow.
+              slot1bUnderLeafPaint = Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: const ValueKey<String>('spine_under_leaf_shadow'),
+                    size: viewportSize,
+                    painter: _SpineBookCurlPainter(
+                      geometry: spineGeom,
+                      paperColor: widget.paperColor,
+                      backfaceColor: widget.backfaceColor,
+                      shadowColor: widget.shadowColor,
+                      isDarkPaper: isDarkPaper,
+                      layer: _SpinePaintLayer.underLeaf,
+                    ),
+                  ),
                 ),
-              ),
-            );
+              );
+              slot3Paint = Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    key: const ValueKey<String>('spine_over_leaf_lighting'),
+                    size: viewportSize,
+                    painter: _SpineBookCurlPainter(
+                      geometry: spineGeom,
+                      paperColor: widget.paperColor,
+                      backfaceColor: widget.backfaceColor,
+                      shadowColor: widget.shadowColor,
+                      isDarkPaper: isDarkPaper,
+                      layer: _SpinePaintLayer.overLeaf,
+                    ),
+                  ),
+                ),
+              );
+            } else {
+              slot3Paint = Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    size: viewportSize,
+                    painter: _GeometricCurlPainter(
+                      progress: progress,
+                      turningNext: turningNext,
+                      tilt: dragTilt,
+                      backfaceColor: widget.backfaceColor,
+                      shadowColor: widget.shadowColor,
+                      isTwoPageSpread: _effectiveStep > 1,
+                      isDarkPaper: isDarkPaper,
+                    ),
+                  ),
+                ),
+              );
+            }
           }
 
           return Stack(
@@ -1350,9 +1438,11 @@ class _NovelPageTurnContainerState extends State<NovelPageTurnContainer>
                   child: cachedActivePane!,
                 ),
               ),
+              // Slot 1b: Spine valley gutter & cast shadows underneath turning leaf.
+              slot1bUnderLeafPaint,
               // Slot 2: Flexible curled backface leaf (or incoming prev page).
               slot2Overlay,
-              // Slot 3: Dynamic book-spine shadow, paper curvature lighting & rim.
+              // Slot 3: Turning-leaf surface curvature lighting & paper rim.
               slot3Paint,
             ],
           );
@@ -1540,6 +1630,8 @@ class _SpineBackfaceFlapClipper extends CustomClipper<Path> {
   }
 }
 
+enum _SpinePaintLayer { underLeaf, overLeaf }
+
 class _SpineBookCurlPainter extends CustomPainter {
   const _SpineBookCurlPainter({
     required this.geometry,
@@ -1547,6 +1639,7 @@ class _SpineBookCurlPainter extends CustomPainter {
     required this.backfaceColor,
     required this.shadowColor,
     required this.isDarkPaper,
+    required this.layer,
   });
 
   final SpineBookCurlGeometry geometry;
@@ -1554,6 +1647,7 @@ class _SpineBookCurlPainter extends CustomPainter {
   final Color backfaceColor;
   final Color shadowColor;
   final bool isDarkPaper;
+  final _SpinePaintLayer layer;
 
   Path _buildBandPath({
     required double aTop,
@@ -1563,7 +1657,8 @@ class _SpineBookCurlPainter extends CustomPainter {
     required double bMid,
     required double bBottom,
     required double h,
-    required double tilt,
+    required double aTilt,
+    required double bTilt,
     required double arch,
   }) {
     final path = Path()
@@ -1575,7 +1670,7 @@ class _SpineBookCurlPainter extends CustomPainter {
       midX: bMid,
       endX: bBottom,
       height: h,
-      tilt: tilt,
+      tilt: bTilt,
       arch: arch,
       topToBottom: true,
     );
@@ -1586,7 +1681,7 @@ class _SpineBookCurlPainter extends CustomPainter {
       midX: aMid,
       endX: aBottom,
       height: h,
-      tilt: tilt,
+      tilt: aTilt,
       arch: arch,
       topToBottom: false,
     );
@@ -1607,8 +1702,11 @@ class _SpineBookCurlPainter extends CustomPainter {
     final s = g.spineX;
     final signedTilt = g.turningNext ? g.tilt : -g.tilt;
 
-    // 1. Physical center-spine valley gutter shadow anchoring the paper root.
-    final spineShadowHalf = min(24.0, w * 0.032);
+    if (layer == _SpinePaintLayer.underLeaf) {
+      // 1. Physical center-spine valley gutter shadow anchoring the paper root.
+      // Painted strictly beneath the lifted turning leaf (Slot 2) so the arched
+      // turning page cleanly occludes the spine shadow.
+      final spineShadowHalf = min(24.0, w * 0.032);
     final spineRect = Rect.fromLTRB(
       max(0.0, s - spineShadowHalf),
       0,
@@ -1657,7 +1755,8 @@ class _SpineBookCurlPainter extends CustomPainter {
               bMid: bMid,
               bBottom: bBot,
               h: h,
-              tilt: signedTilt,
+              aTilt: signedTilt,
+              bTilt: signedTilt,
               arch: arch,
             )
           : _buildBandPath(
@@ -1668,7 +1767,8 @@ class _SpineBookCurlPainter extends CustomPainter {
               bMid: g.foldMid,
               bBottom: g.foldBottom,
               h: h,
-              tilt: signedTilt,
+              aTilt: signedTilt,
+              bTilt: signedTilt,
               arch: arch,
             );
       final castRect = Rect.fromLTRB(
@@ -1722,7 +1822,8 @@ class _SpineBookCurlPainter extends CustomPainter {
               bMid: g.tipMid,
               bBottom: g.tipBottom,
               h: h,
-              tilt: signedTilt * 1.15,
+              aTilt: signedTilt * 1.15,
+              bTilt: signedTilt * 1.15,
               arch: arch,
             )
           : _buildBandPath(
@@ -1733,7 +1834,8 @@ class _SpineBookCurlPainter extends CustomPainter {
               bMid: edgeMid,
               bBottom: edgeBot,
               h: h,
-              tilt: signedTilt * 1.15,
+              aTilt: signedTilt * 1.15,
+              bTilt: signedTilt * 1.15,
               arch: arch,
             );
       final tipShadowRect = Rect.fromLTRB(
@@ -1764,6 +1866,8 @@ class _SpineBookCurlPainter extends CustomPainter {
         );
       }
     }
+      return;
+    }
 
     // 4. 5-stop cylindrical paper curvature lighting over the real backface
     // leaf (satin roll specular peak + core shadow + tight fold AO crease).
@@ -1777,7 +1881,8 @@ class _SpineBookCurlPainter extends CustomPainter {
               bMid: g.foldMid,
               bBottom: g.foldBottom,
               h: h,
-              tilt: signedTilt,
+              aTilt: signedTilt * 1.15,
+              bTilt: signedTilt,
               arch: arch,
             )
           : _buildBandPath(
@@ -1788,7 +1893,8 @@ class _SpineBookCurlPainter extends CustomPainter {
               bMid: g.tipMid,
               bBottom: g.tipBottom,
               h: h,
-              tilt: signedTilt,
+              aTilt: signedTilt,
+              bTilt: signedTilt * 1.15,
               arch: arch,
             );
 
@@ -1898,7 +2004,8 @@ class _SpineBookCurlPainter extends CustomPainter {
         oldDelegate.paperColor != paperColor ||
         oldDelegate.backfaceColor != backfaceColor ||
         oldDelegate.shadowColor != shadowColor ||
-        oldDelegate.isDarkPaper != isDarkPaper;
+        oldDelegate.isDarkPaper != isDarkPaper ||
+        oldDelegate.layer != layer;
   }
 }
 

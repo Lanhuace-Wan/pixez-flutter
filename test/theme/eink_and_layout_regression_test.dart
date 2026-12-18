@@ -366,6 +366,8 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
           expect(modeTile, findsOneWidget);
+          await tester.ensureVisible(modeTile);
+          await tester.pumpAndSettle();
 
           await tester.tap(modeTile);
           await tester.pumpAndSettle();

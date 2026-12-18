@@ -123,8 +123,15 @@ abstract class _NovelStoreBase with Store {
     errorMessage = null;
     try {
       bookedOffset = 0.0;
-      final response = await apiClient.webviewNovel(id);
-      final json = parseNovelJsonFromHtml(response.data);
+      final webviewFuture = apiClient.webviewNovel(id);
+      final detailFuture =
+          novel == null ? apiClient.getNovelDetail(id) : null;
+      final responses = await Future.wait<Response<dynamic>>([
+        webviewFuture,
+        if (detailFuture != null) detailFuture,
+      ]);
+      final webResponse = responses[0];
+      final json = parseNovelJsonFromHtml(webResponse.data);
       if (json == null) {
         throw FormatException('Unable to parse novel data from Pixiv HTML');
       }
@@ -134,11 +141,12 @@ abstract class _NovelStoreBase with Store {
         _setCloudMarkerPage(parsedCloudMarker);
       }
       spans = await compute(buildSpans, novelTextResponse!);
-      if (novel == null) {
-        Response response = await apiClient.getNovelDetail(id);
-        novel = Novel.fromJson(response.data['novel']);
+      if (novel == null && responses.length > 1) {
+        novel = Novel.fromJson(responses[1].data['novel']);
       }
-      novelHistoryStore.insert(novel!);
+      if (novel != null) {
+        novelHistoryStore.insert(novel!);
+      }
       fetchOffset();
     } catch (e) {
       print(e);
@@ -167,11 +175,9 @@ class ComputeSpan {
   ComputeSpan(this.context, this.webResponse);
 }
 
-Future<List<NovelSpansData>> buildSpans(NovelWebResponse webResponse) {
-  return Future.delayed(Duration(milliseconds: 100), () {
-    NovelSpansGenerator novelSpansGenerator = NovelSpansGenerator();
-    return novelSpansGenerator.buildSpans(webResponse);
-  });
+Future<List<NovelSpansData>> buildSpans(NovelWebResponse webResponse) async {
+  final novelSpansGenerator = NovelSpansGenerator();
+  return novelSpansGenerator.buildSpans(webResponse);
 }
 
 String? parseNovelJsonFromHtml(String html) {

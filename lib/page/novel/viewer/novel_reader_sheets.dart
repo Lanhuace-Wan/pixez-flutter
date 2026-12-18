@@ -178,6 +178,8 @@ Future<void> showNovelSettingsSheet({
   var current = initialSettings;
   double? previewFontSize;
   double? previewLineHeight;
+  Timer? fontSizeDebounce;
+  Timer? lineHeightDebounce;
 
   await _showSafeNovelSheet<void>(
     hostContext: hostContext,
@@ -414,7 +416,9 @@ Future<void> showNovelSettingsSheet({
                   SizedBox(height: tokens.spacingMd),
                   () {
                     final deferCommit =
-                        userSetting.isEInkMode || userSetting.disableAnimations;
+                        current.isEInkMode ||
+                        userSetting.isEInkMode ||
+                        userSetting.disableAnimations;
                     final displayFontSize =
                         (previewFontSize ?? current.fontSize).clamp(12.0, 32.0);
                     return Row(
@@ -442,6 +446,7 @@ Future<void> showNovelSettingsSheet({
                                   final nextVal =
                                       (displayFontSize.roundToDouble() - 1.0)
                                           .clamp(12.0, 32.0);
+                                  fontSizeDebounce?.cancel();
                                   previewFontSize = null;
                                   updateSettings(
                                     current.copyWith(fontSize: nextVal),
@@ -458,17 +463,38 @@ Future<void> showNovelSettingsSheet({
                             value: displayFontSize,
                             onChanged: (v) {
                               if (deferCommit) {
+                                fontSizeDebounce?.cancel();
                                 setSheetState(() {
                                   previewFontSize = v;
                                 });
                               } else {
-                                updateSettings(current.copyWith(fontSize: v));
+                                setSheetState(() {
+                                  previewFontSize = v;
+                                });
+                                fontSizeDebounce?.cancel();
+                                fontSizeDebounce = Timer(
+                                  const Duration(milliseconds: 120),
+                                  () {
+                                    if (!context.mounted) return;
+                                    final target = previewFontSize ?? v;
+                                    setSheetState(() {
+                                      previewFontSize = null;
+                                      current = current.copyWith(
+                                        fontSize: target,
+                                      );
+                                    });
+                                    onSettingsChanged(current);
+                                  },
+                                );
                               }
                             },
                             onChangeEnd: (v) {
-                              if (deferCommit) {
-                                previewFontSize = null;
+                              fontSizeDebounce?.cancel();
+                              previewFontSize = null;
+                              if (current.fontSize != v) {
                                 updateSettings(current.copyWith(fontSize: v));
+                              } else {
+                                setSheetState(() {});
                               }
                               NovelReaderPrefs.saveFontSize(v);
                             },
@@ -487,6 +513,7 @@ Future<void> showNovelSettingsSheet({
                                   final nextVal =
                                       (displayFontSize.roundToDouble() + 1.0)
                                           .clamp(12.0, 32.0);
+                                  fontSizeDebounce?.cancel();
                                   previewFontSize = null;
                                   updateSettings(
                                     current.copyWith(fontSize: nextVal),
@@ -499,7 +526,9 @@ Future<void> showNovelSettingsSheet({
                   }(),
                   () {
                     final deferCommit =
-                        userSetting.isEInkMode || userSetting.disableAnimations;
+                        current.isEInkMode ||
+                        userSetting.isEInkMode ||
+                        userSetting.disableAnimations;
                     final displayLineHeight =
                         (previewLineHeight ?? current.lineHeight).clamp(
                           1.2,
@@ -531,6 +560,7 @@ Future<void> showNovelSettingsSheet({
                                       (((displayLineHeight * 10).round() - 1) /
                                               10.0)
                                           .clamp(1.2, 2.4);
+                                  lineHeightDebounce?.cancel();
                                   previewLineHeight = null;
                                   updateSettings(
                                     current.copyWith(lineHeight: nextVal),
@@ -548,22 +578,42 @@ Future<void> showNovelSettingsSheet({
                             onChanged: (v) {
                               final rounded = (v * 10).round() / 10.0;
                               if (deferCommit) {
+                                lineHeightDebounce?.cancel();
                                 setSheetState(() {
                                   previewLineHeight = rounded;
                                 });
                               } else {
-                                updateSettings(
-                                  current.copyWith(lineHeight: rounded),
+                                setSheetState(() {
+                                  previewLineHeight = rounded;
+                                });
+                                lineHeightDebounce?.cancel();
+                                lineHeightDebounce = Timer(
+                                  const Duration(milliseconds: 120),
+                                  () {
+                                    if (!context.mounted) return;
+                                    final target =
+                                        previewLineHeight ?? rounded;
+                                    setSheetState(() {
+                                      previewLineHeight = null;
+                                      current = current.copyWith(
+                                        lineHeight: target,
+                                      );
+                                    });
+                                    onSettingsChanged(current);
+                                  },
                                 );
                               }
                             },
                             onChangeEnd: (v) {
                               final rounded = (v * 10).round() / 10.0;
-                              if (deferCommit) {
-                                previewLineHeight = null;
+                              lineHeightDebounce?.cancel();
+                              previewLineHeight = null;
+                              if (current.lineHeight != rounded) {
                                 updateSettings(
                                   current.copyWith(lineHeight: rounded),
                                 );
+                              } else {
+                                setSheetState(() {});
                               }
                               NovelReaderPrefs.saveLineHeight(rounded);
                             },
@@ -583,6 +633,7 @@ Future<void> showNovelSettingsSheet({
                                       (((displayLineHeight * 10).round() + 1) /
                                               10.0)
                                           .clamp(1.2, 2.4);
+                                  lineHeightDebounce?.cancel();
                                   previewLineHeight = null;
                                   updateSettings(
                                     current.copyWith(lineHeight: nextVal),
@@ -652,6 +703,9 @@ Future<void> showNovelSettingsSheet({
       );
     },
   );
+
+  fontSizeDebounce?.cancel();
+  lineHeightDebounce?.cancel();
 
   await NovelReaderPrefs.saveFontSize(current.fontSize);
   await NovelReaderPrefs.saveLineHeight(current.lineHeight);

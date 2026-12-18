@@ -25,6 +25,7 @@ class PhotoZoomPage extends StatefulWidget {
   final Illusts illusts;
   final IllustStore illustStore;
   final String? heroTag;
+  final String Function(int index)? heroTagBuilder;
 
   const PhotoZoomPage({
     Key? key,
@@ -32,6 +33,7 @@ class PhotoZoomPage extends StatefulWidget {
     required this.illusts,
     required this.illustStore,
     this.heroTag,
+    this.heroTagBuilder,
   }) : super(key: key);
 
   @override
@@ -74,6 +76,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   }
 
   String _heroTagForIndex(int index, String url) {
+    final String? builtTag = widget.heroTagBuilder?.call(index);
+    if (builtTag != null) {
+      return builtTag;
+    }
     if (widget.heroTag != null && index == widget.index) {
       return widget.heroTag!;
     }

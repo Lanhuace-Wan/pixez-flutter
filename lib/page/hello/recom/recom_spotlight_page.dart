@@ -31,12 +31,14 @@ import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/hello/recom/recom_manga_page.dart';
 import 'package:pixez/page/hello/recom/recom_user_road.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
 import 'package:pixez/page/hello/recom/spotlight_store.dart';
+import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/spotlight/spotlight_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
@@ -62,6 +64,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   @override
   void dispose() {
     subscription.cancel();
+    _lightingStore.dispose();
     _scrollController.dispose();
     _easyRefreshController.dispose();
     super.dispose();
@@ -111,8 +114,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     return buildEasyRefresh(context);
   }
 
-  bool backToTopVisible = false;
-
   Widget _buildTopBar(BuildContext context) {
     final tokens = AppTokens.of(context);
     final showInlineSwitcher = !_shellShowsModeSwitcher(context);
@@ -146,20 +147,38 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         Expanded(
           child: Observer(
             builder: (context) {
-              if (userSetting.eInkPagedBrowsing) {
-                final visibleStores = _lightingStore.iStores
-                    .where(
-                      (element) =>
-                          element.illusts != null &&
-                          !element.illusts!.hateByUser(),
-                    )
-                    .toList(growable: false);
-                if (_lightingStore.errorMessage?.isNotEmpty == true &&
+              final bool isEInkPaged = userSetting.eInkPagedBrowsing;
+              final bool isEInkMode = userSetting.isEInkMode;
+              final bool isPortrait =
+                  MediaQuery.maybeOrientationOf(context) !=
+                  Orientation.landscape;
+              final bool crossAdapt = isPortrait
+                  ? userSetting.crossAdapt
+                  : userSetting.hCrossAdapt;
+              final int crossAdaptWidth = isPortrait
+                  ? userSetting.crossAdapterWidth
+                  : userSetting.hCrossAdapterWidth;
+              final int crossCount = isPortrait
+                  ? userSetting.crossCount
+                  : userSetting.hCrossCount;
+              final List<IllustStore> visibleStores = _lightingStore.iStores
+                  .where(
+                    (element) =>
+                        element.illusts != null &&
+                        !element.illusts!.hateByUser(),
+                  )
+                  .toList(growable: false);
+              final List<SpotlightArticle> articles =
+                  spotlightStore.articles.toList(growable: false);
+              final String? errorMessage = _lightingStore.errorMessage;
+
+              if (isEInkPaged) {
+                if (errorMessage?.isNotEmpty == true &&
                     visibleStores.isEmpty) {
                   return AppErrorState(
-                    message: _lightingStore.errorMessage?.contains("400") == true
-                        ? '${I18n.of(context).error_400_hint}\n${_lightingStore.errorMessage}'
-                        : '${_lightingStore.errorMessage}',
+                    message: errorMessage?.contains("400") == true
+                        ? '${I18n.of(context).error_400_hint}\n$errorMessage'
+                        : '$errorMessage',
                     onRetry: () => fetchT(),
                   );
                 }
@@ -176,8 +195,13 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                       header: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _buildFirstRow(context),
-                          _buidTagSpotlightRow(context, contentWidth),
+                          _buildFirstRow(context, articles),
+                          _buidTagSpotlightRow(
+                            context,
+                            contentWidth,
+                            articles,
+                            isEInkMode: isEInkMode,
+                          ),
                           _buildSecondRow(
                             context,
                             I18n.of(context).recommend_for_you,
@@ -186,20 +210,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                       ),
                       persistHeader: false,
                       crossAxisCountBuilder: (availW) {
-                        final bool isPortrait =
-                            MediaQuery.maybeOrientationOf(context) !=
-                            Orientation.landscape;
                         return AppFoldableSpec.resolveFeedCrossAxisCount(
                           availableWidth: availW,
-                          adapt: isPortrait
-                              ? userSetting.crossAdapt
-                              : userSetting.hCrossAdapt,
-                          adaptWidth: isPortrait
-                              ? userSetting.crossAdapterWidth
-                              : userSetting.hCrossAdapterWidth,
-                          fixedCount: isPortrait
-                              ? userSetting.crossCount
-                              : userSetting.hCrossCount,
+                          adapt: crossAdapt,
+                          adaptWidth: crossAdaptWidth,
+                          fixedCount: crossCount,
                         );
                       },
                       hasMore: () =>
@@ -229,12 +244,17 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                   onLoad: () async {
                     await _lightingStore.fetchNext();
                   },
-                  childBuilder: (context, physics) => Observer(
-                    builder: (context) => _buildWaterFall(
-                      context,
-                      physics,
-                      constraints.maxWidth,
-                    ),
+                  childBuilder: (context, physics) => _buildWaterFall(
+                    context,
+                    physics,
+                    constraints.maxWidth,
+                    visibleStores: visibleStores,
+                    articles: articles,
+                    errorMessage: errorMessage,
+                    isEInkMode: isEInkMode,
+                    crossAdapt: crossAdapt,
+                    crossAdaptWidth: crossAdaptWidth,
+                    crossCount: crossCount,
                   ),
                 ),
               );
@@ -248,62 +268,73 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   Widget _buildWaterFall(
     BuildContext context,
     ScrollPhysics physics,
-    double availableWidth,
-  ) {
-    _lightingStore.iStores
-        .removeWhere((element) => element.illusts!.hateByUser());
+    double availableWidth, {
+    required List<IllustStore> visibleStores,
+    required List<SpotlightArticle> articles,
+    required String? errorMessage,
+    required bool isEInkMode,
+    required bool crossAdapt,
+    required int crossAdaptWidth,
+    required int crossCount,
+  }) {
     final mediaPadding = MediaQuery.paddingOf(context);
     final double contentWidth =
         (availableWidth - mediaPadding.horizontal).clamp(0.0, double.infinity);
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return false;
-      },
-      child: CustomScrollView(
-        controller: _scrollController,
-        physics: physics,
-        slivers: [
-          SliverToBoxAdapter(
-            child: _buildFirstRow(context),
+    return CustomScrollView(
+      controller: _scrollController,
+      physics: physics,
+      slivers: [
+        SliverToBoxAdapter(
+          child: _buildFirstRow(context, articles),
+        ),
+        SliverToBoxAdapter(
+          child: _buidTagSpotlightRow(
+            context,
+            contentWidth,
+            articles,
+            isEInkMode: isEInkMode,
           ),
-          SliverToBoxAdapter(
-            child: _buidTagSpotlightRow(context, contentWidth),
+        ),
+        SliverToBoxAdapter(
+          child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            mediaPadding.left,
+            0,
+            mediaPadding.right,
+            mediaPadding.bottom,
           ),
-          SliverToBoxAdapter(
-            child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
+          sliver: _buildWaterfall(
+            context,
+            contentWidth,
+            visibleStores: visibleStores,
+            errorMessage: errorMessage,
+            crossAdapt: crossAdapt,
+            crossAdaptWidth: crossAdaptWidth,
+            crossCount: crossCount,
           ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              mediaPadding.left,
-              0,
-              mediaPadding.right,
-              mediaPadding.bottom,
-            ),
-            sliver: _buildWaterfall(context, contentWidth),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _buildWaterfall(BuildContext context, double availableWidth) {
-    final bool isPortrait =
-        MediaQuery.maybeOrientationOf(context) != Orientation.landscape;
+  Widget _buildWaterfall(
+    BuildContext context,
+    double availableWidth, {
+    required List<IllustStore> visibleStores,
+    required String? errorMessage,
+    required bool crossAdapt,
+    required int crossAdaptWidth,
+    required int crossCount,
+  }) {
     final int count = AppFoldableSpec.resolveFeedCrossAxisCount(
       availableWidth: availableWidth,
-      adapt: isPortrait ? userSetting.crossAdapt : userSetting.hCrossAdapt,
-      adaptWidth: isPortrait
-          ? userSetting.crossAdapterWidth
-          : userSetting.hCrossAdapterWidth,
-      fixedCount: isPortrait ? userSetting.crossCount : userSetting.hCrossCount,
+      adapt: crossAdapt,
+      adaptWidth: crossAdaptWidth,
+      fixedCount: crossCount,
     );
-    return _lightingStore.iStores.isNotEmpty
+    return visibleStores.isNotEmpty
         ? SliverWaterfallFlow(
             gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
               crossAxisCount: count,
@@ -312,17 +343,17 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                 SliverChildBuilderDelegate((BuildContext context, int index) {
               return IllustCard(
                 lightingStore: _lightingStore,
-                store: _lightingStore.iStores[index],
+                store: visibleStores[index],
                 iStores: _lightingStore.iStores,
               );
-            }, childCount: _lightingStore.iStores.length),
+            }, childCount: visibleStores.length),
           )
-        : (_lightingStore.errorMessage?.isNotEmpty == true
+        : (errorMessage?.isNotEmpty == true
             ? SliverToBoxAdapter(
                 child: AppErrorState(
-                  message: _lightingStore.errorMessage?.contains("400") == true
-                      ? '${I18n.of(context).error_400_hint}\n${_lightingStore.errorMessage}'
-                      : '${_lightingStore.errorMessage}',
+                  message: errorMessage?.contains("400") == true
+                      ? '${I18n.of(context).error_400_hint}\n$errorMessage'
+                      : '$errorMessage',
                   onRetry: () {
                     _lightingStore.fetch(force: true);
                   },
@@ -333,7 +364,12 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               ));
   }
 
-  Widget _buidTagSpotlightRow(BuildContext context, double availableWidth) {
+  Widget _buidTagSpotlightRow(
+    BuildContext context,
+    double availableWidth,
+    List<SpotlightArticle> articles, {
+    required bool isEInkMode,
+  }) {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -342,7 +378,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         (availableWidth * 0.7).clamp(180.0, maxCardWidth);
     final double expectCardHeight = expectCardWidget * 0.54;
 
-    if (spotlightStore.articles.isEmpty) {
+    if (articles.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -357,10 +393,10 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           0,
         ),
         scrollDirection: Axis.horizontal,
-        itemCount: spotlightStore.articles.length,
+        itemCount: articles.length,
         separatorBuilder: (_, __) => SizedBox(width: tokens.spacingMd),
         itemBuilder: (context, index) {
-          final spotlight = spotlightStore.articles[index];
+          final spotlight = articles[index];
           return Card(
             elevation: 0,
             color: colorScheme.surfaceContainerLow,
@@ -368,7 +404,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(tokens.radiusMd),
-              side: userSetting.isEInkMode
+              side: isEInkMode
                   ? BorderSide(color: colorScheme.outlineVariant, width: 1)
                   : BorderSide.none,
             ),
@@ -378,15 +414,12 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (BuildContext context) {
-                          return SoupPage(
-                            url: spotlight.articleUrl,
-                            spotlight: spotlight,
-                            heroTag: 'spotlight_image_${spotlight.hashCode}',
-                          );
-                        },
+                    Leader.push(
+                      context,
+                      SoupPage(
+                        url: spotlight.articleUrl,
+                        spotlight: spotlight,
+                        heroTag: 'spotlight_image_${spotlight.hashCode}',
                       ),
                     );
                   },
@@ -437,8 +470,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     );
   }
 
-  Widget _buildFirstRow(BuildContext context) {
-    if (spotlightStore.articles.isEmpty) {
+  Widget _buildFirstRow(
+    BuildContext context,
+    List<SpotlightArticle> articles,
+  ) {
+    if (articles.isEmpty) {
       return const SizedBox.shrink();
     }
     final tokens = AppTokens.of(context);
@@ -460,11 +496,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           ),
           TextButton(
             onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (BuildContext context) => SpotLightPage(),
-                ),
-              );
+              Leader.push(context, SpotLightPage());
             },
             child: Text(I18n.of(context).more),
           ),

@@ -14,6 +14,8 @@
  *
  */
 
+import 'dart:math' as math;
+
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:pixez/component/md3_common.dart';
@@ -48,14 +50,38 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
+        final double maxWidth =
+            constraints.maxWidth.isFinite && constraints.maxWidth > 0
+                ? constraints.maxWidth
+                : 0.0;
+        final double aspectRatio =
+            (widget.illusts.width > 0 && widget.illusts.height > 0)
+                ? widget.illusts.height.toDouble() /
+                    widget.illusts.width.toDouble()
+                : 1.0;
+
+        Size resolveDisplaySize(double controlBarReserve) {
+          double displayWidth = maxWidth;
+          double displayHeight = displayWidth * aspectRatio;
+          if (constraints.maxHeight.isFinite) {
+            final double maxImageHeight = math.max(
+              0.0,
+              constraints.maxHeight - controlBarReserve,
+            );
+            if (displayHeight > maxImageHeight) {
+              displayHeight = maxImageHeight;
+              displayWidth = aspectRatio > 0
+                  ? math.min(maxWidth, displayHeight / aspectRatio)
+                  : maxWidth;
+            }
+          }
+          return Size(displayWidth, displayHeight);
+        }
+
         return Observer(
           builder: (_) {
-            double height =
-                maxWidth *
-                (widget.illusts.height.toDouble() /
-                    widget.illusts.width.toDouble());
             if (_store.status == UgoiraStatus.play) {
+              final Size displaySize = resolveDisplaySize(0.0);
               return InkWell(
                 onLongPress: () async {
                   HapticUtil.heavy();
@@ -114,44 +140,61 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                       .first
                       .delay,
                   ugoiraMetadataResponse: _store.ugoiraMetadataResponse!,
-                  size: Size(
-                    maxWidth,
-                    (widget.illusts.height.toDouble() /
-                            widget.illusts.width.toDouble()) *
-                        maxWidth,
-                  ),
+                  size: displaySize,
                   drawPools: _store.drawPool,
                 ),
               );
             }
             if (_store.status == UgoiraStatus.progress) {
+              const double progressBarReserve = 8.0;
+              final Size displaySize = resolveDisplaySize(progressBarReserve);
               final colorScheme = Theme.of(context).colorScheme;
               return Column(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   PixivImage(
                     widget.illusts.imageUrls.medium,
-                    height: height,
-                    width: maxWidth,
-                    placeWidget: SizedBox(height: height),
+                    height: displaySize.height,
+                    width: displaySize.width,
+                    fit: BoxFit.contain,
+                    placeWidget: SizedBox(
+                      width: displaySize.width,
+                      height: displaySize.height,
+                    ),
                   ),
-                  LinearProgressIndicator(
-                    backgroundColor: colorScheme.surfaceContainerHighest,
-                    color: colorScheme.primary,
-                    value: _store.count / _store.total,
+                  SizedBox(
+                    width: displaySize.width,
+                    child: LinearProgressIndicator(
+                      backgroundColor: colorScheme.surfaceContainerHighest,
+                      color: colorScheme.primary,
+                      value: _store.total > 0
+                          ? _store.count / _store.total
+                          : null,
+                    ),
                   ),
                 ],
               );
             }
+            const double idleControlBarReserve = 72.0;
+            final double effectiveReserve = constraints.maxHeight.isFinite
+                ? math.min(idleControlBarReserve, constraints.maxHeight)
+                : idleControlBarReserve;
+            final Size displaySize = resolveDisplaySize(effectiveReserve);
             return SizedBox(
-              height: height + 72.0,
+              height: displaySize.height + effectiveReserve,
               width: maxWidth,
               child: Stack(
+                alignment: Alignment.topCenter,
                 children: <Widget>[
                   PixivImage(
                     widget.illusts.imageUrls.medium,
-                    height: height,
-                    width: maxWidth,
-                    placeWidget: SizedBox(height: height),
+                    height: displaySize.height,
+                    width: displaySize.width,
+                    fit: BoxFit.contain,
+                    placeWidget: SizedBox(
+                      width: displaySize.width,
+                      height: displaySize.height,
+                    ),
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,
