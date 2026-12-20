@@ -20,6 +20,7 @@ import 'package:pixez/page/novel/viewer/novel_page_curl.dart';
 import 'package:pixez/page/novel/viewer/novel_paged_view.dart';
 import 'package:pixez/page/novel/viewer/novel_paginator.dart';
 import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_status_bar.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/page/user/bookmark/personal_favorites_page.dart';
@@ -229,6 +230,7 @@ void main() {
     userSetting.eInkPagedBrowsing = false;
     userSetting.eInkFullRefreshInterval = 5;
     EinkEpdService.instance.debugResetForTest();
+    NovelReaderTopStatusBar.debugResetForTest();
     userSetting.novelReadingMode = 0;
     userSetting.seedColor = const Color(0xFF42A5F5);
     userSetting.schemeVariantIndex = 0;
@@ -249,6 +251,7 @@ void main() {
     userSetting.eInkPagedBrowsing = false;
     userSetting.eInkFullRefreshInterval = 5;
     EinkEpdService.instance.debugResetForTest();
+    NovelReaderTopStatusBar.debugResetForTest();
     userSetting.novelReadingMode = 0;
     final prefs = await Prefer.getInstance();
     await prefs.clear();
@@ -587,6 +590,7 @@ void main() {
             null,
           );
           EinkEpdService.instance.debugResetForTest();
+    NovelReaderTopStatusBar.debugResetForTest();
         });
 
         // 1) Normal LCD/OLED Android phone -> supported=false, zero refresh calls.
@@ -700,6 +704,7 @@ void main() {
             null,
           );
           EinkEpdService.instance.debugResetForTest();
+    NovelReaderTopStatusBar.debugResetForTest();
         });
 
         userSetting.isEInkMode = true;

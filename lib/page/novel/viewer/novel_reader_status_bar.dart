@@ -40,6 +40,11 @@ class NovelReaderTopStatusBar extends StatefulWidget {
   final double height;
   final EdgeInsetsGeometry padding;
 
+  @visibleForTesting
+  static void debugResetForTest() {
+    _NovelReaderDeviceStatusHub.instance.reset();
+  }
+
   @override
   State<NovelReaderTopStatusBar> createState() =>
       _NovelReaderTopStatusBarState();
@@ -70,8 +75,8 @@ class _NovelReaderDeviceStatusHub {
       ));
 
   int _refCount = 0;
+  int _generation = 0;
   Timer? _timer;
-  bool _inFlight = false;
 
   static String _formatTime(DateTime now) {
     final hour = now.hour.toString().padLeft(2, '0');
@@ -83,10 +88,13 @@ class _NovelReaderDeviceStatusHub {
     _refCount++;
     _syncClockOnly();
     if (_refCount == 1) {
+      _generation++;
       unawaited(_refresh());
       _timer = Timer.periodic(_refreshInterval, (_) {
         unawaited(_refresh());
       });
+    } else if (notifier.value.batteryInfo == null) {
+      unawaited(_refresh());
     }
   }
 
@@ -96,7 +104,23 @@ class _NovelReaderDeviceStatusHub {
     if (_refCount == 0) {
       _timer?.cancel();
       _timer = null;
+      _generation++;
+      notifier.value = (
+        timeText: _formatTime(DateTime.now()),
+        batteryInfo: null,
+      );
     }
+  }
+
+  void reset() {
+    _timer?.cancel();
+    _timer = null;
+    _refCount = 0;
+    _generation++;
+    notifier.value = (
+      timeText: _formatTime(DateTime.now()),
+      batteryInfo: null,
+    );
   }
 
   void _syncClockOnly() {
@@ -111,22 +135,18 @@ class _NovelReaderDeviceStatusHub {
   }
 
   Future<void> _refresh() async {
-    if (_inFlight || _refCount <= 0) return;
-    _inFlight = true;
-    try {
-      final nextTime = _formatTime(DateTime.now());
-      final nextBattery = await EinkEpdService.instance.getBatteryInfo();
-      if (_refCount <= 0) return;
-      final current = notifier.value;
-      final timeChanged = nextTime != current.timeText;
-      final batteryChanged =
-          nextBattery?.level != current.batteryInfo?.level ||
-          nextBattery?.charging != current.batteryInfo?.charging;
-      if (timeChanged || batteryChanged) {
-        notifier.value = (timeText: nextTime, batteryInfo: nextBattery);
-      }
-    } finally {
-      _inFlight = false;
+    if (_refCount <= 0) return;
+    final int gen = ++_generation;
+    final nextTime = _formatTime(DateTime.now());
+    final nextBattery = await EinkEpdService.instance.getBatteryInfo();
+    if (_refCount <= 0 || gen != _generation) return;
+    final current = notifier.value;
+    final timeChanged = nextTime != current.timeText;
+    final batteryChanged =
+        nextBattery?.level != current.batteryInfo?.level ||
+        nextBattery?.charging != current.batteryInfo?.charging;
+    if (timeChanged || batteryChanged) {
+      notifier.value = (timeText: nextTime, batteryInfo: nextBattery);
     }
   }
 }
