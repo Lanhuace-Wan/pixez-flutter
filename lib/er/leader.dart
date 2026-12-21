@@ -48,6 +48,9 @@ class Leader {
 
   static bool get _isFluent => debugOverrideIsFluent ?? Constants.isFluent;
 
+  /// Effective Fluent UI routing flag (honors [debugOverrideIsFluent] in tests).
+  static bool get isFluent => _isFluent;
+
   static Route<T> buildRoute<T>(Widget widget) {
     if (widget is NovelViewerPage) {
       return Md3SharedAxisPageRoute<T>.novelReveal(

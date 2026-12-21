@@ -17,7 +17,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
-import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/models/novel_recom_response.dart';
@@ -300,9 +299,7 @@ class NovelCard extends StatelessWidget {
 
     // MD3 container transform (card grows into the reader) for the default
     // open action; custom onTap and Fluent keep their existing behavior.
-    final bool useContainerTransform =
-        onTap == null &&
-        !(Leader.debugOverrideIsFluent ?? Constants.isFluent);
+    final bool useContainerTransform = onTap == null && !Leader.isFluent;
     // Unique per card instance (the element is stable across rebuilds) and
     // shared with the destination reader cover.
     final String coverHeroTag =

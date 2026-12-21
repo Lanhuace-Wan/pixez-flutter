@@ -17,7 +17,6 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/services.dart' show PredictiveBackEvent, SwipeEdge;
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/theme/md3_transitions.dart';
@@ -103,7 +102,7 @@ class _Md3OpenContainerState extends State<Md3OpenContainer> {
       context,
       rootNavigator: widget.useRootNavigator,
     );
-    final bool isFluent = Leader.debugOverrideIsFluent ?? Constants.isFluent;
+    final bool isFluent = Leader.isFluent;
     final TargetPlatform platform = Theme.of(context).platform;
     final bool isApple =
         platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
