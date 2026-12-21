@@ -324,14 +324,18 @@ void main() {
           isAmoled: false,
         );
 
-        // Enabled animations + non-null tag -> Hero present.
+        final Finder heroFinder = find.byWidgetPredicate(
+          (Widget w) => w is Hero,
+        );
+
+        // Enabled animations + non-null tag -> Hero present (including _Md3Hero subclass).
         await tester.pumpWidget(
           _wrapMaterial(
             const NullHero(tag: 'hero-1', child: Text('Artwork')),
             theme: theme,
           ),
         );
-        expect(find.byType(Hero), findsOneWidget);
+        expect(heroFinder, findsOneWidget);
         expect(find.text('Artwork'), findsOneWidget);
 
         // Null tag -> no Hero.
@@ -341,7 +345,7 @@ void main() {
             theme: theme,
           ),
         );
-        expect(find.byType(Hero), findsNothing);
+        expect(heroFinder, findsNothing);
         expect(find.text('Artwork'), findsOneWidget);
 
         // userSetting.disableAnimations == true -> no Hero.
@@ -352,7 +356,7 @@ void main() {
             theme: theme,
           ),
         );
-        expect(find.byType(Hero), findsNothing);
+        expect(heroFinder, findsNothing);
         expect(find.text('Artwork'), findsOneWidget);
 
         // MediaQuery.disableAnimations == true -> no Hero even when userSetting is false.
@@ -364,7 +368,7 @@ void main() {
             mediaQueryDisableAnimations: true,
           ),
         );
-        expect(find.byType(Hero), findsNothing);
+        expect(heroFinder, findsNothing);
         expect(find.text('Artwork'), findsOneWidget);
 
         // userSetting.isEInkMode == true -> no Hero even when disableAnimations is false.
@@ -375,7 +379,7 @@ void main() {
             theme: theme,
           ),
         );
-        expect(find.byType(Hero), findsNothing);
+        expect(heroFinder, findsNothing);
         expect(find.text('Artwork'), findsOneWidget);
       },
     );
