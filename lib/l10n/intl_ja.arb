@@ -407,5 +407,7 @@
   "eink_color_mode": "E-Ink カラーモード",
   "eink_color_mode_subtitle": "モノクロ E-Ink 画面向けの高コントラスト白黒配色",
   "disable_animations_mode": "トランジションアニメーションなし",
-  "disable_animations_mode_subtitle": "画面遷移やページめくりアニメーションを無効化し、E-Ink の残像を軽減します"
+  "disable_animations_mode_subtitle": "画面遷移やページめくりアニメーションを無効化し、E-Ink の残像を軽減します",
+  "staggered_list_entrance": "リストの登場アニメーション",
+  "staggered_list_entrance_subtitle": "更新後、最初の画面のカードを順番にフェードイン表示します"
 }

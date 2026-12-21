@@ -114,6 +114,7 @@ abstract class _UserSetting with Store {
   static const String IS_EINK_MODE_KEY = "is_eink_mode";
   static const String DISABLE_ANIMATIONS_KEY = "disable_animations";
   static const String EINK_PAGED_BROWSING_KEY = "eink_paged_browsing";
+  static const String STAGGERED_LIST_ENTRANCE_KEY = "staggered_list_entrance";
   static const String EINK_FULL_REFRESH_INTERVAL_KEY =
       "eink_full_refresh_interval";
   static const String NOVEL_READING_MODE_KEY = "novel_reader_mode";
@@ -192,6 +193,22 @@ abstract class _UserSetting with Store {
   set eInkPagedBrowsing(bool value) {
     _eInkPagedBrowsingAtom.reportWrite(value, _eInkPagedBrowsing, () {
       _eInkPagedBrowsing = value;
+    });
+  }
+
+  late final Atom _staggeredListEntranceAtom = Atom(
+    name: '_UserSetting.staggeredListEntrance',
+    context: context,
+  );
+  bool _staggeredListEntrance = false;
+  bool get staggeredListEntrance {
+    _staggeredListEntranceAtom.reportRead();
+    return _staggeredListEntrance;
+  }
+
+  set staggeredListEntrance(bool value) {
+    _staggeredListEntranceAtom.reportWrite(value, _staggeredListEntrance, () {
+      _staggeredListEntrance = value;
     });
   }
 
@@ -495,6 +512,12 @@ abstract class _UserSetting with Store {
   }
 
   @action
+  Future<void> setStaggeredListEntrance(bool v) async {
+    await prefs.setBool(STAGGERED_LIST_ENTRANCE_KEY, v);
+    staggeredListEntrance = v;
+  }
+
+  @action
   Future<void> setEInkFullRefreshInterval(int value) async {
     await prefs.setInt(EINK_FULL_REFRESH_INTERVAL_KEY, value);
     eInkFullRefreshInterval = value;
@@ -617,6 +640,8 @@ abstract class _UserSetting with Store {
     isEInkMode = prefs.getBool(IS_EINK_MODE_KEY) ?? false;
     disableAnimations = prefs.getBool(DISABLE_ANIMATIONS_KEY) ?? false;
     eInkPagedBrowsing = prefs.getBool(EINK_PAGED_BROWSING_KEY) ?? false;
+    staggeredListEntrance =
+        prefs.getBool(STAGGERED_LIST_ENTRANCE_KEY) ?? false;
     eInkFullRefreshInterval =
         prefs.getInt(EINK_FULL_REFRESH_INTERVAL_KEY) ?? 5;
     unawaited(EinkEpdService.instance.setEInkActive(isEInkMode));

@@ -54,6 +54,7 @@ import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart' show AppMotion;
 import 'package:pixez/theme/md3_transitions.dart';
 import 'package:pixez_saf/pixez_saf.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
@@ -71,12 +72,18 @@ class NovelViewerPage extends StatefulWidget {
   /// data is being fetched.
   final String? initialTitle;
 
+  /// Shared-element tag of the cover on the source card (container transform
+  /// open from `NovelCard`). The reader cover (and its first-frame skeleton)
+  /// uses the same tag so the cover flies into place.
+  final String? coverHeroTag;
+
   const NovelViewerPage({
     super.key,
     required this.id,
     this.novelStore,
     this.initialMarkerPage,
     this.initialTitle,
+    this.coverHeroTag,
   });
 
   @override
@@ -119,6 +126,79 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   List<NovelSpansData>? _cachedScrollSpansSource;
   int _cachedScrollSpansLength = -1;
   List<_ScrollContentBlock> _cachedScrollBlocks = const <_ScrollContentBlock>[];
+
+  /// Whether the hosting route's push transition has finished. Heavy work
+  /// (pagination, full scroll content) is deferred until then so the
+  /// container transform never janks; a cover skeleton with the final
+  /// geometry is shown meanwhile.
+  bool _routeSettled = false;
+  ModalRoute<dynamic>? _hostRoute;
+  Animation<double>? _routeAnimation;
+  bool _shownSkeleton = false;
+  bool _revealScrollBodyOnMount = false;
+
+  bool get _contentReady =>
+      _routeSettled &&
+      _novelStore.novelTextResponse != null &&
+      _novelStore.novel != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeSettled) return;
+    final route = ModalRoute.of(context);
+    _hostRoute = route;
+    final animation = route?.animation;
+    if (route == null ||
+        animation == null ||
+        Md3MotionPolicy.isInstant(context)) {
+      _detachRouteAnimation();
+      _routeSettled = true;
+      return;
+    }
+    // While a route is offstage (its first frame, used for Hero measurement)
+    // its animation proxy reports "completed"; only trust it once onstage.
+    if (!route.offstage && animation.isCompleted) {
+      _detachRouteAnimation();
+      _routeSettled = true;
+      return;
+    }
+    if (!identical(animation, _routeAnimation)) {
+      _detachRouteAnimation();
+      _routeAnimation = animation;
+      animation.addStatusListener(_handleRouteAnimationStatus);
+    }
+    if (route.offstage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkRouteSettled());
+    }
+  }
+
+  void _handleRouteAnimationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _checkRouteSettled();
+  }
+
+  void _checkRouteSettled() {
+    if (!mounted || _routeSettled) return;
+    final route = _hostRoute;
+    if (route != null && route.isActive) {
+      if (route.offstage) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _checkRouteSettled(),
+        );
+        return;
+      }
+      if (!(route.animation?.isCompleted ?? true)) return;
+    }
+    _detachRouteAnimation();
+    setState(() {
+      _routeSettled = true;
+    });
+  }
+
+  void _detachRouteAnimation() {
+    _routeAnimation?.removeStatusListener(_handleRouteAnimationStatus);
+    _routeAnimation = null;
+  }
 
   Future<void> initMethod() async {
     if (!Platform.isAndroid) return;
@@ -234,6 +314,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
   @override
   void dispose() {
+    _detachRouteAnimation();
     _restoreSystemUi();
     _progressSaveDebounce?.cancel();
     _offsetDisposer?.call();
@@ -243,7 +324,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           NovelReaderProgressStore.save(widget.id, _currentPagedAnchor()),
         );
       }
-    } else if (_novelStore.positionBooked) {
+    } else if (_novelStore.positionBooked && _controller != null) {
       _novelStore.bookPosition(_localOffset);
     }
     _controller?.dispose();
@@ -532,6 +613,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final prev = _settings;
     if (prev == next) return;
 
+    final bool contentReady =
+        _novelStore.novelTextResponse != null && _routeSettled;
+    if (!contentReady && prev.readingMode != next.readingMode) {
+      setState(() {
+        _settings = next;
+      });
+      return;
+    }
+
     if (prev.readingMode == NovelReadingMode.scroll &&
         next.readingMode == NovelReadingMode.paged) {
       _progressSaveDebounce?.cancel();
@@ -624,6 +714,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   }
 
   void _toggleReadingMode(BuildContext context) {
+    if (!_contentReady) return;
     final targetMode = _settings.readingMode == NovelReadingMode.scroll
         ? NovelReadingMode.paged
         : NovelReadingMode.scroll;
@@ -663,6 +754,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   }
 
   Future<void> _toggleBookPosition(BuildContext context) async {
+    if (!_contentReady) return;
     final l10n = AppLocalizations.of(context);
     final isMarked =
         _novelStore.positionBooked || _novelStore.cloudMarkerPage != null;
@@ -927,6 +1019,19 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               if (_novelStore.errorMessage != null) {
                 return _buildErrorContent(observerContext, palette);
               }
+              if (_novelStore.novel != null && !_contentReady) {
+                // First-frame cover skeleton: identical cover geometry to the
+                // final layout so the cover Hero lands with zero jump.
+                _shownSkeleton = true;
+                if (_settings.readingMode == NovelReadingMode.paged) {
+                  return _buildPagedScaffold(
+                    observerContext,
+                    palette,
+                    skeleton: true,
+                  );
+                }
+                return _buildScrollSkeleton(observerContext, palette);
+              }
               if (_novelStore.novelTextResponse != null &&
                   _novelStore.novel != null) {
                 if (_settings.readingMode == NovelReadingMode.paged) {
@@ -934,6 +1039,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 }
 
                 if (_controller == null) {
+                  if (_shownSkeleton) {
+                    _revealScrollBodyOnMount = true;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _revealScrollBodyOnMount = false;
+                    });
+                  }
                   double initialOffset = 0.0;
                   if (_pendingScrollFraction != null) {
                     _hasRestoredScrollInitial = true;
@@ -1068,10 +1179,38 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
-  Widget _buildPagedScaffold(
+  Widget _buildScrollSkeleton(
     BuildContext context,
     NovelReaderPalette palette,
   ) {
+    final waitingForText = _novelStore.novelTextResponse == null;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: palette.systemOverlayStyle,
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: _hudVisible ? _buildAppbar(context, palette) : null,
+        extendBodyBehindAppBar: false,
+        body: ListView(
+          key: const ValueKey<String>('novel_scroll_skeleton'),
+          padding: EdgeInsets.zero,
+          children: [
+            _wrapScrollReadingWidth(_buildHeader(context, palette)),
+            if (waitingForText)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24.0),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPagedScaffold(
+    BuildContext context,
+    NovelReaderPalette palette, {
+    bool skeleton = false,
+  }) {
     final isEInk = _settings.isEInkMode || userSetting.isEInkMode;
     final disableAnimations =
         isEInk ||
@@ -1177,11 +1316,13 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             Positioned.fill(
               child: NovelPagedView(
                 novelId: widget.id,
-                novelTextResponse: _novelStore.novelTextResponse!,
+                novelTextResponse: _novelStore.novelTextResponse,
                 novel: _novelStore.novel,
                 spans: _novelStore.spans,
                 settings: _settings,
                 palette: palette,
+                deferPagination: skeleton,
+                coverHeroTag: widget.coverHeroTag,
                 focusedPageIndex: clampedFocused,
                 paginationRevision: _paginationRevision,
                 hudVisible: _hudVisible,
@@ -1921,6 +2062,37 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               if (index == 0) {
                 return _wrapScrollReadingWidth(_buildHeader(context, palette));
               }
+              return _ScrollBodyFadeIn(
+                animate:
+                    _revealScrollBodyOnMount &&
+                    !Md3MotionPolicy.isInstant(context) &&
+                    !Md3MotionPolicy.isReduced(context),
+                child: _buildScrollItem(
+                  context,
+                  index,
+                  blocks,
+                  palette,
+                  textStyle,
+                  hasSeriesNav,
+                  nav,
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildScrollItem(
+    BuildContext context,
+    int index,
+    List<_ScrollContentBlock> blocks,
+    NovelReaderPalette palette,
+    TextStyle textStyle,
+    bool hasSeriesNav,
+    SeriesNavigation? nav,
+  ) {
               final blockEnd = blocks.length;
               if (index <= blockEnd) {
                 final block = blocks[index - 1];
@@ -1959,11 +2131,6 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 return _wrapScrollReadingWidth(_buildCommentButton(context));
               }
               return SizedBox(height: 24 + MediaQuery.of(context).padding.bottom);
-            },
-          ),
-        );
-      },
-    );
   }
 
   AppBar _buildAppbar(BuildContext context, NovelReaderPalette palette) {
@@ -2273,19 +2440,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       child: Column(
         children: [
           Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-              child: SizedBox(
-                height: 168,
-                child: AspectRatio(
-                  aspectRatio: 0.72,
-                  child: PixivImage(
-                    novel.imageUrls.medium,
-                    fit: BoxFit.cover,
-                    fade: !(_settings.isEInkMode || userSetting.isEInkMode),
-                  ),
-                ),
-              ),
+            child: buildNovelReaderCover(
+              context,
+              coverUrl: novel.imageUrls.medium,
+              height: novelReaderCoverHeight(),
+              fade: !(_settings.isEInkMode || userSetting.isEInkMode),
+              heroTag: widget.coverHeroTag,
             ),
           ),
           SizedBox(height: tokens.spacingMd),
@@ -2787,6 +2947,51 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         context: mounted ? context : null,
       );
     }
+  }
+}
+
+/// One-shot fade-in for scroll-mode body items that replace the cover
+/// skeleton. The wrapper is always present (invariant tree); [animate] is only
+/// read at mount so items built later while scrolling appear instantly.
+class _ScrollBodyFadeIn extends StatefulWidget {
+  const _ScrollBodyFadeIn({required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<_ScrollBodyFadeIn> createState() => _ScrollBodyFadeInState();
+}
+
+class _ScrollBodyFadeInState extends State<_ScrollBodyFadeIn>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+  Animation<double> _opacity = kAlwaysCompleteAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      final controller = AnimationController(
+        vsync: this,
+        duration: AppMotion.medium1,
+      )..forward();
+      _controller = controller;
+      _opacity = controller.drive(
+        CurveTween(curve: AppMotion.emphasizedDecelerate),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(opacity: _opacity, child: widget.child);
   }
 }
 

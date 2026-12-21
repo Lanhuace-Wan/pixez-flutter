@@ -17,15 +17,19 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/page/hello/main_shell.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/md3_container_transform.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
@@ -294,14 +298,23 @@ class NovelCard extends StatelessWidget {
     final hasSeries =
         novel.series.title != null && novel.series.title!.trim().isNotEmpty;
 
-    return Padding(
-      padding:
-          margin ??
-          EdgeInsets.symmetric(
-            horizontal: tokens.spacingMd,
-            vertical: compactEInk ? 3 : tokens.spacingXs,
-          ),
-      child: Card(
+    // MD3 container transform (card grows into the reader) for the default
+    // open action; custom onTap and Fluent keep their existing behavior.
+    final bool useContainerTransform =
+        onTap == null &&
+        !(Leader.debugOverrideIsFluent ?? Constants.isFluent);
+    // Unique per card instance (the element is stable across rebuilds) and
+    // shared with the destination reader cover.
+    final String coverHeroTag =
+        'novel_cover_${novel.id}_${identityHashCode(context)}';
+    final String? effectiveHeroTag = useContainerTransform
+        ? coverHeroTag
+        : null;
+
+    Widget buildCard(BuildContext cardContext, VoidCallback onCardTap) {
+      final bool hideStaticCover =
+          Md3ContainerTransformScope.isFadingClosedCopyOf(cardContext);
+      return Card(
         elevation: 0,
         margin: EdgeInsets.zero,
         color: cardColor,
@@ -313,7 +326,7 @@ class NovelCard extends StatelessWidget {
               : BorderSide.none,
         ),
         child: InkWell(
-          onTap: onTap ?? () => _defaultOpenNovel(context),
+          onTap: onCardTap,
           child: Padding(
             padding: compactEInk
                 ? EdgeInsets.symmetric(
@@ -324,10 +337,17 @@ class NovelCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildCoverThumbnail(
-                  tokens,
-                  placeholderColor,
-                  compact: compactEInk,
+                Visibility(
+                  visible: !hideStaticCover,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _buildCoverThumbnail(
+                    tokens,
+                    placeholderColor,
+                    compact: compactEInk,
+                    heroTag: effectiveHeroTag,
+                  ),
                 ),
                 SizedBox(
                   width: compactEInk ? tokens.spacingSm + 2 : tokens.spacingMd,
@@ -482,14 +502,53 @@ class NovelCard extends StatelessWidget {
             ),
           ),
         ),
+      );
+    }
+
+    final EdgeInsetsGeometry effectiveMargin =
+        margin ??
+        EdgeInsets.symmetric(
+          horizontal: tokens.spacingMd,
+          vertical: compactEInk ? 3 : tokens.spacingXs,
+        );
+
+    if (!useContainerTransform) {
+      return Padding(
+        padding: effectiveMargin,
+        child: buildCard(context, onTap ?? () => _defaultOpenNovel(context)),
+      );
+    }
+
+    return Padding(
+      padding: effectiveMargin,
+      child: Md3OpenContainer(
+        closedRadius: tokens.radiusMd,
+        closedColor: cardColor,
+        openColor: NovelReaderPalette.resolve(
+          context,
+          NovelReaderPrefs.loadSurfacePreset(),
+        ).background,
+        closedBuilder: (closedCtx, open) => buildCard(closedCtx, () {
+          HapticUtil.selectionClick();
+          open();
+        }),
+        openBuilder: (_) => NovelViewerPage(
+          id: novel.id,
+          novelStore: novelStore ?? NovelStore(novel.id, novel),
+          coverHeroTag: coverHeroTag,
+        ),
       ),
     );
   }
+
+  /// Corner radius of the cover thumbnail (shared-element source radius).
+  static double coverThumbRadius(AppTokens tokens) => tokens.radiusSm;
 
   Widget _buildCoverThumbnail(
     AppTokens tokens,
     Color placeholderColor, {
     bool compact = false,
+    String? heroTag,
   }) {
     final bool isR18 = novel.xRestrict >= 1;
     final bool isAi = novel.NovelAIType == 2;
@@ -499,14 +558,20 @@ class NovelCard extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: 0.72,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(tokens.radiusSm),
+          borderRadius: BorderRadius.circular(coverThumbRadius(tokens)),
           child: ColoredBox(
             color: placeholderColor,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                coverOverride ??
-                    PixivImage(novel.imageUrls.medium, fit: BoxFit.cover),
+                Md3SharedElement(
+                  tag: heroTag,
+                  closedRadius: coverThumbRadius(tokens),
+                  openRadius: tokens.radiusMd,
+                  child:
+                      coverOverride ??
+                      PixivImage(novel.imageUrls.medium, fit: BoxFit.cover),
+                ),
                 if (isR18 || isAi)
                   Positioned(
                     top: 4,

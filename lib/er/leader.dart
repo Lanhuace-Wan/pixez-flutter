@@ -35,6 +35,7 @@ import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/theme/md3_transitions.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -396,5 +397,24 @@ class Leader {
       context,
       rootNavigator: rootNavigator,
     ).push(buildRoute<dynamic>(widget));
+  }
+
+  /// Pushes [widget] with the MD3 shared-element (arc Hero flight) route.
+  ///
+  /// The background page stays still under a deepening scrim while any
+  /// [Md3SharedElement] / [NullHero] with a matching tag flies along an arc.
+  /// Falls back to [push] under Fluent, E-Ink, or "no transition animations".
+  static Future<dynamic> pushSharedElement(
+    BuildContext context,
+    Widget widget, {
+    bool rootNavigator = false,
+  }) {
+    if (_isFluent || Md3MotionPolicy.isInstant(context)) {
+      return push(context, widget, rootNavigator: rootNavigator);
+    }
+    return Navigator.of(
+      context,
+      rootNavigator: rootNavigator,
+    ).push(Md3SharedElementPageRoute<dynamic>(builder: (_) => widget));
   }
 }

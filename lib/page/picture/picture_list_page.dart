@@ -106,21 +106,30 @@ class _PictureListPageState extends State<PictureListPage> {
                 );
               }
               final f = _iStores[index];
+              // The hero tag stays constant per index (stable subtree, no
+              // image remount on swipe). HeroMode disables the opened illust's
+              // page once the user swipes elsewhere (it may be kept alive
+              // offscreen), so the return flight only lands on the card when
+              // the user is still on the illust they opened; otherwise the
+              // pop degrades to the route's plain fade. Other pages keep their
+              // own (zoom/avatar) heroes.
               final String? tag =
-                  (index == _initialPosition && nowPosition == _initialPosition)
-                      ? widget.heroString
-                      : null;
-              return MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                    gestureSettings:
-                        DeviceGestureSettings(touchSlop: kTouchSlop)),
-                child: IllustLightingPage(
-                  id: f.id,
-                  heroString: tag,
-                  store: f,
-                  onHorizontalDragEnd: (details) {
-                    _onDrag(details);
-                  },
+                  index == _initialPosition ? widget.heroString : null;
+              return HeroMode(
+                enabled: index != _initialPosition ||
+                    nowPosition == _initialPosition,
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                      gestureSettings:
+                          DeviceGestureSettings(touchSlop: kTouchSlop)),
+                  child: IllustLightingPage(
+                    id: f.id,
+                    heroString: tag,
+                    store: f,
+                    onHorizontalDragEnd: (details) {
+                      _onDrag(details);
+                    },
+                  ),
                 ),
               );
             },

@@ -44,7 +44,61 @@ import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/eink_epd_service.dart';
+
+/// Height of the reader cover slot. Shared by the scroll-mode header, the
+/// paged Cover Page, and the first-frame cover skeleton so the container
+/// transform's cover Hero lands on identical geometry.
+///
+/// [pageContentHeight] is null for the scroll-mode header.
+double novelReaderCoverHeight({double? pageContentHeight}) {
+  if (pageContentHeight == null) return 168.0;
+  return min(168.0, max(96.0, pageContentHeight * 0.38));
+}
+
+/// The reader cover (rounded portrait thumbnail) used by both reading modes
+/// and their skeletons. When [heroTag] is non-null the image participates in
+/// the novel card -> reader shared-element flight.
+Widget buildNovelReaderCover(
+  BuildContext context, {
+  required String coverUrl,
+  required double height,
+  required bool fade,
+  Object? heroTag,
+}) {
+  final tokens = AppTokens.of(context);
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(tokens.radiusMd),
+    child: SizedBox(
+      height: height,
+      child: AspectRatio(
+        aspectRatio: 0.72,
+        child: Md3SharedElement(
+          tag: heroTag,
+          closedRadius: tokens.radiusSm,
+          openRadius: tokens.radiusMd,
+          child: PixivImage(coverUrl, fit: BoxFit.cover, fade: fade),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Cover-only placeholder pagination used while real pagination is deferred
+/// (route transition in flight / text still loading).
+final NovelPaginationResult _kSkeletonPagination = NovelPaginationResult(
+  pages: const <NovelPageData>[
+    NovelPageData(
+      pageIndex: 0,
+      kind: NovelPageKind.cover,
+      elements: <NovelPageElement>[],
+      anchor: NovelProgressAnchor(spanIndex: -1, charOffset: 0, fraction: 0.0),
+    ),
+  ],
+  chapters: const <NovelChapterEntry>[],
+  totalBodyChars: 0,
+);
 
 /// Responsive single-page / two-page spread geometry for [NovelPagedView].
 @immutable
@@ -386,10 +440,15 @@ class NovelPagedView extends StatefulWidget {
     this.paginationRevision = 0,
     this.tabletopBottomBuilder,
     this.hudVisible = true,
+    this.deferPagination = false,
+    this.coverHeroTag,
   });
 
   final int novelId;
-  final NovelWebResponse novelTextResponse;
+
+  /// Null only while [deferPagination] renders the cover skeleton before the
+  /// chapter text has loaded.
+  final NovelWebResponse? novelTextResponse;
   final Novel? novel;
   final List<NovelSpansData> spans;
   final NovelReaderSettings settings;
@@ -417,6 +476,15 @@ class NovelPagedView extends StatefulWidget {
   )?
   tabletopBottomBuilder;
   final bool hudVisible;
+
+  /// When true, skips (heavy) pagination and renders only the Cover Page with
+  /// the exact final geometry. No pagination callbacks fire and no restore /
+  /// anchor bookkeeping is touched, so the first real pagination behaves
+  /// exactly as an initial build.
+  final bool deferPagination;
+
+  /// Shared-element tag of the cover (novel card -> reader flight).
+  final Object? coverHeroTag;
 
   @override
   State<NovelPagedView> createState() => _NovelPagedViewState();
@@ -730,6 +798,11 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 tokens,
               );
 
+              final bool skeleton = widget.deferPagination;
+              final NovelPaginationResult result;
+              if (skeleton) {
+                result = _kSkeletonPagination;
+              } else {
               final currentMetrics = (
                 width: layout.pageContentWidth,
                 height: layout.pageContentHeight,
@@ -783,7 +856,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               }
               _lastPaginationMetrics = currentMetrics;
 
-              final result = NovelPaginator.paginate(
+              final paginated = NovelPaginator.paginate(
                 novelId: widget.novelId,
                 spans: widget.spans,
                 bodyStyle: bodyStyle,
@@ -793,6 +866,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 locale: locale,
                 anchorCharOffset: _pinnedAnchorCharOffset,
               );
+              result = paginated;
 
               final bool resultChanged =
                   prevResult != null && !identical(prevResult, result);
@@ -830,6 +904,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               _lastBuiltLayout = layout;
 
               _schedulePaginationNotify(result, layout);
+              }
 
               final totalPages = result.pages.length;
               final rawFocused =
@@ -866,9 +941,10 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                 backfaceColor: widget.palette.backfaceColor,
                 shadowColor: widget.palette.shadowColor,
                 spineOffsetX: spineOffsetX,
-                canDrag: !hasSelection,
-                allowTapZoneTurn: !hasSelection,
+                canDrag: !hasSelection && !skeleton,
+                allowTapZoneTurn: !hasSelection && !skeleton,
                 canTapTurnSide: (pageIndex, {required bool isNext}) {
+                  if (skeleton) return false;
                   if (pageIndex < 0 || pageIndex >= result.pages.length) {
                     return false;
                   }
@@ -1171,7 +1247,8 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final hasSelection = _hasActiveSelection;
 
     final activeChapter = page.activeChapterTitle?.trim();
-    final novelTitle = widget.novel?.title ?? widget.novelTextResponse.title;
+    final novelTitle =
+        widget.novel?.title ?? widget.novelTextResponse?.title ?? '';
     final hasChapterHeadingOnPage = page.elements.any(
       (e) => e is NovelTextParagraphElement && e.isChapterHeading,
     );
@@ -1215,7 +1292,10 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       style: labelSmall,
     );
     final Widget footerChild;
-    if (!layout.isTwoPageSpread) {
+    if (widget.deferPagination) {
+      // Page count is unknown until pagination runs; keep the slot height.
+      footerChild = const SizedBox.shrink();
+    } else if (!layout.isTwoPageSpread) {
       footerChild = Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [pageCounter, progressText],
@@ -1297,9 +1377,9 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final novel = widget.novel;
     final resp = widget.novelTextResponse;
     final isEInk = widget.settings.isEInkMode || userSetting.isEInkMode;
-    final coverUrl = novel?.imageUrls.medium ?? resp.coverUrl;
-    final title = novel?.title ?? resp.title;
-    final caption = novel?.caption ?? resp.caption;
+    final coverUrl = novel?.imageUrls.medium ?? resp?.coverUrl ?? '';
+    final title = novel?.title ?? resp?.title ?? '';
+    final caption = novel?.caption ?? resp?.caption ?? '';
     final totalComments = novel?.totalComments ?? 0;
 
     return SingleChildScrollView(
@@ -1310,19 +1390,14 @@ class _NovelPagedViewState extends State<NovelPagedView> {
           children: [
             if (coverUrl.isNotEmpty)
               Center(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(tokens.radiusMd),
-                  child: SizedBox(
-                    height: min(168.0, max(96.0, layout.pageContentHeight * 0.38)),
-                    child: AspectRatio(
-                      aspectRatio: 0.72,
-                      child: PixivImage(
-                        coverUrl,
-                        fit: BoxFit.cover,
-                        fade: !isEInk,
-                      ),
-                    ),
+                child: buildNovelReaderCover(
+                  context,
+                  coverUrl: coverUrl,
+                  height: novelReaderCoverHeight(
+                    pageContentHeight: layout.pageContentHeight,
                   ),
+                  fade: !isEInk,
+                  heroTag: widget.coverHeroTag,
                 ),
               ),
             SizedBox(height: tokens.spacingMd),
@@ -1463,7 +1538,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   for (final tag in novel.tags) _buildTagChip(context, tag),
                 ],
               ),
-            ] else ...[
+            ] else if (resp != null) ...[
               SizedBox(height: tokens.spacingSm),
               _buildCountsRow(
                 context,
@@ -1914,7 +1989,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
   }) {
     final l10n = AppLocalizations.of(context);
     final tokens = AppTokens.of(context);
-    final nav = widget.novelTextResponse.seriesNavigation;
+    final nav = widget.novelTextResponse?.seriesNavigation;
     final hasSeriesNav = nav?.prevNovel != null || nav?.nextNovel != null;
     final totalComments = widget.novel?.totalComments ?? 0;
     final isEInk = widget.settings.isEInkMode || userSetting.isEInkMode;

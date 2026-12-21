@@ -20,7 +20,6 @@ import 'dart:math' as math;
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
-import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/constants.dart';
@@ -39,6 +38,7 @@ import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class IllustCard extends StatefulWidget {
@@ -70,7 +70,9 @@ class _IllustCardState extends State<IllustCard> {
     store = widget.store;
     iStores = widget.iStores;
     _lightingStore = widget.lightingStore;
-    tag = hashCode.toString();
+    // Unique per card instance (the same illust may appear in several feeds /
+    // offstage IndexedStack slots at once).
+    tag = 'illust_card_${widget.store.id}_${identityHashCode(this)}';
     super.initState();
   }
 
@@ -156,8 +158,18 @@ class _IllustCardState extends State<IllustCard> {
     }
   }
 
+  /// Warms the detail page's first (hero-destination) image so the shared
+  /// element lands on decoded pixels instead of a placeholder.
+  void _precacheDetailHero(BuildContext context) {
+    final illust = store.illusts;
+    if (illust == null) return;
+    try {
+      precacheIllustDetailHeroImage(context, illust);
+    } catch (_) {}
+  }
+
   Future<dynamic> _buildTap(BuildContext context) {
-    return Leader.push(
+    return Leader.pushSharedElement(
       context,
       iStores != null
           ? PictureListPage(
@@ -207,17 +219,22 @@ class _IllustCardState extends State<IllustCard> {
     final quality = IllustQualityExtension.fromValue(
       userSetting.feedPreviewQuality,
     );
+    final double radius = AppTokens.of(context).radiusMd;
     return tooLong
-        ? NullHero(
+        ? Md3SharedElement(
             tag: tag,
+            closedRadius: radius,
+            openRadius: 0,
             child: PixivImage(
               store.illusts!.imageUrls.squareMedium,
               fit: BoxFit.fitWidth,
               cacheWidth: cacheWidth,
             ),
           )
-        : NullHero(
+        : Md3SharedElement(
             tag: tag,
+            closedRadius: radius,
+            openRadius: 0,
             child: PixivImage(
               url,
               fit: BoxFit.fitWidth,
@@ -350,6 +367,9 @@ class _IllustCardState extends State<IllustCard> {
       onLongPress: () {
         _buildLongPressToSaveHint();
       },
+      onTapDown: (_) {
+        _precacheDetailHero(context);
+      },
       onTap: () {
         _buildInkTap(context, tag);
       },
@@ -389,7 +409,7 @@ class _IllustCardState extends State<IllustCard> {
 
   Future<void> _buildInkTap(BuildContext context, String heroTag) async {
     HapticUtil.selectionClick();
-    await Leader.push(
+    await Leader.pushSharedElement(
       context,
       iStores != null
           ? PictureListPage(

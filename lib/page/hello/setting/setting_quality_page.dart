@@ -318,6 +318,15 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                 },
               ),
               SwitchListTile(
+                value: userSetting.staggeredListEntrance,
+                title: Text(l10n.staggered_list_entrance),
+                subtitle: Text(l10n.staggered_list_entrance_subtitle),
+                onChanged: (value) async {
+                  HapticUtil.light();
+                  await userSetting.setStaggeredListEntrance(value);
+                },
+              ),
+              SwitchListTile(
                 value: userSetting.eInkPagedBrowsing,
                 title: Text(l10n.eink_paged_browsing),
                 subtitle: Text(l10n.eink_paged_browsing_subtitle),

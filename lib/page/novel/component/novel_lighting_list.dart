@@ -18,6 +18,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/md3_staggered_entrance.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
@@ -38,9 +39,11 @@ class NovelLightingList extends StatefulWidget {
   State<NovelLightingList> createState() => _NovelLightingListState();
 }
 
-class _NovelLightingListState extends State<NovelLightingList> {
+class _NovelLightingListState extends State<NovelLightingList>
+    with SingleTickerProviderStateMixin {
   late EasyRefreshController _easyRefreshController;
   late NovelLightingStore _store;
+  late final Md3StaggerController _stagger = Md3StaggerController(vsync: this);
 
   @override
   void initState() {
@@ -50,7 +53,13 @@ class _NovelLightingListState extends State<NovelLightingList> {
     );
     _store = NovelLightingStore(widget.futureGet, _easyRefreshController);
     super.initState();
-    _store.fetch();
+    _refresh();
+  }
+
+  /// Arms the staggered entrance and runs a fresh (non-paging) fetch.
+  Future<void> _refresh() {
+    _stagger.arm();
+    return _store.fetch();
   }
 
   @override
@@ -58,13 +67,14 @@ class _NovelLightingListState extends State<NovelLightingList> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.futureGet != widget.futureGet) {
       _store.source = widget.futureGet;
-      _store.fetch();
+      _refresh();
     }
   }
 
   @override
   void dispose() {
     _easyRefreshController.dispose();
+    _stagger.dispose();
     super.dispose();
   }
 
@@ -76,11 +86,15 @@ class _NovelLightingListState extends State<NovelLightingList> {
       itemBuilder: (context, index, isGrid) {
         final store = visibleNovels[index];
         final novel = store.novel!;
-        return NovelCard(
-          id: novel.id,
-          novel: novel,
-          novelStore: store,
-          margin: isGrid ? EdgeInsets.zero : null,
+        return Md3StaggeredEntrance(
+          index: index,
+          controller: _stagger,
+          child: NovelCard(
+            id: novel.id,
+            novel: novel,
+            novelStore: store,
+            margin: isGrid ? EdgeInsets.zero : null,
+          ),
         );
       },
     );
@@ -91,11 +105,12 @@ class _NovelLightingListState extends State<NovelLightingList> {
     return Observer(
       builder: (context) {
         if (_store.errorMessage != null) {
+          _stagger.disarm();
           return SafeArea(
             top: false,
             child: AppErrorState(
               message: _store.errorMessage,
-              onRetry: () => _store.fetch(),
+              onRetry: () => _refresh(),
             ),
           );
         }
@@ -138,6 +153,7 @@ class _NovelLightingListState extends State<NovelLightingList> {
         }
 
         if (visibleNovels.isEmpty) {
+          _stagger.sync(context, null);
           if (isInitialLoading) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -147,14 +163,15 @@ class _NovelLightingListState extends State<NovelLightingList> {
               icon: Icons.menu_book_outlined,
               title: I18n.of(context).no_result,
               actionLabel: I18n.of(context).retry,
-              onAction: () => _store.fetch(),
+              onAction: () => _refresh(),
             ),
           );
         }
 
+        _stagger.sync(context, visibleNovels.first);
         return EasyRefresh(
           onLoad: () => _store.next(),
-          onRefresh: () => _store.fetch(),
+          onRefresh: () => _refresh(),
           controller: _easyRefreshController,
           header: PixezDefault.header(context),
           footer: PixezDefault.footer(context),

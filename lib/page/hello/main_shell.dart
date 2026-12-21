@@ -15,6 +15,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -181,9 +182,22 @@ enum ContentModeSwitcherLayout {
   expanded,
 }
 
-/// Reusable MD3 Baseline [SegmentedButton] for first-class switching between
+/// MD3-expressive "sliding pill" toggle for first-class switching between
 /// [ContentMode.illust] and [ContentMode.novel].
-class ContentModeSwitcher extends StatelessWidget {
+///
+/// - Full-radius `surfaceContainerHigh` track with a `secondaryContainer`
+///   indicator pill that glides between segments; its leading edge runs ahead
+///   of its trailing edge so the pill stretches slightly while moving.
+/// - Icons morph outlined -> filled with a small scale pop; label colors
+///   crossfade.
+/// - Tap anywhere on a segment, or drag across the control, to toggle (with
+///   a selection-click haptic).
+/// - Each segment is exposed as a selected/unselected button inside a
+///   mutually exclusive group; keyboard focus shows a focus ring and
+///   Enter/Space activates.
+/// - [Md3MotionPolicy.isInstant] (E-Ink / animations off): no motion and a
+///   high-contrast monochrome look with a 1dp outline.
+class ContentModeSwitcher extends StatefulWidget {
   const ContentModeSwitcher({
     super.key,
     this.controller,
@@ -196,92 +210,565 @@ class ContentModeSwitcher extends StatelessWidget {
   final ValueChanged<ContentMode>? onChanged;
 
   @override
+  State<ContentModeSwitcher> createState() => _ContentModeSwitcherState();
+}
+
+class _ContentModeSwitcherState extends State<ContentModeSwitcher>
+    with SingleTickerProviderStateMixin {
+  static const double _kTouchExtent = 48.0;
+  static const double _kTrackThickness = 40.0;
+  static const double _kTrackInset = 4.0;
+  static const double _kCompactWidth = 224.0;
+  static const double _kExpandedFallbackWidth = 196.0;
+  static const double _kIconOnlyWidth = 56.0;
+  static const double _kDragToggleDistance = 16.0;
+
+  // Leading edge sprints ahead, trailing edge follows: transient stretch.
+  static const Curve _leadCurve = Interval(
+    0.0,
+    0.72,
+    curve: AppMotion.emphasizedDecelerate,
+  );
+  static const Curve _trailCurve = Interval(
+    0.18,
+    1.0,
+    curve: AppMotion.emphasized,
+  );
+
+  late final AnimationController _motion;
+  late ContentMode _mode;
+
+  // Indicator edges in segment-index space (0 = first, 1 = second segment).
+  double _fromStart = 0.0;
+  double _fromEnd = 0.0;
+  int _target = 0;
+
+  double _dragAccum = 0.0;
+  bool _dragHandled = false;
+
+  ContentModeController get _controller =>
+      widget.controller ?? contentModeController;
+
+  bool get _isVertical => widget.layout == ContentModeSwitcherLayout.iconOnly;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = _controller.value;
+    _target = _mode.index;
+    _fromStart = _fromEnd = _target.toDouble();
+    _motion = AnimationController(
+      vsync: this,
+      duration: AppMotion.medium3,
+      value: 1.0,
+    );
+    _controller.addListener(_handleModeChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant ContentModeSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final ContentModeController oldController =
+        oldWidget.controller ?? contentModeController;
+    if (!identical(oldController, _controller)) {
+      oldController.removeListener(_handleModeChanged);
+      _controller.addListener(_handleModeChanged);
+      _mode = _controller.value;
+      _target = _mode.index;
+      _fromStart = _fromEnd = _target.toDouble();
+      _motion.value = 1.0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_handleModeChanged);
+    _motion.dispose();
+    super.dispose();
+  }
+
+  void _handleModeChanged() {
+    final ContentMode next = _controller.value;
+    if (!mounted || next == _mode) return;
+    setState(() {
+      _mode = next;
+      _animateIndicatorTo(next.index);
+    });
+  }
+
+  void _animateIndicatorTo(int target) {
+    final (double start, double end) = _edgesAt(_motion.value);
+    _fromStart = start;
+    _fromEnd = end;
+    _target = target;
+    if (Md3MotionPolicy.isInstant(context) ||
+        Md3MotionPolicy.isReduced(context)) {
+      _motion.value = 1.0;
+      return;
+    }
+    _motion.duration = AppMotion.medium3;
+    _motion.forward(from: 0.0);
+  }
+
+  /// Indicator (start, end) edges in segment-index space at progress [t].
+  (double, double) _edgesAt(double t) {
+    final double k = _target.toDouble();
+    final bool forward = k >= (_fromStart + _fromEnd) / 2.0;
+    final double startT = (forward ? _trailCurve : _leadCurve).transform(t);
+    final double endT = (forward ? _leadCurve : _trailCurve).transform(t);
+    final double start = _fromStart + (k - _fromStart) * startT;
+    final double end = _fromEnd + (k - _fromEnd) * endT;
+    return start <= end ? (start, end) : (end, start);
+  }
+
+  void _select(ContentMode next) {
+    if (next == _controller.value) return;
+    HapticUtil.selectionClick();
+    _controller.setMode(next);
+    widget.onChanged?.call(next);
+  }
+
+  void _handleDragStart(DragStartDetails details) {
+    _dragAccum = 0.0;
+    _dragHandled = false;
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (_dragHandled) return;
+    final bool isRtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final double delta = _isVertical
+        ? details.delta.dy
+        : (isRtl ? -details.delta.dx : details.delta.dx);
+    _dragAccum += delta;
+    final ContentMode current = _controller.value;
+    if (_dragAccum > _kDragToggleDistance && current == ContentMode.illust) {
+      _dragHandled = true;
+      _select(ContentMode.novel);
+    } else if (_dragAccum < -_kDragToggleDistance &&
+        current == ContentMode.novel) {
+      _dragHandled = true;
+      _select(ContentMode.illust);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final effectiveController = controller ?? contentModeController;
     final l10n = I18n.of(context);
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final bool isEInk = userSetting.isEInkMode;
+    final bool instant = Md3MotionPolicy.isInstant(context);
+    final bool reduced = !instant && Md3MotionPolicy.isReduced(context);
+    final bool isRtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final bool showLabels = !_isVertical;
 
-    return ValueListenableBuilder<ContentMode>(
-      valueListenable: effectiveController,
-      builder: (context, mode, _) {
-        final bool isIconOnly = layout == ContentModeSwitcherLayout.iconOnly;
-        final bool isCompact = layout == ContentModeSwitcherLayout.compact;
+    final Color trackColor = isEInk
+        ? colorScheme.surface
+        : colorScheme.surfaceContainerHigh;
+    final Color indicatorColor = isEInk
+        ? colorScheme.onSurface
+        : colorScheme.secondaryContainer;
+    final Color selectedContent = isEInk
+        ? colorScheme.surface
+        : colorScheme.onSecondaryContainer;
+    final Color unselectedContent = isEInk
+        ? colorScheme.onSurface
+        : colorScheme.onSurfaceVariant;
+    final Duration contentDuration = instant
+        ? Duration.zero
+        : (reduced ? Md3MotionPolicy.reducedFadeDuration : AppMotion.short4);
 
-        final ButtonStyle? styleOverride = switch (layout) {
-          ContentModeSwitcherLayout.iconOnly => const ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.padded,
-            padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-              EdgeInsets.symmetric(horizontal: 6),
-            ),
-            minimumSize: WidgetStatePropertyAll<Size>(Size(32, 36)),
-          ),
-          ContentModeSwitcherLayout.compact => const ButtonStyle(
-            visualDensity: VisualDensity.standard,
-            tapTargetSize: MaterialTapTargetSize.padded,
-            padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-              EdgeInsets.symmetric(horizontal: 12),
-            ),
-            minimumSize: WidgetStatePropertyAll<Size>(Size(0, 36)),
-          ),
-          ContentModeSwitcherLayout.expanded => const ButtonStyle(
-            visualDensity: VisualDensity.standard,
-            padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-              EdgeInsets.symmetric(horizontal: 10),
-            ),
-          ),
-        };
+    Widget segment(ContentMode value) {
+      final bool isIllust = value == ContentMode.illust;
+      return _ContentModeSegment(
+        selected: _mode == value,
+        label: isIllust ? l10n.illust : l10n.novel,
+        icon: isIllust ? Icons.brush_outlined : Icons.menu_book_outlined,
+        selectedIcon: isIllust ? Icons.brush : Icons.menu_book,
+        showLabel: showLabels,
+        vertical: _isVertical,
+        selectedColor: selectedContent,
+        unselectedColor: unselectedContent,
+        focusRingColor: isEInk ? colorScheme.onSurface : colorScheme.secondary,
+        stateLayerColor: colorScheme.onSurface,
+        enableStateLayer: !isEInk,
+        duration: contentDuration,
+        animateIcon: !instant && !reduced,
+        onTap: () => _select(value),
+      );
+    }
 
-        return SegmentedButton<ContentMode>(
-          showSelectedIcon: false,
-          style: styleOverride,
-          segments: <ButtonSegment<ContentMode>>[
-            ButtonSegment<ContentMode>(
-              value: ContentMode.illust,
-              tooltip: l10n.illust,
-              icon: Icon(
-                mode == ContentMode.illust
-                    ? Icons.brush
-                    : Icons.brush_outlined,
-                size: isIconOnly || isCompact ? 18 : 20,
+    final List<Widget> segments = <Widget>[
+      Expanded(child: segment(ContentMode.illust)),
+      Expanded(child: segment(ContentMode.novel)),
+    ];
+
+    final _ContentModeTrackPainter painter = _ContentModeTrackPainter(
+      repaint: _motion,
+      edges: () => _edgesAt(_motion.value),
+      vertical: _isVertical,
+      isRtl: isRtl,
+      trackColor: trackColor,
+      indicatorColor: indicatorColor,
+      outlineColor: isEInk ? colorScheme.onSurface : null,
+      trackThickness: _kTrackThickness,
+      trackInset: _kTrackInset,
+    );
+
+    final Widget control;
+    if (_isVertical) {
+      control = SizedBox(
+        width: _kIconOnlyWidth,
+        height: _kTouchExtent * 2 + _kTrackInset * 2,
+        child: CustomPaint(
+          painter: painter,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: (_kIconOnlyWidth - _kTouchExtent) / 2 + _kTrackInset,
+              vertical: _kTrackInset,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: segments,
+            ),
+          ),
+        ),
+      );
+    } else {
+      final Widget track = CustomPaint(
+        painter: painter,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: _kTrackInset),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: segments,
+          ),
+        ),
+      );
+      control = widget.layout == ContentModeSwitcherLayout.expanded
+          ? LimitedBox(
+              maxWidth: _kExpandedFallbackWidth,
+              child: SizedBox(
+                width: double.infinity,
+                height: _kTouchExtent,
+                child: track,
               ),
-              label: isIconOnly
-                  ? null
-                  : Text(
-                      l10n.illust,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-            ),
-            ButtonSegment<ContentMode>(
-              value: ContentMode.novel,
-              tooltip: l10n.novel,
-              icon: Icon(
-                mode == ContentMode.novel
-                    ? Icons.menu_book
-                    : Icons.menu_book_outlined,
-                size: isIconOnly || isCompact ? 18 : 20,
-              ),
-              label: isIconOnly
-                  ? null
-                  : Text(
-                      l10n.novel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-            ),
-          ],
-          selected: <ContentMode>{mode},
-          onSelectionChanged: (Set<ContentMode> selection) {
-            if (selection.isEmpty) return;
-            final next = selection.first;
-            if (next == mode) return;
-            HapticUtil.selectionClick();
-            effectiveController.setMode(next);
-            onChanged?.call(next);
-          },
+            )
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _kCompactWidth),
+              child: SizedBox(height: _kTouchExtent, child: track),
+            );
+    }
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onHorizontalDragStart: _isVertical ? null : _handleDragStart,
+        onHorizontalDragUpdate: _isVertical ? null : _handleDragUpdate,
+        onVerticalDragStart: _isVertical ? _handleDragStart : null,
+        onVerticalDragUpdate: _isVertical ? _handleDragUpdate : null,
+        child: control,
+      ),
+    );
+  }
+}
+
+/// One tappable segment of [ContentModeSwitcher] (full 48dp touch target).
+class _ContentModeSegment extends StatefulWidget {
+  const _ContentModeSegment({
+    required this.selected,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.showLabel,
+    required this.vertical,
+    required this.selectedColor,
+    required this.unselectedColor,
+    required this.focusRingColor,
+    required this.stateLayerColor,
+    required this.enableStateLayer,
+    required this.duration,
+    required this.animateIcon,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final bool showLabel;
+  final bool vertical;
+  final Color selectedColor;
+  final Color unselectedColor;
+  final Color focusRingColor;
+  final Color stateLayerColor;
+  final bool enableStateLayer;
+  final Duration duration;
+  final bool animateIcon;
+  final VoidCallback onTap;
+
+  @override
+  State<_ContentModeSegment> createState() => _ContentModeSegmentState();
+}
+
+class _ContentModeSegmentState extends State<_ContentModeSegment> {
+  bool _hovered = false;
+  bool _pressed = false;
+  bool _focused = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  Widget _buildContent(BuildContext context, double t) {
+    final Color color = Color.lerp(
+      widget.unselectedColor,
+      widget.selectedColor,
+      t,
+    )!;
+    final double iconSize = widget.vertical ? 22.0 : 18.0;
+    final Widget icon = AnimatedSwitcher(
+      duration: widget.animateIcon ? AppMotion.short4 : Duration.zero,
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: AppMotion.emphasizedAccelerate,
+      transitionBuilder: (Widget child, Animation<double> animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.6, end: 1.0).animate(animation),
+            child: child,
+          ),
         );
       },
+      child: Icon(
+        widget.selected ? widget.selectedIcon : widget.icon,
+        key: ValueKey<bool>(widget.selected),
+        size: iconSize,
+        color: color,
+      ),
     );
+    if (!widget.showLabel) return Center(child: icon);
+    final TextStyle base =
+        Theme.of(context).textTheme.labelLarge ?? const TextStyle(fontSize: 14);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          icon,
+          const SizedBox(width: 6.0),
+          Flexible(
+            child: Text(
+              widget.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: base.copyWith(
+                color: color,
+                fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double stateOpacity = !widget.enableStateLayer
+        ? 0.0
+        : (_pressed ? 0.10 : (_hovered ? 0.08 : 0.0));
+    final Widget visual = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(
+          side: _focused
+              ? BorderSide(color: widget.focusRingColor, width: 2.0)
+              : BorderSide.none,
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: widget.stateLayerColor.withValues(alpha: stateOpacity),
+        ),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: widget.selected ? 1.0 : 0.0),
+          duration: widget.duration,
+          curve: AppMotion.standard,
+          builder: (BuildContext context, double t, _) =>
+              _buildContent(context, t),
+        ),
+      ),
+    );
+
+    Widget result = Semantics(
+      container: true,
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: widget.selected,
+      label: widget.label,
+      onTap: widget.onTap,
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.onTap();
+              return null;
+            },
+          ),
+        },
+        onShowFocusHighlight: (bool value) {
+          if (_focused != value) setState(() => _focused = value);
+        },
+        onShowHoverHighlight: (bool value) {
+          if (_hovered != value) setState(() => _hovered = value);
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          onTap: widget.onTap,
+          child: ExcludeSemantics(
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.3,
+              child: Padding(
+                // Visual pill sits inside the full 48dp touch target.
+                padding: widget.vertical
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.symmetric(vertical: 8.0),
+                child: visual,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!widget.showLabel) {
+      result = Tooltip(
+        message: widget.label,
+        excludeFromSemantics: true,
+        child: result,
+      );
+    }
+    return result;
+  }
+}
+
+/// Paints the full-radius track and the sliding (stretching) indicator pill of
+/// [ContentModeSwitcher]. Repaints from the indicator controller only.
+class _ContentModeTrackPainter extends CustomPainter {
+  _ContentModeTrackPainter({
+    required Listenable repaint,
+    required this.edges,
+    required this.vertical,
+    required this.isRtl,
+    required this.trackColor,
+    required this.indicatorColor,
+    required this.outlineColor,
+    required this.trackThickness,
+    required this.trackInset,
+  }) : super(repaint: repaint);
+
+  final (double, double) Function() edges;
+  final bool vertical;
+  final bool isRtl;
+  final Color trackColor;
+  final Color indicatorColor;
+  final Color? outlineColor;
+  final double trackThickness;
+  final double trackInset;
+
+  Rect trackRect(Size size) {
+    return vertical
+        ? Rect.fromLTWH(
+            (size.width - (trackThickness + 2 * trackInset)) / 2,
+            0.0,
+            trackThickness + 2 * trackInset,
+            size.height,
+          )
+        : Rect.fromLTWH(
+            0.0,
+            (size.height - trackThickness) / 2,
+            size.width,
+            trackThickness,
+          );
+  }
+
+  /// Current indicator rect (public for tests via dynamic access).
+  Rect indicatorRect(Size size) {
+    final (double start, double end) = edges();
+    if (vertical) {
+      final Rect inner = trackRect(size).deflate(trackInset);
+      final double segment = inner.height / 2;
+      return Rect.fromLTRB(
+        inner.left,
+        inner.top + start * segment,
+        inner.right,
+        inner.top + (end + 1.0) * segment,
+      );
+    }
+    final double left = trackInset;
+    final double right = size.width - trackInset;
+    final double segment = (right - left) / 2;
+    final double pillThickness = trackThickness - 2 * trackInset;
+    final double top = (size.height - pillThickness) / 2;
+    if (isRtl) {
+      return Rect.fromLTRB(
+        right - (end + 1.0) * segment,
+        top,
+        right - start * segment,
+        top + pillThickness,
+      );
+    }
+    return Rect.fromLTRB(
+      left + start * segment,
+      top,
+      left + (end + 1.0) * segment,
+      top + pillThickness,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect track = trackRect(size);
+    final RRect trackShape = RRect.fromRectAndRadius(
+      track,
+      Radius.circular(math.min(track.width, track.height) / 2),
+    );
+    canvas.drawRRect(trackShape, Paint()..color = trackColor);
+    if (outlineColor != null) {
+      canvas.drawRRect(
+        trackShape.deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0
+          ..color = outlineColor!,
+      );
+    }
+    final Rect indicator = indicatorRect(size);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        indicator,
+        Radius.circular(math.min(indicator.width, indicator.height) / 2),
+      ),
+      Paint()..color = indicatorColor,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ContentModeTrackPainter oldDelegate) {
+    return vertical != oldDelegate.vertical ||
+        isRtl != oldDelegate.isRtl ||
+        trackColor != oldDelegate.trackColor ||
+        indicatorColor != oldDelegate.indicatorColor ||
+        outlineColor != oldDelegate.outlineColor ||
+        trackThickness != oldDelegate.trackThickness ||
+        trackInset != oldDelegate.trackInset;
   }
 }
 
@@ -398,7 +885,10 @@ class _MainShellState extends State<MainShell> {
 
   DateTime? _lastBackPressedAt;
   Timer? _backPressResetTimer;
-  bool _topModeBarPresent = false;
+
+  /// Last selected Tab 0–3, used so the compact mode bar keeps its divider
+  /// configuration while it fades out toward Tab 4.
+  int _lastModeBarTab = 0;
 
   @override
   void initState() {
@@ -417,6 +907,7 @@ class _MainShellState extends State<MainShell> {
     final int defaultIndex =
         widget.initialIndex ?? userSetting.materialWelcomePageIndex;
     _selectedIndex = defaultIndex.clamp(0, _tabCount - 1);
+    if (_selectedIndex < 4) _lastModeBarTab = _selectedIndex;
 
     if (_delegate.enablePlatformChannels) {
       fetcher.context = context;
@@ -540,6 +1031,7 @@ class _MainShellState extends State<MainShell> {
     }
     setState(() {
       _selectedIndex = index;
+      if (index < 4) _lastModeBarTab = index;
     });
   }
 
@@ -776,11 +1268,12 @@ class _MainShellState extends State<MainShell> {
             final bool isFullscreen = fullScreenStore.fullscreen;
             final bool showRail = !isCompact && !isFullscreen;
             final bool showNavBar = isCompact && !isFullscreen;
-            final bool showTopModeBar =
-                isCompact &&
-                _selectedIndex < 4 &&
-                !isFullscreen &&
-                widget.showCompactTopSwitcher;
+            // Compact Tabs 0–3 lay out below a fixed-height overlay mode bar.
+            // Each slot owns a CONSTANT inset frame (see _buildSlotFrame), so
+            // switching to/from Tab 4 never changes any slot's layout.
+            final bool modeBarLayout =
+                isCompact && !isFullscreen && widget.showCompactTopSwitcher;
+            final bool showTopModeBar = modeBarLayout && _selectedIndex < 4;
             final bool isRtl =
                 Directionality.maybeOf(context) == TextDirection.rtl;
             final EdgeInsets outerPadding =
@@ -789,18 +1282,12 @@ class _MainShellState extends State<MainShell> {
             final double contentStartOffset = (showRail && !isRtl)
                 ? outerPadding.left + (isExtendedRail ? 221.0 : 81.0)
                 : 0.0;
-            final bool reducedMotion = AppMotion.isReducedMotion(context);
-            if (showTopModeBar) {
-              _topModeBarPresent = true;
-            } else if (reducedMotion) {
-              _topModeBarPresent = false;
-            }
-            final bool removeTopPadding =
-                showTopModeBar || _topModeBarPresent;
             final ContentMode mode = _modeController.value;
             final Widget indexedContent = _buildLazyIndexedStack(
               context,
               mode,
+              modeBarLayout: modeBarLayout,
+              statusBarTop: outerPadding.top,
             );
 
             return MainShellScope(
@@ -810,8 +1297,8 @@ class _MainShellState extends State<MainShell> {
               contentStartOffset: contentStartOffset,
               child: Scaffold(
                 // Invariant element ancestry: Observer -> MainShellScope ->
-                // Scaffold -> Row -> Expanded -> Column -> Expanded ->
-                // MediaQuery.removePadding -> Stack -> IndexedStack
+                // Scaffold -> Row -> Expanded -> Stack -> MediaQuery ->
+                // Stack -> Md3FadeThroughIndexedStack (+ sibling overlay bar)
                 // NEVER changes depth across breakpoints, tabs, or fullscreen,
                 // eliminating live fold/unfold state loss & reparenting crashes.
                 body: Row(
@@ -846,44 +1333,42 @@ class _MainShellState extends State<MainShell> {
                       },
                     ),
                     Expanded(
-                      child: Column(
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: <Widget>[
-                          _AnimatedChromeReveal(
-                            visible: showTopModeBar,
-                            axis: Axis.vertical,
-                            alignment: Alignment.bottomCenter,
-                            onDismissed: () {
-                              if (mounted && _topModeBarPresent) {
-                                setState(() {
-                                  _topModeBarPresent = false;
-                                });
-                              }
-                            },
-                            builder: (_) => _CompactModeBar(
-                              controller: _modeController,
-                              showDivider:
-                                  _selectedIndex != 1 && _selectedIndex != 2,
+                          MediaQuery.removePadding(
+                            context: context,
+                            removeBottom: showNavBar,
+                            removeLeft: showRail && !isRtl,
+                            removeRight: showRail && isRtl,
+                            child: Stack(
+                              children: <Widget>[
+                                indexedContent,
+                                Positioned(
+                                  bottom: outerBottom + 16,
+                                  right: outerPadding.right + 16,
+                                  child: AnimatedToggleFullscreenFAB(
+                                    isFullscreen: isFullscreen,
+                                    toggleFullscreen: _toggleFullscreen,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          Expanded(
-                            child: MediaQuery.removePadding(
-                              context: context,
-                              removeTop: removeTopPadding,
-                              removeBottom: showNavBar,
-                              removeLeft: showRail && !isRtl,
-                              removeRight: showRail && isRtl,
-                              child: Stack(
-                                children: <Widget>[
-                                  indexedContent,
-                                  Positioned(
-                                    bottom: outerBottom + 16,
-                                    right: outerPadding.right + 16,
-                                    child: AnimatedToggleFullscreenFAB(
-                                      isFullscreen: isFullscreen,
-                                      toggleFullscreen: _toggleFullscreen,
-                                    ),
-                                  ),
-                                ],
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            child: _CompactModeBarOverlay(
+                              visible: showTopModeBar,
+                              controller: _modeController,
+                              padding: EdgeInsets.only(
+                                top: outerPadding.top,
+                                left: outerPadding.left,
+                                right: outerPadding.right,
+                              ),
+                              showDivider: _tabShowsModeBarDivider(
+                                _lastModeBarTab,
                               ),
                             ),
                           ),
@@ -920,15 +1405,79 @@ class _MainShellState extends State<MainShell> {
     return shellBody;
   }
 
-  Widget _buildLazyIndexedStack(BuildContext context, ContentMode mode) {
+  Widget _buildLazyIndexedStack(
+    BuildContext context,
+    ContentMode mode, {
+    required bool modeBarLayout,
+    required double statusBarTop,
+  }) {
     final int activeSlot = _slotIndexFor(mode, _selectedIndex);
     _builtSlots[activeSlot] ??= _createSlotWidget(context, activeSlot);
 
     return Md3FadeThroughIndexedStack(
       index: activeSlot,
+      transitionFor: _slotTransitionFor,
+      slotFrameBuilder: (BuildContext slotContext, int slot, Widget child) =>
+          _buildSlotFrame(
+            slotContext,
+            slot,
+            child,
+            modeBarLayout: modeBarLayout,
+            statusBarTop: statusBarTop,
+          ),
       children: List<Widget>.generate(
         _totalSlots,
         (int i) => _builtSlots[i] ?? const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  /// Standard OLED/LCD layouts omit the hard divider below the floating mode
+  /// pill for clean MD3 tonal separation; E-Ink mode retains a crisp 1dp
+  /// hairline on Tabs 0 and 3 (Tabs 1 and 2 already render their own TabBar).
+  static bool _tabShowsModeBarDivider(int tabIndex) =>
+      userSetting.isEInkMode && tabIndex != 1 && tabIndex != 2;
+
+  /// Illust <-> Novel within the same tab is a sibling (lateral) change:
+  /// direction-aware Shared-Axis X (Illust = start side, Novel = end side).
+  /// Every other change is a top-level destination change: Fade-Through.
+  Md3IndexedStackTransition _slotTransitionFor(int from, int to) {
+    if (from == _settingsSlot || to == _settingsSlot) {
+      return Md3IndexedStackTransition.fadeThrough;
+    }
+    final bool fromNovel = from >= 4;
+    final bool toNovel = to >= 4;
+    if (fromNovel != toNovel && from % 4 == to % 4) {
+      return toNovel
+          ? Md3IndexedStackTransition.sharedAxisXForward
+          : Md3IndexedStackTransition.sharedAxisXBackward;
+    }
+    return Md3IndexedStackTransition.fadeThrough;
+  }
+
+  /// Constant per-slot inset frame (invariant widget types for every slot):
+  /// - Compact Tabs 0–3 (mode bar layout): top offset = status bar + mode bar
+  ///   (+ hairline) with the top system padding removed.
+  /// - Tab 4 and every rail/fullscreen layout: untouched system top padding.
+  Widget _buildSlotFrame(
+    BuildContext context,
+    int slot,
+    Widget child, {
+    required bool modeBarLayout,
+    required double statusBarTop,
+  }) {
+    final bool underModeBar = modeBarLayout && slot != _settingsSlot;
+    final double top = underModeBar
+        ? statusBarTop +
+              _CompactModeBarOverlay.barHeight +
+              (_tabShowsModeBarDivider(slot % 4) ? 1.0 : 0.0)
+        : 0.0;
+    return Padding(
+      padding: EdgeInsets.only(top: top),
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: underModeBar,
+        child: child,
       ),
     );
   }
@@ -1086,22 +1635,20 @@ class _MainShellState extends State<MainShell> {
 }
 
 /// Smoothly reveals/collapses shell navigation chrome (`NavigationRail`,
-/// `NavigationBar`, `_CompactModeBar`) with MD3 Baseline motion while
-/// unmounting inactive chrome once dismissed.
+/// `NavigationBar`) with MD3 Baseline motion while unmounting inactive chrome
+/// once dismissed.
 class _AnimatedChromeReveal extends StatefulWidget {
   const _AnimatedChromeReveal({
     required this.visible,
     required this.axis,
     required this.alignment,
     required this.builder,
-    this.onDismissed,
   });
 
   final bool visible;
   final Axis axis;
   final AlignmentGeometry alignment;
   final WidgetBuilder builder;
-  final VoidCallback? onDismissed;
 
   @override
   State<_AnimatedChromeReveal> createState() => _AnimatedChromeRevealState();
@@ -1136,7 +1683,6 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
           return;
         }
         setState(() {});
-        widget.onDismissed?.call();
       });
     }
   }
@@ -1167,11 +1713,6 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
         if (_controller.reverseDuration == Duration.zero ||
             _controller.isDismissed) {
           _controller.value = 0.0;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && !widget.visible && _controller.isDismissed) {
-              widget.onDismissed?.call();
-            }
-          });
         } else {
           _controller.reverse();
         }
@@ -1219,43 +1760,205 @@ class _AnimatedChromeRevealState extends State<_AnimatedChromeReveal>
 }
 
 /// Slim MD3 top bar displaying [ContentModeSwitcher] in Compact (`< 600dp`)
-/// mode on Tabs 0–3 without colliding with child pages' secondary [TabBar]s.
-class _CompactModeBar extends StatelessWidget {
-  const _CompactModeBar({
+/// mode on Tabs 0–3, rendered as a fixed-height OVERLAY that never takes part
+/// in layout. Its exit/enter is synchronized with the shell's Fade-Through
+/// timeline: exit fades + lifts 8dp over the first 35% (emphasized
+/// accelerate); enter fades + settles over 30–100% (emphasized decelerate).
+class _CompactModeBarOverlay extends StatefulWidget {
+  const _CompactModeBarOverlay({
+    required this.visible,
     required this.controller,
-    this.showDivider = true,
+    required this.padding,
+    required this.showDivider,
   });
 
+  /// Height of the switcher row (excluding the status bar inset and the
+  /// E-Ink-only 1dp hairline). 56dp gives the 32dp sliding pill generous 12dp
+  /// top and bottom breathing room.
+  static const double barHeight = 56.0;
+
+  final bool visible;
   final ContentModeController controller;
+  final EdgeInsets padding;
   final bool showDivider;
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final tokens = AppTokens.of(context);
+  State<_CompactModeBarOverlay> createState() => _CompactModeBarOverlayState();
+}
 
-    return Material(
+class _CompactModeBarOverlayState extends State<_CompactModeBarOverlay>
+    with SingleTickerProviderStateMixin {
+  static const double _kTravel = 8.0;
+  static const Curve _exitCurve = Interval(
+    0.0,
+    0.35,
+    curve: AppMotion.emphasizedAccelerate,
+  );
+  static const Curve _enterCurve = Interval(
+    0.30,
+    1.0,
+    curve: AppMotion.emphasizedDecelerate,
+  );
+
+  /// Same 0..1 timeline (and duration) as the shell's Fade-Through stack.
+  late final AnimationController _timeline;
+  late final Animation<double> _opacity;
+  late final Animation<double> _offsetY;
+  bool _entering = true;
+  bool _reduced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entering = widget.visible;
+    _timeline = AnimationController(
+      vsync: this,
+      duration: AppMotion.medium2,
+      value: 1.0,
+    )..addStatusListener(_handleStatusChanged);
+    _opacity = _timeline.drive(_FunctionTween(_visibilityAt));
+    _offsetY = _timeline.drive(
+      _FunctionTween(
+        (double t) => _reduced ? 0.0 : -_kTravel * (1.0 - _visibilityAt(t)),
+      ),
+    );
+  }
+
+  double _visibilityAt(double t) {
+    if (_reduced) return _entering ? t : 1.0 - t;
+    return _entering
+        ? _enterCurve.transform(t)
+        : 1.0 - _exitCurve.transform(t);
+  }
+
+  /// Finds the timeline position whose visibility equals [visibility] in the
+  /// current phase so interrupted transitions resume without a visual jump.
+  double _timelineFor(double visibility) {
+    double lo = 0.0;
+    double hi = 1.0;
+    for (int i = 0; i < 24; i++) {
+      final double mid = (lo + hi) / 2;
+      final double v = _visibilityAt(mid);
+      final bool beforeTarget = _entering ? v < visibility : v > visibility;
+      if (beforeTarget) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    return hi;
+  }
+
+  void _handleStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed && !_entering && mounted) {
+      // Unmount the bar once fully hidden.
+      setState(() {});
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _CompactModeBarOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visible == widget.visible) return;
+    final double current = _visibilityAt(_timeline.value).clamp(0.0, 1.0);
+    _entering = widget.visible;
+    if (Md3MotionPolicy.isInstant(context)) {
+      _reduced = false;
+      _timeline.stop();
+      _timeline.value = 1.0;
+      return;
+    }
+    _reduced = Md3MotionPolicy.isReduced(context);
+    _timeline.duration = _reduced
+        ? Md3MotionPolicy.reducedFadeDuration
+        : AppMotion.medium2;
+    _timeline.forward(from: _timelineFor(current));
+  }
+
+  @override
+  void dispose() {
+    _timeline.removeStatusListener(_handleStatusChanged);
+    _timeline.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.visible && !_timeline.isAnimating) {
+      return const SizedBox.shrink();
+    }
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final tokens = AppTokens.of(context);
+    final Widget bar = Material(
       color: colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      child: SafeArea(
-        bottom: false,
+      child: Padding(
+        padding: widget.padding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
-              child: Center(
-                child: ContentModeSwitcher(
-                  controller: controller,
-                  layout: ContentModeSwitcherLayout.compact,
+          children: <Widget>[
+            SizedBox(
+              height: _CompactModeBarOverlay.barHeight,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: tokens.spacingLg),
+                child: Center(
+                  child: ContentModeSwitcher(
+                    controller: widget.controller,
+                    layout: ContentModeSwitcherLayout.compact,
+                  ),
                 ),
               ),
             ),
-            if (showDivider)
-              Divider(height: 1, thickness: 1, color: colorScheme.outlineVariant),
+            if (widget.showDivider)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: colorScheme.outlineVariant,
+              ),
           ],
         ),
       ),
+    );
+    return IgnorePointer(
+      ignoring: !widget.visible,
+      child: ExcludeSemantics(
+        excluding: !widget.visible,
+        child: _TranslateYTransition(
+          offset: _offsetY,
+          child: FadeTransition(
+            opacity: _opacity,
+            child: RepaintBoundary(child: bar),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stateless [Animatable] mapping the timeline through [fn].
+class _FunctionTween extends Animatable<double> {
+  const _FunctionTween(this.fn);
+
+  final double Function(double t) fn;
+
+  @override
+  double transform(double t) => fn(t);
+}
+
+/// Vertical translation driven by an [Animation] of logical pixels.
+class _TranslateYTransition extends AnimatedWidget {
+  const _TranslateYTransition({
+    required Animation<double> offset,
+    required this.child,
+  }) : super(listenable: offset);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Transform.translate(
+      offset: Offset(0.0, (listenable as Animation<double>).value),
+      child: child,
     );
   }
 }

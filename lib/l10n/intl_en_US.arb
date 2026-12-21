@@ -443,6 +443,8 @@
   "disable_animations_mode_subtitle": "Disable route, sheet, and page-turn animations to reduce E-Ink ghosting",
   "eink_paged_browsing": "E-Ink paginated browsing",
   "eink_paged_browsing_subtitle": "Replace waterfall and feed scrolling with page-by-page browsing to reduce screen refreshes",
+  "staggered_list_entrance": "Staggered list entrance",
+  "staggered_list_entrance_subtitle": "Cards on the first screen fade in one by one after a refresh",
   "paged_browsing_prev": "Prev",
   "paged_browsing_next": "Next",
   "paged_browsing_loading": "Loading...",

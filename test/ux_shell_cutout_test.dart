@@ -193,7 +193,7 @@ void main() {
 
   group('MainShell safe-area inset propagation, rail restoration & FAB', () {
     testWidgets(
-      'Compact (360x800) strips top+bottom on Tab 0, syncs removeTop across Tab 4 dismiss animation, and has >=48dp switcher height',
+      'Compact (360x800) strips top+bottom on Tab 0, keeps zero layout shift across Tab 4 transitions, and has >=48dp switcher height',
       (tester) async {
         tester.view.physicalSize = const Size(360, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -244,32 +244,80 @@ void main() {
 
         // Compact ContentModeSwitcher must provide >=48dp touch target height.
         final Size switcherSize = tester.getSize(
-          find.byType(SegmentedButton<ContentMode>),
+          find.byType(ContentModeSwitcher),
         );
         expect(switcherSize.height, greaterThanOrEqualTo(48.0));
 
-        // Tab 0 shows the compact mode bar divider; Tab 1 hides duplicate divider.
-        expect(find.byType(Divider), findsOneWidget);
+        // Standard displays omit the hard divider below the floating pill for
+        // clean MD3 tonal breathing room.
+        expect(find.byType(Divider), findsNothing);
         await tester.tap(find.text('Rankings'));
         await tester.pumpAndSettle();
         expect(find.byType(Divider), findsNothing);
 
-        // Switch to Tab 4 (More / Settings): mid-dismissal removeTop stays true
-        // so child AppBars do not jump before _CompactModeBar finishes hiding.
-        await tester.tap(find.text('More'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
-        expect(
-          settingsPadding,
-          equals(const EdgeInsets.fromLTRB(44, 0, 24, 0)),
-        );
+        // Zero layout shift: sample every frame of the Tab 1 -> 4 and 4 -> 0
+        // transitions; neither the outgoing nor the incoming slot content may
+        // move vertically, and Tab 4 keeps its system top inset throughout.
+        Finder slotRoot(String text) => find
+            .ancestor(
+              of: find.text(text, skipOffstage: false),
+              matching: find.byType(Center, skipOffstage: false),
+            )
+            .first;
 
-        // Once _AnimatedChromeReveal finishes dismissing, top inset is restored.
-        await tester.pumpAndSettle();
+        Future<void> expectZeroShift(
+          String outgoing,
+          String incoming,
+          String destinationLabel, {
+          required double outgoingTop,
+          required double incomingTop,
+        }) async {
+          expect(tester.getTopLeft(slotRoot(outgoing)).dy, outgoingTop);
+          await tester.tap(find.text(destinationLabel));
+          for (int frame = 0; frame < 30; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(
+              tester.getTopLeft(slotRoot(outgoing)).dy,
+              moreOrLessEquals(outgoingTop, epsilon: 0.5),
+              reason: 'outgoing "$outgoing" moved at frame $frame',
+            );
+            expect(
+              tester.getTopLeft(slotRoot(incoming)).dy,
+              moreOrLessEquals(incomingTop, epsilon: 0.5),
+              reason: 'incoming "$incoming" moved at frame $frame',
+            );
+            expect(
+              settingsPadding,
+              equals(const EdgeInsets.fromLTRB(44, 40, 24, 0)),
+            );
+          }
+          await tester.pumpAndSettle();
+        }
+
+        // Tab 1 sits below status bar (40) + mode bar (56), no hairline.
+        await expectZeroShift(
+          'tab-1',
+          'settings',
+          'More',
+          outgoingTop: 96.0,
+          incomingTop: 0.0,
+        );
+        expect(find.byType(ContentModeSwitcher), findsNothing);
         expect(
           settingsPadding,
           equals(const EdgeInsets.fromLTRB(44, 40, 24, 0)),
         );
+
+        // Tab 0 sits below status bar (40) + mode bar (56), no hairline.
+        await expectZeroShift(
+          'settings',
+          'tab-0',
+          'Home',
+          outgoingTop: 0.0,
+          incomingTop: 96.0,
+        );
+        expect(find.byType(ContentModeSwitcher), findsOneWidget);
+        expect(tab0Padding, equals(const EdgeInsets.fromLTRB(44, 0, 24, 0)));
         expect(tester.takeException(), isNull);
       },
     );

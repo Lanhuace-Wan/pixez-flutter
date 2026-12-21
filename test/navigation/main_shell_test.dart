@@ -103,7 +103,7 @@ void main() {
         expect(find.byType(NavigationBar), findsOneWidget);
         expect(find.byType(NavigationRail), findsNothing);
         expect(find.byType(BackdropFilter), findsNothing);
-        expect(find.byType(SegmentedButton<ContentMode>), findsOneWidget);
+        expect(find.byType(ContentModeSwitcher), findsOneWidget);
         expect(find.text('illust-tab-0'), findsOneWidget);
 
         // Switching to Tab 4 (More / Settings) hides the compact top mode bar.
@@ -113,7 +113,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('settings'), findsOneWidget);
-        expect(find.byType(SegmentedButton<ContentMode>), findsNothing);
+        expect(find.byType(ContentModeSwitcher), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -148,13 +148,13 @@ void main() {
         final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
         expect(rail.extended, isFalse);
         expect(rail.labelType, equals(NavigationRailLabelType.all));
-        expect(find.byType(SegmentedButton<ContentMode>), findsOneWidget);
+        expect(find.byType(ContentModeSwitcher), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'Expanded (1024x768) renders extended NavigationRail with full SegmentedButton',
+      'Expanded (1024x768) renders extended NavigationRail with full ContentModeSwitcher',
       (tester) async {
         tester.view.physicalSize = const Size(1024, 768);
         tester.view.devicePixelRatio = 1.0;
@@ -183,7 +183,7 @@ void main() {
         final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
         expect(rail.extended, isTrue);
         expect(rail.labelType, equals(NavigationRailLabelType.none));
-        expect(find.byType(SegmentedButton<ContentMode>), findsOneWidget);
+        expect(find.byType(ContentModeSwitcher), findsOneWidget);
         expect(find.text('Illust'), findsOneWidget);
         expect(find.text('Novel'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -266,7 +266,7 @@ void main() {
         await tester.pump();
         expect(illustScroll.offset, closeTo(320, 1.0));
 
-        // Switch to Novel via SegmentedButton.
+        // Switch to Novel via ContentModeSwitcher.
         await tester.tap(find.text('Novel'));
         await tester.pumpAndSettle();
 
@@ -595,7 +595,7 @@ void main() {
         await tester.tap(find.text('More'));
         await tester.pumpAndSettle();
         expect(find.text('settings'), findsOneWidget);
-        expect(find.byType(SegmentedButton<ContentMode>), findsNothing);
+        expect(find.byType(ContentModeSwitcher), findsNothing);
         expect(probeTracker.initCount, equals(1));
         expect(probeTracker.disposeCount, equals(0));
 

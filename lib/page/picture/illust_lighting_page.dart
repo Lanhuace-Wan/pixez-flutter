@@ -26,7 +26,6 @@ import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/common_back_area.dart';
 import 'package:pixez/component/detail_jump_button.dart';
 import 'package:pixez/component/md3_common.dart';
-import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -53,6 +52,7 @@ import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -104,6 +104,131 @@ double computeClampedArtworkPaneWidth({
   }
 
   return rawWidth.clamp(effectiveMinArtwork, maxArtwork);
+}
+
+/// Exact size of the first artwork slot (the shared-element landing rect),
+/// derived from `illust.width/height` so it is correct on the very first frame.
+///
+/// When [maxHeight] is given the slot is contain-fitted inside
+/// `paneWidth x maxHeight` (tabletop posture).
+Size illustHeroSlotSize(Illusts data, double paneWidth, {double? maxHeight}) {
+  final double width = math.max(0.0, paneWidth);
+  final double ratio = (data.width > 0 && data.height > 0)
+      ? data.height.toDouble() / data.width.toDouble()
+      : 1.0;
+  final double height = width * ratio;
+  if (maxHeight != null &&
+      maxHeight.isFinite &&
+      maxHeight > 0 &&
+      height > maxHeight) {
+    return Size(maxHeight / ratio, maxHeight);
+  }
+  return Size(width, height);
+}
+
+/// Mirrors `PixivImage`'s memory-cache width bucketing so precached providers
+/// share the exact [ImageCache] key with the detail page's images.
+int? _pixivMemCacheWidth(BuildContext context, double logicalWidth) {
+  if (!logicalWidth.isFinite || logicalWidth <= 0) return null;
+  final double dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1.0;
+  final int rawPx = (logicalWidth * dpr).round();
+  if (rawPx <= 0) return null;
+  const int maxPx = 1200;
+  if (rawPx >= maxPx) return maxPx;
+  final int bucketed = ((rawPx + 63) ~/ 64) * 64;
+  return math.min(bucketed, maxPx);
+}
+
+/// Best-effort estimate of the detail page artwork pane width for the current
+/// window, used only to pick the precache decode width.
+double _estimateDetailArtworkWidth(BuildContext context) {
+  final AppFoldableSpec spec = AppFoldableSpec.of(context);
+  final EdgeInsets padding = MediaQuery.paddingOf(context);
+  final double totalWidth = spec.viewportSize.width;
+  final bool sideBySide = switch (userSetting.padMode) {
+    0 => !spec.isTabletop && spec.preferArtworkTwoPane,
+    2 => true,
+    _ => false,
+  };
+  if (!sideBySide) {
+    return spec.isTabletop && userSetting.padMode == 0
+        ? math.max(0.0, totalWidth - padding.horizontal)
+        : totalWidth;
+  }
+  if (spec.hasVerticalHinge &&
+      spec.leftPaneWidth > 0 &&
+      spec.rightPaneWidth > 0) {
+    return math.max(0.0, spec.leftPaneWidth - padding.left);
+  }
+  return math.max(
+    0.0,
+    computeClampedArtworkPaneWidth(
+          totalWidth: totalWidth,
+          dragOffset: userSetting.dragStartX,
+        ) -
+        padding.left,
+  );
+}
+
+/// Precaches the image(s) [IllustLightingPage] shows first for page 0 (the
+/// shared-element destination) with the same cache keys the page will use:
+/// the `medium` placeholder plus the configured detail quality. Original
+/// quality is not prefetched on tap-down (bandwidth); its placeholder is.
+void precacheIllustDetailHeroImage(BuildContext context, Illusts illust) {
+  try {
+    if (illust.type == "ugoira") return;
+    final int? memCacheWidth = _pixivMemCacheWidth(
+      context,
+      _estimateDetailArtworkWidth(context),
+    );
+    final bool isManga = illust.type == "manga";
+    final int quality = isManga
+        ? userSetting.mangaQuality
+        : userSetting.pictureQuality;
+    final List<String> urls = <String>[];
+    if (illust.pageCount == 1 || illust.metaPages.isEmpty) {
+      final String url = isManga
+          ? illust.managaDetailUrl
+          : illust.illustDetailUrl;
+      urls.add(illust.imageUrls.medium);
+      if (quality < 2) urls.add(url);
+    } else {
+      final String? medium = illust.metaPages[0].imageUrls?.medium;
+      if (medium != null) urls.add(medium);
+      if (isManga) {
+        if (quality < 2) urls.add(illust.managaDetailImageUrl(0));
+      } else if (quality == 1) {
+        urls.add(illust.illustDetailImageUrl(0));
+      }
+    }
+    for (final String url in urls.toSet()) {
+      final ImageProvider provider = ResizeImage.resizeIfNeeded(
+        memCacheWidth,
+        null,
+        PixivProvider.url(url, preUrl: url),
+      );
+      precacheImage(provider, context, onError: (Object _, StackTrace? __) {});
+    }
+  } catch (_) {}
+}
+
+/// Detail-side shared element: square corners at both ends (the card supplies
+/// its own rounded `closedRadius`).
+class _DetailHero extends StatelessWidget {
+  const _DetailHero({required this.tag, required this.child});
+
+  final String? tag;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Md3SharedElement(
+      tag: tag,
+      closedRadius: 0.0,
+      openRadius: 0.0,
+      child: child,
+    );
+  }
 }
 
 class IllustLightingPage extends StatefulWidget {
@@ -676,11 +801,13 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   left: padding.left,
                   right: padding.right,
                 ),
-                child: IllustDetailContent(
-                  illusts: data,
-                  userStore: userStore,
-                  illustStore: _illustStore,
-                  loadAbout: _loadAbout,
+                child: Md3SharedElementContentReveal(
+                  child: IllustDetailContent(
+                    illusts: data,
+                    userStore: userStore,
+                    illustStore: _illustStore,
+                    loadAbout: _loadAbout,
+                  ),
                 ),
               ),
             ),
@@ -864,11 +991,13 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                               ),
                             ),
                             SliverToBoxAdapter(
-                              child: IllustDetailContent(
-                                illusts: data,
-                                userStore: userStore,
-                                illustStore: _illustStore,
-                                loadAbout: _loadAbout,
+                              child: Md3SharedElementContentReveal(
+                                child: IllustDetailContent(
+                                  illusts: data,
+                                  userStore: userStore,
+                                  illustStore: _illustStore,
+                                  loadAbout: _loadAbout,
+                                ),
                               ),
                             ),
                             _buildRelatedSliverGrid(
@@ -1030,11 +1159,13 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   controller: _scrollController,
                   slivers: [
                     SliverToBoxAdapter(
-                      child: IllustDetailContent(
-                        illusts: data,
-                        userStore: userStore,
-                        illustStore: _illustStore,
-                        loadAbout: _loadAbout,
+                      child: Md3SharedElementContentReveal(
+                        child: IllustDetailContent(
+                          illusts: data,
+                          userStore: userStore,
+                          illustStore: _illustStore,
+                          loadAbout: _loadAbout,
+                        ),
                       ),
                     ),
                     _buildRelatedSliverGrid(
@@ -1067,7 +1198,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
             maxWidth: paneWidth,
             maxHeight: paneHeight,
           ),
-          child: NullHero(
+          child: _DetailHero(
             tag: _heroTagForPage(data, 0),
             child: UgoiraLoader(id: widget.id, illusts: data),
           ),
@@ -1237,7 +1368,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     return [
       if (data.type == "ugoira")
         SliverToBoxAdapter(
-          child: NullHero(
+          child: _DetailHero(
             tag: _heroTagForPage(data, 0),
             child: UgoiraLoader(id: widget.id, illusts: data),
           ),
@@ -1362,6 +1493,18 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       );
     }
 
+    // Size the hero-destination slot from illust.width/height on the very
+    // first frame so the shared element lands on its exact final rect (no
+    // post-landing jump when the placeholder/hi-res image resolves).
+    imageWidget = SizedBox.fromSize(
+      size: illustHeroSlotSize(
+        data,
+        paneWidth,
+        maxHeight: fit == BoxFit.contain ? maxHeight : null,
+      ),
+      child: imageWidget,
+    );
+
     return InkWell(
       onLongPress: () {
         _pressSave(data, 0);
@@ -1378,7 +1521,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           ),
         );
       },
-      child: NullHero(tag: heroTag, child: imageWidget),
+      child: _DetailHero(tag: heroTag, child: imageWidget),
     );
   }
 
@@ -1401,32 +1544,44 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     BoxFit? fit,
   }) {
     final String heroTag = _heroTagForPage(illust, index);
+    // Page 0 is the shared-element destination: give it its exact final size
+    // on the first frame (see [illustHeroSlotSize]).
+    Widget firstSlot(Widget image) => SizedBox.fromSize(
+      size: illustHeroSlotSize(
+        illust,
+        paneWidth,
+        maxHeight: fit == BoxFit.contain ? placeholderHeight : null,
+      ),
+      child: image,
+    );
     if (illust.type == "manga") {
       String url = illust.managaDetailImageUrl(index);
       if (index == 0) {
-        return NullHero(
+        return _DetailHero(
           tag: heroTag,
-          child: PixivImage(
-            url,
-            placeWidget: PixivImage(
-              illust.metaPages[index].imageUrls!.medium,
+          child: firstSlot(
+            PixivImage(
+              url,
+              placeWidget: PixivImage(
+                illust.metaPages[index].imageUrls!.medium,
+                width: paneWidth,
+                fit: fit,
+                fade: false,
+              ),
+              cacheHeaderData: PixEzCacheHeaderData(
+                key: '${illust.id}_$index',
+                quality: IllustQualityExtension.fromValue(
+                  userSetting.mangaQuality,
+                ),
+              ),
               width: paneWidth,
               fit: fit,
               fade: false,
             ),
-            cacheHeaderData: PixEzCacheHeaderData(
-              key: '${illust.id}_$index',
-              quality: IllustQualityExtension.fromValue(
-                userSetting.mangaQuality,
-              ),
-            ),
-            width: paneWidth,
-            fit: fit,
-            fade: false,
           ),
         );
       }
-      return NullHero(
+      return _DetailHero(
         tag: heroTag,
         child: PixivImage(
           url,
@@ -1452,41 +1607,45 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     }
     return index == 0
         ? (userSetting.pictureQuality >= 1
-              ? NullHero(
+              ? _DetailHero(
                   tag: heroTag,
-                  child: PixivImage(
-                    illust.illustDetailImageUrl(index),
-                    width: paneWidth,
-                    fit: fit,
-                    placeWidget: PixivImage(
-                      illust.metaPages[index].imageUrls!.medium,
+                  child: firstSlot(
+                    PixivImage(
+                      illust.illustDetailImageUrl(index),
                       width: paneWidth,
                       fit: fit,
+                      placeWidget: PixivImage(
+                        illust.metaPages[index].imageUrls!.medium,
+                        width: paneWidth,
+                        fit: fit,
+                        fade: false,
+                      ),
                       fade: false,
-                    ),
-                    fade: false,
-                    cacheHeaderData: PixEzCacheHeaderData(
-                      key: '${illust.id}_$index',
-                      quality: IllustQualityExtension.fromValue(
-                        userSetting.pictureQuality,
+                      cacheHeaderData: PixEzCacheHeaderData(
+                        key: '${illust.id}_$index',
+                        quality: IllustQualityExtension.fromValue(
+                          userSetting.pictureQuality,
+                        ),
                       ),
                     ),
                   ),
                 )
-              : NullHero(
+              : _DetailHero(
                   tag: heroTag,
-                  child: PixivImage(
-                    illust.metaPages[index].imageUrls!.medium,
-                    width: paneWidth,
-                    fit: fit,
-                    fade: false,
-                    cacheHeaderData: PixEzCacheHeaderData(
-                      key: '${illust.id}_$index',
-                      quality: IllustQuality.medium,
+                  child: firstSlot(
+                    PixivImage(
+                      illust.metaPages[index].imageUrls!.medium,
+                      width: paneWidth,
+                      fit: fit,
+                      fade: false,
+                      cacheHeaderData: PixEzCacheHeaderData(
+                        key: '${illust.id}_$index',
+                        quality: IllustQuality.medium,
+                      ),
                     ),
                   ),
                 ))
-        : NullHero(
+        : _DetailHero(
             tag: heroTag,
             child: PixivImage(
               illust.illustDetailImageUrl(index),

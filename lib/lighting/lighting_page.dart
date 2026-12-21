@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/eink_paged_grid.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/md3_staggered_entrance.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/exts.dart';
@@ -70,11 +71,13 @@ class LightingList extends StatefulWidget {
   State<LightingList> createState() => _LightingListState();
 }
 
-class _LightingListState extends State<LightingList> {
+class _LightingListState extends State<LightingList>
+    with SingleTickerProviderStateMixin {
   late LightingStore _store;
   late bool _isNested;
   late ScrollController _scrollController;
   late bool _ai;
+  late final Md3StaggerController _stagger = Md3StaggerController(vsync: this);
 
   @override
   void didUpdateWidget(LightingList oldWidget) {
@@ -86,6 +89,7 @@ class _LightingListState extends State<LightingList> {
   }
 
   Future<void> _fetch() async {
+    _stagger.arm();
     await _store.fetch(force: true);
     if (!_isNested &&
         _store.errorMessage == null &&
@@ -107,6 +111,7 @@ class _LightingListState extends State<LightingList> {
     _store = LightingStore(widget.source);
     _store.easyRefreshController = _refreshController;
     super.initState();
+    _stagger.arm();
     _store.fetch();
   }
 
@@ -117,6 +122,7 @@ class _LightingListState extends State<LightingList> {
     }
     _store.dispose();
     _refreshController.dispose();
+    _stagger.dispose();
     super.dispose();
   }
 
@@ -141,9 +147,20 @@ class _LightingListState extends State<LightingList> {
         .toList(growable: false);
   }
 
+  /// Arms the staggered entrance and runs a fresh (non-paging) fetch.
+  void _refresh() {
+    _stagger.arm();
+    _store.fetch(force: true);
+  }
+
+  void _syncStagger(BuildContext context, List<IllustStore> visibleStores) {
+    _stagger.sync(context, visibleStores.isEmpty ? null : visibleStores.first);
+  }
+
   Widget _buildWithoutHeader(BuildContext context) {
     final tokens = AppTokens.of(context);
     final visibleStores = _visibleStores();
+    _syncStagger(context, visibleStores);
     return LayoutBuilder(
       builder: (context, constraints) => EasyRefresh.builder(
         controller: _refreshController,
@@ -151,7 +168,7 @@ class _LightingListState extends State<LightingList> {
         footer: PixezDefault.footer(context),
         scrollController: _scrollController,
         onRefresh: () {
-          _store.fetch(force: true);
+          _refresh();
         },
         onLoad: () {
           _store.fetchNext();
@@ -174,7 +191,7 @@ class _LightingListState extends State<LightingList> {
             ),
             itemCount: visibleStores.length,
             itemBuilder: (context, index) {
-              return _buildItem(visibleStores[index]);
+              return _buildItem(index, visibleStores[index]);
             },
             gridDelegate: _buildGridDelegate(contentWidth),
           );
@@ -243,18 +260,19 @@ class _LightingListState extends State<LightingList> {
       icon: Icons.collections_outlined,
       title: I18n.of(context).no_result,
       actionLabel: I18n.of(context).retry,
-      onAction: () => _store.fetch(force: true),
+      onAction: _refresh,
     );
   }
 
   Widget _buildErrorContent(BuildContext context) {
+    _stagger.disarm();
     final errorText = _buildErrorText(context);
     return AppErrorState(
       title: I18n.of(context).loading_failed_retry_message,
       message: errorText,
       retryLabel: I18n.of(context).retry,
       onRetry: () {
-        _store.fetch(force: true);
+        _refresh();
       },
     );
   }
@@ -270,6 +288,7 @@ class _LightingListState extends State<LightingList> {
   Widget _buildWithHeader(BuildContext context) {
     final tokens = AppTokens.of(context);
     final visibleStores = _visibleStores();
+    _syncStagger(context, visibleStores);
     return LayoutBuilder(
       builder: (context, constraints) => EasyRefresh.builder(
         controller: _refreshController,
@@ -280,7 +299,7 @@ class _LightingListState extends State<LightingList> {
           position: IndicatorPosition.locator,
         ),
         onRefresh: () {
-          _store.fetch(force: true);
+          _refresh();
         },
         onLoad: () {
           _store.fetchNext();
@@ -325,11 +344,7 @@ class _LightingListState extends State<LightingList> {
     List<IllustStore> visibleStores,
   ) {
     return SliverChildBuilderDelegate((BuildContext context, int index) {
-      return IllustCard(
-        lightingStore: _store,
-        store: visibleStores[index],
-        iStores: _store.iStores,
-      );
+      return _buildItem(index, visibleStores[index]);
     }, childCount: visibleStores.length);
   }
 
@@ -352,11 +367,15 @@ class _LightingListState extends State<LightingList> {
     );
   }
 
-  Widget _buildItem(IllustStore store) {
-    return IllustCard(
-      store: store,
-      lightingStore: _store,
-      iStores: _store.iStores,
+  Widget _buildItem(int index, IllustStore store) {
+    return Md3StaggeredEntrance(
+      index: index,
+      controller: _stagger,
+      child: IllustCard(
+        store: store,
+        lightingStore: _store,
+        iStores: _store.iStores,
+      ),
     );
   }
 }

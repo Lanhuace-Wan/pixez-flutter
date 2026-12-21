@@ -15,7 +15,13 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:pixez/main.dart' show userSetting;
+import 'package:pixez/theme/md3_shared_element.dart';
 
+/// Legacy nullable-tag Hero wrapper, now backed by [Md3SharedElement]
+/// (arc flight, source-first shuttle, radius morph).
+///
+/// Returns the plain [child] when [tag] is null, under E-Ink, the in-app
+/// "no transition animations" switch, or OS reduce-motion.
 class NullHero extends StatelessWidget {
   final String? tag;
   final Widget child;
@@ -28,11 +34,9 @@ class NullHero extends StatelessWidget {
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
         userSetting.disableAnimations ||
         userSetting.isEInkMode;
-    return tag == null || disableAnim
-        ? child
-        : Hero(
-            tag: tag!,
-            child: child,
-          );
+    if (tag == null || disableAnim) {
+      return child;
+    }
+    return Md3SharedElement(tag: tag, child: child);
   }
 }

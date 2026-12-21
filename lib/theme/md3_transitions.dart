@@ -50,6 +50,30 @@ bool _shouldSuppressMd3Motion(BuildContext? context) {
   return _isPlatformDisableAnimations();
 }
 
+/// Shared motion policy for all MD3 continuity transitions (shared element,
+/// container transform, shell chrome, staggered entrance).
+///
+/// - [isInstant]: E-Ink mode or the in-app "no transition animations" switch.
+///   Every transition MUST collapse to [Duration.zero] with no Hero / scrim.
+/// - [isReduced]: OS-level reduce-motion only (not instant). Transitions MUST
+///   degrade to a short (~150ms) opacity-only crossfade without
+///   translation / scale / arc motion.
+abstract final class Md3MotionPolicy {
+  static const Duration reducedFadeDuration = AppMotion.short3;
+
+  static bool isInstant([BuildContext? context]) =>
+      userSetting.isEInkMode || userSetting.disableAnimations;
+
+  static bool isReduced([BuildContext? context]) {
+    if (isInstant(context)) return false;
+    if (context != null &&
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      return true;
+    }
+    return _isPlatformDisableAnimations();
+  }
+}
+
 /// Material Design 3 Baseline nonlinear route extending [MaterialPageRoute] so
 /// iOS swipe-back, Android predictive back, and `isA<MaterialPageRoute>()`
 /// contracts remain 100% preserved while upgrading visual motion to MD3
@@ -326,25 +350,69 @@ class _DirectionalCurveTween extends Animatable<double> {
   }
 }
 
+/// Transition style for a single index change of [Md3FadeThroughIndexedStack].
+enum Md3IndexedStackTransition {
+  /// MD3 Fade-Through for top-level destination changes (bottom
+  /// `NavigationBar` / `NavigationRail`): outgoing fades out over the first
+  /// 35%, incoming fades in over 30–100% with a subtle top-anchored scale.
+  fadeThrough,
+
+  /// MD3 Shared-Axis X toward the end side (sibling content to the right in
+  /// LTR, e.g. Illust -> Novel): incoming slides in from +30dp while the
+  /// outgoing slides out toward -30dp, both cross-fading.
+  sharedAxisXForward,
+
+  /// MD3 Shared-Axis X toward the start side (e.g. Novel -> Illust).
+  sharedAxisXBackward,
+}
+
+/// Resolves the [Md3IndexedStackTransition] used when switching from index
+/// [from] to index [to].
+typedef Md3IndexedStackTransitionResolver =
+    Md3IndexedStackTransition Function(int from, int to);
+
+/// Wraps a slot of [Md3FadeThroughIndexedStack] OUTSIDE its transition
+/// transforms (e.g. constant per-slot insets). Implementations MUST return
+/// the same widget types for a given slot on every build so the slot's
+/// element ancestry (and therefore its State) is never torn down.
+typedef Md3IndexedStackSlotFrameBuilder =
+    Widget Function(BuildContext context, int index, Widget child);
+
 /// State-preserving replacement for [IndexedStack] implementing the official
 /// Material Design 3 Baseline **Fade-Through** transition for top-level
-/// destinations (bottom `NavigationBar`, `NavigationRail`, and mode switches).
+/// destinations (bottom `NavigationBar`, `NavigationRail`) and an optional
+/// direction-aware **Shared-Axis X** transition for sibling content (e.g. the
+/// Illust <-> Novel mode switch), selected per switch via [transitionFor].
 ///
 /// All children stay mounted at invariant indices inside a [Stack] wrapped with
 /// [Offstage] so scroll positions, controllers, and loaded feeds are 100%
-/// preserved across tab switches. Automatically collapses to instant swap under
-/// E-Ink mode or reduced motion.
+/// preserved across tab switches. Every slot is also wrapped in a [HeroMode]
+/// (enabled only for the active slot) so offstage tabs never contribute
+/// duplicate Hero tags to route transitions.
+///
+/// Motion policy: [Md3MotionPolicy.isInstant] collapses to an instant swap;
+/// [Md3MotionPolicy.isReduced] degrades to a ~150ms opacity-only crossfade.
 class Md3FadeThroughIndexedStack extends StatefulWidget {
   const Md3FadeThroughIndexedStack({
     super.key,
     required this.index,
     required this.children,
     this.duration = AppMotion.medium2,
+    this.transitionFor,
+    this.slotFrameBuilder,
   });
 
   final int index;
   final List<Widget> children;
   final Duration duration;
+
+  /// Optional per-switch transition resolver. Defaults to
+  /// [Md3IndexedStackTransition.fadeThrough] for every switch.
+  final Md3IndexedStackTransitionResolver? transitionFor;
+
+  /// Optional frame wrapped around each slot outside the transition
+  /// transforms (see [Md3IndexedStackSlotFrameBuilder]).
+  final Md3IndexedStackSlotFrameBuilder? slotFrameBuilder;
 
   @override
   State<Md3FadeThroughIndexedStack> createState() =>
@@ -353,16 +421,29 @@ class Md3FadeThroughIndexedStack extends StatefulWidget {
 
 class _Md3FadeThroughIndexedStackState extends State<Md3FadeThroughIndexedStack>
     with SingleTickerProviderStateMixin {
-  static const Animation<Offset> _kZeroOffsetAnimation =
-      AlwaysStoppedAnimation<Offset>(Offset.zero);
+  /// Shared-Axis X travel distance (logical pixels).
+  static const double _kSharedAxisTravel = 30.0;
+  static const Animation<double> _kZeroAnimation =
+      AlwaysStoppedAnimation<double>(0.0);
 
   late final AnimationController _controller;
+
+  // Fade-Through.
   late final Animation<double> _outgoingOpacity;
   late final Animation<double> _incomingOpacity;
   late final Animation<double> _incomingScale;
-  late final Animation<Offset> _incomingSlide;
+
+  // Shared-Axis X (distances are unsigned; direction applied per slot).
+  late final Animation<double> _incomingTravel;
+  late final Animation<double> _outgoingTravel;
+
+  // Reduced-motion crossfade.
+  late final Animation<double> _reducedOutgoingOpacity;
+  late final Animation<double> _reducedIncomingOpacity;
 
   int? _outgoingIndex;
+  Md3IndexedStackTransition _kind = Md3IndexedStackTransition.fadeThrough;
+  bool _reduced = false;
 
   @override
   void initState() {
@@ -386,13 +467,11 @@ class _Md3FadeThroughIndexedStackState extends State<Md3FadeThroughIndexedStack>
       ),
     );
     _incomingOpacity = _controller.drive(
-      Tween<double>(begin: 0.0, end: 1.0).chain(
-        CurveTween(
-          curve: const Interval(
-            0.30,
-            1.0,
-            curve: AppMotion.emphasizedDecelerate,
-          ),
+      CurveTween(
+        curve: const Interval(
+          0.30,
+          1.0,
+          curve: AppMotion.emphasizedDecelerate,
         ),
       ),
     );
@@ -407,16 +486,23 @@ class _Md3FadeThroughIndexedStackState extends State<Md3FadeThroughIndexedStack>
         ),
       ),
     );
-    _incomingSlide = _controller.drive(
-      Tween<Offset>(begin: const Offset(0.0, 0.014), end: Offset.zero).chain(
-        CurveTween(
-          curve: const Interval(
-            0.25,
-            1.0,
-            curve: AppMotion.emphasizedDecelerate,
-          ),
-        ),
-      ),
+    _incomingTravel = _controller.drive(
+      Tween<double>(
+        begin: _kSharedAxisTravel,
+        end: 0.0,
+      ).chain(CurveTween(curve: AppMotion.emphasized)),
+    );
+    _outgoingTravel = _controller.drive(
+      Tween<double>(
+        begin: 0.0,
+        end: -_kSharedAxisTravel,
+      ).chain(CurveTween(curve: AppMotion.emphasized)),
+    );
+    _reducedOutgoingOpacity = _controller.drive(
+      Tween<double>(begin: 1.0, end: 0.0),
+    );
+    _reducedIncomingOpacity = _controller.drive(
+      CurveTween(curve: AppMotion.standard),
     );
   }
 
@@ -428,34 +514,56 @@ class _Md3FadeThroughIndexedStackState extends State<Md3FadeThroughIndexedStack>
     }
   }
 
+  Md3IndexedStackTransition _resolveKind(int from, int to) {
+    return widget.transitionFor?.call(from, to) ??
+        Md3IndexedStackTransition.fadeThrough;
+  }
+
   @override
   void didUpdateWidget(covariant Md3FadeThroughIndexedStack oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.index != widget.index) {
-      final suppress = _shouldSuppressMd3Motion(context);
-      final effectiveDuration = suppress ? Duration.zero : widget.duration;
-      _controller.duration = effectiveDuration;
-      if (effectiveDuration == Duration.zero) {
+    if (oldWidget.index == widget.index) return;
+
+    if (Md3MotionPolicy.isInstant(context)) {
+      _controller.duration = Duration.zero;
+      _outgoingIndex = null;
+      _controller.value = 1.0;
+      return;
+    }
+
+    final bool reduced = Md3MotionPolicy.isReduced(context);
+    _controller.duration = reduced
+        ? Md3MotionPolicy.reducedFadeDuration
+        : widget.duration;
+
+    if (_controller.isAnimating &&
+        _controller.value < 0.30 &&
+        _outgoingIndex != null) {
+      // oldWidget.index is still in its zero-opacity incoming window (< 0.30).
+      // Never promote it to _outgoingIndex at opacity 1.0 (prevents flash on
+      // rapid A -> B -> C or A -> B -> A tab taps within ~90ms).
+      if (_outgoingIndex == widget.index) {
+        final Animation<double> outgoing = _reduced
+            ? _reducedOutgoingOpacity
+            : _outgoingOpacity;
+        final double currentOpacity = outgoing.value.clamp(0.0, 1.0);
         _outgoingIndex = null;
-        _controller.value = 1.0;
-      } else if (_controller.isAnimating &&
-          _controller.value < 0.30 &&
-          _outgoingIndex != null) {
-        // oldWidget.index is still in its zero-opacity incoming window (< 0.30).
-        // Never promote it to _outgoingIndex at opacity 1.0 (prevents flash on
-        // rapid A -> B -> C or A -> B -> A tab taps within ~90ms).
-        if (_outgoingIndex == widget.index) {
-          final currentOpacity = _outgoingOpacity.value.clamp(0.0, 1.0);
-          _outgoingIndex = null;
-          final resumeFrom = (0.30 + 0.30 * currentOpacity).clamp(0.30, 0.70);
-          _controller.forward(from: resumeFrom);
-        }
-        // Otherwise keep the existing _outgoingIndex fading out and let
-        // widget.index smoothly fade in once the controller crosses 0.30.
-      } else {
-        _outgoingIndex = oldWidget.index;
-        _controller.forward(from: 0.0);
+        _kind = _resolveKind(oldWidget.index, widget.index);
+        _reduced = reduced;
+        final double resumeFrom = (0.30 + 0.30 * currentOpacity).clamp(
+          0.30,
+          0.70,
+        );
+        _controller.forward(from: resumeFrom);
       }
+      // Otherwise keep the existing _outgoingIndex fading out (with its
+      // current transition kind) and let widget.index fade in once the
+      // controller crosses 0.30.
+    } else {
+      _outgoingIndex = oldWidget.index;
+      _kind = _resolveKind(oldWidget.index, widget.index);
+      _reduced = reduced;
+      _controller.forward(from: 0.0);
     }
   }
 
@@ -468,57 +576,98 @@ class _Md3FadeThroughIndexedStackState extends State<Md3FadeThroughIndexedStack>
 
   @override
   Widget build(BuildContext context) {
-    final activeIndex = widget.index;
-    final outgoingIndex = _outgoingIndex;
-    final isTransitioning = _controller.isAnimating;
-    final hasOutgoing =
+    final int activeIndex = widget.index;
+    final int? outgoingIndex = _outgoingIndex;
+    final bool isTransitioning = _controller.isAnimating;
+    final bool hasOutgoing =
         isTransitioning &&
         outgoingIndex != null &&
         outgoingIndex != activeIndex;
+    final bool isSharedAxis =
+        !_reduced && _kind != Md3IndexedStackTransition.fadeThrough;
+    final bool isRtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final double axisSign =
+        (_kind == Md3IndexedStackTransition.sharedAxisXBackward ? -1.0 : 1.0) *
+        (isRtl ? -1.0 : 1.0);
+    final Md3IndexedStackSlotFrameBuilder? frameBuilder =
+        widget.slotFrameBuilder;
 
     return Stack(
       fit: StackFit.expand,
       children: List<Widget>.generate(widget.children.length, (int i) {
         final bool isActive = i == activeIndex;
+        final bool isIncoming = isActive && isTransitioning;
         final bool isOutgoing = hasOutgoing && i == outgoingIndex;
         final bool isVisible = isActive || isOutgoing;
 
-        final Animation<double> opacity = isOutgoing
-            ? _outgoingOpacity
-            : (isActive && isTransitioning
-                  ? _incomingOpacity
-                  : kAlwaysCompleteAnimation);
-        final Animation<double> scale = (isActive && isTransitioning)
-            ? _incomingScale
-            : kAlwaysCompleteAnimation;
-        final Animation<Offset> slide = (isActive && isTransitioning)
-            ? _incomingSlide
-            : _kZeroOffsetAnimation;
+        Animation<double> opacity = kAlwaysCompleteAnimation;
+        Animation<double> scale = kAlwaysCompleteAnimation;
+        Animation<double> translateX = _kZeroAnimation;
+        if (isOutgoing) {
+          opacity = _reduced ? _reducedOutgoingOpacity : _outgoingOpacity;
+          if (isSharedAxis) translateX = _outgoingTravel;
+        } else if (isIncoming) {
+          if (_reduced) {
+            opacity = _reducedIncomingOpacity;
+          } else {
+            opacity = _incomingOpacity;
+            if (isSharedAxis) {
+              translateX = _incomingTravel;
+            } else {
+              scale = _incomingScale;
+            }
+          }
+        }
 
         // Keep an invariant wrapper tree per slot so tab State and
         // ScrollControllers are never unmounted when transitions settle.
+        Widget slot = RepaintBoundary(
+          child: FadeTransition(
+            opacity: opacity,
+            child: _Md3TranslateXTransition(
+              offset: translateX,
+              sign: axisSign,
+              child: ScaleTransition(
+                scale: scale,
+                // Top-anchored so the slot's content top edge never moves.
+                alignment: Alignment.topCenter,
+                child: widget.children[i],
+              ),
+            ),
+          ),
+        );
+        if (frameBuilder != null) {
+          slot = frameBuilder(context, i, slot);
+        }
         return Offstage(
           offstage: !isVisible,
           child: TickerMode(
             enabled: isActive,
-            child: IgnorePointer(
-              ignoring: !isActive,
-              child: RepaintBoundary(
-                child: FadeTransition(
-                  opacity: opacity,
-                  child: SlideTransition(
-                    position: slide,
-                    child: ScaleTransition(
-                      scale: scale,
-                      child: widget.children[i],
-                    ),
-                  ),
-                ),
-              ),
+            child: HeroMode(
+              enabled: isActive,
+              child: IgnorePointer(ignoring: !isActive, child: slot),
             ),
           ),
         );
       }),
     );
+  }
+}
+
+/// Horizontal translation driven by an [Animation] of logical pixels.
+class _Md3TranslateXTransition extends AnimatedWidget {
+  const _Md3TranslateXTransition({
+    required Animation<double> offset,
+    required this.sign,
+    required this.child,
+  }) : super(listenable: offset);
+
+  final double sign;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final double dx = (listenable as Animation<double>).value * sign;
+    return Transform.translate(offset: Offset(dx, 0.0), child: child);
   }
 }
