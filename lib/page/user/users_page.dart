@@ -29,6 +29,7 @@ import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
@@ -49,7 +50,9 @@ import 'package:pixez/page/user/detail/user_detail.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/works/works_page.dart';
 import 'package:pixez/theme/app_feedback.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -239,19 +242,6 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             ),
           );
         }
-        if (userStore.user == null) {
-          return Scaffold(
-            appBar: AppBar(),
-            body: SafeArea(
-              top: false,
-              child: Center(
-                child: CircularProgressIndicator(
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ),
-          );
-        }
         final detail = userStore.userDetail;
         if (!_hasAutoPickedWorkType && detail != null) {
           _hasAutoPickedWorkType = true;
@@ -274,40 +264,51 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   }
 
   Widget _buildBody(BuildContext context) {
+    final bool isInitialLoading = userStore.user == null;
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       child: Scaffold(
         body: NestedScrollView(
           controller: _scrollController,
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              WorksPage(
-                id: widget.id,
-                store: _workStore,
-                novelStore: _novelWorkStore,
-                portal: "Work",
-                workType: _userWorkType,
-                onWorkTypeChange: (String newType) {
-                  _hasAutoPickedWorkType = true;
-                  setState(() {
-                    _userWorkType = newType;
-                  });
-                },
-              ),
-              BookMarkNestedPage(
-                id: widget.id,
-                store: _bookmarkStore,
-                novelStore: _novelBookmarkStore,
-                portal: "Book",
-              ),
-              UserDetailPage(
-                key: PageStorageKey('Tab2'),
-                userDetail: userStore.userDetail,
-                isNewNested: true,
-                isNovel: _userWorkType == 'novel',
-              ),
-            ],
-          ),
+          body: isInitialLoading
+              ? SafeArea(
+                  top: false,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                )
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    WorksPage(
+                      id: widget.id,
+                      store: _workStore,
+                      novelStore: _novelWorkStore,
+                      portal: "Work",
+                      workType: _userWorkType,
+                      onWorkTypeChange: (String newType) {
+                        _hasAutoPickedWorkType = true;
+                        setState(() {
+                          _userWorkType = newType;
+                        });
+                      },
+                    ),
+                    BookMarkNestedPage(
+                      id: widget.id,
+                      store: _bookmarkStore,
+                      novelStore: _novelBookmarkStore,
+                      portal: "Book",
+                    ),
+                    UserDetailPage(
+                      key: PageStorageKey('Tab2'),
+                      userDetail: userStore.userDetail,
+                      isNewNested: true,
+                      isNovel: _userWorkType == 'novel',
+                    ),
+                  ],
+                ),
           headerSliverBuilder:
               (BuildContext context, bool? innerBoxIsScrolled) {
                 return _HeaderSlivers(innerBoxIsScrolled, context);
@@ -322,17 +323,18 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     final MediaQueryData? mq = MediaQuery.maybeOf(context);
     final Size viewportSize = mq?.size ?? const Size(360.0, 800.0);
     final double topPadding = mq?.padding.top ?? 0.0;
-    final bool hasBackground =
-        userStore.userDetail?.profile.background_image_url != null;
+    final bool assumeBanner =
+        userStore.userDetail == null ||
+        userStore.userDetail!.profile.background_image_url != null;
     final bool isShortViewport = viewportSize.height < 540.0;
-    final double commentHeight = isShortViewport ? 40.0 : 56.0;
-    final double infoSectionHeight = 55.0 + 54.0 + commentHeight + 48.0;
+    final double commentHeight = isShortViewport ? 42.0 : 58.0;
+    final double infoSectionHeight = 55.0 + 58.0 + commentHeight + 48.0;
     final double minBannerHeight = topPadding + 88.0;
     final double maxBannerFromViewport = math.max(
       minBannerHeight,
       math.min(220.0, viewportSize.height * 0.65 - infoSectionHeight),
     );
-    final double targetBannerHeight = hasBackground
+    final double targetBannerHeight = assumeBanner
         ? (viewportSize.width * 0.42).clamp(minBannerHeight, 220.0)
         : (topPadding + 132.0);
     final double bannerHeight = targetBannerHeight.clamp(
@@ -673,7 +675,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                 : Container(
                     color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   )
-          : Container(),
+          : Container(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            ),
     );
   }
 
@@ -796,120 +800,341 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildFakeNameFollow(BuildContext context) {
-    return Visibility(
-      visible: false,
-      maintainSize: true,
-      maintainAnimation: true,
-      maintainState: true,
-      child: SizedBox(
-        width: double.infinity,
-        child: AppReadableContainer(
-          maxWidth: 720,
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: SizedBox(
-            width: double.infinity,
+  String? _resolveAvatarHeroTag() {
+    final raw = widget.heroTag;
+    if (raw == null || raw.isEmpty) return null;
+    if (raw.startsWith('user_avatar_')) return raw;
+    final medium = userStore.user?.profileImageUrls.medium;
+    if (medium == null) return raw;
+    return '$medium$raw';
+  }
+
+  String? _resolveNameHeroTag() {
+    final raw = widget.heroTag;
+    final name = userStore.user?.name;
+    if (raw == null ||
+        raw.isEmpty ||
+        raw.startsWith('user_avatar_') ||
+        name == null ||
+        name.isEmpty) {
+      return null;
+    }
+    return '$name$raw';
+  }
+
+  void _jumpToWorkType(String targetType) {
+    HapticUtil.selectionClick();
+    _hasAutoPickedWorkType = true;
+    if (_tabController.index != 0) {
+      _tabController.animateTo(0);
+    }
+    if (_userWorkType != targetType) {
+      setState(() {
+        _userWorkType = targetType;
+      });
+    }
+  }
+
+  void _showFullBioSheet(BuildContext context, String rawComment) {
+    if (rawComment.trim().isEmpty) return;
+    HapticUtil.selectionClick();
+    final tokens = AppTokens.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    showAppModalSheet<void>(
+      context: context,
+      builder: (sheetCtx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg,
+            0,
+            tokens.spacingLg,
+            tokens.spacingXl,
+          ),
+          child: SingleChildScrollView(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
+              children: [
                 Text(
-                  userStore.user?.name ?? "",
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge,
+                  userStore.user?.name ?? '',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-                Text(
-                  userStore.userDetail == null
-                      ? ""
-                      : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                SizedBox(height: tokens.spacingMd),
+                SelectionArea(child: SelectableHtml(data: rawComment)),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStatPill(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool active = false,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final tokens = AppTokens.of(context);
+    final isEInk = userSetting.isEInkMode;
+    final bg = active
+        ? colorScheme.secondaryContainer
+        : colorScheme.surfaceContainerLow;
+    final fg = active
+        ? colorScheme.onSecondaryContainer
+        : colorScheme.onSurfaceVariant;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(tokens.radiusFull),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(tokens.radiusFull),
+          border: isEInk
+              ? Border.all(color: colorScheme.outline)
+              : (active
+                    ? null
+                    : Border.all(
+                        color: colorScheme.outlineVariant.withValues(
+                          alpha: 0.45,
+                        ),
+                      )),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12, color: fg),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              maxLines: 1,
+              style: textTheme.labelSmall?.copyWith(
+                color: fg,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
+  Widget _buildFakeNameFollow(BuildContext context) {
+    return const SizedBox(width: double.infinity, height: 58.0);
+  }
+
   Widget _buildNameFollow(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final tokens = AppTokens.of(context);
+    final l10n = I18n.of(context);
+    final profile = userStore.userDetail?.profile;
+
     return Container(
-      color: Theme.of(context).colorScheme.surface,
+      color: colorScheme.surface,
       width: double.infinity,
+      height: 58.0,
       child: AppReadableContainer(
         maxWidth: 720,
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: SizedBox(
-          width: double.infinity,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              NullHero(
-                tag: userStore.user?.name ?? "" + widget.heroTag.toString(),
-                child: Text(
-                  userStore.user?.name ?? "",
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-              ),
-              InkWell(
-                onTap: () {
-                  Leader.push(
-                    context,
-                    Scaffold(
-                      appBar: AppBar(title: Text(I18n.of(context).followed)),
-                      body: FollowList(
-                        id: widget.id,
-                        isNovel: _userWorkType == 'novel',
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: [
+                Flexible(
+                  child: NullHero(
+                    tag: _resolveNameHeroTag(),
+                    child: Text(
+                      userStore.user?.name ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
                       ),
                     ),
-                  );
-                },
-                child: Text(
-                  userStore.userDetail == null
-                      ? ""
-                      : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
+                SizedBox(width: tokens.spacingSm),
+                InkWell(
+                  borderRadius: BorderRadius.circular(tokens.radiusFull),
+                  onTap: () {
+                    HapticUtil.light();
+                    Clipboard.setData(ClipboardData(text: '${widget.id}'));
+                    AppFeedback.showMessage(
+                      l10n.copied_to_clipboard,
+                      context: context,
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHigh,
+                      borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    ),
+                    child: Text(
+                      'ID ${widget.id}',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            if (profile != null)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildStatPill(
+                      context,
+                      icon: Icons.people_outline,
+                      label: '${profile.total_follow_users} ${l10n.follow}',
+                      onTap: () {
+                        HapticUtil.selectionClick();
+                        Leader.push(
+                          context,
+                          Scaffold(
+                            appBar: AppBar(title: Text(l10n.followed)),
+                            body: FollowList(
+                              id: widget.id,
+                              isNovel: _userWorkType == 'novel',
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    if (profile.total_illusts > 0) ...[
+                      const SizedBox(width: 6),
+                      _buildStatPill(
+                        context,
+                        icon: Icons.image_outlined,
+                        label: '${l10n.illust} ${profile.total_illusts}',
+                        active:
+                            _tabController.index == 0 &&
+                            _userWorkType == 'illust',
+                        onTap: () => _jumpToWorkType('illust'),
+                      ),
+                    ],
+                    if (profile.total_manga > 0) ...[
+                      const SizedBox(width: 6),
+                      _buildStatPill(
+                        context,
+                        icon: Icons.collections_bookmark_outlined,
+                        label: '${l10n.manga} ${profile.total_manga}',
+                        active:
+                            _tabController.index == 0 &&
+                            _userWorkType == 'manga',
+                        onTap: () => _jumpToWorkType('manga'),
+                      ),
+                    ],
+                    if (profile.total_novels > 0) ...[
+                      const SizedBox(width: 6),
+                      _buildStatPill(
+                        context,
+                        icon: Icons.menu_book_outlined,
+                        label: '${l10n.novel} ${profile.total_novels}',
+                        active:
+                            _tabController.index == 0 &&
+                            _userWorkType == 'novel',
+                        onTap: () => _jumpToWorkType('novel'),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildComment(BuildContext context, double commentHeight) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final tokens = AppTokens.of(context);
+    final rawComment = userStore.userDetail?.user.comment ?? '';
+    final hasBio = rawComment.trim().isNotEmpty;
+    final isShort = commentHeight < 48.0;
+
     return Container(
-      color: Theme.of(context).colorScheme.surface,
+      color: colorScheme.surface,
       width: double.infinity,
       height: commentHeight,
       child: AppReadableContainer(
         maxWidth: 720,
-        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
-        child: SizedBox(
-          width: double.infinity,
-          child: SelectionArea(
-            child: SingleChildScrollView(
-              child: Text(
-                userStore.userDetail == null
-                    ? ""
-                    : '${userStore.userDetail!.user.comment}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+        padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 16.0),
+        child: hasBio
+            ? Material(
+                color: colorScheme.surfaceContainerLow,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(tokens.radiusMd),
+                  side: userSetting.isEInkMode
+                      ? BorderSide(color: colorScheme.outline)
+                      : BorderSide.none,
                 ),
-                overflow: TextOverflow.ellipsis,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _showFullBioSheet(context, rawComment),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10.0,
+                      vertical: 4.0,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            rawComment.replaceAll('\n', ' ').trim(),
+                            maxLines: isShort ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.unfold_more_rounded,
+                          size: 16,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  (userStore.user?.account ?? '').isNotEmpty
+                      ? '@${userStore.user!.account}'
+                      : '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -935,89 +1160,129 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   }
 
   Widget _buildAvatarFollow(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Observer(
-      builder: (_) => Row(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 0.0,
+      builder: (_) {
+        final user = userStore.user;
+        final Widget avatarContent = DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: colorScheme.surface,
+              width: 2.5,
             ),
-            child: NullHero(
-              tag:
-                  userStore.user!.profileImageUrls.medium +
-                  widget.heroTag.toString(),
-              child: PainterAvatar(
-                url: userStore.user!.profileImageUrls.medium,
-                size: Size(80, 80),
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    anchorPoint: AppFoldableSpec.of(context).dialogAnchorPoint,
-                    builder: (context) {
-                      return AlertDialog(
-                        title: Text(I18n.of(context).save_painter_avatar),
-                        content: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: CachedNetworkImage(
-                            imageUrl: userStore.user!.profileImageUrls.medium,
-                            fit: BoxFit.cover,
-                            cacheManager: pixivCacheManager,
-                            httpHeaders: Hoster.header(
-                              url: userStore.user!.profileImageUrls.medium,
+          ),
+          child: user == null
+              ? Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colorScheme.surfaceContainerHigh,
+                  ),
+                )
+              : PainterAvatar(
+                  url: user.profileImageUrls.medium,
+                  size: const Size(80, 80),
+                  onTap: () {
+                    showDialog(
+                      context: context,
+                      anchorPoint: AppFoldableSpec.of(
+                        context,
+                      ).dialogAnchorPoint,
+                      builder: (context) {
+                        return AlertDialog(
+                          title: Text(I18n.of(context).save_painter_avatar),
+                          content: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: CachedNetworkImage(
+                              imageUrl: user.profileImageUrls.medium,
+                              fit: BoxFit.cover,
+                              cacheManager: pixivCacheManager,
+                              httpHeaders: Hoster.header(
+                                url: user.profileImageUrls.medium,
+                              ),
                             ),
                           ),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () async {
-                              Navigator.of(context).pop();
-                            },
-                            child: Text(I18n.of(context).cancel),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              Navigator.of(context).pop();
-                              await _saveUserC();
-                            },
-                            child: Text(I18n.of(context).ok),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
-                id: userStore.user!.id,
+                          actions: [
+                            TextButton(
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                              },
+                              child: Text(I18n.of(context).cancel),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                await _saveUserC();
+                              },
+                              child: Text(I18n.of(context).ok),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
+                  id: user.id,
+                ),
+        );
+
+        return Row(
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 0.0,
+              ),
+              child: Md3SharedElement(
+                tag: _resolveAvatarHeroTag(),
+                closedRadius: 40.0,
+                openRadius: 40.0,
+                child: avatarContent,
               ),
             ),
-          ),
-          Container(
-            child: userStore.userDetail == null
-                ? Container(
-                    padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                    child: CircularProgressIndicator(
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                    child: UserFollowButton(
-                      id: widget.id,
-                      followed: userStore.isFollow,
-                      onPressed: () async {
-                        await userStore.follow(needPrivate: false);
-                      },
-                      onConfirm: (follow, restrict) {
-                        userStore.followWithRestrict(follow, restrict);
-                      },
-                    ),
-                  ),
-          ),
-        ],
-      ),
+            Container(
+              child: user == null
+                  ? const SizedBox(width: 80, height: 36)
+                  : userStore.userDetail == null
+                      ? Padding(
+                          padding: const EdgeInsets.only(
+                            right: 16.0,
+                            bottom: 4.0,
+                          ),
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: colorScheme.secondary,
+                            ),
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.only(
+                            right: 16.0,
+                            bottom: 4.0,
+                          ),
+                          child: UserFollowButton(
+                            id: widget.id,
+                            followed: userStore.isFollow,
+                            onPressed: () async {
+                              await userStore.follow(needPrivate: false);
+                            },
+                            onConfirm: (follow, restrict) {
+                              userStore.followWithRestrict(follow, restrict);
+                            },
+                          ),
+                        ),
+            ),
+          ],
+        );
+      },
     );
   }
 

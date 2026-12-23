@@ -102,7 +102,10 @@ class _RankPageState extends State<RankPage>
   Widget build(BuildContext context) {
     super.build(context);
     final rankListMean = I18n.of(context).mode_list.split(' ');
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final bool isEInk = userSetting.isEInkMode;
     final showInlineSwitcher = !_shellShowsModeSwitcher(context);
 
     return Observer(builder: (_) {
@@ -123,10 +126,23 @@ class _RankPageState extends State<RankPage>
               this.index = i;
             });
           },
+          padding: const EdgeInsetsDirectional.only(start: 8, end: 16),
           tabAlignment: TabAlignment.start,
           indicatorSize: TabBarIndicatorSize.label,
+          indicator: UnderlineTabIndicator(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+            borderSide: BorderSide(width: 3, color: colorScheme.primary),
+          ),
+          labelStyle: textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w500,
+          ),
           dividerColor: showInlineSwitcher
-              ? colorScheme.outlineVariant
+              ? (isEInk
+                    ? colorScheme.outlineVariant
+                    : colorScheme.outlineVariant.withValues(alpha: 0.45))
               : Colors.transparent,
           isScrollable: true,
           tabs: <Widget>[
@@ -136,44 +152,69 @@ class _RankPageState extends State<RankPage>
               ),
           ],
         );
+        final Widget titleTabBar = _buildTrailingFadedTabBar(
+          context,
+          tabBar,
+          isEInk: isEInk,
+        );
         final actions = <Widget>[
           if (Platform.isAndroid)
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: const Icon(Icons.fullscreen),
+              tooltip: 'Fullscreen',
               onPressed: () {
+                HapticUtil.light();
                 fullScreenStore.toggle();
               },
             ),
           if (index < rankStore.modeList.length)
             IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               isSelected: dateTime != null,
+              style: dateTime != null && !isEInk
+                  ? IconButton.styleFrom(
+                      backgroundColor: colorScheme.secondaryContainer,
+                    )
+                  : null,
               icon: const Icon(Icons.calendar_today_outlined),
               selectedIcon: Icon(
                 Icons.calendar_today,
-                color: colorScheme.primary,
+                color: isEInk
+                    ? colorScheme.primary
+                    : colorScheme.onSecondaryContainer,
               ),
               tooltip: dateTime ?? I18n.of(context).date_asc,
               onPressed: () async {
+                HapticUtil.selectionClick();
                 await _showTimePicker(context);
               },
             ),
-          IconButton(
-            icon: const Icon(Icons.tune_outlined),
-            tooltip: I18n.of(context).choice_you_like,
-            onPressed: () {
-              rankStore.reset();
-            },
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 4),
+            child: IconButton(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.tune_outlined),
+              tooltip: I18n.of(context).choice_you_like,
+              onPressed: () {
+                HapticUtil.selectionClick();
+                _syncRankFilters(rankListMean);
+                rankStore.reset();
+              },
+            ),
           ),
         ];
 
         final PreferredSizeWidget rankAppBar = AppBar(
           automaticallyImplyLeading: false,
+          scrolledUnderElevation: showInlineSwitcher ? null : 0,
+          surfaceTintColor: showInlineSwitcher ? null : Colors.transparent,
           titleSpacing: showInlineSwitcher ? null : 0,
           title: showInlineSwitcher
               ? const ContentModeSwitcher(
                   layout: ContentModeSwitcherLayout.compact,
                 )
-              : tabBar,
+              : titleTabBar,
           actions: actions,
           bottom: showInlineSwitcher
               ? tabBar
@@ -182,7 +223,9 @@ class _RankPageState extends State<RankPage>
                   child: Divider(
                     height: 1,
                     thickness: 1,
-                    color: Theme.of(context).colorScheme.outlineVariant,
+                    color: isEInk
+                        ? colorScheme.outlineVariant
+                        : colorScheme.outlineVariant.withValues(alpha: 0.45),
                   ),
                 ),
         );
@@ -221,35 +264,96 @@ class _RankPageState extends State<RankPage>
     });
   }
 
+  Widget _buildTrailingFadedTabBar(
+    BuildContext context,
+    Widget tabBar, {
+    required bool isEInk,
+  }) {
+    final bool isRtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    final Widget padded = Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: tabBar,
+    );
+    if (isEInk) {
+      return padded;
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (Rect bounds) {
+          return LinearGradient(
+            begin: isRtl ? Alignment.centerRight : Alignment.centerLeft,
+            end: isRtl ? Alignment.centerLeft : Alignment.centerRight,
+            stops: const <double>[0.0, 0.86, 1.0],
+            colors: const <Color>[
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+          ).createShader(bounds);
+        },
+        child: tabBar,
+      ),
+    );
+  }
+
+  void _syncRankFilters(List<String> rankListMean) {
+    _rankFilters = <String>[];
+    for (int i = 0; i < modeList.length && i < rankListMean.length; i++) {
+      final bool selected = rankStore.modeList.contains(modeList[i]);
+      boolList[i] = selected;
+      if (selected) {
+        _rankFilters.add(rankListMean[i]);
+      }
+    }
+  }
+
   Widget _buildChoicePage(BuildContext context, List<String> rankListMean) {
     final tokens = AppTokens.of(context);
+    final theme = Theme.of(context);
+    final showInlineSwitcher = !_shellShowsModeSwitcher(context);
+
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        scrolledUnderElevation: showInlineSwitcher ? null : 0,
+        surfaceTintColor: showInlineSwitcher ? null : Colors.transparent,
         title: Text(I18n.of(context).choice_you_like),
         actions: <Widget>[
           Padding(
-            padding: EdgeInsets.only(right: tokens.spacingSm),
-            child: FilledButton.tonalIcon(
-              icon: const Icon(Icons.check, size: 18),
-              label: Text(I18n.of(context).save),
-              onPressed: () async {
-                await rankStore.saveChange(boolList);
-                rankStore.inChoice = false;
-              },
+            padding: EdgeInsetsDirectional.only(end: tokens.spacingMd),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Text(I18n.of(context).save),
+                  onPressed: () async {
+                    HapticUtil.light();
+                    await rankStore.saveChange(boolList);
+                    rankStore.inChoice = false;
+                  },
+                ),
+              ),
             ),
           ),
         ],
       ),
       body: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              MediaQuery.paddingOf(context).left,
-              0,
-              MediaQuery.paddingOf(context).right,
-              MediaQuery.paddingOf(context).bottom,
-            ),
-            child: AppReadableContainer(
-              maxWidth: 720,
+        padding: EdgeInsets.fromLTRB(
+          MediaQuery.paddingOf(context).left,
+          0,
+          MediaQuery.paddingOf(context).right,
+          MediaQuery.paddingOf(context).bottom,
+        ),
+        child: AppReadableContainer(
+          maxWidth: 720,
+          padding: EdgeInsets.all(tokens.spacingLg),
+          child: Card(
+            margin: EdgeInsets.zero,
+            color: theme.colorScheme.surfaceContainerLow,
+            child: Padding(
               padding: EdgeInsets.all(tokens.spacingLg),
               child: SizedBox(
                 width: double.infinity,
@@ -260,8 +364,10 @@ class _RankPageState extends State<RankPage>
                     for (var e in rankListMean)
                       FilterChip(
                         label: Text(e),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
                         selected: _rankFilters.contains(e),
                         onSelected: (v) {
+                          HapticUtil.selectionClick();
                           boolList[rankListMean.indexOf(e)] = v;
                           setState(() {
                             if (v) {
@@ -277,6 +383,8 @@ class _RankPageState extends State<RankPage>
               ),
             ),
           ),
+        ),
+      ),
     );
   }
 

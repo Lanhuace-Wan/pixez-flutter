@@ -48,6 +48,8 @@ class _SearchPageState extends State<SearchPage>
   late TrendTagsStore _trendTagsStore;
   late StreamSubscription<String> _topSubscription;
   bool _tagExpand = false;
+  late final String _searchBarHeroTag =
+      'illust_search_bar_${identityHashCode(this)}';
 
   @override
   void initState() {
@@ -64,9 +66,9 @@ class _SearchPageState extends State<SearchPage>
 
   void _openSearch() {
     if (!mounted) return;
-    Navigator.push(
+    Leader.pushSearchView(
       context,
-      buildSearchTransitionRoute(context, (_) => const SearchSuggestionPage()),
+      SearchSuggestionPage(searchBarHeroTag: _searchBarHeroTag),
     );
   }
 
@@ -113,6 +115,7 @@ class _SearchPageState extends State<SearchPage>
                             ),
                           ),
                         SearchBar(
+                          heroTag: _searchBarHeroTag,
                           onTap: _openSearch,
                           onSaucenao: () {
                             if (userSetting.useSaunceNaoWebview) {
@@ -214,7 +217,7 @@ class _SearchPageState extends State<SearchPage>
                 if (targetTags.isEmpty) {
                   return const SizedBox.shrink();
                 }
-                final bool hasMore = targetTags.length > 20;
+                final bool hasMore = targetTags.length > 12;
                 final visibleTags =
                     (hasMore && !_tagExpand) ? targetTags.sublist(0, 12) : targetTags;
 
@@ -252,8 +255,10 @@ class _SearchPageState extends State<SearchPage>
                                     ? I18n.of(context).cancel
                                     : I18n.of(context).more,
                               ),
+                              shape: const StadiumBorder(),
                               visualDensity: VisualDensity.compact,
                               onPressed: () {
+                                HapticUtil.selectionClick();
                                 setState(() {
                                   _tagExpand = !_tagExpand;
                                 });
@@ -298,6 +303,7 @@ class _SearchPageState extends State<SearchPage>
                 delegate: SliverChildBuilderDelegate((context, index) {
                   final tags = _trendTagsStore.visibleTrendTags;
                   final item = tags[index];
+                  final isEInk = userSetting.isEInkMode;
                   return Card(
                     elevation: 0,
                     color: colorScheme.surfaceContainerLow,
@@ -305,22 +311,24 @@ class _SearchPageState extends State<SearchPage>
                     margin: EdgeInsets.zero,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      side: userSetting.isEInkMode
-                          ? BorderSide(
-                              color: colorScheme.outlineVariant,
-                              width: 1,
-                            )
+                      side: isEInk
+                          ? BorderSide(color: colorScheme.outline, width: 1)
                           : BorderSide.none,
                     ),
                     child: InkWell(
                       onTap: () {
+                        HapticUtil.selectionClick();
                         Leader.push(
                           context,
-                          ResultPage(word: item.tag),
+                          ResultPage(
+                            word: item.tag,
+                            translatedName: item.translatedName ?? '',
+                          ),
                           rootNavigator: true,
                         );
                       },
                       onLongPress: () {
+                        HapticUtil.heavy();
                         Leader.push(
                           context,
                           IllustLightingPage(id: item.illust.id),
@@ -334,49 +342,68 @@ class _SearchPageState extends State<SearchPage>
                             item.illust.imageUrls.squareMedium,
                             fit: BoxFit.cover,
                           ),
-                          Positioned.fill(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  stops: const [0.35, 1.0],
-                                  colors: [
-                                    Colors.transparent,
-                                    Colors.black.withValues(alpha: 0.72),
-                                  ],
+                          if (!isEInk)
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    stops: const [0.0, 0.42, 1.0],
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.16),
+                                      Colors.black.withValues(alpha: 0.82),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                           Align(
                             alignment: Alignment.bottomCenter,
-                            child: Padding(
-                              padding: EdgeInsets.all(tokens.spacingSm),
+                            child: Container(
+                              width: double.infinity,
+                              color: isEInk ? colorScheme.surface : null,
+                              padding: EdgeInsets.fromLTRB(
+                                tokens.spacingSm,
+                                isEInk ? 4.0 : tokens.spacingSm,
+                                tokens.spacingSm,
+                                isEInk ? 4.0 : tokens.spacingSm,
+                              ),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
                                   Text(
-                                    "#${item.tag}",
+                                    '#${item.tag}',
                                     textAlign: TextAlign.center,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: textTheme.labelMedium?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
+                                      color: isEInk
+                                          ? colorScheme.onSurface
+                                          : Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.2,
                                     ),
                                   ),
                                   if (item.translatedName != null &&
-                                      item.translatedName!.isNotEmpty)
+                                      item.translatedName!.isNotEmpty) ...[
+                                    const SizedBox(height: 1),
                                     Text(
                                       item.translatedName!,
                                       textAlign: TextAlign.center,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: textTheme.labelSmall?.copyWith(
-                                        color: Colors.white.withValues(alpha: 0.85),
+                                        color: isEInk
+                                            ? colorScheme.onSurfaceVariant
+                                            : Colors.white.withValues(
+                                                alpha: 0.88,
+                                              ),
+                                        height: 1.15,
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -431,19 +458,34 @@ class _SearchPageState extends State<SearchPage>
   }
 
   Widget buildHistoryChip(TagsPersist f, BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isEInk = userSetting.isEInkMode;
     return GestureDetector(
       onLongPress: () => _confirmDeleteTag(f, context),
       child: InputChip(
         label: Text(f.name),
         visualDensity: VisualDensity.compact,
+        backgroundColor: colorScheme.surfaceContainerLow,
+        shape: const StadiumBorder(),
+        side: BorderSide(
+          color: isEInk
+              ? colorScheme.outline
+              : colorScheme.outlineVariant.withValues(alpha: 0.55),
+        ),
         onPressed: () {
+          HapticUtil.selectionClick();
           Leader.push(
             context,
             ResultPage(word: f.name, translatedName: f.translatedName),
             rootNavigator: true,
           );
         },
-        onDeleted: f.id != null ? () => tagHistoryStore.delete(f.id!) : null,
+        onDeleted: f.id != null
+            ? () {
+                HapticUtil.light();
+                tagHistoryStore.delete(f.id!);
+              }
+            : null,
       ),
     );
   }

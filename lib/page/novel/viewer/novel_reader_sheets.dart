@@ -30,6 +30,7 @@ import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/eink_epd_service.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
 Future<T?> _showSafeNovelSheet<T>({
@@ -146,6 +147,12 @@ Future<T?> _showSafeNovelSheet<T>({
   );
 }
 
+String _sheetPrevLabel(AppLocalizations? l10n) {
+  final raw = l10n?.pre;
+  if (raw == null || raw.isEmpty || raw == 'Pre') return 'Previous';
+  return raw;
+}
+
 String _surfacePresetLabel(
   BuildContext context,
   ReaderSurfacePreset preset,
@@ -158,6 +165,25 @@ String _surfacePresetLabel(
     ReaderSurfacePreset.softDark => l10n?.dark ?? 'Dark',
     ReaderSurfacePreset.amoled => l10n?.novel_reader_surface_amoled ?? 'AMOLED',
   };
+}
+
+Widget _surfacePresetSwatch(
+  BuildContext context,
+  ReaderSurfacePreset preset,
+) {
+  final resolved = NovelReaderPalette.resolve(context, preset);
+  return Container(
+    width: 14,
+    height: 14,
+    decoration: BoxDecoration(
+      color: resolved.background,
+      shape: BoxShape.circle,
+      border: Border.all(
+        color: resolved.foreground.withValues(alpha: 0.45),
+        width: 1.0,
+      ),
+    ),
+  );
 }
 
 String _fontPresetLabel(BuildContext context, ReaderFontPreset preset) {
@@ -658,9 +684,12 @@ Future<void> showNovelSettingsSheet({
                     children: [
                       for (final preset in ReaderSurfacePreset.values)
                         ChoiceChip(
+                          showCheckmark: false,
+                          avatar: _surfacePresetSwatch(context, preset),
                           label: Text(_surfacePresetLabel(context, preset)),
                           selected: current.surfacePreset == preset,
                           onSelected: (_) {
+                            HapticUtil.selectionClick();
                             updateSettings(
                               current.copyWith(surfacePreset: preset),
                             );
@@ -686,6 +715,7 @@ Future<void> showNovelSettingsSheet({
                           label: Text(_fontPresetLabel(context, preset)),
                           selected: current.fontPreset == preset,
                           onSelected: (_) {
+                            HapticUtil.selectionClick();
                             updateSettings(
                               current.copyWith(fontPreset: preset),
                             );
@@ -761,7 +791,7 @@ Future<void> showNovelChaptersSheet({
               if (hasSeriesChapters) ...[
                 AppSectionHeader(
                   title:
-                      '${l10n?.pre ?? 'Previous'} / ${l10n?.next ?? 'Next'}',
+                      '${_sheetPrevLabel(l10n)} / ${l10n?.next ?? 'Next'}',
                 ),
                 if (prevChapter != null)
                   ListTile(
@@ -771,7 +801,7 @@ Future<void> showNovelChaptersSheet({
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    subtitle: Text(l10n?.pre ?? 'Previous'),
+                    subtitle: Text(_sheetPrevLabel(l10n)),
                     enabled: prevChapter.viewable,
                     onTap: prevChapter.viewable
                         ? () {
@@ -802,72 +832,148 @@ Future<void> showNovelChaptersSheet({
               AppSectionHeader(
                 title: l10n?.novel_reader_chapters ?? 'Chapters',
               ),
-              ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
-                title: Text(l10n?.novel_reader_cover ?? 'Cover'),
-                trailing: Text(
-                  '1',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: currentPageIndex == 0
-                        ? colorScheme.onSecondaryContainer
-                        : colorScheme.onSurfaceVariant,
-                  ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: tokens.spacingSm),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusMd),
+                      ),
+                      leading: const Icon(Icons.menu_book_outlined),
+                      title: Text(l10n?.novel_reader_cover ?? 'Cover'),
+                      trailing: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: currentPageIndex == 0
+                              ? colorScheme.primary.withValues(alpha: 0.14)
+                              : colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(
+                            tokens.radiusFull,
+                          ),
+                        ),
+                        child: Text(
+                          '1',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: currentPageIndex == 0
+                                ? colorScheme.onSecondaryContainer
+                                : colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      selected: currentPageIndex == 0,
+                      selectedTileColor: colorScheme.secondaryContainer,
+                      selectedColor: colorScheme.onSecondaryContainer,
+                      onTap: () {
+                        HapticUtil.selectionClick();
+                        Navigator.of(sheetContext).pop();
+                        onSelectPage(0);
+                      },
+                    ),
+                    for (final chapter in pagination.chapters)
+                      ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(tokens.radiusMd),
+                        ),
+                        leading: Icon(
+                          activeChapterPageIndex == chapter.pageIndex
+                              ? Icons.bookmark
+                              : Icons.bookmark_outline,
+                        ),
+                        title: Text(
+                          chapter.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: activeChapterPageIndex == chapter.pageIndex
+                                ? colorScheme.primary.withValues(alpha: 0.14)
+                                : colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusFull,
+                            ),
+                          ),
+                          child: Text(
+                            '${chapter.pageIndex + 1}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: activeChapterPageIndex == chapter.pageIndex
+                                  ? colorScheme.onSecondaryContainer
+                                  : colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        selected: activeChapterPageIndex == chapter.pageIndex,
+                        selectedTileColor: colorScheme.secondaryContainer,
+                        selectedColor: colorScheme.onSecondaryContainer,
+                        onTap: () {
+                          HapticUtil.selectionClick();
+                          Navigator.of(sheetContext).pop();
+                          onSelectPage(chapter.pageIndex);
+                        },
+                      ),
+                    if (endPageIndex > 0)
+                      ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(tokens.radiusMd),
+                        ),
+                        leading: const Icon(Icons.flag_outlined),
+                        title: Text(
+                          l10n?.novel_reader_end_series_nav ??
+                              'End / Series Navigation',
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: currentPageIndex == endPageIndex
+                                ? colorScheme.primary.withValues(alpha: 0.14)
+                                : colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusFull,
+                            ),
+                          ),
+                          child: Text(
+                            '${endPageIndex + 1}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: currentPageIndex == endPageIndex
+                                  ? colorScheme.onSecondaryContainer
+                                  : colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        selected: currentPageIndex == endPageIndex,
+                        selectedTileColor: colorScheme.secondaryContainer,
+                        selectedColor: colorScheme.onSecondaryContainer,
+                        onTap: () {
+                          HapticUtil.selectionClick();
+                          Navigator.of(sheetContext).pop();
+                          onSelectPage(endPageIndex);
+                        },
+                      ),
+                  ],
                 ),
-                selected: currentPageIndex == 0,
-                selectedTileColor: colorScheme.secondaryContainer,
-                selectedColor: colorScheme.onSecondaryContainer,
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  onSelectPage(0);
-                },
               ),
-              for (final chapter in pagination.chapters)
-                ListTile(
-                  leading: const Icon(Icons.bookmark_outline),
-                  title: Text(
-                    chapter.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Text(
-                    '${chapter.pageIndex + 1}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: activeChapterPageIndex == chapter.pageIndex
-                          ? colorScheme.onSecondaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  selected: activeChapterPageIndex == chapter.pageIndex,
-                  selectedTileColor: colorScheme.secondaryContainer,
-                  selectedColor: colorScheme.onSecondaryContainer,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    onSelectPage(chapter.pageIndex);
-                  },
-                ),
-              if (endPageIndex > 0)
-                ListTile(
-                  leading: const Icon(Icons.flag_outlined),
-                  title: Text(
-                    l10n?.novel_reader_end_series_nav ??
-                        'End / Series Navigation',
-                  ),
-                  trailing: Text(
-                    '${endPageIndex + 1}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: currentPageIndex == endPageIndex
-                          ? colorScheme.onSecondaryContainer
-                          : colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  selected: currentPageIndex == endPageIndex,
-                  selectedTileColor: colorScheme.secondaryContainer,
-                  selectedColor: colorScheme.onSecondaryContainer,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    onSelectPage(endPageIndex);
-                  },
-                ),
               SizedBox(height: tokens.spacingSm),
             ],
           ),
@@ -986,7 +1092,7 @@ Future<void> showNovelMoreSheet({
             ),
             Divider(height: 1, color: colorScheme.outlineVariant),
             // Group 2: Series chapter switching
-            AppSectionHeader(title: l10n?.pre ?? 'Previous'),
+            AppSectionHeader(title: _sheetPrevLabel(l10n)),
             buildChapterTile(seriesNavigation?.prevNovel),
             AppSectionHeader(title: l10n?.next ?? 'Next'),
             buildChapterTile(seriesNavigation?.nextNovel),

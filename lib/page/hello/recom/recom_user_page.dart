@@ -21,15 +21,16 @@ import 'package:pixez/component/painer_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
+import 'package:pixez/theme/app_tokens.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomUserPage extends StatefulWidget {
   final RecomUserStore? recomUserStore;
 
-  const RecomUserPage({Key? key, this.recomUserStore}) : super(key: key);
+  const RecomUserPage({super.key, this.recomUserStore});
 
   @override
-  _RecomUserPageState createState() => _RecomUserPageState();
+  State<RecomUserPage> createState() => _RecomUserPageState();
 }
 
 class _RecomUserPageState extends State<RecomUserPage> {
@@ -39,7 +40,9 @@ class _RecomUserPageState extends State<RecomUserPage> {
   @override
   void initState() {
     _refreshController = EasyRefreshController(
-        controlFinishLoad: true, controlFinishRefresh: true);
+      controlFinishLoad: true,
+      controlFinishRefresh: true,
+    );
     _recomUserStore =
         widget.recomUserStore ?? RecomUserStore(_refreshController);
     if (widget.recomUserStore != null) {
@@ -57,40 +60,48 @@ class _RecomUserPageState extends State<RecomUserPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Observer(builder: (context) {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(I18n.of(context).recommend_for_you),
-        ),
-        body: EasyRefresh(
-          controller: _refreshController,
-          header: PixezDefault.header(context),
-          footer: PixezDefault.footer(context),
-          onRefresh: () => _recomUserStore.fetch(),
-          onLoad: () => _recomUserStore.next(),
-          refreshOnStart: widget.recomUserStore == null,
-          child: _recomUserStore.users.isEmpty
-              ? AppEmptyState(
-                  icon: Icons.people_outline,
-                  title: I18n.of(context).no_result,
-                )
-              : _buildList(),
-        ),
-      );
-    });
+    return Observer(
+      builder: (context) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(I18n.of(context).recommend_for_you),
+          ),
+          body: EasyRefresh(
+            controller: _refreshController,
+            header: PixezDefault.header(context),
+            footer: PixezDefault.footer(context),
+            onRefresh: () => _recomUserStore.fetch(),
+            onLoad: () => _recomUserStore.next(),
+            refreshOnStart: widget.recomUserStore == null,
+            child: _recomUserStore.users.isEmpty
+                ? AppEmptyState(
+                    icon: Icons.people_outline,
+                    title: I18n.of(context).no_result,
+                  )
+                : _buildList(context),
+          ),
+        );
+      },
+    );
   }
 
-  Widget _buildList() {
+  Widget _buildList(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
     return WaterfallFlow.builder(
-      gridDelegate: SliverWaterfallFlowDelegateWithMaxCrossAxisExtent(
+      padding: EdgeInsets.fromLTRB(
+        tokens.spacingXs + mediaPadding.left,
+        tokens.spacingSm,
+        tokens.spacingXs + mediaPadding.right,
+        tokens.spacingLg + mediaPadding.bottom,
+      ),
+      gridDelegate: const SliverWaterfallFlowDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 600,
       ),
       itemCount: _recomUserStore.users.length,
       itemBuilder: (context, index) {
         final data = _recomUserStore.users[index];
-        return PainterCard(
-          user: data,
-        );
+        return PainterCard(user: data);
       },
     );
   }

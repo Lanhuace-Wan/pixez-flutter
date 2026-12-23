@@ -54,10 +54,27 @@ import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart' show AppMotion;
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/theme/md3_transitions.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez_saf/pixez_saf.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
 import 'package:share_plus/share_plus.dart';
+
+String _formatLocalNovelDate(DateTime dt) {
+  final local = dt.toLocal();
+  final m = local.month.toString().padLeft(2, '0');
+  final d = local.day.toString().padLeft(2, '0');
+  final h = local.hour.toString().padLeft(2, '0');
+  final min = local.minute.toString().padLeft(2, '0');
+  return '${local.year}-$m-$d $h:$min';
+}
+
+String _readerPrevLabel(AppLocalizations? l10n) {
+  final raw = l10n?.pre;
+  if (raw == null || raw.isEmpty || raw == 'Pre') return 'Previous';
+  return raw;
+}
 
 class NovelViewerPage extends StatefulWidget {
   final int id;
@@ -517,7 +534,60 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     }
     final nextIndex = (currentLeft + deltaSlots * step).clamp(0, maxLeft);
     if (nextIndex == currentLeft) return;
+    HapticUtil.light();
     _jumpToPage(nextIndex);
+  }
+
+  void _jumpRelativeSection(BuildContext context, int direction) {
+    final result = _latestPagination;
+    if (result == null || result.pages.isEmpty) return;
+    final total = result.pages.length;
+    final currentLeft = (_latestLayout != null && _latestLayout!.isTwoPageSpread)
+        ? _latestLayout!.alignedLeftIndex(_focusedPageIndex, total)
+        : _focusedPageIndex.clamp(0, total - 1);
+    final stops = <int>{0};
+    for (final ch in result.chapters) {
+      stops.add(ch.pageIndex.clamp(0, total - 1));
+    }
+    if (total > 1) {
+      stops.add(total - 1);
+    }
+    final ordered = stops.toList()..sort();
+
+    if (direction < 0) {
+      for (var i = ordered.length - 1; i >= 0; i--) {
+        if (ordered[i] < currentLeft) {
+          HapticUtil.selectionClick();
+          _jumpToPage(ordered[i]);
+          return;
+        }
+      }
+      final prevNovel =
+          _novelStore.novelTextResponse?.seriesNavigation?.prevNovel;
+      if (prevNovel != null && prevNovel.viewable) {
+        HapticUtil.selectionClick();
+        _openChapter(context, prevNovel);
+      } else {
+        _handleReachedStartBeforeFirst(context);
+      }
+      return;
+    }
+
+    for (var i = 0; i < ordered.length; i++) {
+      if (ordered[i] > currentLeft) {
+        HapticUtil.selectionClick();
+        _jumpToPage(ordered[i]);
+        return;
+      }
+    }
+    final nextNovel =
+        _novelStore.novelTextResponse?.seriesNavigation?.nextNovel;
+    if (nextNovel != null && nextNovel.viewable) {
+      HapticUtil.selectionClick();
+      _openChapter(context, nextNovel);
+    } else {
+      _handleReachedEndPastLast(context);
+    }
   }
 
   void _handlePaginationChanged(
@@ -1694,9 +1764,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         : displayLeftIndex;
     final int previewRightIndex = previewLeftIndex + 1;
 
-    final String counterText;
+    final String? counterText;
     if (totalPages <= 0) {
-      counterText = '0 / 0';
+      counterText = null;
     } else if (isSpread) {
       counterText = previewRightIndex < totalPages
           ? '${previewLeftIndex + 1}–${previewRightIndex + 1} / $totalPages'
@@ -1729,6 +1799,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     return Row(
       children: [
         IconButton(
+          visualDensity: VisualDensity.compact,
           tooltip: l10n?.novel_reader_previous_page ?? 'Previous page',
           onPressed: canGoPrev ? () => _turnRelative(-1, context) : null,
           icon: Icon(
@@ -1739,16 +1810,28 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           ),
         ),
         Expanded(
-          child: Slider(
-            min: 0.0,
-            max: sliderMax,
-            divisions: sliderDivisions,
-            value: effectiveSliderValue,
-            onChanged: onSliderChanged,
-            onChangeEnd: onSliderChangeEnd,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: palette.accent,
+              inactiveTrackColor: palette.divider,
+              thumbColor: palette.accent,
+              overlayColor: palette.accent.withValues(alpha: 0.14),
+              trackHeight: 3.0,
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+            ),
+            child: Slider(
+              min: 0.0,
+              max: sliderMax,
+              divisions: sliderDivisions,
+              value: effectiveSliderValue,
+              onChanged: onSliderChanged,
+              onChangeEnd: onSliderChangeEnd,
+            ),
           ),
         ),
         IconButton(
+          visualDensity: VisualDensity.compact,
           tooltip: l10n?.novel_reader_next_page ?? 'Next page',
           onPressed: canGoNext ? () => _turnRelative(1, context) : null,
           icon: Icon(
@@ -1760,7 +1843,20 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ),
         Padding(
           padding: EdgeInsets.only(right: tokens.spacingSm),
-          child: Text(counterText, style: labelMedium),
+          child: counterText != null
+              ? Text(
+                  counterText,
+                  style: labelMedium.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                )
+              : Text(
+                  '—',
+                  style: labelMedium.copyWith(
+                    color: palette.mutedForeground.withValues(alpha: 0.55),
+                  ),
+                ),
         ),
       ],
     );
@@ -1778,48 +1874,178 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     required int progressPercent,
   }) {
     final tokens = AppTokens.of(context);
+    final isEInk = _settings.isEInkMode || userSetting.isEInkMode;
     final labelMedium =
         (Theme.of(context).textTheme.labelMedium ??
                 const TextStyle(fontSize: 12))
             .copyWith(color: palette.mutedForeground);
     final chapterLabel = activeChapterTitle?.trim();
+    final fallbackTitle =
+        (_novelStore.novel?.title ?? _novelStore.novelTextResponse?.title ?? '')
+            .trim();
+    final String headerText = (chapterLabel != null && chapterLabel.isNotEmpty)
+        ? (totalPages > 0
+              ? '$chapterLabel · $progressPercent%'
+              : chapterLabel)
+        : (fallbackTitle.isNotEmpty
+              ? (totalPages > 0
+                    ? '$fallbackTitle · $progressPercent%'
+                    : fallbackTitle)
+              : (totalPages > 0 ? '$progressPercent%' : ''));
+    final bool canOpenToc = _latestPagination != null;
 
-    return Material(
-      color: palette.cardSurface,
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.divider)),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          tokens.spacingMd,
+          0,
+          tokens.spacingMd,
+          tokens.spacingSm,
         ),
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Material(
+              color: isEInk
+                  ? palette.cardSurface
+                  : palette.cardSurface.withValues(alpha: 0.96),
+              elevation: isEInk ? 0 : 3,
+              shadowColor: palette.shadowColor.withValues(alpha: 0.22),
+              surfaceTintColor: Colors.transparent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.radiusXl),
+                side: BorderSide(
+                  color: palette.divider,
+                  width: isEInk ? 1.2 : 1.0,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spacingSm,
-                  vertical: tokens.spacingXs,
+                padding: EdgeInsets.fromLTRB(
+                  tokens.spacingSm,
+                  tokens.spacingXs + 2,
+                  tokens.spacingSm,
+                  tokens.spacingXs,
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (chapterLabel != null && chapterLabel.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          tokens.spacingMd,
-                          tokens.spacingXs,
-                          tokens.spacingMd,
-                          0,
-                        ),
-                        child: Text(
-                          '$chapterLabel · $progressPercent%',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: labelMedium,
-                        ),
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacingXs,
                       ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                tokens.radiusFull,
+                              ),
+                              onTap: canOpenToc
+                                  ? () {
+                                      HapticUtil.selectionClick();
+                                      _showChapters(context);
+                                    }
+                                  : null,
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: tokens.spacingSm,
+                                  vertical: 5.0,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.format_list_bulleted_rounded,
+                                      size: 15,
+                                      color: palette.accent,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        headerText,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: labelMedium.copyWith(
+                                          color: palette.foreground,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusFull,
+                            ),
+                            onTap: totalPages > 0
+                                ? () => _jumpRelativeSection(context, -1)
+                                : null,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6.0),
+                              child: Icon(
+                                Icons.keyboard_double_arrow_left_rounded,
+                                size: 17,
+                                color: palette.mutedForeground,
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusFull,
+                            ),
+                            onTap: totalPages > 0
+                                ? () => _jumpRelativeSection(context, 1)
+                                : null,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6.0),
+                              child: Icon(
+                                Icons.keyboard_double_arrow_right_rounded,
+                                size: 17,
+                                color: palette.mutedForeground,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusFull,
+                            ),
+                            onTap: () {
+                              HapticUtil.selectionClick();
+                              _showSettings(context);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.background.withValues(
+                                  alpha: isEInk ? 1.0 : 0.72,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  tokens.radiusFull,
+                                ),
+                                border: Border.all(color: palette.divider),
+                              ),
+                              child: Text(
+                                'Aa',
+                                style: labelMedium.copyWith(
+                                  color: palette.foreground,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     _buildScrubberRow(
                       context,
                       palette: palette,
@@ -2328,6 +2554,15 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   ) {
     final tokens = AppTokens.of(context);
     final l10n = AppLocalizations.of(context);
+    final isEInk = _settings.isEInkMode || userSetting.isEInkMode;
+    final nextNovel = nav.nextNovel;
+    final prevNovel = nav.prevNovel;
+    final Color ctaFg = isEInk
+        ? palette.background
+        : (ThemeData.estimateBrightnessForColor(palette.accent) ==
+                  Brightness.dark
+              ? Colors.white
+              : Colors.black);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -2342,30 +2577,89 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         color: palette.cardSurface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(tokens.radiusMd),
-          side: (_settings.isEInkMode || userSetting.isEInkMode)
-              ? BorderSide(color: palette.divider)
-              : BorderSide.none,
+          borderRadius: BorderRadius.circular(tokens.radiusLg),
+          side: BorderSide(
+            color: palette.divider,
+            width: isEInk ? 1.2 : 1.0,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (nav.prevNovel != null)
-              _buildChapterTile(
-                context,
-                label: l10n?.pre ?? 'Previous',
-                chapter: nav.prevNovel!,
-                icon: Icons.arrow_back_outlined,
-                palette: palette,
+            if (nextNovel != null)
+              InkWell(
+                onTap: nextNovel.viewable
+                    ? () {
+                        HapticUtil.selectionClick();
+                        _openChapter(context, nextNovel);
+                      }
+                    : null,
+                child: Padding(
+                  padding: EdgeInsets.all(tokens.spacingMd),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (l10n?.next ?? 'Next').toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: palette.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        nextNovel.title ?? nextNovel.contentOrder,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                          color: palette.foreground,
+                        ),
+                      ),
+                      if (nextNovel.viewable) ...[
+                        SizedBox(height: tokens.spacingMd),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: palette.accent,
+                              foregroundColor: ctaFg,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  tokens.radiusFull,
+                                ),
+                              ),
+                            ),
+                            onPressed: () {
+                              HapticUtil.selectionClick();
+                              _openChapter(context, nextNovel);
+                            },
+                            icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
+                            ),
+                            label: Text(l10n?.next ?? 'Next'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            if (nav.prevNovel != null && nav.nextNovel != null)
+            if (prevNovel != null && nextNovel != null)
               Divider(height: 1, color: palette.divider),
-            if (nav.nextNovel != null)
+            if (prevNovel != null)
               _buildChapterTile(
                 context,
-                label: l10n?.next ?? 'Next',
-                chapter: nav.nextNovel!,
-                icon: Icons.arrow_forward_outlined,
+                label: _readerPrevLabel(l10n),
+                chapter: prevNovel,
+                icon: Icons.arrow_back_outlined,
                 palette: palette,
               ),
           ],
@@ -2445,6 +2739,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               height: novelReaderCoverHeight(),
               fade: !(_settings.isEInkMode || userSetting.isEInkMode),
               heroTag: widget.coverHeroTag,
+              showFrame: _routeSettled,
             ),
           ),
           SizedBox(height: tokens.spacingMd),
@@ -2460,53 +2755,56 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     .copyWith(color: palette.foreground),
           ),
           SizedBox(height: tokens.spacingXs),
-          InkWell(
-            borderRadius: BorderRadius.circular(tokens.radiusSm),
-            onTap: () {
-              Leader.push(
+          () {
+            final String authorHeroTag =
+                'user_avatar_reader_scroll_${novel.user.id}_${identityHashCode(this)}';
+            void openAuthor() {
+              HapticUtil.selectionClick();
+              Leader.pushSharedElement(
                 context,
-                NovelUsersPage(id: novel.user.id),
-                icon: const Icon(Icons.person_outline),
-                title: Text(novel.user.name),
+                NovelUsersPage(id: novel.user.id, heroTag: authorHeroTag),
               );
-            },
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: tokens.spacingSm,
-                vertical: tokens.spacingXs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  PainterAvatar(
-                    url: novel.user.profileImageUrls.medium,
-                    id: novel.user.id,
-                    size: const Size(24, 24),
-                    onTap: () {
-                      Leader.push(
-                        context,
-                        NovelUsersPage(id: novel.user.id),
-                        icon: const Icon(Icons.person_outline),
-                        title: Text(novel.user.name),
-                      );
-                    },
-                  ),
-                  SizedBox(width: tokens.spacingSm),
-                  Flexible(
-                    child: Text(
-                      novel.user.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          (textTheme.labelLarge ??
-                                  const TextStyle(fontSize: 14))
-                              .copyWith(color: palette.accent),
+            }
+
+            return InkWell(
+              borderRadius: BorderRadius.circular(tokens.radiusFull),
+              onTap: openAuthor,
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spacingSm + 2,
+                  vertical: tokens.spacingXs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Md3SharedElement(
+                      tag: authorHeroTag,
+                      closedRadius: 12.0,
+                      openRadius: 40.0,
+                      child: PainterAvatar(
+                        url: novel.user.profileImageUrls.medium,
+                        id: novel.user.id,
+                        size: const Size(24, 24),
+                        onTap: openAuthor,
+                      ),
                     ),
-                  ),
-                ],
+                    SizedBox(width: tokens.spacingSm),
+                    Flexible(
+                      child: Text(
+                        novel.user.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            (textTheme.labelLarge ??
+                                    const TextStyle(fontSize: 14))
+                                .copyWith(color: palette.accent),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          }(),
           if (novel.series.id != null) ...[
             SizedBox(height: tokens.spacingXs),
             ActionChip(
@@ -2537,7 +2835,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
           _buildNumItem(context, novel, palette),
           SizedBox(height: tokens.spacingXs),
           Text(
-            '${novel.createDate}',
+            _formatLocalNovelDate(novel.createDate),
             style: (textTheme.labelSmall ?? const TextStyle(fontSize: 11))
                 .copyWith(color: palette.mutedForeground),
           ),
@@ -2813,10 +3111,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         );
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: palette.cardSurface,
-          borderRadius: BorderRadius.circular(tokens.radiusSm),
+          borderRadius: BorderRadius.circular(tokens.radiusFull),
+          border: Border.all(color: palette.divider),
         ),
         child: RichText(
           text: TextSpan(
@@ -2852,12 +3151,18 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: WrapAlignment.center,
-      spacing: 12,
+      spacing: 14,
       runSpacing: 4,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Icon(
+              Icons.favorite_outline,
+              size: 13,
+              color: palette.mutedForeground,
+            ),
+            const SizedBox(width: 4),
             Text('${l10n?.total_bookmark ?? 'Likes'} ', style: labelStyle),
             Text('${novel.totalBookmarks}', style: valueStyle),
           ],
@@ -2865,6 +3170,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Icon(
+              Icons.visibility_outlined,
+              size: 13,
+              color: palette.mutedForeground,
+            ),
+            const SizedBox(width: 4),
             Text('${l10n?.total_view ?? 'Views'} ', style: labelStyle),
             Text('${novel.totalView}', style: valueStyle),
           ],

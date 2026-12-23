@@ -23,6 +23,7 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 
 class PictureListPage extends StatefulWidget {
   final IllustStore store;
@@ -151,10 +152,21 @@ class _PictureListPageState extends State<PictureListPage> {
         result++;
       else
         result--;
-      _pageController.animateToPage(result,
-          duration: Duration(milliseconds: 200), curve: Curves.easeInOut);
       if (result >= _iStores.length) result = _iStores.length - 1;
       if (result < 0) result = 0;
+      final Duration pageDuration = AppMotion.resolve(
+        context,
+        AppMotion.short4,
+      );
+      if (pageDuration == Duration.zero) {
+        _pageController.jumpToPage(result);
+      } else {
+        _pageController.animateToPage(
+          result,
+          duration: pageDuration,
+          curve: AppMotion.emphasizedDecelerate,
+        );
+      }
       setState(() {
         nowPosition = result;
       });

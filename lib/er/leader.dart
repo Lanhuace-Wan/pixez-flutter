@@ -405,12 +405,15 @@ class Leader {
   /// Pushes [widget] with the MD3 shared-element (arc Hero flight) route.
   ///
   /// The background page stays still under a deepening scrim while any
-  /// [Md3SharedElement] / [NullHero] with a matching tag flies along an arc.
+  /// [Md3SharedElement] / [NullHero] with a matching tag flies along an arc
+  /// (including circular avatars via [Md3SharedElement.circle] or half-size
+  /// `closedRadius`/`openRadius`).
   /// Falls back to [push] under Fluent, E-Ink, or "no transition animations".
   static Future<dynamic> pushSharedElement(
     BuildContext context,
     Widget widget, {
     bool rootNavigator = false,
+    RouteSettings? settings,
   }) {
     if (_isFluent || Md3MotionPolicy.isInstant(context)) {
       return push(context, widget, rootNavigator: rootNavigator);
@@ -418,6 +421,43 @@ class Leader {
     return Navigator.of(
       context,
       rootNavigator: rootNavigator,
-    ).push(Md3SharedElementPageRoute<dynamic>(builder: (_) => widget));
+    ).push(
+      Md3SharedElementPageRoute<dynamic>(
+        builder: (_) => widget,
+        settings: settings,
+      ),
+    );
+  }
+
+  /// Builds an Android 15/16 MD3 `SearchBar -> SearchView` expansion route
+  /// (350ms `emphasizedDecelerate` / 250ms `emphasizedAccelerate`, top-anchored
+  /// container reveal + subtle scrim, 150ms crossfade in reduced motion,
+  /// [Duration.zero] in E-Ink).
+  static Route<T> buildSearchViewRoute<T>(
+    Widget widget, {
+    RouteSettings? settings,
+  }) {
+    return Md3SearchExpandPageRoute<T>(
+      builder: (_) => widget,
+      settings: settings,
+    );
+  }
+
+  /// Pushes [widget] (e.g. `SearchSuggestionPage`) using the MD3
+  /// `SearchBar -> SearchView` container-expansion transition.
+  static Future<T?> pushSearchView<T>(
+    BuildContext context,
+    Widget widget, {
+    bool rootNavigator = false,
+    RouteSettings? settings,
+  }) async {
+    if (_isFluent) {
+      final dynamic result = await FluentLeader.push(context, widget);
+      return result as T?;
+    }
+    return Navigator.of(
+      context,
+      rootNavigator: rootNavigator,
+    ).push<T>(buildSearchViewRoute<T>(widget, settings: settings));
   }
 }

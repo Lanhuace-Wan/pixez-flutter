@@ -188,6 +188,7 @@ class NovelCard extends StatelessWidget {
   final int id;
   final Novel novel;
   final NovelStore? novelStore;
+  final int? initialMarkerPage;
   final String? titlePrefix;
   final VoidCallback? onTap;
   final VoidCallback? onAuthorTap;
@@ -199,6 +200,7 @@ class NovelCard extends StatelessWidget {
     required this.id,
     required this.novel,
     this.novelStore,
+    this.initialMarkerPage,
     this.titlePrefix,
     this.onTap,
     this.onAuthorTap,
@@ -217,7 +219,12 @@ class NovelCard extends StatelessWidget {
     HapticUtil.selectionClick();
     Leader.push(
       context,
-      NovelViewerPage(id: novel.id, novelStore: novelStore),
+      NovelViewerPage(
+        id: novel.id,
+        novelStore: novelStore,
+        initialMarkerPage: initialMarkerPage,
+        initialTitle: novel.title,
+      ),
       icon: const Icon(Icons.menu_book_outlined),
       title: Text(novel.title),
     );
@@ -532,6 +539,8 @@ class NovelCard extends StatelessWidget {
         openBuilder: (_) => NovelViewerPage(
           id: novel.id,
           novelStore: novelStore ?? NovelStore(novel.id, novel),
+          initialMarkerPage: initialMarkerPage,
+          initialTitle: novel.title,
           coverHeroTag: coverHeroTag,
         ),
       ),

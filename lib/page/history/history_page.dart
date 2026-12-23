@@ -45,61 +45,91 @@ class HistoryPage extends HookConsumerWidget {
   ) {
     final l10n = I18n.of(context);
     final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isEInk = userSetting.isEInkMode;
     final reIllust = data.reversed.toList();
 
     return Column(
       children: [
-        AppReadableContainer(
-          maxWidth: 720,
-          padding: EdgeInsets.fromLTRB(
-            tokens.spacingLg,
-            tokens.spacingMd,
-            tokens.spacingLg,
-            tokens.spacingSm,
-          ),
-          child: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: searchController,
-            builder: (context, value, _) {
-              return TextField(
-                controller: searchController,
-                onChanged: (word) {
-                  if (word.trim().isNotEmpty) {
-                    ref.read(historyProvider.notifier).search(word.trim());
-                  } else {
-                    ref.read(historyProvider.notifier).fetch();
-                  }
-                },
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: l10n.search_word_hint,
-                  isDense: true,
-                  filled: true,
-                  fillColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusFull),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusFull),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusFull),
-                    borderSide: BorderSide.none,
-                  ),
-                  suffixIcon: value.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close),
-                          tooltip: l10n.clear,
-                          onPressed: () {
-                            searchController.clear();
-                            ref.read(historyProvider.notifier).fetch();
-                          },
-                        )
-                      : null,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: colorScheme.outlineVariant.withValues(
+                  alpha: isEInk ? 1.0 : 0.45,
                 ),
-              );
-            },
+              ),
+            ),
+          ),
+          child: AppReadableContainer(
+            maxWidth: 720,
+            padding: EdgeInsets.symmetric(
+              horizontal: tokens.spacingLg,
+              vertical: tokens.spacingSm,
+            ),
+            child: SizedBox(
+              height: 44,
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: searchController,
+                builder: (context, value, _) {
+                  return TextField(
+                    controller: searchController,
+                    onChanged: (word) {
+                      if (word.trim().isNotEmpty) {
+                        ref.read(historyProvider.notifier).search(word.trim());
+                      } else {
+                        ref.read(historyProvider.notifier).fetch();
+                      }
+                    },
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      hintText: l10n.search_word_hint,
+                      isDense: true,
+                      filled: true,
+                      fillColor: colorScheme.surfaceContainerHigh,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacingMd,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusFull),
+                        borderSide: isEInk
+                            ? BorderSide(color: colorScheme.outline)
+                            : BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusFull),
+                        borderSide: isEInk
+                            ? BorderSide(color: colorScheme.outline)
+                            : BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusFull),
+                        borderSide: isEInk
+                            ? BorderSide(color: colorScheme.primary, width: 1.5)
+                            : BorderSide.none,
+                      ),
+                      suffixIcon: value.text.isNotEmpty
+                          ? IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.close, size: 18),
+                              tooltip: l10n.clear,
+                              onPressed: () {
+                                searchController.clear();
+                                ref.read(historyProvider.notifier).fetch();
+                              },
+                            )
+                          : null,
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -126,8 +156,18 @@ class HistoryPage extends HookConsumerWidget {
                       itemBuilder: (context, index) {
                         final item = reIllust[index];
                         return Card(
+                          elevation: 0,
+                          color: colorScheme.surfaceContainerLow,
                           margin: EdgeInsets.zero,
                           clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              tokens.radiusMd,
+                            ),
+                            side: isEInk
+                                ? BorderSide(color: colorScheme.outline)
+                                : BorderSide.none,
+                          ),
                           child: InkWell(
                             onTap: () {
                               HapticUtil.selectionClick();

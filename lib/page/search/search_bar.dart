@@ -1,99 +1,34 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
-/// Canonical MD3 Baseline vertical fade-through route transition for opening
-/// search and suggestion views, collapsing cleanly under reduced motion.
+/// Canonical MD3 SearchBar -> SearchView route transition, delegating to
+/// [Leader.buildSearchViewRoute] so E-Ink instant, reduced-motion crossfade,
+/// and top-anchored SearchView container reveal stay unified.
 Route<T> buildSearchTransitionRoute<T>(
   BuildContext context,
   WidgetBuilder builder,
 ) {
-  final bool reducedMotion = AppMotion.isReducedMotion(context);
-  return PageRouteBuilder<T>(
-    transitionDuration: AppMotion.resolve(context, AppMotion.medium2),
-    reverseTransitionDuration: AppMotion.resolve(context, AppMotion.short4),
-    pageBuilder: (routeContext, animation, secondaryAnimation) =>
-        builder(routeContext),
-    transitionsBuilder: (routeContext, animation, secondaryAnimation, child) {
-      if (reducedMotion || AppMotion.isReducedMotion(routeContext)) {
-        return child;
-      }
-      return _SearchRouteTransition(animation: animation, child: child);
-    },
-  );
-}
-
-class _SearchRouteTransition extends StatefulWidget {
-  const _SearchRouteTransition({
-    required this.animation,
-    required this.child,
-  });
-
-  final Animation<double> animation;
-  final Widget child;
-
-  @override
-  State<_SearchRouteTransition> createState() => _SearchRouteTransitionState();
-}
-
-class _SearchRouteTransitionState extends State<_SearchRouteTransition> {
-  late CurvedAnimation _curved;
-  late Animation<Offset> _slide;
-
-  @override
-  void initState() {
-    super.initState();
-    _initAnimations();
-  }
-
-  void _initAnimations() {
-    _curved = CurvedAnimation(
-      parent: widget.animation,
-      curve: AppMotion.emphasizedDecelerate,
-      reverseCurve: AppMotion.emphasizedAccelerate,
-    );
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.04),
-      end: Offset.zero,
-    ).animate(_curved);
-  }
-
-  @override
-  void didUpdateWidget(covariant _SearchRouteTransition oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.animation != widget.animation) {
-      _curved.dispose();
-      _initAnimations();
-    }
-  }
-
-  @override
-  void dispose() {
-    _curved.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _curved,
-      child: SlideTransition(position: _slide, child: widget.child),
-    );
-  }
+  return Leader.buildSearchViewRoute<T>(builder(context));
 }
 
 class SearchBar extends StatelessWidget {
   final VoidCallback? onSaucenao;
   final VoidCallback? onTap;
   final String? hintText;
+  final Object? heroTag;
 
   const SearchBar({
     Key? key,
     this.onSaucenao,
     this.onTap,
     this.hintText,
+    this.heroTag,
   }) : super(key: key);
 
   @override
@@ -101,18 +36,17 @@ class SearchBar extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final tokens = AppTokens.of(context);
+    final isEInk = userSetting.isEInkMode;
 
     void openSearch() {
+      HapticUtil.selectionClick();
       if (onTap != null) {
         onTap!();
         return;
       }
-      Navigator.push(
+      Leader.pushSearchView(
         context,
-        buildSearchTransitionRoute(
-          context,
-          (_) => const SearchSuggestionPage(),
-        ),
+        const SearchSuggestionPage(),
       );
     }
 
@@ -124,7 +58,13 @@ class SearchBar extends StatelessWidget {
       ),
       child: Material(
         color: colorScheme.surfaceContainerHigh,
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(
+          side: isEInk
+              ? BorderSide(color: colorScheme.outline, width: 1)
+              : BorderSide(
+                  color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                ),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: openSearch,
@@ -133,7 +73,7 @@ class SearchBar extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                SizedBox(width: tokens.spacingMd),
+                SizedBox(width: tokens.spacingLg),
                 Icon(
                   Icons.search,
                   color: colorScheme.onSurfaceVariant,

@@ -22,11 +22,14 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_persist.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_container_transform.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 /// Reusable MD3 Baseline novel history list and empty state without an outer
@@ -176,50 +179,80 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
                 tokens: tokens,
                 itemBuilder: (context, index, isGrid) {
                   final NovelPersist novel = items[index];
-                  return Padding(
-                    padding: isGrid
-                        ? EdgeInsets.zero
-                        : EdgeInsets.symmetric(
-                            horizontal: tokens.spacingMd,
-                            vertical: tokens.spacingXs,
-                          ),
-                    child: Card(
+                  final bool useContainerTransform =
+                      hasMaterial && !Leader.isFluent;
+                  final bool hasCover = novel.pictureUrl.isNotEmpty;
+                  final String coverHeroTag =
+                      'novel_history_cover_${novel.novelId}_${index}_${identityHashCode(this)}';
+                  final outlineVariant =
+                      colorScheme?.outlineVariant ??
+                      (isDark
+                          ? const Color(0xFF8C8C8C)
+                          : const Color(0xFF757575));
+                  final showEInkBorder =
+                      userSetting.isEInkMode ||
+                      (theme?.cardTheme.shape is RoundedRectangleBorder &&
+                          (theme!.cardTheme.shape! as RoundedRectangleBorder)
+                                  .side !=
+                              BorderSide.none);
+
+                  Widget buildHistoryCard(
+                    BuildContext cardCtx,
+                    VoidCallback onCardTap,
+                  ) {
+                    final bool hideStaticCover =
+                        Md3ContainerTransformScope.isFadingClosedCopyOf(
+                          cardCtx,
+                        );
+                    return Card(
                       elevation: 0,
                       margin: EdgeInsets.zero,
                       color: cardColor,
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(tokens.radiusMd),
+                        side: showEInkBorder
+                            ? BorderSide(color: outlineVariant, width: 1)
+                            : BorderSide.none,
                       ),
                       child: InkWell(
-                        onTap: () {
-                          HapticUtil.selectionClick();
-                          Leader.push(
-                            context,
-                            NovelViewerPage(id: novel.novelId),
-                            icon: const Icon(Icons.menu_book_outlined),
-                            title: Text(novel.title),
-                          );
-                        },
+                        onTap: onCardTap,
                         child: Padding(
                           padding: EdgeInsets.symmetric(
                             horizontal: tokens.spacingMd,
-                            vertical: tokens.spacingSm,
+                            vertical: tokens.spacingSm + 2,
                           ),
                           child: Row(
                             children: [
-                              if (novel.pictureUrl.isNotEmpty) ...[
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    tokens.radiusSm,
-                                  ),
-                                  child: ColoredBox(
-                                    color: placeholderColor,
-                                    child: PixivImage(
-                                      novel.pictureUrl,
-                                      width: 48,
-                                      height: 64,
-                                      fit: BoxFit.cover,
+                              if (hasCover) ...[
+                                Visibility(
+                                  visible: !hideStaticCover,
+                                  maintainSize: true,
+                                  maintainAnimation: true,
+                                  maintainState: true,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(
+                                      tokens.radiusSm,
+                                    ),
+                                    child: ColoredBox(
+                                      color: placeholderColor,
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 66,
+                                        child: Md3SharedElement(
+                                          tag: useContainerTransform
+                                              ? coverHeroTag
+                                              : null,
+                                          closedRadius: tokens.radiusSm,
+                                          openRadius: tokens.radiusMd,
+                                          child: PixivImage(
+                                            novel.pictureUrl,
+                                            width: 48,
+                                            height: 66,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -240,7 +273,10 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
                                                     fontSize: 16,
                                                     fontWeight: FontWeight.w500,
                                                   ))
-                                              .copyWith(color: onSurface),
+                                              .copyWith(
+                                                color: onSurface,
+                                                height: 1.25,
+                                              ),
                                     ),
                                     SizedBox(height: tokens.spacingXs),
                                     GestureDetector(
@@ -300,6 +336,53 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
                           ),
                         ),
                       ),
+                    );
+                  }
+
+                  final EdgeInsets itemPadding = isGrid
+                      ? EdgeInsets.zero
+                      : EdgeInsets.symmetric(
+                          horizontal: tokens.spacingMd,
+                          vertical: tokens.spacingXs,
+                        );
+
+                  if (!useContainerTransform) {
+                    return Padding(
+                      padding: itemPadding,
+                      child: buildHistoryCard(context, () {
+                        HapticUtil.selectionClick();
+                        Leader.push(
+                          context,
+                          NovelViewerPage(
+                            id: novel.novelId,
+                            initialTitle: novel.title,
+                          ),
+                          icon: const Icon(Icons.menu_book_outlined),
+                          title: Text(novel.title),
+                        );
+                      }),
+                    );
+                  }
+
+                  return Padding(
+                    padding: itemPadding,
+                    child: Md3OpenContainer(
+                      closedRadius: tokens.radiusMd,
+                      closedColor: cardColor,
+                      openColor: NovelReaderPalette.resolve(
+                        context,
+                        NovelReaderPrefs.loadSurfacePreset(),
+                      ).background,
+                      closedBuilder: (closedCtx, open) =>
+                          buildHistoryCard(closedCtx, () {
+                            HapticUtil.selectionClick();
+                            open();
+                          }),
+                      openBuilder: (_) => NovelViewerPage(
+                        id: novel.novelId,
+                        initialTitle: novel.title,
+                        coverHeroTag: hasCover ? coverHeroTag : null,
+                      ),
                     ),
                   );
                 },
@@ -311,51 +394,82 @@ class _NovelHistoryBodyState extends State<NovelHistoryBody> {
 
         return Column(
           children: [
-            AppReadableContainer(
-              maxWidth: 720,
-              padding: EdgeInsets.fromLTRB(
-                tokens.spacingLg,
-                tokens.spacingMd,
-                tokens.spacingLg,
-                tokens.spacingSm,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colorScheme?.surface,
+                border: Border(
+                  bottom: BorderSide(
+                    color: (colorScheme?.outlineVariant ?? const Color(0xFF757575))
+                        .withValues(alpha: userSetting.isEInkMode ? 1.0 : 0.45),
+                  ),
+                ),
               ),
-              child: TextField(
-                controller: _searchController,
-                onChanged: (value) {
-                  setState(() {
-                    _searchQuery = value;
-                  });
-                },
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: l10n?.search_word_hint ?? 'Search',
-                  isDense: true,
-                  filled: true,
-                  fillColor: colorScheme?.surfaceContainerHigh,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusFull),
-                    borderSide: BorderSide.none,
+              child: AppReadableContainer(
+                maxWidth: 720,
+                padding: EdgeInsets.symmetric(
+                  horizontal: tokens.spacingLg,
+                  vertical: tokens.spacingSm,
+                ),
+                child: SizedBox(
+                  height: 44,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (value) {
+                      setState(() {
+                        _searchQuery = value;
+                      });
+                    },
+                    style: textTheme?.bodyMedium?.copyWith(color: onSurface),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      hintText: l10n?.search_word_hint ?? 'Search',
+                      isDense: true,
+                      filled: true,
+                      fillColor: colorScheme?.surfaceContainerHigh,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacingMd,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusFull),
+                        borderSide: userSetting.isEInkMode
+                            ? BorderSide(
+                                color: colorScheme?.outline ?? onSurface,
+                              )
+                            : BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusFull),
+                        borderSide: userSetting.isEInkMode
+                            ? BorderSide(
+                                color: colorScheme?.outline ?? onSurface,
+                              )
+                            : BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusFull),
+                        borderSide: userSetting.isEInkMode
+                            ? BorderSide(
+                                color: colorScheme?.primary ?? authorColor,
+                                width: 1.5,
+                              )
+                            : BorderSide.none,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.close, size: 18),
+                              tooltip: l10n?.clear ?? 'Clear',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                });
+                              },
+                            )
+                          : null,
+                    ),
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusFull),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(tokens.radiusFull),
-                    borderSide: BorderSide.none,
-                  ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.close),
-                          tooltip: l10n?.clear ?? 'Clear',
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                            });
-                          },
-                        )
-                      : null,
                 ),
               ),
             ),

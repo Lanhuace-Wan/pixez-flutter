@@ -107,17 +107,104 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
     };
   }
 
+  ThemeData _buildGroupedCardTheme(BuildContext context) {
+    final ThemeData baseTheme = Theme.of(context);
+    final ColorScheme colorScheme = baseTheme.colorScheme;
+    final AppTokens tokens = AppTokens.of(context);
+    final BorderSide existingSide =
+        baseTheme.cardTheme.shape is RoundedRectangleBorder
+        ? (baseTheme.cardTheme.shape! as RoundedRectangleBorder).side
+        : BorderSide.none;
+    return baseTheme.copyWith(
+      cardTheme: baseTheme.cardTheme.copyWith(
+        elevation: 0,
+        color: colorScheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusLg),
+          side: existingSide,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLeadingBadge(
+    BuildContext context,
+    IconData icon, {
+    Color? containerColor,
+    Color? iconColor,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool isEInk = userSetting.isEInkMode;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: isEInk
+            ? Colors.transparent
+            : (containerColor ??
+                  colorScheme.primaryContainer.withValues(alpha: 0.72)),
+        borderRadius: BorderRadius.circular(10),
+        border: isEInk
+            ? Border.all(color: colorScheme.outlineVariant, width: 1)
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        icon,
+        size: 20,
+        color: isEInk
+            ? colorScheme.onSurface
+            : (iconColor ?? colorScheme.onPrimaryContainer),
+      ),
+    );
+  }
+
+  Widget _buildCardGroup(List<Widget> children) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildGroupDivider(
+    ColorScheme colorScheme, {
+    double indent = 68,
+  }) {
+    return Divider(
+      height: 1,
+      thickness: 1,
+      indent: indent,
+      endIndent: 16,
+      color: userSetting.isEInkMode
+          ? colorScheme.outlineVariant
+          : colorScheme.outlineVariant.withValues(alpha: 0.45),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = I18n.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = AppTokens.of(context);
     final mediaPadding = MediaQuery.paddingOf(context);
+    final EdgeInsets headerPadding = EdgeInsets.fromLTRB(
+      tokens.spacingXs,
+      tokens.spacingLg,
+      tokens.spacingXs,
+      tokens.spacingSm,
+    );
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.quality_setting)),
       body: Observer(
         builder: (context) {
+          final groupedTheme = _buildGroupedCardTheme(context);
           final qualityItems = [l10n.medium, l10n.large, l10n.source];
           final zoomQualityItems = [l10n.large, l10n.source];
           final welcomeItems = userSetting.materialWelcomePages
@@ -126,434 +213,563 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
           final crossCountItems = ['2', '3', '4', 'Adapt'];
           final taskCountItems = List<String>.generate(10, (i) => '${i + 1}');
 
-          return AppReadableContainer(
-            maxWidth: 720.0,
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                mediaPadding.left,
-                0,
-                mediaPadding.right,
-                tokens.spacingXl + mediaPadding.bottom,
-              ),
-              children: [
-              AppSectionHeader(title: l10n.setting),
-              if (Platform.isAndroid)
-                ListTile(
-                  leading: const Icon(Icons.android),
-                  trailing: const Icon(Icons.chevron_right),
-                  title: Text(l10n.platform_special_setting),
-                  subtitle: Text(
-                    'For Android',
-                    style: TextStyle(color: colorScheme.primary),
-                  ),
-                  onTap: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (context) => PlatformPage()),
-                    );
-                  },
+          return Theme(
+            data: groupedTheme,
+            child: AppReadableContainer(
+              maxWidth: 720.0,
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  tokens.spacingLg + mediaPadding.left,
+                  tokens.spacingXs,
+                  tokens.spacingLg + mediaPadding.right,
+                  tokens.spacingXl + mediaPadding.bottom,
                 ),
-              ListTile(
-                leading: const Icon(Icons.network_check_outlined),
-                title: Text(l10n.network),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(
-                  context,
-                  const NetworkPage(automaticallyImplyLeading: true),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: Text(l10n.share_info_format),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Leader.push(context, const CopyTextPage()),
-              ),
-              _buildLanguageSelect(context),
-              Divider(color: colorScheme.outlineVariant),
-
-              AppSectionHeader(title: l10n.quality_setting),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.feed_outlined,
-                title: l10n.feed_preview_quality,
-                index: userSetting.feedPreviewQuality,
-                items: qualityItems,
-                onChange: (index) => userSetting.changeFeedPreviewQuality(index),
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.photo_outlined,
-                title: l10n.illustration_detail_page_quality,
-                index: userSetting.pictureQuality,
-                items: qualityItems,
-                onChange: (index) => userSetting.setPictureQuality(index),
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.photo_album_outlined,
-                title: l10n.manga_detail_page_quality,
-                index: userSetting.mangaQuality,
-                items: qualityItems,
-                onChange: (index) => userSetting.setMangaQuality(index),
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.zoom_out_map,
-                title: l10n.large_preview_zoom_quality,
-                index: userSetting.zoomQuality,
-                items: zoomQualityItems,
-                onChange: (index) => userSetting.change(index),
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.home_outlined,
-                title: l10n.welcome_page,
-                index: userSetting.materialWelcomePageIndex,
-                items: welcomeItems,
-                onChange: (index) =>
-                    userSetting.setMaterialWelcomePageIndex(index),
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.layers_outlined,
-                title: l10n.layout_mode,
-                index: userSetting.padMode,
-                items: const ['V:H', 'V:V', 'H:H'],
-                onChange: (index) => userSetting.setPadMode(index),
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.stay_primary_portrait,
-                title: l10n.crosscount,
-                index: userSetting.crossAdapt ? 3 : userSetting.crossCount - 2,
-                items: crossCountItems,
-                onChange: (index) async {
-                  if (index == 3) {
-                    await userSetting.setCrossAdapt(true);
-                    if (!context.mounted) return;
-                    Leader.push(
-                      context,
-                      const SettingCrossAdpaterPage(h: false),
-                    );
-                    return;
-                  }
-                  await userSetting.setCrossAdapt(false);
-                  await userSetting.setCrossCount(index + 2);
-                },
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.stay_primary_landscape,
-                title: l10n.crosscount,
-                index: userSetting.hCrossAdapt
-                    ? 3
-                    : userSetting.hCrossCount - 2,
-                items: crossCountItems,
-                onChange: (index) async {
-                  if (index == 3) {
-                    await userSetting.setHCrossAdapt(true);
-                    if (!context.mounted) return;
-                    Leader.push(
-                      context,
-                      const SettingCrossAdpaterPage(h: true),
-                    );
-                    return;
-                  }
-                  await userSetting.setHCrossAdapt(false);
-                  userSetting.setHCrossCount(index + 2);
-                },
-              ),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.task_outlined,
-                title: l10n.max_download_task_running_count,
-                index: userSetting.maxRunningTask - 1,
-                items: taskCountItems,
-                onChange: (index) => userSetting.setMaxRunningTask(index + 1),
-              ),
-              if (_widgetTypeIndex != -1)
-                _buildChoiceListTile(
-                  context,
-                  icon: Icons.widgets_outlined,
-                  title: l10n.appwidget_recommend_type,
-                  index: _widgetTypeIndex,
-                  items: [l10n.recommend, l10n.rank, l10n.news],
-                  onChange: (index) async {
-                    final type = _typeList[index];
-                    setState(() {
-                      _widgetTypeIndex = index;
-                    });
-                    await _saveWidgetIllustType(type);
-                  },
-                ),
-              Divider(color: colorScheme.outlineVariant),
-
-              AppSectionHeader(title: l10n.novel),
-              _buildChoiceListTile(
-                context,
-                icon: Icons.menu_book_outlined,
-                title: l10n.novel_default_reading_mode,
-                index: userSetting.novelReadingMode,
-                items: [
-                  l10n.novel_reader_mode_scroll,
-                  l10n.novel_reader_mode_paged,
-                ],
-                onChange: (index) => userSetting.setNovelReadingMode(index),
-              ),
-              SwitchListTile(
-                value: userSetting.isEInkMode,
-                title: Text(l10n.eink_color_mode),
-                subtitle: Text(l10n.eink_color_mode_subtitle),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  await userSetting.setIsEInkMode(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.disableAnimations,
-                title: Text(l10n.disable_animations_mode),
-                subtitle: Text(l10n.disable_animations_mode_subtitle),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  await userSetting.setDisableAnimations(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.staggeredListEntrance,
-                title: Text(l10n.staggered_list_entrance),
-                subtitle: Text(l10n.staggered_list_entrance_subtitle),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  await userSetting.setStaggeredListEntrance(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.eInkPagedBrowsing,
-                title: Text(l10n.eink_paged_browsing),
-                subtitle: Text(l10n.eink_paged_browsing_subtitle),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  await userSetting.setEInkPagedBrowsing(value);
-                },
-              ),
-              if (userSetting.isEInkMode) ...[
-                ListTile(
-                  leading: const Icon(Icons.display_settings_outlined),
-                  title: Text(l10n.eink_full_refresh_interval),
-                  subtitle: Text(l10n.eink_full_refresh_interval_summary),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    tokens.spacingLg,
-                    0,
-                    tokens.spacingLg,
-                    tokens.spacingSm,
-                  ),
-                  child: Wrap(
-                    spacing: tokens.spacingSm,
-                    runSpacing: tokens.spacingSm,
-                    children: [
-                      for (final int cadence in const <int>[1, 3, 5, 10, 0])
-                        ChoiceChip(
-                          label: Text(
-                            _eInkRefreshCadenceLabel(context, cadence),
-                          ),
-                          selected:
-                              userSetting.eInkFullRefreshInterval == cadence,
-                          onSelected: (bool isSelected) async {
-                            if (!isSelected) return;
-                            HapticUtil.selectionClick();
-                            await userSetting.setEInkFullRefreshInterval(
-                              cadence,
-                            );
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    tokens.spacingLg,
-                    0,
-                    tokens.spacingLg,
-                    tokens.spacingMd,
-                  ),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: Text(l10n.eink_manual_full_refresh),
-                      onPressed: () {
-                        HapticUtil.light();
-                        unawaited(EinkEpdService.instance.refreshFull());
-                      },
+                children: [
+                  AppSectionHeader(
+                    title: l10n.setting,
+                    padding: EdgeInsets.fromLTRB(
+                      tokens.spacingXs,
+                      tokens.spacingSm,
+                      tokens.spacingXs,
+                      tokens.spacingSm,
                     ),
                   ),
-                ),
-              ],
-              Divider(color: colorScheme.outlineVariant),
-
-              AppSectionHeader(title: l10n.more),
-              SwitchListTile(
-                value: userSetting.isBangs,
-                title: Text(l10n.special_shaped_screen),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setIsBangs(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.longPressSaveConfirm,
-                title: Text(l10n.long_press_save_confirm),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setLongPressSaveConfirm(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.hIsNotAllow,
-                title: const Text('H是不行的！'),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  if (!value) {
-                    AppFeedback.showMessage(
-                      'H是可以的！(ˉ﹃ˉ)',
-                      context: context,
-                    );
-                  }
-                  userSetting.setHIsNotAllow(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.isReturnAgainToExit,
-                title: Text(l10n.return_again_to_exit),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setIsReturnAgainToExit(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.swipeChangeArtwork,
-                title: Text(l10n.swipe_to_switch_artworks),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setSwipeChangeArtwork(value);
-                },
-              ),
-              if (Platform.isAndroid || Platform.isIOS)
-                SwitchListTile(
-                  value: userSetting.hapticFeedback,
-                  title: Text(l10n.haptic_feedback),
-                  onChanged: (value) async {
-                    if (value) HapticUtil.light(force: true);
-                    userSetting.setHapticFeedback(value);
-                  },
-                ),
-              if (Platform.isAndroid || Platform.isIOS)
-                SwitchListTile(
-                  value: userSetting.nsfwMask,
-                  title: Text(
-                    Platform.isIOS
-                        ? l10n.recent_screen_mask
-                        : l10n.secure_window,
-                  ),
-                  onChanged: (value) async {
-                    HapticUtil.light();
-                    userSetting.changeNsfwMask(value);
-                  },
-                ),
-              if (!Platform.isIOS)
-                SwitchListTile(
-                  value: userSetting.useSaunceNaoWebview,
-                  title: Text(l10n.open_saucenao_using_webview),
-                  onChanged: (value) async {
-                    HapticUtil.light();
-                    userSetting.setUseSaunceNaoWebview(value);
-                  },
-                ),
-              SwitchListTile(
-                value: userSetting.illustDetailSaveSkipLongPress,
-                title: Text(l10n.illust_detail_save_skip_confirm),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setIllustDetailSaveSkipLongPress(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.feedAIBadge,
-                title: Text(l10n.show_feed_ai_badge),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setFeedAIBadge(value);
-                },
-              ),
-              if (!Constants.isGooglePlay && !Platform.isIOS)
-                SwitchListTile(
-                  value:
-                      Updater.result == Result.yes &&
-                      Updater.latestVersion != null &&
-                      userSetting.ignoreUpdateVersion == Updater.latestVersion,
-                  title: Text(l10n.ignore_current_version_update),
-                  onChanged: (value) async {
-                    HapticUtil.light();
-                    if (value) {
-                      if (Updater.latestVersion == null) {
-                        await Updater.check();
-                      }
-                      if (Updater.result == Result.yes &&
-                          Updater.latestVersion != null) {
-                        await userSetting.setIgnoreUpdateVersion(
-                          Updater.latestVersion,
+                  _buildCardGroup([
+                    if (Platform.isAndroid) ...[
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 2,
+                        ),
+                        leading: _buildLeadingBadge(
+                          context,
+                          Icons.android,
+                          containerColor: colorScheme.primaryContainer
+                              .withValues(alpha: 0.7),
+                          iconColor: colorScheme.onPrimaryContainer,
+                        ),
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        title: Text(l10n.platform_special_setting),
+                        subtitle: Text(
+                          'For Android',
+                          style: TextStyle(color: colorScheme.primary),
+                        ),
+                        onTap: () {
+                          HapticUtil.selectionClick();
+                          Leader.push(context, PlatformPage());
+                        },
+                      ),
+                      _buildGroupDivider(colorScheme),
+                    ],
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
+                      ),
+                      leading: _buildLeadingBadge(
+                        context,
+                        Icons.network_check_outlined,
+                      ),
+                      title: Text(l10n.network),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () {
+                        HapticUtil.selectionClick();
+                        Leader.push(
+                          context,
+                          const NetworkPage(automaticallyImplyLeading: true),
                         );
-                      }
-                    } else {
-                      await userSetting.setIgnoreUpdateVersion(null);
-                    }
-                  },
-                ),
-              Divider(color: colorScheme.outlineVariant),
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 2,
+                      ),
+                      leading: _buildLeadingBadge(
+                        context,
+                        Icons.info_outline,
+                      ),
+                      title: Text(l10n.share_info_format),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      onTap: () {
+                        HapticUtil.selectionClick();
+                        Leader.push(context, const CopyTextPage());
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildLanguageSelect(context),
+                  ]),
 
-              AppSectionHeader(title: l10n.bookmark),
-              SwitchListTile(
-                value: userSetting.followAfterStar,
-                title: Text(l10n.follow_after_star),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setFollowAfterStar(value);
-                },
+                  AppSectionHeader(
+                    title: l10n.quality_setting,
+                    padding: headerPadding,
+                  ),
+                  _buildCardGroup([
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.feed_outlined,
+                      title: l10n.feed_preview_quality,
+                      index: userSetting.feedPreviewQuality,
+                      items: qualityItems,
+                      onChange: (index) =>
+                          userSetting.changeFeedPreviewQuality(index),
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.photo_outlined,
+                      title: l10n.illustration_detail_page_quality,
+                      index: userSetting.pictureQuality,
+                      items: qualityItems,
+                      onChange: (index) => userSetting.setPictureQuality(index),
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.photo_album_outlined,
+                      title: l10n.manga_detail_page_quality,
+                      index: userSetting.mangaQuality,
+                      items: qualityItems,
+                      onChange: (index) => userSetting.setMangaQuality(index),
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.zoom_out_map,
+                      title: l10n.large_preview_zoom_quality,
+                      index: userSetting.zoomQuality,
+                      items: zoomQualityItems,
+                      onChange: (index) => userSetting.change(index),
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.home_outlined,
+                      title: l10n.welcome_page,
+                      index: userSetting.materialWelcomePageIndex,
+                      items: welcomeItems,
+                      onChange: (index) =>
+                          userSetting.setMaterialWelcomePageIndex(index),
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.layers_outlined,
+                      title: l10n.layout_mode,
+                      index: userSetting.padMode,
+                      items: const ['V:H', 'V:V', 'H:H'],
+                      onChange: (index) => userSetting.setPadMode(index),
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.stay_primary_portrait,
+                      title: l10n.crosscount,
+                      index: userSetting.crossAdapt
+                          ? 3
+                          : userSetting.crossCount - 2,
+                      items: crossCountItems,
+                      onChange: (index) async {
+                        if (index == 3) {
+                          await userSetting.setCrossAdapt(true);
+                          if (!context.mounted) return;
+                          Leader.push(
+                            context,
+                            const SettingCrossAdpaterPage(h: false),
+                          );
+                          return;
+                        }
+                        await userSetting.setCrossAdapt(false);
+                        await userSetting.setCrossCount(index + 2);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.stay_primary_landscape,
+                      title: l10n.crosscount,
+                      index: userSetting.hCrossAdapt
+                          ? 3
+                          : userSetting.hCrossCount - 2,
+                      items: crossCountItems,
+                      onChange: (index) async {
+                        if (index == 3) {
+                          await userSetting.setHCrossAdapt(true);
+                          if (!context.mounted) return;
+                          Leader.push(
+                            context,
+                            const SettingCrossAdpaterPage(h: true),
+                          );
+                          return;
+                        }
+                        await userSetting.setHCrossAdapt(false);
+                        userSetting.setHCrossCount(index + 2);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme),
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.task_outlined,
+                      title: l10n.max_download_task_running_count,
+                      index: userSetting.maxRunningTask - 1,
+                      items: taskCountItems,
+                      onChange: (index) =>
+                          userSetting.setMaxRunningTask(index + 1),
+                    ),
+                    if (_widgetTypeIndex != -1) ...[
+                      _buildGroupDivider(colorScheme),
+                      _buildChoiceListTile(
+                        context,
+                        icon: Icons.widgets_outlined,
+                        title: l10n.appwidget_recommend_type,
+                        index: _widgetTypeIndex,
+                        items: [l10n.recommend, l10n.rank, l10n.news],
+                        onChange: (index) async {
+                          final type = _typeList[index];
+                          setState(() {
+                            _widgetTypeIndex = index;
+                          });
+                          await _saveWidgetIllustType(type);
+                        },
+                      ),
+                    ],
+                  ]),
+
+                  AppSectionHeader(
+                    title: l10n.novel,
+                    padding: headerPadding,
+                  ),
+                  _buildCardGroup([
+                    _buildChoiceListTile(
+                      context,
+                      icon: Icons.menu_book_outlined,
+                      title: l10n.novel_default_reading_mode,
+                      index: userSetting.novelReadingMode,
+                      items: [
+                        l10n.novel_reader_mode_scroll,
+                        l10n.novel_reader_mode_paged,
+                      ],
+                      onChange: (index) =>
+                          userSetting.setNovelReadingMode(index),
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.isEInkMode,
+                      title: Text(l10n.eink_color_mode),
+                      subtitle: Text(l10n.eink_color_mode_subtitle),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        await userSetting.setIsEInkMode(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.disableAnimations,
+                      title: Text(l10n.disable_animations_mode),
+                      subtitle: Text(l10n.disable_animations_mode_subtitle),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        await userSetting.setDisableAnimations(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.staggeredListEntrance,
+                      title: Text(l10n.staggered_list_entrance),
+                      subtitle: Text(l10n.staggered_list_entrance_subtitle),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        await userSetting.setStaggeredListEntrance(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.eInkPagedBrowsing,
+                      title: Text(l10n.eink_paged_browsing),
+                      subtitle: Text(l10n.eink_paged_browsing_subtitle),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        await userSetting.setEInkPagedBrowsing(value);
+                      },
+                    ),
+                    if (userSetting.isEInkMode) ...[
+                      _buildGroupDivider(colorScheme, indent: 16),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 2,
+                        ),
+                        leading: _buildLeadingBadge(
+                          context,
+                          Icons.display_settings_outlined,
+                        ),
+                        title: Text(l10n.eink_full_refresh_interval),
+                        subtitle: Text(l10n.eink_full_refresh_interval_summary),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          tokens.spacingLg,
+                          0,
+                          tokens.spacingLg,
+                          tokens.spacingSm,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Wrap(
+                            spacing: tokens.spacingSm,
+                            runSpacing: tokens.spacingSm,
+                            children: [
+                              for (final int cadence in const <int>[
+                                1,
+                                3,
+                                5,
+                                10,
+                                0,
+                              ])
+                                ChoiceChip(
+                                  label: Text(
+                                    _eInkRefreshCadenceLabel(context, cadence),
+                                  ),
+                                  selected:
+                                      userSetting.eInkFullRefreshInterval ==
+                                      cadence,
+                                  onSelected: (bool isSelected) async {
+                                    if (!isSelected) return;
+                                    HapticUtil.selectionClick();
+                                    await userSetting
+                                        .setEInkFullRefreshInterval(cadence);
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          tokens.spacingLg,
+                          0,
+                          tokens.spacingLg,
+                          tokens.spacingMd,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: Text(l10n.eink_manual_full_refresh),
+                            onPressed: () {
+                              HapticUtil.light();
+                              unawaited(EinkEpdService.instance.refreshFull());
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ]),
+
+                  AppSectionHeader(
+                    title: l10n.more,
+                    padding: headerPadding,
+                  ),
+                  _buildCardGroup([
+                    SwitchListTile(
+                      value: userSetting.isBangs,
+                      title: Text(l10n.special_shaped_screen),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setIsBangs(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.longPressSaveConfirm,
+                      title: Text(l10n.long_press_save_confirm),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setLongPressSaveConfirm(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.hIsNotAllow,
+                      title: const Text('H是不行的！'),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        if (!value) {
+                          AppFeedback.showMessage(
+                            'H是可以的！(ˉ﹃ˉ)',
+                            context: context,
+                          );
+                        }
+                        userSetting.setHIsNotAllow(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.isReturnAgainToExit,
+                      title: Text(l10n.return_again_to_exit),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setIsReturnAgainToExit(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.swipeChangeArtwork,
+                      title: Text(l10n.swipe_to_switch_artworks),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setSwipeChangeArtwork(value);
+                      },
+                    ),
+                    if (Platform.isAndroid || Platform.isIOS) ...[
+                      _buildGroupDivider(colorScheme, indent: 16),
+                      SwitchListTile(
+                        value: userSetting.hapticFeedback,
+                        title: Text(l10n.haptic_feedback),
+                        onChanged: (value) async {
+                          if (value) HapticUtil.light(force: true);
+                          userSetting.setHapticFeedback(value);
+                        },
+                      ),
+                    ],
+                    if (Platform.isAndroid || Platform.isIOS) ...[
+                      _buildGroupDivider(colorScheme, indent: 16),
+                      SwitchListTile(
+                        value: userSetting.nsfwMask,
+                        title: Text(
+                          Platform.isIOS
+                              ? l10n.recent_screen_mask
+                              : l10n.secure_window,
+                        ),
+                        onChanged: (value) async {
+                          HapticUtil.light();
+                          userSetting.changeNsfwMask(value);
+                        },
+                      ),
+                    ],
+                    if (!Platform.isIOS) ...[
+                      _buildGroupDivider(colorScheme, indent: 16),
+                      SwitchListTile(
+                        value: userSetting.useSaunceNaoWebview,
+                        title: Text(l10n.open_saucenao_using_webview),
+                        onChanged: (value) async {
+                          HapticUtil.light();
+                          userSetting.setUseSaunceNaoWebview(value);
+                        },
+                      ),
+                    ],
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.illustDetailSaveSkipLongPress,
+                      title: Text(l10n.illust_detail_save_skip_confirm),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setIllustDetailSaveSkipLongPress(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.feedAIBadge,
+                      title: Text(l10n.show_feed_ai_badge),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setFeedAIBadge(value);
+                      },
+                    ),
+                    if (!Constants.isGooglePlay && !Platform.isIOS) ...[
+                      _buildGroupDivider(colorScheme, indent: 16),
+                      SwitchListTile(
+                        value:
+                            Updater.result == Result.yes &&
+                            Updater.latestVersion != null &&
+                            userSetting.ignoreUpdateVersion ==
+                                Updater.latestVersion,
+                        title: Text(l10n.ignore_current_version_update),
+                        onChanged: (value) async {
+                          HapticUtil.light();
+                          if (value) {
+                            if (Updater.latestVersion == null) {
+                              await Updater.check();
+                            }
+                            if (Updater.result == Result.yes &&
+                                Updater.latestVersion != null) {
+                              await userSetting.setIgnoreUpdateVersion(
+                                Updater.latestVersion,
+                              );
+                            }
+                          } else {
+                            await userSetting.setIgnoreUpdateVersion(null);
+                          }
+                        },
+                      ),
+                    ],
+                  ]),
+
+                  AppSectionHeader(
+                    title: l10n.bookmark,
+                    padding: headerPadding,
+                  ),
+                  _buildCardGroup([
+                    SwitchListTile(
+                      value: userSetting.followAfterStar,
+                      title: Text(l10n.follow_after_star),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setFollowAfterStar(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.defaultPrivateLike,
+                      title: Text(l10n.private_like_by_default),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setDefaultPrivateLike(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.saveAfterStar,
+                      title: Text(l10n.automatically_download_when_bookmarking),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setSaveAfterStar(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.starAfterSave,
+                      title: Text(l10n.automatically_bookmark_when_downloading),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setStarAfterSave(value);
+                      },
+                    ),
+                    _buildGroupDivider(colorScheme, indent: 16),
+                    SwitchListTile(
+                      value: userSetting.autoTagWhenStar,
+                      title: Text(l10n.automatically_tag_when_bookmarking),
+                      onChanged: (value) async {
+                        HapticUtil.light();
+                        userSetting.setAutoTagWhenStar(value);
+                      },
+                    ),
+                  ]),
+                ],
               ),
-              SwitchListTile(
-                value: userSetting.defaultPrivateLike,
-                title: Text(l10n.private_like_by_default),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setDefaultPrivateLike(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.saveAfterStar,
-                title: Text(l10n.automatically_download_when_bookmarking),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setSaveAfterStar(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.starAfterSave,
-                title: Text(l10n.automatically_bookmark_when_downloading),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setStarAfterSave(value);
-                },
-              ),
-              SwitchListTile(
-                value: userSetting.autoTagWhenStar,
-                title: Text(l10n.automatically_tag_when_bookmarking),
-                onChanged: (value) async {
-                  HapticUtil.light();
-                  userSetting.setAutoTagWhenStar(value);
-                },
-              ),
-            ],
             ),
           );
         },
@@ -574,20 +790,28 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final tokens = AppTokens.of(context);
+    final bool isEInk = userSetting.isEInkMode;
 
     return ListTile(
-      leading: Icon(icon),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      minVerticalPadding: 10,
+      leading: _buildLeadingBadge(context, icon),
       title: Text(title),
       trailing: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 140),
+        constraints: const BoxConstraints(maxWidth: 132),
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: tokens.spacingMd,
             vertical: tokens.spacingXs + 2,
           ),
           decoration: BoxDecoration(
-            color: colorScheme.secondaryContainer,
-            borderRadius: BorderRadius.circular(tokens.radiusSm),
+            color: isEInk
+                ? colorScheme.surface
+                : colorScheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(tokens.radiusFull),
+            border: isEInk
+                ? Border.all(color: colorScheme.outline, width: 1)
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -598,15 +822,20 @@ class _SettingQualityPageState extends State<SettingQualityPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: colorScheme.onSecondaryContainer,
+                    color: isEInk
+                        ? colorScheme.onSurface
+                        : colorScheme.onSecondaryContainer,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               SizedBox(width: tokens.spacingXs),
               Icon(
-                Icons.arrow_drop_down,
-                size: 18,
-                color: colorScheme.onSecondaryContainer,
+                Icons.unfold_more_rounded,
+                size: 16,
+                color: isEInk
+                    ? colorScheme.onSurface
+                    : colorScheme.onSecondaryContainer,
               ),
             ],
           ),

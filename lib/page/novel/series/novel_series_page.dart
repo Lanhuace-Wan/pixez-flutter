@@ -14,7 +14,6 @@
  */
 
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
@@ -28,10 +27,14 @@ import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/new/novel_watch_list_notifier.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_container_transform.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
 final novelSeriesProvider = NotifierProvider.autoDispose
@@ -184,36 +187,60 @@ class NovelSeriesPage extends HookConsumerWidget {
     final safePadding = MediaQuery.maybePaddingOf(context) ?? EdgeInsets.zero;
     final provider = novelSeriesProvider(id);
     final data = ref.watch(provider);
-    final refreshState = useState(0);
+    final String authorHeroTag = 'user_avatar_series_${id}_${identityHashCode(context)}';
 
     return Scaffold(
       appBar: AppBar(
         title: data != null
-            ? Row(
-                children: [
-                  PainterAvatar(
-                    url: data.novelSeriesDetail.user.profileImageUrls.medium,
-                    id: data.novelSeriesDetail.user.id,
-                    size: const Size(30, 30),
-                    onTap: () {
-                      Leader.push(
-                        context,
-                        NovelUsersPage(id: data.novelSeriesDetail.user.id),
-                        icon: const Icon(Icons.person_outline),
-                        title: Text(data.novelSeriesDetail.user.name),
-                      );
-                    },
-                  ),
-                  SizedBox(width: tokens.spacingSm),
-                  Expanded(
-                    child: Text(
-                      data.novelSeriesDetail.user.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall,
+            ? InkWell(
+                borderRadius: BorderRadius.circular(tokens.radiusFull),
+                onTap: () {
+                  HapticUtil.selectionClick();
+                  Leader.pushSharedElement(
+                    context,
+                    NovelUsersPage(
+                      id: data.novelSeriesDetail.user.id,
+                      heroTag: authorHeroTag,
                     ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Md3SharedElement(
+                        tag: authorHeroTag,
+                        closedRadius: 15.0,
+                        openRadius: 40.0,
+                        child: PainterAvatar(
+                          url: data.novelSeriesDetail.user.profileImageUrls.medium,
+                          id: data.novelSeriesDetail.user.id,
+                          size: const Size(30, 30),
+                          onTap: () {
+                            HapticUtil.selectionClick();
+                            Leader.pushSharedElement(
+                              context,
+                              NovelUsersPage(
+                                id: data.novelSeriesDetail.user.id,
+                                heroTag: authorHeroTag,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      SizedBox(width: tokens.spacingSm),
+                      Flexible(
+                        child: Text(
+                          data.novelSeriesDetail.user.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               )
             : null,
         actions: [
@@ -320,20 +347,30 @@ class NovelSeriesPage extends HookConsumerWidget {
                                 label: Text(l10n.add_to_watchlist),
                               ),
                             if (data.novels.isNotEmpty)
-                              FilledButton.tonalIcon(
-                                onPressed: () {
-                                  Leader.push(
-                                    context,
-                                    NovelViewerPage(id: data.novels.last.id),
-                                    icon: const Icon(Icons.menu_book_outlined),
-                                    title: Text(data.novels.last.title),
-                                  );
-                                },
-                                icon: const Icon(
-                                  Icons.auto_stories_outlined,
-                                  size: 18,
+                              Md3OpenContainer(
+                                closedRadius: tokens.radiusFull,
+                                closedColor: colorScheme.secondaryContainer,
+                                openColor: NovelReaderPalette.resolve(
+                                  context,
+                                  NovelReaderPrefs.loadSurfacePreset(),
+                                ).background,
+                                closedBuilder: (_, open) =>
+                                    FilledButton.tonalIcon(
+                                      onPressed: () {
+                                        HapticUtil.selectionClick();
+                                        open();
+                                      },
+                                      icon: const Icon(
+                                        Icons.auto_stories_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(l10n.view_the_latest),
+                                    ),
+                                openBuilder: (_) => NovelViewerPage(
+                                  id: data.novels.last.id,
+                                  novelStore: data.novelStores.last,
+                                  initialTitle: data.novels.last.title,
                                 ),
-                                label: Text(l10n.view_the_latest),
                               ),
                           ],
                         ),
@@ -359,18 +396,6 @@ class NovelSeriesPage extends HookConsumerWidget {
                       novelStore: novelStore,
                       titlePrefix: '#${index + 1} ',
                       margin: isGrid ? EdgeInsets.zero : null,
-                      onTap: () async {
-                        await Leader.push(
-                          context,
-                          NovelViewerPage(
-                            id: novel.id,
-                            novelStore: novelStore,
-                          ),
-                          icon: const Icon(Icons.menu_book_outlined),
-                          title: Text(novel.title),
-                        );
-                        refreshState.value = refreshState.value + 1;
-                      },
                     );
                   },
                 ),

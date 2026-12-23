@@ -70,12 +70,15 @@ class _NewIllustPageState extends State<NewIllustPage> {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: tokens.spacingLg,
-            vertical: tokens.spacingSm,
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg + mediaPadding.left,
+            tokens.spacingSm,
+            tokens.spacingLg + mediaPadding.right,
+            tokens.spacingXs,
           ),
           child: Center(
             child: SortGroup(

@@ -13,30 +13,47 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import 'package:flutter/widgets.dart';
-import 'package:pixez/main.dart' show userSetting;
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/theme/md3_shared_element.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 
 /// Legacy nullable-tag Hero wrapper, now backed by [Md3SharedElement]
-/// (arc flight, source-first shuttle, radius morph).
+/// (arc flight, source-first shuttle, radius & circular shape morph).
 ///
 /// Returns the plain [child] when [tag] is null, under E-Ink, the in-app
 /// "no transition animations" switch, or OS reduce-motion.
 class NullHero extends StatelessWidget {
   final String? tag;
   final Widget child;
+  final double closedRadius;
+  final double openRadius;
+  final BoxShape shape;
+  final BoxFit fit;
 
-  const NullHero({Key? key, this.tag, required this.child}) : super(key: key);
+  const NullHero({
+    Key? key,
+    this.tag,
+    required this.child,
+    this.closedRadius = 12.0,
+    this.openRadius = 0.0,
+    this.shape = BoxShape.rectangle,
+    this.fit = BoxFit.cover,
+  }) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    final bool disableAnim =
-        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
-        userSetting.disableAnimations ||
-        userSetting.isEInkMode;
-    if (tag == null || disableAnim) {
+    if (tag == null ||
+        Md3MotionPolicy.isInstant(context) ||
+        Md3MotionPolicy.isReduced(context)) {
       return child;
     }
-    return Md3SharedElement(tag: tag, child: child);
+    return Md3SharedElement(
+      tag: tag,
+      closedRadius: closedRadius,
+      openRadius: openRadius,
+      shape: shape,
+      fit: fit,
+      child: child,
+    );
   }
 }

@@ -27,6 +27,9 @@ import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_transitions.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class PainterCard extends StatefulWidget {
   final UserPreviews user;
@@ -39,13 +42,23 @@ class PainterCard extends StatefulWidget {
 }
 
 class _PainterCardState extends State<PainterCard> {
+  static const Duration _kPressScaleDuration = Duration(milliseconds: 120);
+  static const double _kPressedScale = 0.975;
+
   late bool isNovel = widget.isNovel;
   late UserPreviews _user = widget.user;
+  late String _avatarHeroTag =
+      'user_avatar_${widget.user.user.id}_${identityHashCode(this)}';
+  bool _pressed = false;
 
   @override
   void didUpdateWidget(covariant PainterCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     isNovel = widget.isNovel;
+    if (_user.user.id != widget.user.user.id) {
+      _avatarHeroTag =
+          'user_avatar_${widget.user.user.id}_${identityHashCode(this)}';
+    }
     _user = widget.user;
   }
 
@@ -53,13 +66,40 @@ class _PainterCardState extends State<PainterCard> {
       (isNovel && _user.novels.isNotEmpty) ||
       (!isNovel && _user.illusts.isEmpty && _user.novels.isNotEmpty);
 
+  void _setPressed(bool value) {
+    if (_pressed == value || !mounted) return;
+    setState(() {
+      _pressed = value;
+    });
+  }
+
+  Future<void> _openUserPage(BuildContext context, bool showNovels) async {
+    HapticUtil.selectionClick();
+    await Leader.pushSharedElement(
+      context,
+      UsersPage(
+        id: _user.user.id,
+        userStore: UserStore(_user.user.id, null, _user.user),
+        heroTag: _avatarHeroTag,
+        initialWorkType: showNovels ? 'novel' : null,
+      ),
+      rootNavigator: true,
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = AppTokens.of(context);
     final bool showNovels = _showNovels;
+    final bool disableScale =
+        Md3MotionPolicy.isInstant(context) ||
+        Md3MotionPolicy.isReduced(context);
 
-    return Card(
+    final Widget card = Card(
       elevation: 0,
       color: colorScheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
@@ -69,20 +109,10 @@ class _PainterCardState extends State<PainterCard> {
       ),
       shape: Theme.of(context).cardTheme.shape,
       child: InkWell(
-        onTap: () async {
-          await Leader.push(
-            context,
-            UsersPage(
-              id: _user.user.id,
-              userStore: UserStore(_user.user.id, null, _user.user),
-              initialWorkType: showNovels ? 'novel' : null,
-            ),
-            rootNavigator: true,
-          );
-          if (mounted) {
-            setState(() {});
-          }
-        },
+        onTapDown: disableScale ? null : (_) => _setPressed(true),
+        onTapUp: disableScale ? null : (_) => _setPressed(false),
+        onTapCancel: disableScale ? null : () => _setPressed(false),
+        onTap: () => _openUserPage(context, showNovels),
         child: Column(
           children: [
             _buildPreviewSlivers(context, showNovels),
@@ -90,6 +120,17 @@ class _PainterCardState extends State<PainterCard> {
           ],
         ),
       ),
+    );
+
+    if (disableScale) {
+      return card;
+    }
+
+    return AnimatedScale(
+      scale: _pressed ? _kPressedScale : 1.0,
+      duration: _kPressScaleDuration,
+      curve: AppMotion.standardDecelerate,
+      child: card,
     );
   }
 
@@ -101,12 +142,17 @@ class _PainterCardState extends State<PainterCard> {
       builder: (context, constraints) {
         final double? tileWidth =
             constraints.maxWidth.isFinite && constraints.maxWidth > 0
-                ? constraints.maxWidth / 3.0
+                ? (constraints.maxWidth - 4.0) / 3.0
                 : null;
         return showNovels
             ? Row(
                 children: [
-                  for (var i = 0; i < 3; i++)
+                  for (var i = 0; i < 3; i++) ...[
+                    if (i > 0)
+                      ColoredBox(
+                        color: colorScheme.surface,
+                        child: const SizedBox(width: 2),
+                      ),
                     Expanded(
                       child: i < _user.novels.length
                           ? AspectRatio(
@@ -143,6 +189,7 @@ class _PainterCardState extends State<PainterCard> {
                                             ?.copyWith(
                                               color: tokens.badgeOnContainer,
                                               fontWeight: FontWeight.w600,
+                                              height: 1.25,
                                             ),
                                         maxLines: 3,
                                         overflow: TextOverflow.ellipsis,
@@ -159,11 +206,17 @@ class _PainterCardState extends State<PainterCard> {
                               ),
                             ),
                     ),
+                  ],
                 ],
               )
             : Row(
                 children: [
-                  for (var i = 0; i < 3; i++)
+                  for (var i = 0; i < 3; i++) ...[
+                    if (i > 0)
+                      ColoredBox(
+                        color: colorScheme.surface,
+                        child: const SizedBox(width: 2),
+                      ),
                     Expanded(
                       child: i < _user.illusts.length
                           ? AspectRatio(
@@ -192,6 +245,7 @@ class _PainterCardState extends State<PainterCard> {
                               ),
                             ),
                     ),
+                  ],
                 ],
               );
       },
@@ -200,44 +254,55 @@ class _PainterCardState extends State<PainterCard> {
 
   Widget buildPadding(BuildContext context, bool showNovels) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final tokens = AppTokens.of(context);
+    final bool showAccountHandle =
+        _user.user.account.isNotEmpty && _user.user.account != _user.user.name;
 
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: tokens.spacingMd,
-        vertical: tokens.spacingSm,
+        vertical: tokens.spacingMd,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Hero(
-            tag: _user.user.profileImageUrls.medium + hashCode.toString(),
-            child: PainterAvatar(
-              url: _user.user.profileImageUrls.medium,
-              id: _user.user.id,
-              onTap: () {
-                Leader.push(
-                  context,
-                  UsersPage(
-                    id: _user.user.id,
-                    userStore: UserStore(_user.user.id, null, _user.user),
-                    heroTag: hashCode.toString(),
-                    initialWorkType: showNovels ? 'novel' : null,
-                  ),
-                  rootNavigator: true,
-                );
-              },
-            ),
+          PainterAvatar(
+            url: _user.user.profileImageUrls.medium,
+            id: _user.user.id,
+            size: const Size(48, 48),
+            heroTag: _avatarHeroTag,
+            onTap: () => _openUserPage(context, showNovels),
           ),
           SizedBox(width: tokens.spacingMd),
           Expanded(
-            child: Text(
-              _user.user.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.onSurface,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _user.user.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                  ),
+                ),
+                if (showAccountHandle) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '@${_user.user.account}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           if (_user.user.isFollowed != null) ...[

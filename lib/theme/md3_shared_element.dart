@@ -40,9 +40,12 @@ bool _isCupertino(TargetPlatform platform) =>
     platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
 
 /// Routes whose shared elements use the MD3 continuity shuttle + emphasized
-/// curve (illust arc flight, novel container transform cover flight).
+/// curve (illust arc flight, novel container transform cover flight, search
+/// bar expansion).
 bool _isContinuityRoute(ModalRoute<dynamic>? route) =>
-    route is Md3SharedElementPageRoute || route is Md3ContainerTransformRoute;
+    route is Md3SharedElementPageRoute ||
+    route is Md3ContainerTransformRoute ||
+    route is Md3SearchExpandPageRoute;
 
 Tween<Rect?> _md3ArcRectTween(Rect? begin, Rect? end) =>
     MaterialRectArcTween(begin: begin, end: end);
@@ -68,14 +71,40 @@ class Md3SharedElement extends StatelessWidget {
     required this.child,
     this.closedRadius = 12.0,
     this.openRadius = 0.0,
+    this.shape = BoxShape.rectangle,
     this.fit = BoxFit.cover,
+    this.closedAlignment = Alignment.center,
+    this.openAlignment,
   });
+
+  /// Circular shared-element preset (e.g. `PainterAvatar` -> `UsersPage`)
+  /// preserving a true circle along every frame of the arc flight without
+  /// square-corner or squircle clipping artifacts.
+  const Md3SharedElement.circle({
+    super.key,
+    required this.tag,
+    required this.child,
+    this.fit = BoxFit.cover,
+  }) : closedRadius = 999.0,
+       openRadius = 999.0,
+       shape = BoxShape.circle,
+       closedAlignment = Alignment.center,
+       openAlignment = Alignment.center;
 
   final Object? tag;
   final Widget child;
   final double closedRadius;
   final double openRadius;
+  final BoxShape shape;
   final BoxFit fit;
+  final Alignment closedAlignment;
+  final Alignment? openAlignment;
+
+  Alignment get _resolvedOpenAlignment =>
+      openAlignment ??
+      (shape == BoxShape.circle || fit == BoxFit.contain
+          ? Alignment.center
+          : Alignment.topCenter);
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +128,10 @@ class Md3SharedElement extends StatelessWidget {
       tag: heroTag,
       closedRadius: closedRadius,
       openRadius: openRadius,
+      shape: shape,
       fit: fit,
+      closedAlignment: closedAlignment,
+      openAlignment: _resolvedOpenAlignment,
       createRectTween: _md3ArcRectTween,
       flightShuttleBuilder: _md3FlightShuttleBuilder,
       curve: inSharedRoute ? AppMotion.emphasized : Curves.fastOutSlowIn,
@@ -116,7 +148,10 @@ class _Md3Hero extends Hero {
     required super.child,
     required this.closedRadius,
     required this.openRadius,
+    required this.shape,
     required this.fit,
+    required this.closedAlignment,
+    required this.openAlignment,
     super.createRectTween,
     super.flightShuttleBuilder,
     super.curve,
@@ -124,7 +159,10 @@ class _Md3Hero extends Hero {
 
   final double closedRadius;
   final double openRadius;
+  final BoxShape shape;
   final BoxFit fit;
+  final Alignment closedAlignment;
+  final Alignment openAlignment;
 }
 
 Size? _laidOutSize(BuildContext context) {
@@ -161,17 +199,25 @@ Widget _md3FlightShuttleBuilder(
   }
   final _Md3Hero cardHero = isPush ? fromHero : toHero;
   final _Md3Hero detailHero = isPush ? toHero : fromHero;
+  final Size? fromSize = _laidOutSize(fromHeroContext);
+  final Size? toSize = _laidOutSize(toHeroContext);
   return _Md3SharedElementShuttle(
     animation: animation,
     isPush: isPush,
     fromChild: fromHero.child,
     toChild: toHero.child,
-    fromSize: _laidOutSize(fromHeroContext),
-    toSize: _laidOutSize(toHeroContext),
+    fromSize: fromSize,
+    toSize: toSize,
+    cardSize: isPush ? fromSize : toSize,
+    detailSize: isPush ? toSize : fromSize,
     fromFit: fromHero.fit,
     toFit: toHero.fit,
     cardRadius: cardHero.closedRadius,
     detailRadius: detailHero.openRadius,
+    cardShape: cardHero.shape,
+    detailShape: detailHero.shape,
+    closedAlignment: cardHero.closedAlignment,
+    openAlignment: detailHero.openAlignment,
   );
 }
 
@@ -239,10 +285,16 @@ class _Md3SharedElementShuttle extends StatefulWidget {
     required this.toChild,
     required this.fromSize,
     required this.toSize,
+    required this.cardSize,
+    required this.detailSize,
     required this.fromFit,
     required this.toFit,
     required this.cardRadius,
     required this.detailRadius,
+    required this.cardShape,
+    required this.detailShape,
+    required this.closedAlignment,
+    required this.openAlignment,
   });
 
   /// 0.0 = card (closed) end, 1.0 = detail (open) end, in both directions.
@@ -252,10 +304,16 @@ class _Md3SharedElementShuttle extends StatefulWidget {
   final Widget toChild;
   final Size? fromSize;
   final Size? toSize;
+  final Size? cardSize;
+  final Size? detailSize;
   final BoxFit fromFit;
   final BoxFit toFit;
   final double cardRadius;
   final double detailRadius;
+  final BoxShape cardShape;
+  final BoxShape detailShape;
+  final Alignment closedAlignment;
+  final Alignment openAlignment;
 
   @override
   State<_Md3SharedElementShuttle> createState() =>
@@ -326,53 +384,105 @@ class _Md3SharedElementShuttleState extends State<_Md3SharedElementShuttle> {
     return ((_flightProgress - start) / (1.0 - start)).clamp(0.0, 1.0);
   }
 
-  Widget _fitted(Size? size, BoxFit fit, Alignment alignment, Widget layer) {
+  bool _isFullRoundEnd(BoxShape shape, double radius, Size? endSize) {
+    if (shape == BoxShape.circle || radius >= 999.0) return true;
+    if (endSize != null && endSize.shortestSide > 0) {
+      return radius >= endSize.shortestSide * 0.48;
+    }
+    return false;
+  }
+
+  Widget _fitted(
+    Size? size,
+    BoxFit fit,
+    Alignment alignment,
+    Clip clipBehavior,
+    Widget layer,
+  ) {
     if (size == null) return layer;
     return FittedBox(
       fit: fit,
       alignment: alignment,
-      clipBehavior: Clip.hardEdge,
+      clipBehavior: clipBehavior,
       child: layer,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool closedRound = _isFullRoundEnd(
+      widget.cardShape,
+      widget.cardRadius,
+      widget.cardSize,
+    );
+    final bool openRound = _isFullRoundEnd(
+      widget.detailShape,
+      widget.detailRadius,
+      widget.detailSize,
+    );
+    final Alignment targetOpenAlignment = (closedRound && openRound)
+        ? Alignment.center
+        : widget.openAlignment;
+
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: widget.animation,
-        builder: (BuildContext context, Widget? _) {
-          final double open = widget.animation.value.clamp(0.0, 1.0);
-          final double radius = math.max(
-            0.0,
-            lerpDouble(widget.cardRadius, widget.detailRadius, open)!,
-          );
-          final Alignment alignment = Alignment.lerp(
-            Alignment.center,
-            Alignment.topCenter,
-            open,
-          )!;
-          final bool shouldClip = radius > 0.5;
-          return ClipRRect(
-            borderRadius: shouldClip
-                ? BorderRadius.circular(radius)
-                : BorderRadius.zero,
-            clipBehavior: shouldClip ? Clip.antiAlias : Clip.none,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                _fitted(widget.fromSize, widget.fromFit, alignment, _fromLayer),
-                Opacity(
-                  opacity: _landingOpacity(),
-                  child: _fitted(
-                    widget.toSize,
-                    widget.toFit,
-                    alignment,
-                    _toLayer,
-                  ),
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final Size boxSize = constraints.biggest;
+          final double halfShortest =
+              (boxSize.isFinite && boxSize.shortestSide > 0)
+              ? boxSize.shortestSide * 0.5
+              : math.max(widget.cardRadius, widget.detailRadius);
+          final double effectiveCardRadius = closedRound
+              ? halfShortest
+              : math.min(widget.cardRadius, halfShortest);
+          final double effectiveDetailRadius = openRound
+              ? halfShortest
+              : math.min(widget.detailRadius, halfShortest);
+
+          return AnimatedBuilder(
+            animation: widget.animation,
+            builder: (BuildContext context, Widget? _) {
+              final double open = widget.animation.value.clamp(0.0, 1.0);
+              final double radius = math.max(
+                0.0,
+                lerpDouble(effectiveCardRadius, effectiveDetailRadius, open)!,
+              );
+              final Alignment alignment = Alignment.lerp(
+                widget.closedAlignment,
+                targetOpenAlignment,
+                open,
+              )!;
+              final bool shouldClip = radius > 0.5;
+              final Clip innerClip = shouldClip ? Clip.none : Clip.hardEdge;
+              return ClipRRect(
+                borderRadius: shouldClip
+                    ? BorderRadius.circular(radius)
+                    : BorderRadius.zero,
+                clipBehavior: shouldClip ? Clip.antiAlias : Clip.none,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    _fitted(
+                      widget.fromSize,
+                      widget.fromFit,
+                      alignment,
+                      innerClip,
+                      _fromLayer,
+                    ),
+                    Opacity(
+                      opacity: _landingOpacity(),
+                      child: _fitted(
+                        widget.toSize,
+                        widget.toFit,
+                        alignment,
+                        innerClip,
+                        _toLayer,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       ),
@@ -466,6 +576,12 @@ class Md3SharedElementPageRoute<T> extends MaterialPageRoute<T> {
   bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) {
     if (_isCupertinoRoute) return super.canTransitionFrom(previousRoute);
     return false;
+  }
+
+  @override
+  bool didPop(T? result) {
+    controller?.reverseDuration = reverseTransitionDuration;
+    return super.didPop(result);
   }
 
   @override
@@ -677,10 +793,14 @@ class _Md3SharedElementTransitionState
     final Animation<double> animation = widget.animation;
     final bool backVisual = _gestureActive || _committed || _back.value > 0.0;
     if (!animation.isAnimating && !backVisual) return 0.0;
-    final double enter = AppMotion.standard.transform(
-      animation.value.clamp(0.0, 1.0),
-    );
-    return _kScrimMaxAlpha * enter * (1.0 - _back.value);
+    final double raw = animation.value.clamp(0.0, 1.0);
+    final bool isReverse =
+        animation.status == AnimationStatus.reverse ||
+        animation.status == AnimationStatus.dismissed;
+    final double curved = isReverse
+        ? 1.0 - AppMotion.emphasized.transform(1.0 - raw)
+        : AppMotion.emphasizedDecelerate.transform(raw);
+    return _kScrimMaxAlpha * curved * (1.0 - _back.value);
   }
 
   @override

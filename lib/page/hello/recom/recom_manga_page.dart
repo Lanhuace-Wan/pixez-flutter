@@ -2,21 +2,19 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/eink_paged_grid.dart';
+import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
-import 'package:pixez/component/pixiv_image.dart';
-import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/network/api_client.dart';
-import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomMangaPage extends StatefulWidget {
-  const RecomMangaPage({Key? key}) : super(key: key);
+  const RecomMangaPage({super.key});
 
   @override
   State<RecomMangaPage> createState() => _RecomMangaPageState();
@@ -50,8 +48,7 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
   @override
   Widget build(BuildContext context) {
     final tokens = AppTokens.of(context);
-    final colorScheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -65,77 +62,20 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
           );
         }
 
-        Widget buildMangaCard(int index) {
-          final illust = _store.iStores[index].illusts;
-          if (illust == null) return const SizedBox.shrink();
-          return Card(
-            elevation: 0,
-            color: colorScheme.surfaceContainerLow,
-            clipBehavior: Clip.antiAlias,
-            margin: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-              side: userSetting.isEInkMode
-                  ? BorderSide(
-                      color: colorScheme.outlineVariant,
-                      width: 1,
-                    )
-                  : BorderSide.none,
-            ),
-            child: InkWell(
-              onTap: () {
-                Leader.push(
-                  context,
-                  IllustLightingPage(id: illust.id),
-                );
-              },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: PixivImage(
-                      illust.imageUrls.medium,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.all(tokens.spacingSm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          illust.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall,
-                        ),
-                        SizedBox(height: tokens.spacingXs),
-                        Text(
-                          illust.user.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
         if (userSetting.eInkPagedBrowsing && _store.iStores.isNotEmpty) {
           return EInkPagedFeedView(
             itemCount: _store.iStores.length,
             crossAxisCountBuilder: (w) =>
                 AppFoldableSpec.waterfallCrossAxisCount(w, minColumns: 2),
-            hasMore: () => _store.nextUrl != null && _store.nextUrl!.isNotEmpty,
+            hasMore: () =>
+                _store.nextUrl != null && _store.nextUrl!.isNotEmpty,
             onLoadMore: () => _store.fetchNext(),
             onRefresh: () => _store.fetch(force: true),
-            itemBuilder: (context, index, _) => buildMangaCard(index),
+            itemBuilder: (context, index, _) => IllustCard(
+              store: _store.iStores[index],
+              lightingStore: _store,
+              iStores: _store.iStores,
+            ),
           );
         }
 
@@ -160,79 +100,33 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
+                    final double contentWidth =
+                        (constraints.maxWidth - mediaPadding.horizontal).clamp(
+                          0.0,
+                          double.infinity,
+                        );
                     final int crossAxisCount =
                         AppFoldableSpec.waterfallCrossAxisCount(
-                      constraints.maxWidth,
-                      minColumns: 2,
-                    );
+                          contentWidth,
+                          minColumns: 2,
+                        );
                     return WaterfallFlow.builder(
-                      padding: EdgeInsets.all(tokens.spacingMd),
+                      padding: EdgeInsets.fromLTRB(
+                        tokens.spacingXs + mediaPadding.left,
+                        tokens.spacingXs,
+                        tokens.spacingXs + mediaPadding.right,
+                        tokens.spacingLg + mediaPadding.bottom,
+                      ),
                       itemCount: _store.iStores.length,
                       gridDelegate:
                           SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossAxisCount,
-                        mainAxisSpacing: tokens.spacingMd,
-                        crossAxisSpacing: tokens.spacingMd,
-                      ),
+                            crossAxisCount: crossAxisCount,
+                          ),
                       itemBuilder: (context, index) {
-                        final illust = _store.iStores[index].illusts;
-                        if (illust == null) return const SizedBox.shrink();
-                        return Card(
-                          elevation: 0,
-                          color: colorScheme.surfaceContainerLow,
-                          clipBehavior: Clip.antiAlias,
-                          margin: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(tokens.radiusMd),
-                            side: userSetting.isEInkMode
-                                ? BorderSide(
-                                    color: colorScheme.outlineVariant,
-                                    width: 1,
-                                  )
-                                : BorderSide.none,
-                          ),
-                          child: InkWell(
-                            onTap: () {
-                              Leader.push(
-                                context,
-                                IllustLightingPage(id: illust.id),
-                              );
-                            },
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                PixivImage(
-                                  illust.imageUrls.medium,
-                                  fit: BoxFit.cover,
-                                ),
-                                Padding(
-                                  padding: EdgeInsets.all(tokens.spacingMd),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        illust.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: textTheme.titleSmall,
-                                      ),
-                                      SizedBox(height: tokens.spacingXs),
-                                      Text(
-                                        illust.user.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: textTheme.bodySmall?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        return IllustCard(
+                          store: _store.iStores[index],
+                          lightingStore: _store,
+                          iStores: _store.iStores,
                         );
                       },
                     );

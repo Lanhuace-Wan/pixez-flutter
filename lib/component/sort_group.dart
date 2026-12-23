@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/main.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class SortGroup extends StatefulWidget {
@@ -52,32 +53,55 @@ class _SortGroupState extends State<SortGroup> {
       return const SizedBox.shrink();
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final bool isEInk = userSetting.isEInkMode;
 
     return SegmentedButton<int>(
       showSelectedIcon: widget.children.length <= 3,
       style: ButtonStyle(
-        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: const VisualDensity(horizontal: 0.0, vertical: -1.0),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        ),
+        shape: const WidgetStatePropertyAll<OutlinedBorder>(StadiumBorder()),
+        textStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+          final bool selected = states.contains(WidgetState.selected);
+          return (textTheme.labelLarge ?? const TextStyle(fontSize: 13))
+              .copyWith(
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              );
+        }),
         backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.disabled)) {
             return null;
           }
           if (states.contains(WidgetState.selected)) {
-            return colorScheme.secondaryContainer;
+            return isEInk
+                ? colorScheme.primary
+                : colorScheme.secondaryContainer;
           }
-          return colorScheme.surfaceContainerLow;
+          return isEInk ? colorScheme.surface : colorScheme.surfaceContainerLow;
         }),
         foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.disabled)) {
             return null;
           }
           if (states.contains(WidgetState.selected)) {
-            return colorScheme.onSecondaryContainer;
+            return isEInk
+                ? colorScheme.onPrimary
+                : colorScheme.onSecondaryContainer;
           }
-          return colorScheme.onSurface;
+          return isEInk ? colorScheme.onSurface : colorScheme.onSurfaceVariant;
         }),
         side: WidgetStatePropertyAll<BorderSide>(
-          BorderSide(color: colorScheme.outlineVariant),
+          BorderSide(
+            color: isEInk
+                ? colorScheme.outline
+                : colorScheme.outlineVariant.withValues(alpha: 0.7),
+          ),
         ),
       ),
       segments: <ButtonSegment<int>>[

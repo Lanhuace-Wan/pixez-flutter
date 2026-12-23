@@ -39,6 +39,7 @@ import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/theme/md3_shared_element.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class IllustCard extends StatefulWidget {
@@ -60,10 +61,14 @@ class IllustCard extends StatefulWidget {
 }
 
 class _IllustCardState extends State<IllustCard> {
+  static const Duration _kPressScaleDuration = Duration(milliseconds: 120);
+  static const double _kPressedScale = 0.975;
+
   late IllustStore store;
   late List<IllustStore>? iStores;
   late String tag;
   late LightingStore _lightingStore;
+  bool _pressed = false;
 
   @override
   void initState() {
@@ -84,35 +89,66 @@ class _IllustCardState extends State<IllustCard> {
     _lightingStore = widget.lightingStore;
   }
 
+  void _setPressed(bool value) {
+    if (_pressed == value || !mounted) return;
+    setState(() {
+      _pressed = value;
+    });
+  }
+
+  Widget _wrapPressScale(BuildContext context, Widget child) {
+    final bool disableScale =
+        Md3MotionPolicy.isInstant(context) ||
+        Md3MotionPolicy.isReduced(context);
+    if (disableScale) {
+      return child;
+    }
+    return AnimatedScale(
+      scale: _pressed ? _kPressedScale : 1.0,
+      duration: _kPressScaleDuration,
+      curve: AppMotion.standardDecelerate,
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final tokens = AppTokens.of(context);
+    final bool disableScale =
+        Md3MotionPolicy.isInstant(context) ||
+        Md3MotionPolicy.isReduced(context);
 
     if (userSetting.hIsNotAllow) {
       for (int i = 0; i < store.illusts!.tags.length; i++) {
         if (store.illusts!.tags[i].name.startsWith('R-18')) {
-          return Card(
-            margin: EdgeInsets.all(tokens.spacingXs),
-            elevation: 0,
-            color: colorScheme.surfaceContainerLow,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(tokens.radiusMd),
-              side: userSetting.isEInkMode
-                  ? BorderSide(color: colorScheme.outlineVariant, width: 1)
-                  : BorderSide.none,
-            ),
-            child: InkWell(
-              onTap: () => _buildTap(context),
-              onLongPress: () => _onLongPressSave(),
-              child: Image.asset(Constants.no_h),
+          return _wrapPressScale(
+            context,
+            Card(
+              margin: EdgeInsets.all(tokens.spacingXs),
+              elevation: 0,
+              color: colorScheme.surfaceContainerLow,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.radiusMd),
+                side: userSetting.isEInkMode
+                    ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+                    : BorderSide.none,
+              ),
+              child: InkWell(
+                onTapDown: disableScale ? null : (_) => _setPressed(true),
+                onTapUp: disableScale ? null : (_) => _setPressed(false),
+                onTapCancel: disableScale ? null : () => _setPressed(false),
+                onTap: () => _buildTap(context),
+                onLongPress: () => _onLongPressSave(),
+                child: Image.asset(Constants.no_h),
+              ),
             ),
           );
         }
       }
     }
-    return _buildInkWell(context);
+    return _wrapPressScale(context, _buildInkWell(context));
   }
 
   Future<void> _onLongPressSave() async {
@@ -194,14 +230,37 @@ class _IllustCardState extends State<IllustCard> {
             .copyWith(
               color: tokens.badgeOnContainer,
               fontWeight: FontWeight.w600,
+              height: 1.1,
             );
-    if (store.illusts!.type != 'illust') {
-      return Text(store.illusts!.type, style: labelStyle);
+    final String type = store.illusts!.type;
+    if (type != 'illust') {
+      final IconData? typeIcon = switch (type) {
+        'ugoira' => Icons.motion_photos_on_rounded,
+        'manga' => Icons.auto_stories_outlined,
+        _ => null,
+      };
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (typeIcon != null) ...[
+            Icon(typeIcon, size: 12, color: tokens.badgeOnContainer),
+            const SizedBox(width: 3),
+          ],
+          Text(type, style: labelStyle),
+        ],
+      );
     }
     if (store.illusts!.metaPages.isNotEmpty) {
-      return Text(
-        store.illusts!.metaPages.length.toString(),
-        style: labelStyle,
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.layers_rounded, size: 12, color: tokens.badgeOnContainer),
+          const SizedBox(width: 3),
+          Text(
+            store.illusts!.metaPages.length.toString(),
+            style: labelStyle,
+          ),
+        ],
       );
     }
     return const Text('');
@@ -253,6 +312,8 @@ class _IllustCardState extends State<IllustCard> {
     final radio = (tooLong)
         ? 1.0
         : store.illusts!.width.toDouble() / store.illusts!.height.toDouble();
+    final showR18Badge =
+        !userSetting.hIsNotAllow && store.illusts!.xRestrict > 0;
     final showAIBadge =
         userSetting.feedAIBadge && store.illusts!.illustAIType == 2;
     final showTypeBadge =
@@ -285,13 +346,16 @@ class _IllustCardState extends State<IllustCard> {
                         cacheWidth: constraints.maxWidth,
                       ),
                     ),
-                    if (showAIBadge || showTypeBadge)
+                    if (showR18Badge || showAIBadge || showTypeBadge)
                       Positioned(
                         top: tokens.spacingSm,
                         right: tokens.spacingSm,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (showR18Badge) _buildR18Badge(context),
+                            if (showR18Badge && (showAIBadge || showTypeBadge))
+                              SizedBox(width: tokens.spacingXs),
                             if (showAIBadge) _buildAIBadge(context),
                             if (showAIBadge && showTypeBadge)
                               SizedBox(width: tokens.spacingXs),
@@ -310,25 +374,65 @@ class _IllustCardState extends State<IllustCard> {
                 if (store.illusts?.series != null) ...[
                   GestureDetector(
                     onTap: () {
+                      HapticUtil.selectionClick();
                       Leader.push(
                         context,
                         IllustSeriesPage(id: store.illusts!.series!.id),
                       );
                     },
                     behavior: HitTestBehavior.opaque,
-                    child: Container(
-                      margin: EdgeInsets.only(
-                        left: tokens.spacingSm,
-                        right: tokens.spacingSm,
-                        bottom: tokens.spacingSm,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        tokens.spacingMd,
+                        0,
+                        tokens.spacingMd,
+                        tokens.spacingSm,
                       ),
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        store.illusts?.series?.title ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.primary,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8.0,
+                          vertical: 4.0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: userSetting.isEInkMode
+                              ? colorScheme.surface
+                              : colorScheme.primaryContainer.withValues(
+                                  alpha: 0.55,
+                                ),
+                          borderRadius: BorderRadius.circular(tokens.radiusFull),
+                          border: userSetting.isEInkMode
+                              ? Border.all(
+                                  color: colorScheme.outlineVariant,
+                                  width: 1,
+                                )
+                              : null,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.collections_bookmark_outlined,
+                              size: 12,
+                              color: userSetting.isEInkMode
+                                  ? colorScheme.onSurface
+                                  : colorScheme.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                store.illusts?.series?.title ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: userSetting.isEInkMode
+                                      ? colorScheme.onSurface
+                                      : colorScheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -342,6 +446,28 @@ class _IllustCardState extends State<IllustCard> {
     );
   }
 
+  Widget _buildR18Badge(BuildContext context) {
+    final tokens = AppTokens.of(context);
+    final String label = store.illusts!.xRestrict == 2 ? 'R-18G' : 'R-18';
+    final labelStyle =
+        (Theme.of(context).textTheme.labelSmall ?? const TextStyle(fontSize: 11))
+            .copyWith(
+              color: tokens.onR18Badge,
+              fontWeight: FontWeight.w700,
+              height: 1.1,
+            );
+    return Container(
+      decoration: BoxDecoration(
+        color: userSetting.isEInkMode
+            ? tokens.r18Badge
+            : tokens.r18Badge.withValues(alpha: 0.90),
+        borderRadius: BorderRadius.circular(tokens.radiusFull),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 7.0),
+      child: Text(label, style: labelStyle),
+    );
+  }
+
   Widget _buildAIBadge(BuildContext context) {
     final tokens = AppTokens.of(context);
     final labelStyle =
@@ -349,27 +475,34 @@ class _IllustCardState extends State<IllustCard> {
             .copyWith(
               color: tokens.onAiBadge,
               fontWeight: FontWeight.w600,
+              height: 1.1,
             );
     return Container(
       decoration: BoxDecoration(
         color: userSetting.isEInkMode
             ? tokens.aiBadge
-            : tokens.aiBadge.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(tokens.radiusSm),
+            : tokens.aiBadge.withValues(alpha: 0.90),
+        borderRadius: BorderRadius.circular(tokens.radiusFull),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),
+      padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 7.0),
       child: Text('AI', style: labelStyle),
     );
   }
 
   Widget _buildAnimationWraper(BuildContext context, Widget child) {
+    final bool disableScale =
+        Md3MotionPolicy.isInstant(context) ||
+        Md3MotionPolicy.isReduced(context);
     return InkWell(
       onLongPress: () {
         _buildLongPressToSaveHint();
       },
       onTapDown: (_) {
+        if (!disableScale) _setPressed(true);
         _precacheDetailHero(context);
       },
+      onTapUp: disableScale ? null : (_) => _setPressed(false),
+      onTapCancel: disableScale ? null : () => _setPressed(false),
       onTap: () {
         _buildInkTap(context, tag);
       },
@@ -437,10 +570,11 @@ class _IllustCardState extends State<IllustCard> {
       children: <Widget>[
         Expanded(
           child: Padding(
-            padding: EdgeInsets.only(
-              left: tokens.spacingSm,
-              top: tokens.spacingXs,
-              bottom: tokens.spacingXs,
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingMd,
+              tokens.spacingSm,
+              0,
+              tokens.spacingSm,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,23 +586,18 @@ class _IllustCardState extends State<IllustCard> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onSurface,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  strutStyle: const StrutStyle(
-                    forceStrutHeight: true,
-                    leading: 0,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   store.illusts!.user.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
-                  ),
-                  strutStyle: const StrutStyle(
-                    forceStrutHeight: true,
-                    leading: 0,
+                    height: 1.2,
                   ),
                 ),
               ],
@@ -483,6 +612,7 @@ class _IllustCardState extends State<IllustCard> {
             },
           ),
           onTap: () async {
+            HapticUtil.light();
             final followedLabel = I18n.of(context).followed;
             if (userSetting.saveAfterStar && (store.state == 0)) {
               saveStore.saveImage(store.illusts!);
@@ -549,9 +679,9 @@ class _IllustCardState extends State<IllustCard> {
     return Container(
       decoration: BoxDecoration(
         color: tokens.badgeContainer,
-        borderRadius: BorderRadius.circular(tokens.radiusSm),
+        borderRadius: BorderRadius.circular(tokens.radiusFull),
       ),
-      padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),
+      padding: const EdgeInsets.symmetric(vertical: 3.0, horizontal: 7.0),
       child: cardText(context),
     );
   }

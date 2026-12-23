@@ -503,12 +503,10 @@ class Md3ContainerTransformRoute<T> extends PageRoute<T> {
       _closedOpacity = kAlwaysDismissedAnimation;
     } else {
       _openOpacity = animation.drive(
-        CurveTween(curve: const Interval(0.30, 0.85, curve: Curves.linear)),
+        const _ContainerThresholdTween(begin: 0.22, end: 0.82, invert: false),
       );
       _closedOpacity = animation.drive(
-        Tween<double>(begin: 1.0, end: 0.0).chain(
-          CurveTween(curve: const Interval(0.0, 0.35, curve: Curves.linear)),
-        ),
+        const _ContainerThresholdTween(begin: 0.0, end: 0.30, invert: true),
       );
     }
     _merged = Listenable.merge(<Listenable>[
@@ -517,16 +515,23 @@ class Md3ContainerTransformRoute<T> extends PageRoute<T> {
     ]);
   }
 
-  double _curvedProgress(Animation<double> animation) {
+  static double _evaluateCurvedProgress(Animation<double> animation) {
     final t = animation.value;
     if (t <= 0.0 || t >= 1.0) return t.clamp(0.0, 1.0);
     final isReverse =
         animation.status == AnimationStatus.reverse ||
         animation.status == AnimationStatus.dismissed;
+    // Both forward and reverse persistent container flights use the MD3
+    // emphasized ease-in-out curve so returning containers decelerate
+    // weightlessly into the source card in exact lockstep with shared-element
+    // cover Heroes (zero final-5% pop snap).
     return isReverse
-        ? 1.0 - AppMotion.emphasizedAccelerate.transform(1.0 - t)
+        ? 1.0 - AppMotion.emphasized.transform(1.0 - t)
         : AppMotion.emphasized.transform(t);
   }
+
+  double _curvedProgress(Animation<double> animation) =>
+      _evaluateCurvedProgress(animation);
 
   Rect _arcRect(Rect begin, Rect end, double t) {
     final cached = _arcTween;
@@ -636,9 +641,15 @@ class Md3ContainerTransformRoute<T> extends PageRoute<T> {
                               left: 0.0,
                               top: 0.0,
                               width: _sourceRect.width,
-                              child: FadeTransition(
-                                opacity: _closedOpacity!,
-                                child: closedCopy,
+                              child: Transform.scale(
+                                scale: _sourceRect.width > 0.0
+                                    ? (containerRect.width / _sourceRect.width)
+                                    : 1.0,
+                                alignment: Alignment.topLeft,
+                                child: FadeTransition(
+                                  opacity: _closedOpacity!,
+                                  child: closedCopy,
+                                ),
                               ),
                             ),
                           ],
@@ -719,4 +730,34 @@ class _Md3BackGestureObserver with WidgetsBindingObserver {
 
   @override
   void handleCancelBackGesture() => route._handleBackCancel();
+}
+
+/// Evaluates fade-through opacity thresholds directly in curved container
+/// progress space (`ct`), keeping crossfades symmetric and smooth on both push
+/// and pop flights without registering listeners.
+class _ContainerThresholdTween extends Animatable<double> {
+  const _ContainerThresholdTween({
+    required this.begin,
+    required this.end,
+    required this.invert,
+  });
+
+  final double begin;
+  final double end;
+  final bool invert;
+
+  double _map(double ct) {
+    final double span = end - begin;
+    final double raw = span <= 0.0
+        ? (ct >= end ? 1.0 : 0.0)
+        : ((ct - begin) / span).clamp(0.0, 1.0);
+    return invert ? 1.0 - raw : raw;
+  }
+
+  @override
+  double transform(double t) => _map(AppMotion.emphasized.transform(t));
+
+  @override
+  double evaluate(Animation<double> animation) =>
+      _map(Md3ContainerTransformRoute._evaluateCurvedProgress(animation));
 }

@@ -26,6 +26,7 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
+import 'package:pixez/exts.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/illust.dart';
@@ -46,6 +47,22 @@ import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/eink_epd_service.dart';
+import 'package:pixez/utils/haptic_util.dart';
+
+String _formatLocalDateTime(DateTime dt) {
+  final local = dt.toLocal();
+  final m = local.month.toString().padLeft(2, '0');
+  final d = local.day.toString().padLeft(2, '0');
+  final h = local.hour.toString().padLeft(2, '0');
+  final min = local.minute.toString().padLeft(2, '0');
+  return '${local.year}-$m-$d $h:$min';
+}
+
+String _seriesPrevLabel(AppLocalizations? l10n) {
+  final raw = l10n?.pre;
+  if (raw == null || raw.isEmpty || raw == 'Pre') return 'Previous';
+  return raw;
+}
 
 /// Height of the reader cover slot. Shared by the scroll-mode header, the
 /// paged Cover Page, and the first-frame cover skeleton so the container
@@ -66,19 +83,46 @@ Widget buildNovelReaderCover(
   required double height,
   required bool fade,
   Object? heroTag,
+  bool showFrame = true,
 }) {
   final tokens = AppTokens.of(context);
-  return ClipRRect(
-    borderRadius: BorderRadius.circular(tokens.radiusMd),
-    child: SizedBox(
-      height: height,
-      child: AspectRatio(
-        aspectRatio: 0.72,
-        child: Md3SharedElement(
-          tag: heroTag,
-          closedRadius: tokens.radiusSm,
-          openRadius: tokens.radiusMd,
-          child: PixivImage(coverUrl, fit: BoxFit.cover, fade: fade),
+  final theme = Theme.of(context);
+  final isEInk = !fade || userSetting.isEInkMode;
+  final borderColor = isEInk
+      ? theme.colorScheme.outline
+      : theme.colorScheme.outlineVariant.withValues(alpha: 0.45);
+  return DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(tokens.radiusMd),
+      boxShadow: (!showFrame || isEInk)
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.16),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+    ),
+    child: DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+        border: showFrame ? Border.all(color: borderColor, width: 1.0) : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+        child: SizedBox(
+          height: height,
+          child: AspectRatio(
+            aspectRatio: 0.72,
+            child: Md3SharedElement(
+              tag: heroTag,
+              closedRadius: tokens.radiusSm,
+              openRadius: tokens.radiusMd,
+              child: PixivImage(coverUrl, fit: BoxFit.cover, fade: fade),
+            ),
+          ),
         ),
       ),
     ),
@@ -112,6 +156,7 @@ class NovelSpreadLayoutSpec {
     required this.pageContentHeight,
     required this.horizontalPadding,
     required this.verticalPadding,
+    this.topHudClearance = 0.0,
     this.isTabletopMode = false,
     this.tabletopTopPaneHeight,
     this.tabletopHingeGapHeight = 0.0,
@@ -126,6 +171,7 @@ class NovelSpreadLayoutSpec {
   final double pageContentHeight;
   final double horizontalPadding;
   final double verticalPadding;
+  final double topHudClearance;
   final bool isTabletopMode;
   final double? tabletopTopPaneHeight;
   final double tabletopHingeGapHeight;
@@ -269,9 +315,19 @@ class NovelSpreadLayoutSpec {
     );
     const headerReserve = 22.0;
     const footerReserve = 28.0;
+    final double targetTopBand =
+        kToolbarHeight + (userSetting.isEInkMode ? 8.0 : 12.0);
+    final double topHudClearance =
+        (!isTabletopMode && effectiveAreaHeight >= 360.0)
+        ? max(0.0, targetTopBand - (verticalPadding + headerReserve))
+        : 0.0;
     final pageContentHeight = max(
       1.0,
-      effectiveAreaHeight - verticalPadding * 2 - headerReserve - footerReserve,
+      effectiveAreaHeight -
+          verticalPadding * 2 -
+          headerReserve -
+          topHudClearance -
+          footerReserve,
     );
 
     if (useTwoPage) {
@@ -319,6 +375,7 @@ class NovelSpreadLayoutSpec {
           pageContentHeight: pageContentHeight,
           horizontalPadding: horizontalPadding,
           verticalPadding: verticalPadding,
+          topHudClearance: topHudClearance,
           isTabletopMode: isTabletopMode,
           tabletopTopPaneHeight: tabletopTopPaneHeight,
           tabletopHingeGapHeight: tabletopHingeGapHeight,
@@ -345,6 +402,7 @@ class NovelSpreadLayoutSpec {
         pageContentHeight: pageContentHeight,
         horizontalPadding: horizontalPadding,
         verticalPadding: verticalPadding,
+        topHudClearance: topHudClearance,
         isTabletopMode: isTabletopMode,
         tabletopTopPaneHeight: tabletopTopPaneHeight,
         tabletopHingeGapHeight: tabletopHingeGapHeight,
@@ -373,6 +431,7 @@ class NovelSpreadLayoutSpec {
       pageContentHeight: pageContentHeight,
       horizontalPadding: horizontalPadding,
       verticalPadding: verticalPadding,
+      topHudClearance: topHudClearance,
       isTabletopMode: isTabletopMode,
       tabletopTopPaneHeight: tabletopTopPaneHeight,
       tabletopHingeGapHeight: tabletopHingeGapHeight,
@@ -392,6 +451,7 @@ class NovelSpreadLayoutSpec {
         other.pageContentHeight == pageContentHeight &&
         other.horizontalPadding == horizontalPadding &&
         other.verticalPadding == verticalPadding &&
+        other.topHudClearance == topHudClearance &&
         other.isTabletopMode == isTabletopMode &&
         other.tabletopTopPaneHeight == tabletopTopPaneHeight &&
         other.tabletopHingeGapHeight == tabletopHingeGapHeight &&
@@ -408,6 +468,7 @@ class NovelSpreadLayoutSpec {
     pageContentHeight,
     horizontalPadding,
     verticalPadding,
+    topHudClearance,
     isTabletopMode,
     tabletopTopPaneHeight,
     tabletopHingeGapHeight,
@@ -1313,6 +1374,27 @@ class _NovelPagedViewState extends State<NovelPagedView> {
       );
     }
 
+    final bool hideBottomFooter = widget.hudVisible && !layout.isTabletopMode;
+    final bool disableFooterFade =
+        widget.settings.isEInkMode ||
+        userSetting.isEInkMode ||
+        userSetting.disableAnimations ||
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    final Widget resolvedFooter = IgnorePointer(
+      ignoring: hideBottomFooter,
+      child: disableFooterFade
+          ? Opacity(
+              opacity: hideBottomFooter ? 0.0 : 1.0,
+              child: footerChild,
+            )
+          : AnimatedOpacity(
+              opacity: hideBottomFooter ? 0.0 : 1.0,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              child: footerChild,
+            ),
+    );
+
     final paneColumn = Padding(
       padding: EdgeInsets.symmetric(vertical: layout.verticalPadding),
       child: Column(
@@ -1327,6 +1409,8 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               showDeviceInfo: showDeviceInfo,
             ),
           ),
+          if (layout.topHudClearance > 0)
+            SizedBox(height: layout.topHudClearance),
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
@@ -1339,7 +1423,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
           SizedBox(
             width: effectiveContentWidth,
             height: 28.0,
-            child: footerChild,
+            child: resolvedFooter,
           ),
         ],
       ),
@@ -1398,6 +1482,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                   ),
                   fade: !isEInk,
                   heroTag: widget.coverHeroTag,
+                  showFrame: !widget.deferPagination,
                 ),
               ),
             SizedBox(height: tokens.spacingMd),
@@ -1414,53 +1499,56 @@ class _NovelPagedViewState extends State<NovelPagedView> {
             ),
             if (novel != null) ...[
               SizedBox(height: tokens.spacingXs),
-              InkWell(
-                borderRadius: BorderRadius.circular(tokens.radiusSm),
-                onTap: () {
-                  Leader.push(
+              () {
+                final String authorHeroTag =
+                    'user_avatar_reader_paged_${novel.user.id}_${identityHashCode(this)}';
+                void openAuthor() {
+                  HapticUtil.selectionClick();
+                  Leader.pushSharedElement(
                     context,
-                    NovelUsersPage(id: novel.user.id),
-                    icon: const Icon(Icons.person_outline),
-                    title: Text(novel.user.name),
+                    NovelUsersPage(id: novel.user.id, heroTag: authorHeroTag),
                   );
-                },
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: tokens.spacingSm,
-                    vertical: tokens.spacingXs,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PainterAvatar(
-                        url: novel.user.profileImageUrls.medium,
-                        id: novel.user.id,
-                        size: const Size(24, 24),
-                        onTap: () {
-                          Leader.push(
-                            context,
-                            NovelUsersPage(id: novel.user.id),
-                            icon: const Icon(Icons.person_outline),
-                            title: Text(novel.user.name),
-                          );
-                        },
-                      ),
-                      SizedBox(width: tokens.spacingSm),
-                      Flexible(
-                        child: Text(
-                          novel.user.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              (textTheme.labelLarge ??
-                                      const TextStyle(fontSize: 14))
-                                  .copyWith(color: widget.palette.accent),
+                }
+
+                return InkWell(
+                  borderRadius: BorderRadius.circular(tokens.radiusFull),
+                  onTap: openAuthor,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spacingSm + 2,
+                      vertical: tokens.spacingXs,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Md3SharedElement(
+                          tag: authorHeroTag,
+                          closedRadius: 12.0,
+                          openRadius: 40.0,
+                          child: PainterAvatar(
+                            url: novel.user.profileImageUrls.medium,
+                            id: novel.user.id,
+                            size: const Size(24, 24),
+                            onTap: openAuthor,
+                          ),
                         ),
-                      ),
-                    ],
+                        SizedBox(width: tokens.spacingSm),
+                        Flexible(
+                          child: Text(
+                            novel.user.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                (textTheme.labelLarge ??
+                                        const TextStyle(fontSize: 14))
+                                    .copyWith(color: widget.palette.accent),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ),
+                );
+              }(),
               if (novel.series.id != null) ...[
                 SizedBox(height: tokens.spacingXs),
                 ActionChip(
@@ -1495,7 +1583,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               ),
               SizedBox(height: tokens.spacingXs),
               Text(
-                '${novel.createDate}',
+                _formatLocalDateTime(novel.createDate),
                 style:
                     (textTheme.labelSmall ?? const TextStyle(fontSize: 11))
                         .copyWith(color: widget.palette.mutedForeground),
@@ -1547,7 +1635,7 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               ),
               SizedBox(height: tokens.spacingXs),
               Text(
-                resp.cdate,
+                resp.cdate.toShortTime(),
                 style:
                     (textTheme.labelSmall ?? const TextStyle(fontSize: 11))
                         .copyWith(color: widget.palette.mutedForeground),
@@ -1637,12 +1725,18 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       alignment: WrapAlignment.center,
-      spacing: 12,
+      spacing: 14,
       runSpacing: 4,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Icon(
+              Icons.favorite_outline,
+              size: 13,
+              color: widget.palette.mutedForeground,
+            ),
+            const SizedBox(width: 4),
             Text('${l10n?.total_bookmark ?? 'Bookmarks'} ', style: labelStyle),
             Text('$bookmarks', style: valueStyle),
           ],
@@ -1650,6 +1744,12 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Icon(
+              Icons.visibility_outlined,
+              size: 13,
+              color: widget.palette.mutedForeground,
+            ),
+            const SizedBox(width: 4),
             Text('${l10n?.total_view ?? 'Views'} ', style: labelStyle),
             Text('$views', style: valueStyle),
           ],
@@ -1679,13 +1779,11 @@ class _NovelPagedViewState extends State<NovelPagedView> {
         );
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: widget.palette.cardSurface,
-          borderRadius: BorderRadius.circular(tokens.radiusSm),
-          border: (widget.settings.isEInkMode || userSetting.isEInkMode)
-              ? Border.all(color: widget.palette.divider)
-              : null,
+          borderRadius: BorderRadius.circular(tokens.radiusFull),
+          border: Border.all(color: widget.palette.divider),
         ),
         child: Text.rich(
           TextSpan(
@@ -1994,6 +2092,15 @@ class _NovelPagedViewState extends State<NovelPagedView> {
     final totalComments = widget.novel?.totalComments ?? 0;
     final isEInk = widget.settings.isEInkMode || userSetting.isEInkMode;
 
+    final nextNovel = nav?.nextNovel;
+    final prevNovel = nav?.prevNovel;
+    final Color ctaFg = isEInk
+        ? widget.palette.background
+        : (ThemeData.estimateBrightnessForColor(widget.palette.accent) ==
+                  Brightness.dark
+              ? Colors.white
+              : Colors.black);
+
     return SingleChildScrollView(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -2008,6 +2115,27 @@ class _NovelPagedViewState extends State<NovelPagedView> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                SizedBox(height: tokens.spacingMd),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Divider(height: 1, color: widget.palette.divider),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tokens.spacingMd,
+                      ),
+                      child: Icon(
+                        Icons.auto_stories_outlined,
+                        size: 18,
+                        color: widget.palette.mutedForeground,
+                      ),
+                    ),
+                    Expanded(
+                      child: Divider(height: 1, color: widget.palette.divider),
+                    ),
+                  ],
+                ),
                 SizedBox(height: tokens.spacingLg),
                 if (hasSeriesNav) ...[
                   Card(
@@ -2016,29 +2144,92 @@ class _NovelPagedViewState extends State<NovelPagedView> {
                     color: widget.palette.cardSurface,
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(tokens.radiusMd),
-                      side: isEInk
-                          ? BorderSide(color: widget.palette.divider)
-                          : BorderSide.none,
+                      borderRadius: BorderRadius.circular(tokens.radiusLg),
+                      side: BorderSide(
+                        color: widget.palette.divider,
+                        width: isEInk ? 1.2 : 1.0,
+                      ),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (nav!.prevNovel != null)
-                          _buildEndChapterTile(
-                            context,
-                            label: l10n?.pre ?? 'Previous',
-                            chapter: nav.prevNovel!,
-                            icon: Icons.arrow_back_outlined,
+                        if (nextNovel != null)
+                          InkWell(
+                            onTap: nextNovel.viewable
+                                ? () {
+                                    HapticUtil.selectionClick();
+                                    widget.onOpenChapter(nextNovel);
+                                  }
+                                : null,
+                            child: Padding(
+                              padding: EdgeInsets.all(tokens.spacingMd),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    (l10n?.next ?? 'Next').toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                      color: widget.palette.accent,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    nextNovel.title ?? nextNovel.contentOrder,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.3,
+                                      color: widget.palette.foreground,
+                                    ),
+                                  ),
+                                  if (nextNovel.viewable) ...[
+                                    SizedBox(height: tokens.spacingMd),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              widget.palette.accent,
+                                          foregroundColor: ctaFg,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              tokens.radiusFull,
+                                            ),
+                                          ),
+                                        ),
+                                        onPressed: () {
+                                          HapticUtil.selectionClick();
+                                          widget.onOpenChapter(nextNovel);
+                                        },
+                                        icon: const Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 18,
+                                        ),
+                                        label: Text(l10n?.next ?? 'Next'),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
                           ),
-                        if (nav.prevNovel != null && nav.nextNovel != null)
+                        if (prevNovel != null && nextNovel != null)
                           Divider(height: 1, color: widget.palette.divider),
-                        if (nav.nextNovel != null)
+                        if (prevNovel != null)
                           _buildEndChapterTile(
                             context,
-                            label: l10n?.next ?? 'Next',
-                            chapter: nav.nextNovel!,
-                            icon: Icons.arrow_forward_outlined,
+                            label: _seriesPrevLabel(l10n),
+                            chapter: prevNovel,
+                            icon: Icons.arrow_back_outlined,
                           ),
                       ],
                     ),

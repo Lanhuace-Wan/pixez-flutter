@@ -94,14 +94,27 @@ class _BookmarkPageState extends State<BookmarkPage> {
         final colorScheme = Theme.of(context).colorScheme;
         return Column(
           children: [
-            Material(
-              color: colorScheme.surface,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8.0,
-                  vertical: 4.0,
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colorScheme.surface,
+                border: Border(
+                  bottom: BorderSide(
+                    color: colorScheme.outlineVariant.withValues(
+                      alpha: userSetting.isEInkMode ? 1.0 : 0.45,
+                    ),
+                  ),
                 ),
-                child: buildTopChip(context),
+              ),
+              child: SizedBox(
+                height: 52,
+                width: double.infinity,
+                child: AppReadableContainer(
+                  maxWidth: 720,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: buildTopChip(context),
+                  ),
+                ),
               ),
             ),
             Expanded(
@@ -125,80 +138,88 @@ class _BookmarkPageState extends State<BookmarkPage> {
   }
 
   Widget buildTopChip(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SortGroup(
-              children: [I18n.of(context).public, I18n.of(context).private],
-              initIndex: restrict == 'private' ? 1 : 0,
-              onChange: (index) {
-                HapticUtil.selectionClick();
-                if (index == 0)
-                  setState(() {
-                    futureGet = ApiForceSource(
-                      futureGet: (bool e) => apiClient.getBookmarksIllust(
-                        widget.id,
-                        restrict = 'public',
-                        currentTag,
-                      ),
-                    );
-                  });
-                if (index == 1)
-                  setState(() {
-                    futureGet = ApiForceSource(
-                      futureGet: (bool e) => apiClient.getBookmarksIllust(
-                        widget.id,
-                        restrict = 'private',
-                        currentTag,
-                      ),
-                    );
-                  });
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: FilterChip(
-                avatar: const Icon(Icons.tag, size: 18),
-                label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    currentTag ?? I18n.of(context).tag,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                selected: currentTag != null,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) async {
-                  final result = await Leader.push(
-                    context,
-                    UserBookmarkTagPage(currentTag: currentTag),
+    final colorScheme = Theme.of(context).colorScheme;
+    final isEInk = userSetting.isEInkMode;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          SortGroup(
+            children: [I18n.of(context).public, I18n.of(context).private],
+            initIndex: restrict == 'private' ? 1 : 0,
+            onChange: (index) {
+              HapticUtil.selectionClick();
+              if (index == 0)
+                setState(() {
+                  futureGet = ApiForceSource(
+                    futureGet: (bool e) => apiClient.getBookmarksIllust(
+                      widget.id,
+                      restrict = 'public',
+                      currentTag,
+                    ),
                   );
-                  if (result != null && mounted) {
-                    String? tag = result['tag'];
-                    String nextRestrict = result['restrict'];
-                    setState(() {
-                      currentTag = tag;
-                      restrict = nextRestrict;
-                      futureGet = ApiForceSource(
-                        futureGet: (bool e) => apiClient.getBookmarksIllust(
-                          widget.id,
-                          restrict,
-                          tag,
-                        ),
-                      );
-                    });
-                  }
-                },
+                });
+              if (index == 1)
+                setState(() {
+                  futureGet = ApiForceSource(
+                    futureGet: (bool e) => apiClient.getBookmarksIllust(
+                      widget.id,
+                      restrict = 'private',
+                      currentTag,
+                    ),
+                  );
+                });
+            },
+          ),
+          const SizedBox(width: 8.0),
+          FilterChip(
+            showCheckmark: false,
+            avatar: const Icon(Icons.tag, size: 17),
+            shape: const StadiumBorder(),
+            side: BorderSide(
+              color: isEInk
+                  ? colorScheme.outline
+                  : (currentTag != null
+                        ? Colors.transparent
+                        : colorScheme.outlineVariant.withValues(alpha: 0.6)),
+            ),
+            label: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(
+                currentTag ?? I18n.of(context).tag,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          ],
-        ),
+            selected: currentTag != null,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) async {
+              HapticUtil.selectionClick();
+              final result = await Leader.push(
+                context,
+                UserBookmarkTagPage(currentTag: currentTag),
+              );
+              if (result != null && mounted) {
+                String? tag = result['tag'];
+                String nextRestrict = result['restrict'];
+                setState(() {
+                  currentTag = tag;
+                  restrict = nextRestrict;
+                  futureGet = ApiForceSource(
+                    futureGet: (bool e) => apiClient.getBookmarksIllust(
+                      widget.id,
+                      restrict,
+                      tag,
+                    ),
+                  );
+                });
+              }
+            },
+          ),
+        ],
       ),
     );
   }

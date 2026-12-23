@@ -84,20 +84,74 @@ class _NewPageState extends State<NewPage>
     return scope != null && scope.sizeClass != AppWindowSizeClass.compact;
   }
 
+  Widget _buildTrailingFadedTabBar(
+    BuildContext context,
+    Widget tabBar, {
+    required bool isEInk,
+  }) {
+    final bool isRtl = Directionality.maybeOf(context) == TextDirection.rtl;
+    if (isEInk) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: tabBar,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (Rect bounds) {
+          return LinearGradient(
+            begin: isRtl ? Alignment.centerRight : Alignment.centerLeft,
+            end: isRtl ? Alignment.centerLeft : Alignment.centerRight,
+            stops: const <double>[0.0, 0.86, 1.0],
+            colors: const <Color>[
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+          ).createShader(bounds);
+        },
+        child: tabBar,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final bool isEInk = userSetting.isEInkMode;
     final showInlineSwitcher = !_shellShowsModeSwitcher(context);
     final showAvatarAction = !_railShowsAvatar(context);
 
     return Observer(builder: (context) {
       if (accountStore.now != null) {
+        final account = accountStore.now!;
+        final int accountUserId = int.tryParse(account.userId) ?? 0;
+        final String avatarHeroTag =
+            'user_avatar_new_${accountUserId}_${identityHashCode(this)}';
+
         final tabBar = TabBar(
+          padding: const EdgeInsetsDirectional.only(start: 8, end: 16),
           indicatorSize: TabBarIndicatorSize.label,
+          indicator: UnderlineTabIndicator(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+            borderSide: BorderSide(width: 3, color: colorScheme.primary),
+          ),
+          labelStyle: textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w500,
+          ),
           tabAlignment: TabAlignment.start,
           dividerColor: showInlineSwitcher
-              ? colorScheme.outlineVariant
+              ? (isEInk
+                    ? colorScheme.outlineVariant
+                    : colorScheme.outlineVariant.withValues(alpha: 0.45))
               : Colors.transparent,
           controller: _tabController,
           isScrollable: true,
@@ -118,12 +172,14 @@ class _NewPageState extends State<NewPage>
         return Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
+            scrolledUnderElevation: showInlineSwitcher ? null : 0,
+            surfaceTintColor: showInlineSwitcher ? null : Colors.transparent,
             titleSpacing: showInlineSwitcher ? null : 0,
             title: showInlineSwitcher
                 ? const ContentModeSwitcher(
                     layout: ContentModeSwitcherLayout.compact,
                   )
-                : tabBar,
+                : _buildTrailingFadedTabBar(context, tabBar, isEInk: isEInk),
             bottom: showInlineSwitcher
                 ? tabBar
                 : PreferredSize(
@@ -131,43 +187,52 @@ class _NewPageState extends State<NewPage>
                     child: Divider(
                       height: 1,
                       thickness: 1,
-                      color: colorScheme.outlineVariant,
+                      color: isEInk
+                          ? colorScheme.outlineVariant
+                          : colorScheme.outlineVariant.withValues(alpha: 0.45),
                     ),
                   ),
             actions: showAvatarAction
                 ? <Widget>[
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 4.0),
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: InkResponse(
-                          radius: 24,
-                          onTap: () {
-                            HapticUtil.selectionClick();
-                            Leader.push(
-                              context,
-                              UsersPage(
-                                id: int.parse(accountStore.now!.userId),
-                              ),
-                              rootNavigator: true,
-                            );
-                          },
-                          child: Center(
-                            child: Container(
-                              height: 28,
-                              width: 28,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: colorScheme.outlineVariant,
-                                  width: 1.5,
+                      padding: const EdgeInsetsDirectional.only(end: 6.0),
+                      child: Tooltip(
+                        message: account.name,
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: InkResponse(
+                            radius: 24,
+                            onTap: () {
+                              HapticUtil.selectionClick();
+                              Leader.pushSharedElement(
+                                context,
+                                UsersPage(
+                                  id: accountUserId,
+                                  heroTag: avatarHeroTag,
                                 ),
-                              ),
-                              child: IgnorePointer(
-                                child: PainterAvatar(
-                                  url: accountStore.now!.userImage,
-                                  id: int.parse(accountStore.now!.userId),
+                                rootNavigator: true,
+                              );
+                            },
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.all(1.5),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colorScheme.primary.withValues(
+                                      alpha: isEInk ? 1.0 : 0.75,
+                                    ),
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: IgnorePointer(
+                                  child: PainterAvatar(
+                                    url: account.userImage,
+                                    id: accountUserId,
+                                    size: const Size(28, 28),
+                                    heroTag: avatarHeroTag,
+                                  ),
                                 ),
                               ),
                             ),
@@ -184,11 +249,11 @@ class _NewPageState extends State<NewPage>
               const NewIllustPage(),
               BookmarkPage(
                 isNested: false,
-                id: int.parse(accountStore.now!.userId),
+                id: accountUserId,
               ),
               WatchlistPage(),
               FollowList(
-                id: int.parse(accountStore.now!.userId),
+                id: accountUserId,
               ),
             ],
           ),
@@ -196,11 +261,24 @@ class _NewPageState extends State<NewPage>
       }
 
       final guestTabBar = TabBar(
+        padding: const EdgeInsetsDirectional.only(start: 8, end: 16),
         isScrollable: true,
         tabAlignment: TabAlignment.start,
         indicatorSize: TabBarIndicatorSize.label,
+        indicator: UnderlineTabIndicator(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+          borderSide: BorderSide(width: 3, color: colorScheme.primary),
+        ),
+        labelStyle: textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelStyle: textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
         dividerColor: showInlineSwitcher
-            ? colorScheme.outlineVariant
+            ? (isEInk
+                  ? colorScheme.outlineVariant
+                  : colorScheme.outlineVariant.withValues(alpha: 0.45))
             : Colors.transparent,
         onTap: (i) {
           HapticUtil.selectionClick();
@@ -223,12 +301,18 @@ class _NewPageState extends State<NewPage>
         child: Scaffold(
           appBar: AppBar(
             automaticallyImplyLeading: false,
+            scrolledUnderElevation: showInlineSwitcher ? null : 0,
+            surfaceTintColor: showInlineSwitcher ? null : Colors.transparent,
             titleSpacing: showInlineSwitcher ? null : 0,
             title: showInlineSwitcher
                 ? const ContentModeSwitcher(
                     layout: ContentModeSwitcherLayout.compact,
                   )
-                : guestTabBar,
+                : _buildTrailingFadedTabBar(
+                    context,
+                    guestTabBar,
+                    isEInk: isEInk,
+                  ),
             bottom: showInlineSwitcher
                 ? guestTabBar
                 : PreferredSize(
@@ -236,7 +320,9 @@ class _NewPageState extends State<NewPage>
                     child: Divider(
                       height: 1,
                       thickness: 1,
-                      color: colorScheme.outlineVariant,
+                      color: isEInk
+                          ? colorScheme.outlineVariant
+                          : colorScheme.outlineVariant.withValues(alpha: 0.45),
                     ),
                   ),
           ),

@@ -27,8 +27,11 @@ import 'package:pixez/models/novel_watch_list_model.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/new/novel_watch_list_notifier.dart';
 import 'package:pixez/page/novel/series/novel_series_page.dart';
+import 'package:pixez/page/novel/viewer/novel_reader_settings.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/md3_container_transform.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class NovelWatchList extends StatefulHookConsumerWidget {
   const NovelWatchList({super.key});
@@ -199,32 +202,56 @@ class NovelSeriesItem extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: 2),
-                      Text(
-                        data.lastPublishedContentDatetime.toShortTime(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.schedule_outlined,
+                            size: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              data.lastPublishedContentDatetime.toShortTime(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       SizedBox(height: tokens.spacingSm),
-                      FilledButton.tonal(
-                        style: FilledButton.styleFrom(
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.symmetric(
-                            horizontal: tokens.spacingMd,
-                            vertical: tokens.spacingXs,
+                      Md3OpenContainer(
+                        closedRadius: tokens.radiusFull,
+                        closedColor: colorScheme.secondaryContainer,
+                        openColor: NovelReaderPalette.resolve(
+                          context,
+                          NovelReaderPrefs.loadSurfacePreset(),
+                        ).background,
+                        closedBuilder: (_, open) => FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: tokens.spacingMd,
+                              vertical: tokens.spacingXs,
+                            ),
                           ),
+                          onPressed: () {
+                            HapticUtil.selectionClick();
+                            open();
+                          },
+                          icon: const Icon(
+                            Icons.auto_stories_outlined,
+                            size: 16,
+                          ),
+                          label: Text(I18n.of(context).view_latest),
                         ),
-                        onPressed: () {
-                          Leader.push(
-                            context,
-                            NovelViewerPage(id: data.latestContentId),
-                            icon: const Icon(Icons.menu_book_outlined),
-                            title: Text(data.title),
-                          );
-                        },
-                        child: Text(I18n.of(context).view_latest),
+                        openBuilder: (_) => NovelViewerPage(
+                          id: data.latestContentId,
+                          initialTitle: data.title,
+                        ),
                       ),
                     ],
                   ),

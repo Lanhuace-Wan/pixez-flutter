@@ -17,9 +17,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class CopyTextPage extends StatefulWidget {
-  const CopyTextPage({Key? key}) : super(key: key);
+  const CopyTextPage({super.key});
 
   @override
   State<CopyTextPage> createState() => _CopyTextPageState();
@@ -31,8 +34,9 @@ class _CopyTextPageState extends State<CopyTextPage> {
 
   @override
   void initState() {
-    _textEditingController =
-        TextEditingController(text: userSetting.copyInfoText);
+    _textEditingController = TextEditingController(
+      text: userSetting.copyInfoText,
+    );
     super.initState();
   }
 
@@ -42,87 +46,156 @@ class _CopyTextPageState extends State<CopyTextPage> {
     super.dispose();
   }
 
-  _buildActionNormalText(String text) => ActionChip(
-      label: Text("$text"),
-      onPressed: () {
-        if (_textEditingController.selection.end == -1) return;
-        var insertText = text;
-        if (text == "_") insertText = "_";
-        final textSelection = _textEditingController.selection;
-        _textEditingController.text = _textEditingController.text
-            .replaceRange(textSelection.start, textSelection.end, insertText);
-        _textEditingController.selection = textSelection.copyWith(
-            baseOffset: textSelection.start + insertText.length,
-            extentOffset: textSelection.start + insertText.length);
-      });
+  Widget _buildActionNormalText(String text) => ActionChip(
+    label: Text(text),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    onPressed: () {
+      HapticUtil.selectionClick();
+      final textSelection = _textEditingController.selection;
+      final int start = textSelection.end == -1
+          ? _textEditingController.text.length
+          : textSelection.start;
+      final int end = textSelection.end == -1
+          ? _textEditingController.text.length
+          : textSelection.end;
+      final insertText = text == "_" ? "_" : text;
+      _textEditingController.text = _textEditingController.text.replaceRange(
+        start,
+        end,
+        insertText,
+      );
+      _textEditingController.selection = TextSelection.collapsed(
+        offset: start + insertText.length,
+      );
+    },
+  );
 
-  _buildActionText(String text) => ActionChip(
-      label: Text("$text"),
-      onPressed: () {
-        if (_textEditingController.selection.end == -1) return;
-        var insertText = "{$text}";
-        if (text == "_") insertText = "_";
-        final textSelection = _textEditingController.selection;
-        _textEditingController.text = _textEditingController.text
-            .replaceRange(textSelection.start, textSelection.end, insertText);
-        _textEditingController.selection = textSelection.copyWith(
-            baseOffset: textSelection.start + insertText.length,
-            extentOffset: textSelection.start + insertText.length);
-      });
+  Widget _buildActionText(String text) => ActionChip(
+    label: Text('{$text}'),
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+    onPressed: () {
+      HapticUtil.selectionClick();
+      final textSelection = _textEditingController.selection;
+      final int start = textSelection.end == -1
+          ? _textEditingController.text.length
+          : textSelection.start;
+      final int end = textSelection.end == -1
+          ? _textEditingController.text.length
+          : textSelection.end;
+      final insertText = text == "_" ? "_" : "{$text}";
+      _textEditingController.text = _textEditingController.text.replaceRange(
+        start,
+        end,
+        insertText,
+      );
+      _textEditingController.selection = TextSelection.collapsed(
+        offset: start + insertText.length,
+      );
+    },
+  );
 
   String intialFormat =
       "title:{title}\npainter:{user_name}\nillust id:{illust_id}";
 
   @override
   Widget build(BuildContext context) {
+    final l10n = I18n.of(context);
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final mediaPadding = MediaQuery.paddingOf(context);
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(I18n.of(context).share_info_format),
+        title: Text(l10n.share_info_format),
         actions: <Widget>[
           IconButton(
-              icon: Icon(Icons.refresh),
-              onPressed: () async {
-                _textEditingController.text = intialFormat;
-                await userSetting.setCopyInfoText(intialFormat);
-              }),
-          IconButton(
-              icon: Icon(Icons.save),
-              onPressed: () async {
-                final text = _textEditingController.text;
-                await userSetting.setCopyInfoText(text);
-                Navigator.of(context).pop();
-              }),
-        ],
-      ),
-      body: Container(
-        child: ListView(children: [
-          Padding(
-            padding: EdgeInsets.all(12),
-            child: TextField(
-                controller: _textEditingController,
-                maxLines: null,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: I18n.of(context).share_info_format,
-                )),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            tooltip: l10n.refresh,
+            icon: const Icon(Icons.restart_alt_rounded),
+            onPressed: () async {
+              HapticUtil.light();
+              _textEditingController.text = intialFormat;
+              await userSetting.setCopyInfoText(intialFormat);
+            },
           ),
           Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Wrap(
-              spacing: 6.0,
-              children: <Widget>[
-                _buildActionText("title"),
-                _buildActionText("illust_id"),
-                _buildActionText("user_id"),
-                _buildActionText("user_name"),
-                _buildActionText("tags"),
-                _buildActionNormalText(
-                    "https://www.pixiv.net/artworks/{illust_id}"),
-                _buildActionNormalText("https://www.pixiv.net/users/{user_id}"),
-              ],
+            padding: EdgeInsetsDirectional.only(end: tokens.spacingMd),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Center(
+                child: FilledButton.tonalIcon(
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Text(l10n.save),
+                  onPressed: () async {
+                    HapticUtil.light();
+                    final text = _textEditingController.text;
+                    await userSetting.setCopyInfoText(text);
+                    if (context.mounted) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+              ),
             ),
           ),
-        ]),
+        ],
+      ),
+      body: AppReadableContainer(
+        maxWidth: 720,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            tokens.spacingLg + mediaPadding.left,
+            tokens.spacingLg,
+            tokens.spacingLg + mediaPadding.right,
+            tokens.spacingXl + mediaPadding.bottom,
+          ),
+          children: [
+            Card(
+              margin: EdgeInsets.zero,
+              color: colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(tokens.radiusLg),
+                side: userSetting.isEInkMode
+                    ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+                    : BorderSide.none,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(tokens.spacingLg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _textEditingController,
+                      maxLines: null,
+                      minLines: 4,
+                      decoration: InputDecoration(
+                        labelText: l10n.share_info_format,
+                      ),
+                    ),
+                    SizedBox(height: tokens.spacingMd),
+                    Wrap(
+                      spacing: tokens.spacingSm,
+                      runSpacing: tokens.spacingXs,
+                      children: <Widget>[
+                        _buildActionText("title"),
+                        _buildActionText("illust_id"),
+                        _buildActionText("user_id"),
+                        _buildActionText("user_name"),
+                        _buildActionText("tags"),
+                        _buildActionNormalText(
+                          "https://www.pixiv.net/artworks/{illust_id}",
+                        ),
+                        _buildActionNormalText(
+                          "https://www.pixiv.net/users/{user_id}",
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

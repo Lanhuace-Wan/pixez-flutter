@@ -43,6 +43,7 @@ import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/spotlight/spotlight_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomSpolightPage extends StatefulWidget {
@@ -116,24 +117,55 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
 
   Widget _buildTopBar(BuildContext context) {
     final tokens = AppTokens.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final showInlineSwitcher = !_shellShowsModeSwitcher(context);
 
     return AppBar(
       automaticallyImplyLeading: false,
+      scrolledUnderElevation: showInlineSwitcher ? null : 0,
+      surfaceTintColor: showInlineSwitcher ? null : Colors.transparent,
       title: showInlineSwitcher
           ? const ContentModeSwitcher(layout: ContentModeSwitcherLayout.compact)
-          : Text(I18n.of(context).home),
+          : Text(
+              I18n.of(context).home,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: colorScheme.onSurface,
+              ),
+            ),
       actions: [
         Padding(
-          padding: EdgeInsets.only(right: tokens.spacingMd),
-          child: ActionChip(
-            avatar: const Icon(Icons.auto_stories_outlined, size: 18),
-            label: Text(I18n.of(context).manga),
-            visualDensity: VisualDensity.standard,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-            onPressed: () {
-              Leader.push(context, const RecomMangaPage());
-            },
+          padding: EdgeInsetsDirectional.only(end: tokens.spacingLg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              child: ActionChip(
+                avatar: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 18,
+                  color: colorScheme.primary,
+                ),
+                label: Text(
+                  I18n.of(context).manga,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                shape: const StadiumBorder(),
+                side: BorderSide(
+                  color: userSetting.isEInkMode
+                      ? colorScheme.outline
+                      : colorScheme.outlineVariant.withValues(alpha: 0.7),
+                ),
+                visualDensity: VisualDensity.standard,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onPressed: () {
+                  HapticUtil.selectionClick();
+                  Leader.push(context, const RecomMangaPage());
+                },
+              ),
+            ),
           ),
         ),
       ],
@@ -414,6 +446,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: () {
+                    HapticUtil.selectionClick();
                     Leader.push(
                       context,
                       SoupPage(
@@ -442,7 +475,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withValues(alpha: 0.72),
+                              Colors.black.withValues(alpha: 0.78),
                             ],
                           ),
                         ),
@@ -456,6 +489,8 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                           overflow: TextOverflow.ellipsis,
                           style: textTheme.labelLarge?.copyWith(
                             color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
                           ),
                         ),
                       ),
@@ -483,22 +518,34 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     return Padding(
       padding: EdgeInsets.fromLTRB(
         tokens.spacingLg + mediaPadding.left,
-        tokens.spacingSm,
+        tokens.spacingXs,
         tokens.spacingSm + mediaPadding.right,
-        tokens.spacingSm,
+        tokens.spacingXs,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           Text(
             I18n.of(context).spotlight,
-            style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           TextButton(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: EdgeInsets.symmetric(horizontal: tokens.spacingMd),
+            ),
             onPressed: () {
+              HapticUtil.selectionClick();
               Leader.push(context, SpotLightPage());
             },
-            child: Text(I18n.of(context).more),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(I18n.of(context).more),
+                const SizedBox(width: 2),
+                const Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
           ),
         ],
       ),
@@ -513,8 +560,8 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       padding: EdgeInsets.fromLTRB(
         tokens.spacingLg + mediaPadding.left,
         tokens.spacingMd,
-        mediaPadding.right,
-        tokens.spacingXs,
+        tokens.spacingMd + mediaPadding.right,
+        tokens.spacingSm,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -525,10 +572,13 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-          Expanded(child: RecomUserRoad()),
+          SizedBox(width: tokens.spacingMd),
+          Expanded(child: RecomUserRoad(recomUserStore: _recomUserStore)),
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -16,6 +17,8 @@ import 'package:pixez/page/series/illust_series_notifier.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
@@ -195,69 +198,115 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
                                           ),
                                     ),
                                     SizedBox(height: tokens.spacingSm),
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        tokens.radiusFull,
-                                      ),
-                                      onTap: () {
-                                        Leader.push(
-                                          context,
-                                          UsersPage(
-                                            id:
-                                                model
-                                                    ?.illustSeriesDetail
-                                                    ?.user
-                                                    ?.id ??
-                                                0,
+                                    Builder(
+                                      builder: (authorContext) {
+                                        final int authorId = model
+                                                ?.illustSeriesDetail
+                                                ?.user
+                                                ?.id ??
+                                            0;
+                                        final String avatarTag =
+                                            'user_avatar_${authorId}_series_${identityHashCode(this)}';
+                                        return Material(
+                                          color: colorScheme.surfaceContainerLow,
+                                          shape: StadiumBorder(
+                                            side: userSetting.isEInkMode
+                                                ? BorderSide(
+                                                    color: colorScheme.outline,
+                                                    width: 1,
+                                                  )
+                                                : BorderSide(
+                                                    color: colorScheme
+                                                        .outlineVariant
+                                                        .withValues(alpha: 0.6),
+                                                    width: 1,
+                                                  ),
+                                          ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: InkWell(
+                                            onTap: () {
+                                              if (authorId <= 0) return;
+                                              HapticUtil.selectionClick();
+                                              Leader.pushSharedElement(
+                                                authorContext,
+                                                UsersPage(
+                                                  id: authorId,
+                                                  heroTag: avatarTag,
+                                                ),
+                                              );
+                                            },
+                                            child: Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: tokens.spacingMd,
+                                                vertical: tokens.spacingXs + 2,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Md3SharedElement(
+                                                    tag: avatarTag,
+                                                    closedRadius: 14.0,
+                                                    openRadius: 40.0,
+                                                    child: PainterAvatar(
+                                                      url: profileUrl ?? '',
+                                                      id: authorId,
+                                                      size: const Size(28, 28),
+                                                      onTap: () {
+                                                        if (authorId <= 0) {
+                                                          return;
+                                                        }
+                                                        HapticUtil
+                                                            .selectionClick();
+                                                        Leader
+                                                            .pushSharedElement(
+                                                              authorContext,
+                                                              UsersPage(
+                                                                id: authorId,
+                                                                heroTag:
+                                                                    avatarTag,
+                                                              ),
+                                                            );
+                                                      },
+                                                    ),
+                                                  ),
+                                                  SizedBox(
+                                                    width: tokens.spacingSm,
+                                                  ),
+                                                  Flexible(
+                                                    child: Text(
+                                                      model
+                                                              ?.illustSeriesDetail
+                                                              ?.user
+                                                              ?.name ??
+                                                          '',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: theme
+                                                          .textTheme
+                                                          .labelLarge
+                                                          ?.copyWith(
+                                                            color: colorScheme
+                                                                .onSurface,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
                                         );
                                       },
-                                      child: Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: tokens.spacingSm,
-                                          vertical: tokens.spacingXs,
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            if (profileUrl != null) ...[
-                                              ClipOval(
-                                                child: PixivImage(
-                                                  profileUrl,
-                                                  width: 24,
-                                                  height: 24,
-                                                ),
-                                              ),
-                                              SizedBox(width: tokens.spacingSm),
-                                            ],
-                                            Flexible(
-                                              child: Text(
-                                                model
-                                                        ?.illustSeriesDetail
-                                                        ?.user
-                                                        ?.name ??
-                                                    '',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: theme
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                      color: colorScheme
-                                                          .onSurfaceVariant,
-                                                    ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
                                     ),
                                     SizedBox(height: tokens.spacingMd),
                                     if (watchListAdded)
                                       FilledButton.tonalIcon(
                                         onPressed: () {
+                                          HapticUtil.selectionClick();
                                           ref
                                               .read(
                                                 illustSeriesStoreProvider(
@@ -272,6 +321,7 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
                                     else
                                       FilledButton.icon(
                                         onPressed: () {
+                                          HapticUtil.medium();
                                           ref
                                               .read(
                                                 illustSeriesStoreProvider(
@@ -286,14 +336,35 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
                                     if (caption != null &&
                                         caption.isNotEmpty) ...[
                                       SizedBox(height: tokens.spacingMd),
-                                      Text(
-                                        caption,
-                                        textAlign: TextAlign.center,
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              color:
-                                                  colorScheme.onSurfaceVariant,
-                                            ),
+                                      Container(
+                                        width: double.infinity,
+                                        padding: EdgeInsets.all(
+                                          tokens.spacingMd,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              colorScheme.surfaceContainerLow,
+                                          borderRadius: BorderRadius.circular(
+                                            tokens.radiusMd,
+                                          ),
+                                          border: userSetting.isEInkMode
+                                              ? Border.all(
+                                                  color: colorScheme
+                                                      .outlineVariant,
+                                                  width: 1,
+                                                )
+                                              : null,
+                                        ),
+                                        child: Text(
+                                          caption,
+                                          textAlign: TextAlign.center,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                color:
+                                                    colorScheme.onSurfaceVariant,
+                                                height: 1.4,
+                                              ),
+                                        ),
                                       ),
                                     ],
                                   ],

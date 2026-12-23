@@ -17,12 +17,14 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/tags.dart';
 import 'package:pixez/page/novel/search/novel_result_list.dart';
 import 'package:pixez/page/search/result/painter/search_result_painter_page.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
+import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ResultPage extends StatefulWidget {
@@ -78,14 +80,60 @@ class _ResultPageState extends State<ResultPage>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final l10n = I18n.of(context);
+    final hasTranslation =
+        widget.translatedName.trim().isNotEmpty &&
+        widget.translatedName.trim() != widget.word.trim();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.word,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            HapticUtil.selectionClick();
+            Leader.pushSearchView(
+              context,
+              SearchSuggestionPage(preword: widget.word),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.word,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (hasTranslation)
+                  Text(
+                    widget.translatedName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: l10n.search,
+            onPressed: () {
+              HapticUtil.selectionClick();
+              Leader.pushSearchView(
+                context,
+                SearchSuggestionPage(preword: widget.word),
+              );
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorSize: TabBarIndicatorSize.label,

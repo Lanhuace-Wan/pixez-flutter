@@ -1615,17 +1615,24 @@ class _MainShellState extends State<MainShell> {
         if (account == null) {
           return const SizedBox.shrink();
         }
-        return Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: colorScheme.primary, width: 2),
-          ),
+        return Tooltip(
+          message: account.name,
           child: SizedBox(
-            width: 40,
-            height: 40,
-            child: PainterAvatar(
-              url: account.userImage,
-              id: int.tryParse(account.userId) ?? 0,
+            width: 48,
+            height: 48,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colorScheme.primary, width: 2),
+                ),
+                child: PainterAvatar(
+                  url: account.userImage,
+                  id: int.tryParse(account.userId) ?? 0,
+                  size: const Size(36, 36),
+                ),
+              ),
             ),
           ),
         );
@@ -2042,18 +2049,50 @@ class _AnimatedToggleFullscreenFABState
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final tokens = AppTokens.of(context);
+    final bool isEInk = userSetting.isEInkMode;
+    final String exitLabel = MaterialLocalizations.of(
+      context,
+    ).closeButtonTooltip;
+
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
         if (!widget.isFullscreen && _controller.isDismissed) {
           return const SizedBox.shrink();
         }
-        return SlideTransition(position: _offsetAnimation, child: child);
+        return FadeTransition(
+          opacity: _controller,
+          child: SlideTransition(position: _offsetAnimation, child: child),
+        );
       },
-      child: FloatingActionButton.small(
-        heroTag: null,
-        onPressed: widget.toggleFullscreen,
-        child: const Icon(Icons.close_fullscreen),
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: FloatingActionButton(
+          heroTag: null,
+          tooltip: exitLabel,
+          elevation: isEInk ? 0 : 2,
+          highlightElevation: isEInk ? 0 : 4,
+          backgroundColor: isEInk
+              ? colorScheme.surface
+              : colorScheme.secondaryContainer,
+          foregroundColor: isEInk
+              ? colorScheme.onSurface
+              : colorScheme.onSecondaryContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(tokens.radiusLg),
+            side: isEInk
+                ? BorderSide(color: colorScheme.outline, width: 1)
+                : BorderSide.none,
+          ),
+          onPressed: () {
+            HapticUtil.light();
+            widget.toggleFullscreen();
+          },
+          child: const Icon(Icons.close_fullscreen, size: 22),
+        ),
       ),
     );
   }

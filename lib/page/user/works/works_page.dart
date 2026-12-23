@@ -457,8 +457,17 @@ class _WorksPageState extends State<WorksPage>
           ),
           SliverPersistentHeader(
             delegate: SliverChipDelegate(
-              Material(
-                color: Theme.of(context).colorScheme.surface,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.45),
+                    ),
+                  ),
+                ),
                 child: Center(child: _buildSortChip()),
               ),
               height: 52,
@@ -597,8 +606,20 @@ class _WorksPageState extends State<WorksPage>
                             const HeaderLocator.sliver(),
                             SliverPersistentHeader(
                               delegate: SliverChipDelegate(
-                                Material(
-                                  color: Theme.of(context).colorScheme.surface,
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.surface,
+                                    border: Border(
+                                      bottom: BorderSide(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .outlineVariant
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                  ),
                                   child: Center(child: _buildSortChip()),
                                 ),
                                 height: 52,

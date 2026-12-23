@@ -29,7 +29,9 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/comment/comment_page.dart';
 import 'package:pixez/page/picture/illust_detail_store.dart';
 import 'package:pixez/page/search/result_page.dart';
+import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class GestureMe extends GestureRecognizer {
@@ -90,9 +92,29 @@ class IllustDetailBody extends StatelessWidget {
                     ),
                   ),
                   Center(
-                    child: PainterAvatar(
-                      url: illust.user.profileImageUrls.medium,
-                      id: illust.user.id,
+                    child: Builder(
+                      builder: (avatarContext) {
+                        final String avatarTag =
+                            'user_avatar_${illust.user.id}_body_${identityHashCode(this)}';
+                        return Md3SharedElement(
+                          tag: avatarTag,
+                          closedRadius: 30.0,
+                          openRadius: 40.0,
+                          child: PainterAvatar(
+                            url: illust.user.profileImageUrls.medium,
+                            id: illust.user.id,
+                            onTap: () {
+                              Leader.pushSharedElement(
+                                avatarContext,
+                                UsersPage(
+                                  id: illust.user.id,
+                                  heroTag: avatarTag,
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -281,7 +303,9 @@ class IllustDetailBody extends StatelessWidget {
 
   Widget buildRow(BuildContext context, Tags f) {
     final colorScheme = Theme.of(context).colorScheme;
-    final hasTranslation =
+    final textTheme = Theme.of(context).textTheme;
+    final bool isEInk = userSetting.isEInkMode;
+    final bool hasTranslation =
         f.translatedName != null && f.translatedName!.isNotEmpty;
     return GestureDetector(
       onLongPress: () async {
@@ -290,17 +314,46 @@ class IllustDetailBody extends StatelessWidget {
       },
       child: ActionChip(
         visualDensity: VisualDensity.compact,
-        backgroundColor: hasTranslation
-            ? colorScheme.secondaryContainer
-            : colorScheme.surfaceContainerHigh,
-        side: BorderSide.none,
-        label: Text(
-          hasTranslation ? '#${f.name} ${f.translatedName}' : '#${f.name}',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: hasTranslation
-                ? colorScheme.onSecondaryContainer
-                : colorScheme.onSurface,
+        shape: const StadiumBorder(),
+        backgroundColor: isEInk
+            ? colorScheme.surfaceContainerLow
+            : (hasTranslation
+                  ? colorScheme.secondaryContainer.withValues(alpha: 0.65)
+                  : colorScheme.surfaceContainerLow),
+        side: isEInk
+            ? BorderSide(color: colorScheme.outline, width: 1)
+            : BorderSide(
+                color: hasTranslation
+                    ? colorScheme.secondary.withValues(alpha: 0.18)
+                    : colorScheme.outlineVariant.withValues(alpha: 0.6),
+                width: 1,
+              ),
+        label: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: '#${f.name}',
+                style: textTheme.labelMedium?.copyWith(
+                  color: isEInk
+                      ? colorScheme.onSurface
+                      : (hasTranslation
+                            ? colorScheme.onSecondaryContainer
+                            : colorScheme.onSurface),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (hasTranslation)
+                TextSpan(
+                  text: '  ${f.translatedName}',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+            ],
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         onPressed: () {
           Leader.push(

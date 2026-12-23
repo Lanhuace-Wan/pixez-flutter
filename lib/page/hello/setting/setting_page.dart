@@ -47,6 +47,7 @@ import 'package:pixez/page/theme/theme_page.dart';
 import 'package:pixez/page/user/bookmark/personal_favorites_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class SettingPage extends StatefulWidget {
   const SettingPage({super.key});
@@ -84,11 +85,125 @@ class _SettingPageState extends State<SettingPage> {
     } catch (_) {}
   }
 
+  ThemeData _buildSettingsCardTheme(BuildContext context) {
+    final ThemeData baseTheme = Theme.of(context);
+    final ColorScheme colorScheme = baseTheme.colorScheme;
+    final AppTokens tokens = AppTokens.of(context);
+    final BorderSide existingSide =
+        baseTheme.cardTheme.shape is RoundedRectangleBorder
+        ? (baseTheme.cardTheme.shape! as RoundedRectangleBorder).side
+        : BorderSide.none;
+    return baseTheme.copyWith(
+      cardTheme: baseTheme.cardTheme.copyWith(
+        elevation: 0,
+        color: colorScheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusLg),
+          side: existingSide,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLeadingIconBadge(
+    BuildContext context, {
+    required IconData icon,
+    Color? containerColor,
+    Color? iconColor,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool isEInk = userSetting.isEInkMode;
+    final Color resolvedBg = isEInk
+        ? Colors.transparent
+        : (containerColor ??
+              colorScheme.primaryContainer.withValues(alpha: 0.72));
+    final Color resolvedFg = isEInk
+        ? colorScheme.onSurface
+        : (iconColor ?? colorScheme.onPrimaryContainer);
+
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: resolvedBg,
+        borderRadius: BorderRadius.circular(10),
+        border: isEInk
+            ? Border.all(color: colorScheme.outlineVariant, width: 1)
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, size: 20, color: resolvedFg),
+    );
+  }
+
+  Widget _buildSettingsTile(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    Color? badgeColor,
+    Color? iconColor,
+    Color? titleColor,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      minVerticalPadding: 10,
+      leading: _buildLeadingIconBadge(
+        context,
+        icon: icon,
+        containerColor: badgeColor,
+        iconColor: iconColor,
+      ),
+      title: Text(
+        title,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: titleColor ?? colorScheme.onSurface,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      subtitle: subtitle != null
+          ? Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            )
+          : null,
+      trailing:
+          trailing ??
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: colorScheme.onSurfaceVariant,
+          ),
+      onTap: () {
+        HapticUtil.selectionClick();
+        onTap();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = I18n.of(context);
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final settingsTheme = _buildSettingsCardTheme(context);
+
+    final EdgeInsets sectionHeaderPadding = EdgeInsets.fromLTRB(
+      tokens.spacingXs,
+      tokens.spacingLg,
+      tokens.spacingXs,
+      tokens.spacingSm,
+    );
 
     final List<Widget> primarySections = <Widget>[
       // 1. Account Card
@@ -105,35 +220,27 @@ class _SettingPageState extends State<SettingPage> {
       // 2. My Content
       AppSectionHeader(
         title: l10n.personal,
-        padding: EdgeInsets.fromLTRB(
-          tokens.spacingXs,
-          tokens.spacingLg,
-          tokens.spacingXs,
-          tokens.spacingSm,
-        ),
+        padding: sectionHeaderPadding,
       ),
       _buildSectionCard(
         context,
         children: [
-          ListTile(
-            leading: const Icon(Icons.history),
-            title: Text(l10n.history_record),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (BuildContext context) => HistoryPage(
-                    initialTabIndex: Constants.type == 1 ? 1 : 0,
-                  ),
-                ),
-              );
-            },
+          _buildSettingsTile(
+            context,
+            icon: Icons.history,
+            title: l10n.history_record,
+            onTap: () => Leader.push(
+              context,
+              HistoryPage(
+                initialTabIndex: Constants.type == 1 ? 1 : 0,
+              ),
+            ),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.favorite_border),
-            title: Text(l10n.bookmark),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.favorite_border,
+            title: l10n.bookmark,
             onTap: () => Leader.push(
               context,
               PersonalFavoritesPage(
@@ -144,10 +251,10 @@ class _SettingPageState extends State<SettingPage> {
             ),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.bookmark_border),
-            title: Text(l10n.novel_markers),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.bookmark_border,
+            title: l10n.novel_markers,
             onTap: () => Leader.push(
               context,
               Scaffold(
@@ -159,17 +266,17 @@ class _SettingPageState extends State<SettingPage> {
             ),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.label_outline),
-            title: Text(l10n.favorited_tag),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.label_outline,
+            title: l10n.favorited_tag,
             onTap: () => Leader.push(context, BookTagPage()),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.download_outlined),
-            title: Text(l10n.task_progress),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.download_outlined,
+            title: l10n.task_progress,
             onTap: () => Leader.push(context, JobPage()),
           ),
         ],
@@ -180,54 +287,39 @@ class _SettingPageState extends State<SettingPage> {
       // 3. App Settings
       AppSectionHeader(
         title: l10n.setting,
-        padding: EdgeInsets.fromLTRB(
-          tokens.spacingXs,
-          tokens.spacingLg,
-          tokens.spacingXs,
-          tokens.spacingSm,
-        ),
+        padding: sectionHeaderPadding,
       ),
       _buildSectionCard(
         context,
         children: [
-          ListTile(
-            leading: const Icon(Icons.palette_outlined),
-            title: Text(l10n.theme),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => ThemePage()),
-              );
-            },
+          _buildSettingsTile(
+            context,
+            icon: Icons.palette_outlined,
+            title: l10n.theme,
+            onTap: () => Leader.push(context, ThemePage()),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.tune_outlined),
-            title: Text(l10n.quality_setting),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (BuildContext context) => SettingQualityPage(),
-                ),
-              );
-            },
+          _buildSettingsTile(
+            context,
+            icon: Icons.tune_outlined,
+            title: l10n.quality_setting,
+            onTap: () => Leader.push(context, const SettingQualityPage()),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.network_check_outlined),
-            title: Text(l10n.network),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.network_check_outlined,
+            title: l10n.network,
             onTap: () => Leader.push(
               context,
               const NetworkPage(automaticallyImplyLeading: true),
             ),
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.block_outlined),
-            title: Text(l10n.shielding_settings),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.block_outlined,
+            title: l10n.shielding_settings,
             onTap: () => Leader.push(context, ShieldPage()),
           ),
         ],
@@ -236,28 +328,25 @@ class _SettingPageState extends State<SettingPage> {
       // 4. Data & About
       AppSectionHeader(
         title: l10n.more,
-        padding: EdgeInsets.fromLTRB(
-          tokens.spacingXs,
-          tokens.spacingLg,
-          tokens.spacingXs,
-          tokens.spacingSm,
-        ),
+        padding: sectionHeaderPadding,
       ),
       _buildSectionCard(
         context,
         children: [
-          ListTile(
-            leading: const Icon(Icons.folder_open_outlined),
-            title: Text(l10n.app_data),
-            trailing: const Icon(Icons.chevron_right),
+          _buildSettingsTile(
+            context,
+            icon: Icons.folder_open_outlined,
+            title: l10n.app_data,
             onTap: () => Leader.push(context, const DataExportPage()),
           ),
           if (_needBoardSection) ...[
             _buildDivider(colorScheme),
-            ListTile(
-              leading: const Icon(Icons.campaign_outlined),
-              title: Text(l10n.bulletin_board),
-              trailing: const Icon(Icons.chevron_right),
+            _buildSettingsTile(
+              context,
+              icon: Icons.campaign_outlined,
+              title: l10n.bulletin_board,
+              badgeColor: colorScheme.tertiaryContainer.withValues(alpha: 0.75),
+              iconColor: colorScheme.onTertiaryContainer,
               onTap: () => Leader.push(
                 context,
                 BoardPage(boardList: _boardList),
@@ -265,15 +354,20 @@ class _SettingPageState extends State<SettingPage> {
             ),
           ],
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: Text(l10n.about),
+          _buildSettingsTile(
+            context,
+            icon: Icons.info_outline,
+            title: l10n.about,
             trailing: Observer(
               builder: (context) {
                 if (_effectiveHasNewVersion) {
                   return NewVersionChip();
                 }
-                return const Icon(Icons.chevron_right);
+                return Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: colorScheme.onSurfaceVariant,
+                );
               },
             ),
             onTap: () => Leader.push(
@@ -290,12 +384,16 @@ class _SettingPageState extends State<SettingPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildDivider(colorScheme),
-                  ListTile(
-                    leading: Icon(Icons.logout, color: colorScheme.error),
-                    title: Text(
-                      l10n.logout,
-                      style: TextStyle(color: colorScheme.error),
+                  _buildSettingsTile(
+                    context,
+                    icon: Icons.logout,
+                    title: l10n.logout,
+                    badgeColor: colorScheme.errorContainer.withValues(
+                      alpha: 0.75,
                     ),
+                    iconColor: colorScheme.onErrorContainer,
+                    titleColor: colorScheme.error,
+                    trailing: const SizedBox.shrink(),
                     onTap: () => _showLogoutDialog(context),
                   ),
                 ],
@@ -309,96 +407,104 @@ class _SettingPageState extends State<SettingPage> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text(l10n.my),
+        title: Text(
+          l10n.my,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final MediaQueryData? mq = MediaQuery.maybeOf(context);
-          final EdgeInsets mediaPadding = mq?.padding ?? EdgeInsets.zero;
-          final TextDirection textDirection =
-              Directionality.maybeOf(context) ?? TextDirection.ltr;
-          final bool isRtl = textDirection == TextDirection.rtl;
-          final double scopeStartOffset =
-              MainShellScope.maybeOf(context)?.contentStartOffset ?? 0.0;
-          // Use the exact measured rail width (`mq.size.width - constraints.maxWidth`)
-          // whenever the leading rail is visible in LTR, so long localized labels or
-          // large font scales never drift the hinge divider off the physical crease.
-          final double contentStartOffset =
-              (!isRtl &&
-                  scopeStartOffset > 0.0 &&
-                  mq != null &&
-                  constraints.maxWidth.isFinite &&
-                  constraints.maxWidth < mq.size.width)
-              ? (mq.size.width - constraints.maxWidth)
-              : scopeStartOffset;
-          final AppFoldableSpec spec = AppFoldableSpec.resolve(
-            Size(
-              constraints.maxWidth,
-              constraints.maxHeight.isFinite
-                  ? constraints.maxHeight
-                  : (mq?.size.height ??
-                        AppFoldableSpec.fallback.viewportSize.height),
-            ),
-            mq?.displayFeatures ?? const [],
-            mediaPadding,
-            textDirection,
-            contentStartOffset,
-          );
-          final double effectiveWindowWidth =
-              mq?.size.width ?? constraints.maxWidth;
-          final bool useTwoPane =
-              (spec.preferTwoPane && constraints.maxWidth >= 660.0) ||
-              (!spec.isTabletop &&
-                  effectiveWindowWidth >= 760.0 &&
-                  constraints.maxWidth >= 660.0);
+      body: Theme(
+        data: settingsTheme,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final MediaQueryData? mq = MediaQuery.maybeOf(context);
+            final EdgeInsets mediaPadding = mq?.padding ?? EdgeInsets.zero;
+            final TextDirection textDirection =
+                Directionality.maybeOf(context) ?? TextDirection.ltr;
+            final bool isRtl = textDirection == TextDirection.rtl;
+            final double scopeStartOffset =
+                MainShellScope.maybeOf(context)?.contentStartOffset ?? 0.0;
+            // Use the exact measured rail width (`mq.size.width - constraints.maxWidth`)
+            // whenever the leading rail is visible in LTR, so long localized labels or
+            // large font scales never drift the hinge divider off the physical crease.
+            final double contentStartOffset =
+                (!isRtl &&
+                    scopeStartOffset > 0.0 &&
+                    mq != null &&
+                    constraints.maxWidth.isFinite &&
+                    constraints.maxWidth < mq.size.width)
+                ? (mq.size.width - constraints.maxWidth)
+                : scopeStartOffset;
+            final AppFoldableSpec spec = AppFoldableSpec.resolve(
+              Size(
+                constraints.maxWidth,
+                constraints.maxHeight.isFinite
+                    ? constraints.maxHeight
+                    : (mq?.size.height ??
+                          AppFoldableSpec.fallback.viewportSize.height),
+              ),
+              mq?.displayFeatures ?? const [],
+              mediaPadding,
+              textDirection,
+              contentStartOffset,
+            );
+            final double effectiveWindowWidth =
+                mq?.size.width ?? constraints.maxWidth;
+            final bool useTwoPane =
+                (spec.preferTwoPane && constraints.maxWidth >= 660.0) ||
+                (!spec.isTabletop &&
+                    effectiveWindowWidth >= 760.0 &&
+                    constraints.maxWidth >= 660.0);
 
-          if (!useTwoPane) {
-            final EdgeInsets listPadding = EdgeInsets.fromLTRB(
-              tokens.spacingLg + mediaPadding.left,
+            if (!useTwoPane) {
+              final EdgeInsets listPadding = EdgeInsets.fromLTRB(
+                tokens.spacingLg + mediaPadding.left,
+                tokens.spacingSm,
+                tokens.spacingLg + mediaPadding.right,
+                tokens.spacingXl + mediaPadding.bottom,
+              );
+              return AppReadableContainer(
+                maxWidth: 720.0,
+                child: ListView(
+                  padding: listPadding,
+                  children: <Widget>[
+                    ...primarySections,
+                    ...secondarySections,
+                  ],
+                ),
+              );
+            }
+
+            final EdgeInsets primaryListPadding = EdgeInsets.fromLTRB(
+              tokens.spacingLg + (isRtl ? 0.0 : mediaPadding.left),
               tokens.spacingSm,
-              tokens.spacingLg + mediaPadding.right,
+              tokens.spacingLg + (isRtl ? mediaPadding.right : 0.0),
               tokens.spacingXl + mediaPadding.bottom,
             );
-            return AppReadableContainer(
-              maxWidth: 720.0,
-              child: ListView(
-                padding: listPadding,
-                children: <Widget>[
-                  ...primarySections,
-                  ...secondarySections,
-                ],
+            final EdgeInsets secondaryListPadding = EdgeInsets.fromLTRB(
+              tokens.spacingLg + (isRtl ? mediaPadding.left : 0.0),
+              tokens.spacingSm,
+              tokens.spacingLg + (isRtl ? 0.0 : mediaPadding.right),
+              tokens.spacingXl + mediaPadding.bottom,
+            );
+
+            return AppAdaptiveTwoPane(
+              spec: spec,
+              primaryRatio: 0.48,
+              allowTabletop: false,
+              forceTwoPane: true,
+              primary: ListView(
+                padding: primaryListPadding,
+                children: primarySections,
+              ),
+              secondary: ListView(
+                padding: secondaryListPadding,
+                children: secondarySections,
               ),
             );
-          }
-
-          final EdgeInsets primaryListPadding = EdgeInsets.fromLTRB(
-            tokens.spacingLg + (isRtl ? 0.0 : mediaPadding.left),
-            tokens.spacingSm,
-            tokens.spacingLg + (isRtl ? mediaPadding.right : 0.0),
-            tokens.spacingXl + mediaPadding.bottom,
-          );
-          final EdgeInsets secondaryListPadding = EdgeInsets.fromLTRB(
-            tokens.spacingLg + (isRtl ? mediaPadding.left : 0.0),
-            tokens.spacingSm,
-            tokens.spacingLg + (isRtl ? 0.0 : mediaPadding.right),
-            tokens.spacingXl + mediaPadding.bottom,
-          );
-
-          return AppAdaptiveTwoPane(
-            spec: spec,
-            primaryRatio: 0.48,
-            allowTabletop: false,
-            forceTwoPane: true,
-            primary: ListView(
-              padding: primaryListPadding,
-              children: primarySections,
-            ),
-            secondary: ListView(
-              padding: secondaryListPadding,
-              children: secondarySections,
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -422,6 +528,7 @@ class _SettingPageState extends State<SettingPage> {
               Expanded(
                 child: InkWell(
                   onTap: () {
+                    HapticUtil.selectionClick();
                     Leader.push(
                       context,
                       AccountSelectPage(),
@@ -440,10 +547,22 @@ class _SettingPageState extends State<SettingPage> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        PainterAvatar(
-                          url: account.userImage,
-                          id: userId,
-                          size: const Size(52, 52),
+                        Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colorScheme.primary.withValues(
+                                alpha: userSetting.isEInkMode ? 1.0 : 0.45,
+                              ),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: PainterAvatar(
+                            url: account.userImage,
+                            id: userId,
+                            size: const Size(52, 52),
+                          ),
                         ),
                         SizedBox(width: tokens.spacingMd),
                         Expanded(
@@ -471,15 +590,28 @@ class _SettingPageState extends State<SettingPage> {
                                     color: colorScheme.onSurfaceVariant,
                                   ),
                                 ),
+                              ] else if (account.account.isNotEmpty) ...[
+                                SizedBox(height: tokens.spacingXs),
+                                Text(
+                                  '@${account.account}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
                             ],
                           ),
                         ),
-                        SizedBox(width: tokens.spacingSm),
-                        Icon(
-                          Icons.switch_account_outlined,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                        if (account.mailAddress.isEmpty) ...[
+                          SizedBox(width: tokens.spacingSm),
+                          Icon(
+                            Icons.switch_account_outlined,
+                            size: 20,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -487,63 +619,58 @@ class _SettingPageState extends State<SettingPage> {
               ),
               if (account.mailAddress.isNotEmpty)
                 Padding(
-                  padding: EdgeInsetsDirectional.only(end: tokens.spacingXs),
-                  child: IconButton(
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
+                  padding: EdgeInsetsDirectional.only(end: tokens.spacingSm),
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: colorScheme.primary,
+                      backgroundColor: userSetting.isEInkMode
+                          ? Colors.transparent
+                          : colorScheme.primaryContainer.withValues(
+                              alpha: 0.45,
+                            ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: const Size(48, 36),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                      shape: StadiumBorder(
+                        side: userSetting.isEInkMode
+                            ? BorderSide(color: colorScheme.outlineVariant)
+                            : BorderSide.none,
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    tooltip: _hideEmail ? l10n.reveal : l10n.hide,
                     onPressed: () {
+                      HapticUtil.selectionClick();
                       setState(() {
                         _hideEmail = !_hideEmail;
                       });
                     },
-                    icon: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _hideEmail
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          size: 18,
-                          color: colorScheme.primary,
-                        ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 64),
-                          child: Text(
-                            _hideEmail ? l10n.reveal : l10n.hide,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ),
-                      ],
+                    icon: Icon(
+                      _hideEmail
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _hideEmail ? l10n.reveal : l10n.hide,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
             ],
           ),
           _buildDivider(colorScheme),
-          ListTile(
-            leading: const Icon(Icons.manage_accounts_outlined),
-            title: Text(l10n.account_message),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (BuildContext context) => AccountEditPage(),
-                ),
-              );
-            },
+          _buildSettingsTile(
+            context,
+            icon: Icons.manage_accounts_outlined,
+            title: l10n.account_message,
+            onTap: () => Leader.push(context, AccountEditPage()),
           ),
         ],
       ),
@@ -604,7 +731,10 @@ class _SettingPageState extends State<SettingPage> {
             ),
             SizedBox(width: tokens.spacingSm),
             FilledButton(
-              onPressed: () => Leader.push(context, LoginPage()),
+              onPressed: () {
+                HapticUtil.selectionClick();
+                Leader.push(context, LoginPage());
+              },
               child: Text(l10n.login),
             ),
           ],
@@ -631,8 +761,11 @@ class _SettingPageState extends State<SettingPage> {
     return Divider(
       height: 1,
       thickness: 1,
-      indent: 56,
-      color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+      indent: 68,
+      endIndent: 16,
+      color: userSetting.isEInkMode
+          ? colorScheme.outlineVariant
+          : colorScheme.outlineVariant.withValues(alpha: 0.45),
     );
   }
 

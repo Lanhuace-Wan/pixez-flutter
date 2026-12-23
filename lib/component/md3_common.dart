@@ -18,6 +18,7 @@ import 'package:pixez/main.dart' show userSetting;
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/theme/md3_transitions.dart';
 
 ThemeData? _maybeMaterialTheme(BuildContext context) {
   return context.findAncestorWidgetOfExactType<Theme>() != null
@@ -25,7 +26,7 @@ ThemeData? _maybeMaterialTheme(BuildContext context) {
       : null;
 }
 
-/// Calm MD3 Baseline section heading for settings and grouped lists.
+/// Pixel-Settings-style MD3 section heading for settings and grouped lists.
 class AppSectionHeader extends StatelessWidget {
   const AppSectionHeader({
     super.key,
@@ -43,9 +44,11 @@ class AppSectionHeader extends StatelessWidget {
     final theme = _maybeMaterialTheme(context);
     final tokens = AppTokens.of(context);
     final titleStyle =
-        (theme?.textTheme.titleSmall ?? const TextStyle(fontSize: 14)).copyWith(
+        (theme?.textTheme.labelLarge ?? const TextStyle(fontSize: 14)).copyWith(
           color: theme?.colorScheme.primary,
           fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          height: 1.35,
         );
 
     return Padding(
@@ -53,11 +56,12 @@ class AppSectionHeader extends StatelessWidget {
           padding ??
           EdgeInsets.fromLTRB(
             tokens.spacingLg,
-            tokens.spacingLg,
+            20.0,
             tokens.spacingLg,
             tokens.spacingSm,
           ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
             child: Text(
@@ -77,7 +81,8 @@ class AppSectionHeader extends StatelessWidget {
   }
 }
 
-/// Canonical MD3 Baseline empty state view with tonal icon badge and optional action.
+/// Canonical MD3 Baseline empty state view with a 72dp tonal circular icon
+/// badge, crisp 320dp centered typography, and pill CTA spacing.
 class AppEmptyState extends StatelessWidget {
   const AppEmptyState({
     super.key,
@@ -104,6 +109,7 @@ class AppEmptyState extends StatelessWidget {
     final colorScheme = theme?.colorScheme;
     final textTheme = theme?.textTheme;
     final tokens = AppTokens.of(context);
+    final isEInk = userSetting.isEInkMode;
 
     final badgeColor =
         colorScheme?.surfaceContainerHigh ?? const Color(0xFFECE6F0);
@@ -115,27 +121,40 @@ class AppEmptyState extends StatelessWidget {
       child: Padding(
         padding: padding ?? EdgeInsets.all(tokens.spacingXl),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: const BoxConstraints(maxWidth: 320),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   color: badgeColor,
                   shape: BoxShape.circle,
+                  border: isEInk
+                      ? Border.all(
+                          color:
+                              colorScheme?.outlineVariant ??
+                              const Color(0xFF757575),
+                          width: 1,
+                        )
+                      : null,
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 28, color: iconColor),
+                child: Icon(icon, size: 32, color: iconColor),
               ),
               SizedBox(height: tokens.spacingLg),
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: (textTheme?.titleMedium ?? const TextStyle(fontSize: 16))
-                    .copyWith(color: titleColor),
+                style:
+                    (textTheme?.titleMedium ?? const TextStyle(fontSize: 16))
+                        .copyWith(
+                          color: titleColor,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
               ),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
                 SizedBox(height: tokens.spacingSm),
@@ -144,15 +163,23 @@ class AppEmptyState extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style:
                       (textTheme?.bodyMedium ?? const TextStyle(fontSize: 14))
-                          .copyWith(color: subtitleColor),
+                          .copyWith(color: subtitleColor, height: 1.45),
                 ),
               ],
               if (action != null) ...[
-                SizedBox(height: tokens.spacingLg),
+                SizedBox(height: tokens.spacingLg + tokens.spacingXs),
                 action!,
               ] else if (actionLabel != null && onAction != null) ...[
-                SizedBox(height: tokens.spacingLg),
+                SizedBox(height: tokens.spacingLg + tokens.spacingXs),
                 FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spacingXl,
+                      vertical: tokens.spacingMd,
+                    ),
+                    minimumSize: const Size(0, 44),
+                  ),
                   onPressed: onAction,
                   child: Text(actionLabel!),
                 ),
@@ -165,7 +192,8 @@ class AppEmptyState extends StatelessWidget {
   }
 }
 
-/// Canonical MD3 Baseline error state view with tonal retry button.
+/// Canonical MD3 Baseline error state view with a 72dp `errorContainer` tonal
+/// badge, 320dp centered message hierarchy, and pill retry CTA.
 class AppErrorState extends StatelessWidget {
   const AppErrorState({
     super.key,
@@ -191,6 +219,7 @@ class AppErrorState extends StatelessWidget {
     final textTheme = theme?.textTheme;
     final tokens = AppTokens.of(context);
     final l10n = AppLocalizations.of(context);
+    final isEInk = userSetting.isEInkMode;
 
     final badgeColor = colorScheme?.errorContainer ?? const Color(0xFFF9DEDC);
     final iconColor = colorScheme?.onErrorContainer ?? const Color(0xFF410E0B);
@@ -202,27 +231,39 @@ class AppErrorState extends StatelessWidget {
       child: Padding(
         padding: padding ?? EdgeInsets.all(tokens.spacingXl),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: const BoxConstraints(maxWidth: 320),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
                   color: badgeColor,
                   shape: BoxShape.circle,
+                  border: isEInk
+                      ? Border.all(
+                          color:
+                              colorScheme?.outline ?? const Color(0xFF222222),
+                          width: 1,
+                        )
+                      : null,
                 ),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 28, color: iconColor),
+                child: Icon(icon, size: 32, color: iconColor),
               ),
               SizedBox(height: tokens.spacingLg),
               Text(
                 resolvedTitle,
                 textAlign: TextAlign.center,
-                style: (textTheme?.titleMedium ?? const TextStyle(fontSize: 16))
-                    .copyWith(color: colorScheme?.onSurface),
+                style:
+                    (textTheme?.titleMedium ?? const TextStyle(fontSize: 16))
+                        .copyWith(
+                          color: colorScheme?.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
               ),
               if (message != null && message!.isNotEmpty) ...[
                 SizedBox(height: tokens.spacingSm),
@@ -231,11 +272,20 @@ class AppErrorState extends StatelessWidget {
                   colorScheme: colorScheme,
                   textTheme: textTheme,
                   tokens: tokens,
+                  isEInk: isEInk,
                 ),
               ],
               if (onRetry != null) ...[
-                SizedBox(height: tokens.spacingLg),
+                SizedBox(height: tokens.spacingLg + tokens.spacingXs),
                 FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tokens.spacingXl,
+                      vertical: tokens.spacingMd,
+                    ),
+                    minimumSize: const Size(0, 44),
+                  ),
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh, size: 18),
                   label: Text(resolvedRetryLabel),
@@ -255,12 +305,14 @@ class _ErrorMessageBlock extends StatefulWidget {
     required this.colorScheme,
     required this.textTheme,
     required this.tokens,
+    required this.isEInk,
   });
 
   final String message;
   final ColorScheme? colorScheme;
   final TextTheme? textTheme;
   final AppTokens tokens;
+  final bool isEInk;
 
   @override
   State<_ErrorMessageBlock> createState() => _ErrorMessageBlockState();
@@ -271,13 +323,17 @@ class _ErrorMessageBlockState extends State<_ErrorMessageBlock> {
 
   @override
   Widget build(BuildContext context) {
-    final isVerbose = widget.message.length > 96 || widget.message.contains('\n');
+    final isVerbose =
+        widget.message.length > 96 || widget.message.contains('\n');
     if (!isVerbose) {
       return Text(
         widget.message,
         textAlign: TextAlign.center,
         style: (widget.textTheme?.bodyMedium ?? const TextStyle(fontSize: 14))
-            .copyWith(color: widget.colorScheme?.onSurfaceVariant),
+            .copyWith(
+              color: widget.colorScheme?.onSurfaceVariant,
+              height: 1.45,
+            ),
       );
     }
 
@@ -291,7 +347,9 @@ class _ErrorMessageBlockState extends State<_ErrorMessageBlock> {
       color: surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(widget.tokens.radiusMd),
-        side: BorderSide(color: outline.withValues(alpha: 0.6)),
+        side: BorderSide(
+          color: widget.isEInk ? outline : outline.withValues(alpha: 0.6),
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -373,6 +431,12 @@ Future<T?> showAppModalSheet<T>({
   final colorScheme = _maybeMaterialTheme(context)?.colorScheme;
   final foldableSpec = AppFoldableSpec.of(context);
 
+  final AnimationStyle resolvedSheetAnimation =
+      sheetAnimationStyle ??
+      (Md3MotionPolicy.isInstant(context)
+          ? AnimationStyle.noAnimation
+          : AppMotion.sheetAnimationStyle(context));
+
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
@@ -395,8 +459,7 @@ Future<T?> showAppModalSheet<T>({
         constraints ??
         foldableSpec.modalSheetConstraints(maxWidth: defaultMaxWidth),
     anchorPoint: anchorPoint ?? foldableSpec.dialogAnchorPoint,
-    sheetAnimationStyle:
-        sheetAnimationStyle ?? AppMotion.sheetAnimationStyle(context),
+    sheetAnimationStyle: resolvedSheetAnimation,
     builder: builder,
   );
 }
@@ -466,6 +529,8 @@ Widget _buildChoiceTile<T>({
   required bool isSelected,
   required ColorScheme? colorScheme,
 }) {
+  final tokens = AppTokens.of(dialogContext);
+  final isEInk = userSetting.isEInkMode;
   final Color? fgColor = option.isDestructive
       ? colorScheme?.error
       : isSelected
@@ -478,26 +543,42 @@ Widget _buildChoiceTile<T>({
       ? colorScheme?.onSecondaryContainer
       : colorScheme?.onSurfaceVariant;
 
-  return ListTile(
-    selected: isSelected,
-    selectedTileColor: colorScheme?.secondaryContainer,
-    leading: option.icon != null ? Icon(option.icon, color: iconColor) : null,
-    title: Text(
-      option.label,
-      style: TextStyle(
-        color: fgColor,
-        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 2.0),
+    child: ListTile(
+      selected: isSelected,
+      selectedTileColor: colorScheme?.secondaryContainer,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+        side: (isEInk && isSelected)
+            ? BorderSide(
+                color: colorScheme?.outline ?? const Color(0xFF222222),
+                width: 1,
+              )
+            : BorderSide.none,
       ),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: tokens.spacingLg,
+        vertical: 2.0,
+      ),
+      leading: option.icon != null ? Icon(option.icon, color: iconColor) : null,
+      title: Text(
+        option.label,
+        style: TextStyle(
+          color: fgColor,
+          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+        ),
+      ),
+      subtitle: option.subtitle != null
+          ? Text(
+              option.subtitle!,
+              style: TextStyle(color: colorScheme?.onSurfaceVariant),
+            )
+          : null,
+      trailing: isSelected
+          ? Icon(Icons.check, color: colorScheme?.onSecondaryContainer, size: 20)
+          : null,
+      onTap: () => Navigator.of(dialogContext).pop(option.value),
     ),
-    subtitle: option.subtitle != null
-        ? Text(
-            option.subtitle!,
-            style: TextStyle(color: colorScheme?.onSurfaceVariant),
-          )
-        : null,
-    trailing: isSelected
-        ? Icon(Icons.check, color: colorScheme?.onSecondaryContainer, size: 20)
-        : null,
-    onTap: () => Navigator.of(dialogContext).pop(option.value),
   );
 }

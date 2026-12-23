@@ -16,6 +16,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/tags.dart';
@@ -23,6 +24,7 @@ import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/search/novel_result_list.dart';
 import 'package:pixez/page/painter/painter_list.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
+import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class NovelResultPage extends StatefulWidget {
@@ -81,13 +83,59 @@ class _NovelResultPageState extends State<NovelResultPage>
   Widget build(BuildContext context) {
     final l10n = I18n.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final translated = (widget.translatedName ?? '').trim();
+    final hasTranslation =
+        translated.isNotEmpty && translated != widget.word.trim();
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.word,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            HapticUtil.selectionClick();
+            Leader.pushSearchView(
+              context,
+              SearchSuggestionPage(preword: widget.word, isNovel: true),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.word,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (hasTranslation)
+                  Text(
+                    translated,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: l10n.search,
+            onPressed: () {
+              HapticUtil.selectionClick();
+              Leader.pushSearchView(
+                context,
+                SearchSuggestionPage(preword: widget.word, isNovel: true),
+              );
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorSize: TabBarIndicatorSize.label,

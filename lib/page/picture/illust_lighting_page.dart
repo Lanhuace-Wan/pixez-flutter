@@ -170,6 +170,71 @@ double _estimateDetailArtworkWidth(BuildContext context) {
   );
 }
 
+/// Finds the sharpest already-decoded [ImageProvider] currently resident in
+/// Flutter's [ImageCache] for [illust]'s page 0 so the detail Hero landing
+/// frame (`t = 1.0`) paints decoded pixels synchronously even when the
+/// full-width detail image is still decoding asynchronously.
+ImageProvider<Object>? _findCachedHeroPreviewProvider(Illusts illust) {
+  try {
+    final ImageCache imageCache = PaintingBinding.instance.imageCache;
+    final MetaPagesImageUrls? page0Urls =
+        (illust.pageCount > 1 && illust.metaPages.isNotEmpty)
+        ? illust.metaPages[0].imageUrls
+        : null;
+    final List<String> candidateUrls = <String>[
+      if (page0Urls != null) ...[page0Urls.large, page0Urls.medium],
+      illust.imageUrls.large,
+      illust.imageUrls.medium,
+      illust.imageUrls.squareMedium,
+    ];
+    // PixivImage buckets memCacheWidth in 64px steps up to 1200px; probe from
+    // unresized and largest bucket down so we pick the sharpest cached decode.
+    const List<int?> candidateWidths = <int?>[
+      null,
+      1200,
+      1152,
+      1088,
+      1024,
+      960,
+      896,
+      832,
+      768,
+      704,
+      640,
+      576,
+      512,
+      448,
+      384,
+      320,
+      256,
+      192,
+      128,
+      64,
+    ];
+    for (final String url in candidateUrls.toSet()) {
+      if (url.isEmpty) continue;
+      final ImageProvider<Object> base = PixivProvider.url(url, preUrl: url);
+      for (final int? width in candidateWidths) {
+        final ImageProvider<Object> provider = ResizeImage.resizeIfNeeded(
+          width,
+          null,
+          base,
+        );
+        Object? syncKey;
+        provider.obtainKey(ImageConfiguration.empty).then((Object key) {
+          syncKey = key;
+        });
+        if (syncKey == null) continue;
+        final ImageCacheStatus status = imageCache.statusForKey(syncKey!);
+        if (status.keepAlive || (status.live && !status.pending)) {
+          return provider;
+        }
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 /// Precaches the image(s) [IllustLightingPage] shows first for page 0 (the
 /// shared-element destination) with the same cache keys the page will use:
 /// the `medium` placeholder plus the configured detail quality. Original
@@ -294,6 +359,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
   IllustDetailLayoutMode? _lastLayoutMode;
   late AnimationController _modeFadeController;
   late Animation<double> _modeFadeAnimation;
+  int? _precachedHeroIllustId;
 
   @override
   void initState() {
@@ -322,6 +388,19 @@ class _IllustLightingPageState extends State<IllustLightingPage>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _maybePrecacheHero(context);
+  }
+
+  void _maybePrecacheHero(BuildContext context) {
+    final Illusts? data = _illustStore.illusts;
+    if (data == null || _precachedHeroIllustId == data.id) return;
+    _precachedHeroIllustId = data.id;
+    precacheIllustDetailHeroImage(context, data);
+  }
+
+  @override
   void didUpdateWidget(covariant IllustLightingPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.store != widget.store || oldWidget.id != widget.id) {
@@ -333,6 +412,8 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       _illustStore.fetch();
       _aboutStore = IllustAboutStore(widget.id, _refreshController);
       userStore = null;
+      _precachedHeroIllustId = null;
+      _maybePrecacheHero(context);
       LPrinter.d("state change");
     }
   }
@@ -435,6 +516,18 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     return 'illust_zoom_${data.id}_${index}_${identityHashCode(this)}';
   }
 
+  String _sheetAuthorAvatarHeroTag(int userId) =>
+      'user_avatar_${userId}_sheet_${identityHashCode(this)}';
+
+  Future<void> _quickSaveIllust(Illusts illust) async {
+    if (illust.metaPages.length > 1) {
+      await _showMutiChoiceDialog(illust, context);
+      return;
+    }
+    saveStore.saveImage(illust);
+    await _autoBookmarkAfterSave(illust);
+  }
+
   Widget _buildAppbar(
     BuildContext context,
     IllustDetailLayoutMode mode, {
@@ -450,14 +543,32 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       style: IconButton.styleFrom(
         foregroundColor: Colors.white,
         backgroundColor: Colors.black.withValues(alpha: 0.38),
+        side: BorderSide(
+          color: Colors.white.withValues(alpha: 0.16),
+          width: 0.8,
+        ),
+      ),
+    );
+    final IconButtonThemeData splitPaneButtonTheme = IconButtonThemeData(
+      style: IconButton.styleFrom(
+        foregroundColor: colorScheme.onSurface,
+        backgroundColor: userSetting.isEInkMode
+            ? colorScheme.surface
+            : colorScheme.surfaceContainerHighest.withValues(alpha: 0.88),
+        side: BorderSide(
+          color: userSetting.isEInkMode
+              ? colorScheme.outline
+              : colorScheme.outlineVariant.withValues(alpha: 0.5),
+          width: 1.0,
+        ),
       ),
     );
 
     final Widget moreButton = Builder(
       builder: (buttonContext) {
         return IconButton(
+          tooltip: MaterialLocalizations.of(buttonContext).moreButtonTooltip,
           icon: const Icon(Icons.more_vert),
-          color: hasSideBySideSplit ? colorScheme.onSurface : null,
           onPressed: () {
             final illust = _illustStore.illusts;
             if (illust == null) return;
@@ -471,20 +582,26 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     if (hasSideBySideSplit) {
       return SafeArea(
         bottom: false,
-        child: Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            IconTheme(
-              data: const IconThemeData(color: Colors.white),
-              child: IconButtonTheme(
-                data: overlayButtonTheme,
-                child: const CommonBackArea(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+          child: Row(
+            mainAxisSize: MainAxisSize.max,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              IconTheme(
+                data: const IconThemeData(color: Colors.white),
+                child: IconButtonTheme(
+                  data: overlayButtonTheme,
+                  child: const CommonBackArea(),
+                ),
               ),
-            ),
-            moreButton,
-          ],
+              IconButtonTheme(
+                data: splitPaneButtonTheme,
+                child: moreButton,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -507,29 +624,36 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           data: overlayButtonTheme,
           child: SafeArea(
             bottom: false,
-            child: Row(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const CommonBackArea(),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSize(
-                      duration: motionDuration,
-                      curve: AppMotion.standard,
-                      child: showJumpButton
-                          ? DetailJumpButton(
-                              anchorKey: _detailKey,
-                              scrollController: _scrollController,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                    moreButton,
-                  ],
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 4.0,
+                vertical: 2.0,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.max,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const CommonBackArea(),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedSize(
+                        duration: motionDuration,
+                        curve: AppMotion.standard,
+                        child: showJumpButton
+                            ? DetailJumpButton(
+                                anchorKey: _detailKey,
+                                scrollController: _scrollController,
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      const SizedBox(width: 4),
+                      moreButton,
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -807,6 +931,9 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                     userStore: userStore,
                     illustStore: _illustStore,
                     loadAbout: _loadAbout,
+                    onSaveTap: () => _quickSaveIllust(data),
+                    onSaveLongPress: () => _pressSave(data, 0),
+                    onBookmarkTagTap: _showBookMarkTag,
                   ),
                 ),
               ),
@@ -906,53 +1033,62 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                 SizedBox(
                   key: const Key('illust_side_artwork_pane'),
                   width: artworkPaneWidth,
-                  child: Stack(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.only(left: padding.left),
-                        child: CustomScrollView(
-                          controller: _artworkScrollController,
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: SizedBox(height: padding.top),
-                            ),
-                            ..._buildPhotoList(
-                              splitContext,
-                              data,
-                              paneWidth: artworkContentWidth,
-                              centerSinglePage: centerSinglePage,
-                              maxSinglePageHeight: availableArtworkHeight,
-                              centeredBottomPadding: padding.bottom,
-                            ),
-                            if (!centerSinglePage)
+                  child: Material(
+                    color: userSetting.isEInkMode
+                        ? colorScheme.surface
+                        : colorScheme.surfaceContainerLowest,
+                    child: Stack(
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(left: padding.left),
+                          child: CustomScrollView(
+                            controller: _artworkScrollController,
+                            slivers: [
                               SliverToBoxAdapter(
-                                child: SizedBox(height: padding.bottom),
+                                child: SizedBox(height: padding.top),
                               ),
-                          ],
+                              ..._buildPhotoList(
+                                splitContext,
+                                data,
+                                paneWidth: artworkContentWidth,
+                                centerSinglePage: centerSinglePage,
+                                maxSinglePageHeight: availableArtworkHeight,
+                                centeredBottomPadding: padding.bottom,
+                              ),
+                              if (!centerSinglePage)
+                                SliverToBoxAdapter(
+                                  child: SizedBox(height: padding.bottom),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: padding.top + kToolbarHeight,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            key: const Key('illust_top_appbar_scrim'),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.black.withValues(alpha: 0.45),
-                                  Colors.transparent,
-                                ],
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: padding.top + kToolbarHeight,
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              key: const Key('illust_top_appbar_scrim'),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.black.withValues(
+                                      alpha: userSetting.isEInkMode
+                                          ? 0.0
+                                          : 0.28,
+                                    ),
+                                    Colors.transparent,
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 SizedBox(
@@ -997,6 +1133,9 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                                   userStore: userStore,
                                   illustStore: _illustStore,
                                   loadAbout: _loadAbout,
+                                  onSaveTap: () => _quickSaveIllust(data),
+                                  onSaveLongPress: () => _pressSave(data, 0),
+                                  onBookmarkTagTap: _showBookMarkTag,
                                 ),
                               ),
                             ),
@@ -1165,6 +1304,9 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                           userStore: userStore,
                           illustStore: _illustStore,
                           loadAbout: _loadAbout,
+                          onSaveTap: () => _quickSaveIllust(data),
+                          onSaveLongPress: () => _pressSave(data, 0),
+                          onBookmarkTagTap: _showBookMarkTag,
                         ),
                       ),
                     ),
@@ -1230,7 +1372,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                 _pressSave(data, index);
               },
               onTap: () {
-                Leader.push(
+                Leader.pushSharedElement(
                   itemContext,
                   PhotoZoomPage(
                     index: index,
@@ -1267,86 +1409,159 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     BuildContext context,
     double availableWidth,
   ) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool isEInk = userSetting.isEInkMode;
+    final double gridPadding = tokens.spacingSm;
+    final double gridSpacing = 6.0;
+    final double innerWidth = math.max(0.0, availableWidth - gridPadding * 2);
     final int crossAxisCount = AppFoldableSpec.waterfallCrossAxisCount(
-      availableWidth,
+      innerWidth,
       adapt: true,
       adaptWidth: 120,
       minColumns: 2,
       maxColumns: 6,
     );
-    final double? tileWidth = availableWidth > 0 && crossAxisCount > 0
-        ? availableWidth / crossAxisCount
+    final double? tileWidth = innerWidth > 0 && crossAxisCount > 0
+        ? (innerWidth - gridSpacing * (crossAxisCount - 1)) / crossAxisCount
         : null;
     return Observer(
       builder: (_) {
         final illusts = _aboutStore.illusts;
-        return SliverGrid(
-          delegate: SliverChildBuilderDelegate((
-            BuildContext itemContext,
-            int index,
-          ) {
-            final illust = illusts[index];
-            return InkWell(
-              onTap: () {
-                HapticUtil.selectionClick();
-                final list = _aboutStore.illusts
-                    .map((element) => IllustStore(element.id, element))
-                    .toList(growable: false);
-                Leader.push(
-                  itemContext,
-                  PictureListPage(
-                    iStores: list,
-                    lightingStore: null,
-                    store: list[index],
+        return SliverPadding(
+          padding: EdgeInsets.symmetric(horizontal: gridPadding),
+          sliver: SliverGrid(
+            delegate: SliverChildBuilderDelegate((
+              BuildContext itemContext,
+              int index,
+            ) {
+              final illust = illusts[index];
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(tokens.radiusSm),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    border: isEInk
+                        ? Border.all(
+                            color: colorScheme.outlineVariant,
+                            width: 1,
+                          )
+                        : null,
+                    borderRadius: BorderRadius.circular(tokens.radiusSm),
                   ),
-                );
-              },
-              onLongPress: () async {
-                HapticUtil.heavy();
-                if (userSetting.longPressSaveConfirm) {
-                  final result = await showDialog<bool>(
-                    context: itemContext,
-                    anchorPoint: AppFoldableSpec.of(
-                      itemContext,
-                    ).dialogAnchorPoint,
-                    builder: (dialogContext) {
-                      return AlertDialog(
-                        title: Text(I18n.of(dialogContext).save),
-                        content: Text(illust.title),
-                        actions: <Widget>[
-                          TextButton(
-                            child: Text(I18n.of(dialogContext).cancel),
-                            onPressed: () {
-                              Navigator.of(dialogContext).pop(false);
-                            },
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: () {
+                        HapticUtil.selectionClick();
+                        final list = _aboutStore.illusts
+                            .map((element) => IllustStore(element.id, element))
+                            .toList(growable: false);
+                        Leader.push(
+                          itemContext,
+                          PictureListPage(
+                            iStores: list,
+                            lightingStore: null,
+                            store: list[index],
                           ),
-                          TextButton(
-                            child: Text(I18n.of(dialogContext).ok),
-                            onPressed: () {
-                              Navigator.of(dialogContext).pop(true);
+                        );
+                      },
+                      onLongPress: () async {
+                        HapticUtil.heavy();
+                        if (userSetting.longPressSaveConfirm) {
+                          final result = await showDialog<bool>(
+                            context: itemContext,
+                            anchorPoint: AppFoldableSpec.of(
+                              itemContext,
+                            ).dialogAnchorPoint,
+                            builder: (dialogContext) {
+                              return AlertDialog(
+                                title: Text(I18n.of(dialogContext).save),
+                                content: Text(illust.title),
+                                actions: <Widget>[
+                                  TextButton(
+                                    child: Text(I18n.of(dialogContext).cancel),
+                                    onPressed: () {
+                                      Navigator.of(dialogContext).pop(false);
+                                    },
+                                  ),
+                                  TextButton(
+                                    child: Text(I18n.of(dialogContext).ok),
+                                    onPressed: () {
+                                      Navigator.of(dialogContext).pop(true);
+                                    },
+                                  ),
+                                ],
+                              );
                             },
+                          );
+                          if (result != true) {
+                            return;
+                          }
+                        }
+                        saveStore.saveImage(illust);
+                        await _autoBookmarkAfterSave(illust);
+                      },
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          PixivImage(
+                            illust.imageUrls.squareMedium,
+                            enableMemoryCache: false,
+                            cacheWidth: tileWidth,
+                            fit: BoxFit.cover,
                           ),
+                          if (illust.pageCount > 1)
+                            Positioned(
+                              top: 6,
+                              right: 6,
+                              child: IgnorePointer(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isEInk
+                                        ? colorScheme.surface
+                                        : tokens.badgeContainer,
+                                    borderRadius: BorderRadius.circular(
+                                      tokens.radiusFull,
+                                    ),
+                                    border: isEInk
+                                        ? Border.all(
+                                            color: colorScheme.outline,
+                                            width: 1,
+                                          )
+                                        : null,
+                                  ),
+                                  child: Text(
+                                    '${illust.pageCount}',
+                                    style: Theme.of(itemContext)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: isEInk
+                                              ? colorScheme.onSurface
+                                              : tokens.badgeOnContainer,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
-                      );
-                    },
-                  );
-                  if (result != true) {
-                    return;
-                  }
-                }
-                saveStore.saveImage(illust);
-                await _autoBookmarkAfterSave(illust);
-              },
-              child: PixivImage(
-                illust.imageUrls.squareMedium,
-                enableMemoryCache: false,
-                cacheWidth: tileWidth,
-                fit: BoxFit.cover,
-              ),
-            );
-          }, childCount: illusts.length),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }, childCount: illusts.length),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              mainAxisSpacing: gridSpacing,
+              crossAxisSpacing: gridSpacing,
+            ),
           ),
         );
       },
@@ -1409,34 +1624,80 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   BuildContext itemContext,
                   int index,
                 ) {
-                  return InkWell(
-                    onLongPress: () {
-                      _pressSave(data, index);
-                    },
-                    onTap: () {
-                      Leader.push(
-                        itemContext,
-                        PhotoZoomPage(
-                          index: index,
-                          illusts: data,
-                          illustStore: _illustStore,
-                          heroTag: _heroTagForPage(data, index),
-                          heroTagBuilder: (pageIndex) =>
-                              _heroTagForPage(data, pageIndex),
-                        ),
-                      );
-                    },
-                    child: _buildIllustsItem(
-                      itemContext,
-                      index,
-                      data,
-                      paneWidth: paneWidth,
-                      placeholderHeight: height,
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: index < data.metaPages.length - 1 ? 6.0 : 0.0,
+                    ),
+                    child: InkWell(
+                      onLongPress: () {
+                        _pressSave(data, index);
+                      },
+                      onTap: () {
+                        Leader.pushSharedElement(
+                          itemContext,
+                          PhotoZoomPage(
+                            index: index,
+                            illusts: data,
+                            illustStore: _illustStore,
+                            heroTag: _heroTagForPage(data, index),
+                            heroTagBuilder: (pageIndex) =>
+                                _heroTagForPage(data, pageIndex),
+                          ),
+                        );
+                      },
+                      child: Stack(
+                        children: [
+                          _buildIllustsItem(
+                            itemContext,
+                            index,
+                            data,
+                            paneWidth: paneWidth,
+                            placeholderHeight: height,
+                          ),
+                          Positioned(
+                            right: 12,
+                            bottom: 12,
+                            child: IgnorePointer(
+                              child: _buildMultiPageIndexPill(
+                                itemContext,
+                                index: index,
+                                total: data.pageCount,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }, childCount: data.metaPages.length),
               ),
     ];
+  }
+
+  Widget _buildHeroFallbackPlaceholder(
+    BuildContext context,
+    Illusts data, {
+    required Size slotSize,
+    required BoxFit fit,
+  }) {
+    final ImageProvider<Object>? cachedPreview = _findCachedHeroPreviewProvider(
+      data,
+    );
+    if (cachedPreview != null) {
+      return Image(
+        image: cachedPreview,
+        width: slotSize.width,
+        height: slotSize.height,
+        fit: fit,
+        gaplessPlayback: true,
+      );
+    }
+    return SizedBox.fromSize(
+      size: slotSize,
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      ),
+    );
   }
 
   Widget _buildSinglePicture(
@@ -1451,21 +1712,26 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     if (data.type == "manga") {
       url = data.managaDetailUrl;
     }
-    final double resolvedPlaceholderHeight = maxHeight != null
-        ? math.min(placeholderHeight, maxHeight)
-        : placeholderHeight;
-    final Widget placeWidget = SizedBox(
-      width: paneWidth,
-      height: resolvedPlaceholderHeight,
+    final Size slotSize = illustHeroSlotSize(
+      data,
+      paneWidth,
+      maxHeight: fit == BoxFit.contain ? maxHeight : null,
+    );
+    final BoxFit resolvedFit = fit ?? BoxFit.cover;
+    final Widget placeWidget = _buildHeroFallbackPlaceholder(
+      context,
+      data,
+      slotSize: slotSize,
+      fit: resolvedFit,
     );
     final String heroTag = _heroTagForPage(data, 0);
 
     Widget imageWidget = PixivImage(
       url,
       fade: false,
-      width: paneWidth,
-      height: fit == BoxFit.contain ? maxHeight : null,
-      fit: fit,
+      width: slotSize.width,
+      height: slotSize.height,
+      fit: resolvedFit,
       cacheHeaderData: PixEzCacheHeaderData(
         key: '${data.id}_0',
         quality: IllustQualityExtension.fromValue(
@@ -1477,9 +1743,9 @@ class _IllustLightingPageState extends State<IllustLightingPage>
       placeWidget: (url != data.imageUrls.medium)
           ? PixivImage(
               data.imageUrls.medium,
-              width: paneWidth,
-              height: fit == BoxFit.contain ? maxHeight : null,
-              fit: fit,
+              width: slotSize.width,
+              height: slotSize.height,
+              fit: resolvedFit,
               placeWidget: placeWidget,
               fade: false,
             )
@@ -1497,11 +1763,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     // first frame so the shared element lands on its exact final rect (no
     // post-landing jump when the placeholder/hi-res image resolves).
     imageWidget = SizedBox.fromSize(
-      size: illustHeroSlotSize(
-        data,
-        paneWidth,
-        maxHeight: fit == BoxFit.contain ? maxHeight : null,
-      ),
+      size: slotSize,
       child: imageWidget,
     );
 
@@ -1510,7 +1772,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
         _pressSave(data, 0);
       },
       onTap: () {
-        Leader.push(
+        Leader.pushSharedElement(
           context,
           PhotoZoomPage(
             index: 0,
@@ -1544,14 +1806,24 @@ class _IllustLightingPageState extends State<IllustLightingPage>
     BoxFit? fit,
   }) {
     final String heroTag = _heroTagForPage(illust, index);
+    final Size firstSlotSize = illustHeroSlotSize(
+      illust,
+      paneWidth,
+      maxHeight: fit == BoxFit.contain ? placeholderHeight : null,
+    );
+    final BoxFit firstSlotFit = fit ?? BoxFit.cover;
+    final Widget firstSlotFallback = index == 0
+        ? _buildHeroFallbackPlaceholder(
+            context,
+            illust,
+            slotSize: firstSlotSize,
+            fit: firstSlotFit,
+          )
+        : const SizedBox.shrink();
     // Page 0 is the shared-element destination: give it its exact final size
     // on the first frame (see [illustHeroSlotSize]).
     Widget firstSlot(Widget image) => SizedBox.fromSize(
-      size: illustHeroSlotSize(
-        illust,
-        paneWidth,
-        maxHeight: fit == BoxFit.contain ? placeholderHeight : null,
-      ),
+      size: firstSlotSize,
       child: image,
     );
     if (illust.type == "manga") {
@@ -1564,8 +1836,10 @@ class _IllustLightingPageState extends State<IllustLightingPage>
               url,
               placeWidget: PixivImage(
                 illust.metaPages[index].imageUrls!.medium,
-                width: paneWidth,
-                fit: fit,
+                width: firstSlotSize.width,
+                height: firstSlotSize.height,
+                fit: firstSlotFit,
+                placeWidget: firstSlotFallback,
                 fade: false,
               ),
               cacheHeaderData: PixEzCacheHeaderData(
@@ -1574,8 +1848,9 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   userSetting.mangaQuality,
                 ),
               ),
-              width: paneWidth,
-              fit: fit,
+              width: firstSlotSize.width,
+              height: firstSlotSize.height,
+              fit: firstSlotFit,
               fade: false,
             ),
           ),
@@ -1612,12 +1887,15 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   child: firstSlot(
                     PixivImage(
                       illust.illustDetailImageUrl(index),
-                      width: paneWidth,
-                      fit: fit,
+                      width: firstSlotSize.width,
+                      height: firstSlotSize.height,
+                      fit: firstSlotFit,
                       placeWidget: PixivImage(
                         illust.metaPages[index].imageUrls!.medium,
-                        width: paneWidth,
-                        fit: fit,
+                        width: firstSlotSize.width,
+                        height: firstSlotSize.height,
+                        fit: firstSlotFit,
+                        placeWidget: firstSlotFallback,
                         fade: false,
                       ),
                       fade: false,
@@ -1635,8 +1913,10 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                   child: firstSlot(
                     PixivImage(
                       illust.metaPages[index].imageUrls!.medium,
-                      width: paneWidth,
-                      fit: fit,
+                      width: firstSlotSize.width,
+                      height: firstSlotSize.height,
+                      fit: firstSlotFit,
+                      placeWidget: firstSlotFallback,
                       fade: false,
                       cacheHeaderData: PixEzCacheHeaderData(
                         key: '${illust.id}_$index',
@@ -1672,8 +1952,40 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           );
   }
 
+  Widget _buildMultiPageIndexPill(
+    BuildContext context, {
+    required int index,
+    required int total,
+  }) {
+    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool isEInk = userSetting.isEInkMode;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: isEInk ? colorScheme.surface : tokens.badgeContainer,
+        borderRadius: BorderRadius.circular(tokens.radiusFull),
+        border: isEInk
+            ? Border.all(color: colorScheme.outline, width: 1)
+            : Border.all(
+                color: Colors.white.withValues(alpha: 0.14),
+                width: 0.8,
+              ),
+      ),
+      child: Text(
+        '${index + 1} / $total',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: isEInk ? colorScheme.onSurface : tokens.badgeOnContainer,
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+
   Widget _buildNameAvatar(BuildContext context, Illusts illust) {
     userStore ??= UserStore(illust.user.id, null, illust.user);
+    final String avatarTag = _sheetAuthorAvatarHeroTag(illust.user.id);
     return Observer(
       builder: (_) {
         Future.delayed(const Duration(seconds: 2), () {
@@ -1683,78 +1995,60 @@ class _IllustLightingPageState extends State<IllustLightingPage>
           onTap: () async {
             await _push2UserPage(context, illust);
           },
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.only(left: 16.0),
-                child: Hero(
-                  tag:
-                      illust.user.profileImageUrls.medium + hashCode.toString(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Md3SharedElement(
+                  tag: avatarTag,
+                  closedRadius: 18.0,
+                  openRadius: 40.0,
                   child: PainterAvatar(
                     url: illust.user.profileImageUrls.medium,
                     id: illust.user.id,
-                    size: const Size(32, 32),
+                    size: const Size(36, 36),
                     onTap: () async {
-                      await Leader.push(
-                        context,
-                        UsersPage(
-                          id: illust.user.id,
-                          userStore: userStore,
-                          heroTag: hashCode.toString(),
-                        ),
-                      );
-                      _illustStore.illusts?.user.isFollowed =
-                          userStore?.isFollow;
+                      await _push2UserPage(context, illust);
                     },
                   ),
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: <Widget>[
-                      Hero(
-                        tag: illust.user.name + hashCode.toString(),
-                        child: SelectionArea(
-                          child: Text(
-                            illust.user.name,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.color,
-                            ),
-                          ),
-                        ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SelectionArea(
+                    child: Text(
+                      illust.user.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              UserFollowButton(
-                id: illust.user.id,
-                followed:
-                    userStore?.isFollow ?? illust.user.isFollowed ?? false,
-                onPressed: () async {
-                  await userStore?.follow();
-                  if (userStore?.isFollow != null) {
-                    _illustStore.illusts?.user.isFollowed = userStore?.isFollow;
-                  }
-                },
-                onConfirm: (follow, restrict) {
-                  userStore?.followWithRestrict(follow, restrict);
-                  if (userStore?.isFollow != null) {
-                    _illustStore.illusts?.user.isFollowed = userStore?.isFollow;
-                  }
-                },
-              ),
-              const SizedBox(width: 12),
-            ],
+                const SizedBox(width: 8),
+                UserFollowButton(
+                  id: illust.user.id,
+                  followed:
+                      userStore?.isFollow ?? illust.user.isFollowed ?? false,
+                  onPressed: () async {
+                    await userStore?.follow();
+                    if (userStore?.isFollow != null) {
+                      _illustStore.illusts?.user.isFollowed =
+                          userStore?.isFollow;
+                    }
+                  },
+                  onConfirm: (follow, restrict) {
+                    userStore?.followWithRestrict(follow, restrict);
+                    if (userStore?.isFollow != null) {
+                      _illustStore.illusts?.user.isFollowed =
+                          userStore?.isFollow;
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1762,12 +2056,13 @@ class _IllustLightingPageState extends State<IllustLightingPage>
   }
 
   Future<void> _push2UserPage(BuildContext context, Illusts illust) async {
-    await Leader.push(
+    final String avatarTag = _sheetAuthorAvatarHeroTag(illust.user.id);
+    await Leader.pushSharedElement(
       context,
       UsersPage(
         id: illust.user.id,
         userStore: userStore,
-        heroTag: hashCode.toString(),
+        heroTag: avatarTag,
       ),
     );
     _illustStore.illusts?.user.isFollowed = userStore?.isFollow;
@@ -1884,7 +2179,7 @@ class _IllustLightingPageState extends State<IllustLightingPage>
                                         });
                                       },
                                       onLongPress: () {
-                                        Leader.push(
+                                        Leader.pushSharedElement(
                                           itemContext,
                                           PhotoZoomPage(
                                             index: index,

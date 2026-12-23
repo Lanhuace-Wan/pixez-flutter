@@ -15,7 +15,7 @@
 
 import 'package:dio/dio.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide SearchBar;
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -32,8 +32,11 @@ import 'package:pixez/page/novel/series/novel_series_page.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
+import 'package:pixez/page/search/search_bar.dart';
+import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class NovelSearchPage extends StatefulWidget {
   final String? initialQuery;
@@ -49,7 +52,10 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
   List<TrendTags> _tags = [];
   int? _id;
   bool _isLoading = false;
+  bool _tagExpand = false;
   String? _errorMessage;
+  late final String _novelSearchBarHeroTag =
+      'novel_search_bar_${identityHashCode(this)}';
 
   @override
   void initState() {
@@ -159,11 +165,32 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
     }
   }
 
+  void _openNovelSearchView() {
+    if (!mounted) return;
+    Leader.pushSearchView(
+      context,
+      SearchSuggestionPage(
+        preword: _textEditingController.text.trim().isEmpty
+            ? null
+            : _textEditingController.text.trim(),
+        isNovel: true,
+        searchBarHeroTag: _novelSearchBarHeroTag,
+      ),
+    );
+  }
+
   Widget _buildSearchInput(BuildContext context) {
+    final l10n = I18n.of(context);
+    if ((widget.initialQuery ?? '').trim().isEmpty) {
+      return SearchBar(
+        heroTag: _novelSearchBarHeroTag,
+        hintText: l10n.search_word_or_paste_link,
+        onTap: _openNovelSearchView,
+      );
+    }
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final tokens = AppTokens.of(context);
-    final l10n = I18n.of(context);
 
     return Container(
       height: 52,
@@ -244,66 +271,93 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
         widget.initialQuery == null &&
         shouldShowNovelInlineModeSwitcher(context);
 
-    return Scaffold(
-      body: Observer(
-        builder: (context) {
-          final novelHistoryTags = tagHistoryStore.tags
-              .where((element) => element.type == 1)
-              .toList(growable: false);
+    final bool isDefaultLauncher = (widget.initialQuery ?? '').trim().isEmpty;
 
-          return RefreshIndicator(
-            onRefresh: fetch,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-              if (showSwitcher)
-                SliverAppBar(
-                  pinned: true,
-                  automaticallyImplyLeading: false,
-                  title: Text(
-                    l10n.search,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  actions: [
-                    Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        end: tokens.spacingMd,
+    return Scaffold(
+      body: LayoutBuilder(
+        builder: (context, constraints) => Observer(
+          builder: (context) {
+            final novelHistoryTags = tagHistoryStore.tags
+                .where((element) => element.type == 1)
+                .toList(growable: false);
+            final bool hasMoreHistory = novelHistoryTags.length > 12;
+            final visibleHistoryTags =
+                (hasMoreHistory && !_tagExpand)
+                    ? novelHistoryTags.sublist(0, 12)
+                    : novelHistoryTags;
+            final rowCount = AppFoldableSpec.waterfallCrossAxisCount(
+              constraints.maxWidth,
+              adapt: true,
+              adaptWidth: 180,
+              minColumns: 3,
+              maxColumns: 6,
+            );
+
+            return RefreshIndicator(
+              onRefresh: fetch,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (showSwitcher)
+                    SliverAppBar(
+                      pinned: true,
+                      automaticallyImplyLeading: false,
+                      title: Text(
+                        l10n.search,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      child: const ContentModeSwitcher(),
-                    ),
-                  ],
-                  bottom: PreferredSize(
-                    preferredSize: const Size.fromHeight(60),
-                    child: SafeArea(
-                      top: false,
-                      bottom: false,
-                      child: AppReadableContainer(
-                        maxWidth: 720,
-                        padding: EdgeInsets.fromLTRB(
-                          tokens.spacingLg,
-                          0,
-                          tokens.spacingLg,
-                          tokens.spacingMd,
+                      actions: [
+                        Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            end: tokens.spacingMd,
+                          ),
+                          child: const ContentModeSwitcher(),
                         ),
-                        child: _buildSearchInput(context),
+                      ],
+                      bottom: PreferredSize(
+                        preferredSize: const Size.fromHeight(68),
+                        child: SafeArea(
+                          top: false,
+                          bottom: false,
+                          child: isDefaultLauncher
+                              ? _buildSearchInput(context)
+                              : AppReadableContainer(
+                                  maxWidth: 720,
+                                  padding: EdgeInsets.fromLTRB(
+                                    tokens.spacingLg,
+                                    0,
+                                    tokens.spacingLg,
+                                    tokens.spacingMd,
+                                  ),
+                                  child: _buildSearchInput(context),
+                                ),
+                        ),
                       ),
+                    )
+                  else
+                    SliverAppBar(
+                      pinned: true,
+                      toolbarHeight: 68,
+                      automaticallyImplyLeading: canPop,
+                      titleSpacing: canPop ? 0 : 0,
+                      title: isDefaultLauncher
+                          ? _buildSearchInput(context)
+                          : Padding(
+                              padding: EdgeInsetsDirectional.fromSTEB(
+                                canPop ? 0 : tokens.spacingLg,
+                                0,
+                                tokens.spacingMd,
+                                0,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 720,
+                                ),
+                                child: _buildSearchInput(context),
+                              ),
+                            ),
                     ),
-                  ),
-                )
-              else
-                SliverAppBar(
-                  pinned: true,
-                  automaticallyImplyLeading: canPop,
-                  titleSpacing: canPop ? 0 : tokens.spacingLg,
-                  title: Padding(
-                    padding: EdgeInsetsDirectional.only(end: tokens.spacingMd),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: _buildSearchInput(context),
-                    ),
-                  ),
-                ),
               if (_id != null)
                 SliverToBoxAdapter(
                   child: AppReadableContainer(
@@ -416,8 +470,28 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                       spacing: tokens.spacingSm,
                       runSpacing: tokens.spacingXs,
                       children: [
-                        for (final tag in novelHistoryTags)
+                        for (final tag in visibleHistoryTags)
                           _buildHistoryChip(tag, context),
+                        if (hasMoreHistory)
+                          ActionChip(
+                            avatar: Icon(
+                              _tagExpand
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _tagExpand ? l10n.cancel : l10n.more,
+                            ),
+                            shape: const StadiumBorder(),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () {
+                              HapticUtil.selectionClick();
+                              setState(() {
+                                _tagExpand = !_tagExpand;
+                              });
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -456,11 +530,10 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                     delegate: SliverChildBuilderDelegate((context, index) {
                       return _buildTagItem(context, _tags[index]);
                     }, childCount: _tags.length),
-                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 180,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: rowCount,
                       crossAxisSpacing: tokens.spacingSm,
                       mainAxisSpacing: tokens.spacingSm,
-                      childAspectRatio: 1.0,
                     ),
                   ),
                 )
@@ -473,12 +546,15 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
           );
         },
       ),
+      ),
     );
   }
 
   Widget _buildTagItem(BuildContext context, TrendTags tag) {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final isEInk = userSetting.isEInkMode;
 
     return Card(
       elevation: 0,
@@ -487,20 +563,25 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusMd),
-        side: userSetting.isEInkMode
-            ? BorderSide(color: colorScheme.outlineVariant, width: 1)
+        side: isEInk
+            ? BorderSide(color: colorScheme.outline, width: 1)
             : BorderSide.none,
       ),
       child: InkWell(
         onTap: () {
+          HapticUtil.selectionClick();
           Leader.push(
             context,
-            NovelResultPage(word: tag.tag),
+            NovelResultPage(
+              word: tag.tag,
+              translatedName: tag.translatedName,
+            ),
             icon: const Icon(Icons.search),
             title: Text(tag.tag),
           );
         },
         onLongPress: () {
+          HapticUtil.heavy();
           Leader.push(
             context,
             IllustLightingPage(id: tag.illust.id),
@@ -512,23 +593,32 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
           fit: StackFit.expand,
           children: [
             PixivImage(tag.illust.imageUrls.squareMedium, fit: BoxFit.cover),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    tokens.scrimDark,
-                  ],
-                  stops: const [0.35, 1.0],
+            if (!isEInk)
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.42, 1.0],
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.16),
+                      Colors.black.withValues(alpha: 0.82),
+                    ],
+                  ),
                 ),
               ),
-            ),
             Align(
               alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: EdgeInsets.all(tokens.spacingSm),
+              child: Container(
+                width: double.infinity,
+                color: isEInk ? colorScheme.surface : null,
+                padding: EdgeInsets.fromLTRB(
+                  tokens.spacingSm,
+                  isEInk ? 4.0 : tokens.spacingSm,
+                  tokens.spacingSm,
+                  isEInk ? 4.0 : tokens.spacingSm,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -536,25 +626,29 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                       '#${tag.tag}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: isEInk ? colorScheme.onSurface : Colors.white,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
                       ),
                       textAlign: TextAlign.center,
                     ),
                     if (tag.translatedName != null &&
-                        tag.translatedName!.isNotEmpty)
+                        tag.translatedName!.isNotEmpty) ...[
+                      const SizedBox(height: 1),
                       Text(
                         tag.translatedName!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 11,
+                        style: textTheme.labelSmall?.copyWith(
+                          color: isEInk
+                              ? colorScheme.onSurfaceVariant
+                              : Colors.white.withValues(alpha: 0.88),
+                          height: 1.15,
                         ),
                         textAlign: TextAlign.center,
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -566,12 +660,22 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
   }
 
   Widget _buildHistoryChip(TagsPersist tag, BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isEInk = userSetting.isEInkMode;
     return GestureDetector(
       onLongPress: () => _confirmDeleteTag(context, tag),
       child: InputChip(
         label: Text(tag.name),
         visualDensity: VisualDensity.compact,
+        backgroundColor: colorScheme.surfaceContainerLow,
+        shape: const StadiumBorder(),
+        side: BorderSide(
+          color: isEInk
+              ? colorScheme.outline
+              : colorScheme.outlineVariant.withValues(alpha: 0.55),
+        ),
         onPressed: () {
+          HapticUtil.selectionClick();
           Leader.push(
             context,
             NovelResultPage(
@@ -582,7 +686,12 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
             title: Text(tag.name),
           );
         },
-        onDeleted: tag.id != null ? () => tagHistoryStore.delete(tag.id!) : null,
+        onDeleted: tag.id != null
+            ? () {
+                HapticUtil.light();
+                tagHistoryStore.delete(tag.id!);
+              }
+            : null,
       ),
     );
   }

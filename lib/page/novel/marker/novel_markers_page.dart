@@ -20,15 +20,12 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
 import 'package:pixez/component/pixez_default_header.dart';
-import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_markers_response.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_card.dart';
-import 'package:pixez/page/novel/viewer/novel_store.dart';
-import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -186,87 +183,96 @@ class _NovelMarkersPageState extends State<NovelMarkersPage>
     }
   }
 
-  void _openMarkedNovel(MarkedNovel entry) {
-    final novel = entry.novel;
-    Leader.push(
-      context,
-      NovelViewerPage(
-        id: novel.id,
-        novelStore: NovelStore(novel.id, novel),
-        initialMarkerPage: entry.novelMarker.page,
-      ),
-      icon: const Icon(Icons.bookmark),
-      title: Text(novel.title),
-    );
-  }
-
   Widget _buildMarkedTile(BuildContext context, MarkedNovel entry) {
     final tokens = AppTokens.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final l10n = I18n.of(context);
     final page = entry.novelMarker.page;
+    final isEInk = userSetting.isEInkMode;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        NovelCard(
-          id: entry.novel.id,
-          novel: entry.novel,
-          onTap: () => _openMarkedNovel(entry),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(tokens.radiusMd),
+        border: Border.all(
+          color: isEInk
+              ? colorScheme.outline
+              : colorScheme.outlineVariant.withValues(alpha: 0.45),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            tokens.spacingSm,
-            tokens.spacingXs,
-            tokens.spacingXs,
-            tokens.spacingXs,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          NovelCard(
+            id: entry.novel.id,
+            novel: entry.novel,
+            initialMarkerPage: page,
+            margin: EdgeInsets.zero,
           ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spacingSm,
-                  vertical: 4.0,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(999.0),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      Icons.bookmark,
-                      size: 14,
-                      color: colorScheme.onPrimaryContainer,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      l10n.novel_marker_page(page),
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w600,
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingMd,
+              2.0,
+              tokens.spacingXs,
+              tokens.spacingXs,
+            ),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tokens.spacingSm + 2,
+                    vertical: 4.0,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isEInk
+                        ? colorScheme.surfaceContainerLow
+                        : colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(tokens.radiusFull),
+                    border: isEInk
+                        ? Border.all(color: colorScheme.outline)
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        Icons.bookmark,
+                        size: 14,
+                        color: isEInk
+                            ? colorScheme.onSurface
+                            : colorScheme.onPrimaryContainer,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        l10n.novel_marker_page(page),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: isEInk
+                              ? colorScheme.onSurface
+                              : colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: l10n.novel_reader_remove_bookmark_position,
-                onPressed: () => _removeMarker(entry),
-                icon: Icon(
-                  Icons.bookmark_remove_outlined,
-                  size: 20,
-                  color: colorScheme.onSurfaceVariant,
+                const Spacer(),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.novel_reader_remove_bookmark_position,
+                  onPressed: () => _removeMarker(entry),
+                  icon: Icon(
+                    Icons.bookmark_remove_outlined,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

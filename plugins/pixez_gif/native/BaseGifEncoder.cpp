@@ -167,6 +167,24 @@ void BaseGifEncoder::computeColorTable(uint32_t* colorHistogram, Cube* cubes, ui
 
 void BaseGifEncoder::reduceColor(Cube* cubes, uint32_t cubeNum, uint32_t* pixels)
 {
+	if (cubeNum == 0 || width == 0 || height == 0) {
+		return;
+	}
+
+	// Hoist AoS Cube::color[0..2] (44-byte stride) into L1-resident SoA arrays so
+	// both ARM64 NEON and x86_64 AVX2/AVX-512 auto-vectorize the nearest-color scan.
+	const bool useFastPacked = (cubeNum <= 256);
+	alignas(32) int32_t palR[256];
+	alignas(32) int32_t palG[256];
+	alignas(32) int32_t palB[256];
+	if (useFastPacked) {
+		for (uint32_t i = 0; i < cubeNum; ++i) {
+			palR[i] = static_cast<int32_t>(cubes[i].color[RED]);
+			palG[i] = static_cast<int32_t>(cubes[i].color[GREEN]);
+			palB[i] = static_cast<int32_t>(cubes[i].color[BLUE]);
+		}
+	}
+
 	const int32_t ERROR_PROPAGATION_DIRECTION_NUM = 4;
 	const int32_t ERROR_PROPAGATION_DIRECTION_X[] = {1, -1, 0, 1};
 	const int32_t ERROR_PROPAGATION_DIRECTION_Y[] = {0, 1, 1, 1};
@@ -175,54 +193,74 @@ void BaseGifEncoder::reduceColor(Cube* cubes, uint32_t cubeNum, uint32_t* pixels
 	uint8_t* pixelOut = (uint8_t*)pixels;
 	for (uint32_t y = 0; y < height; ++y) {
 		for (uint32_t x = 0; x < width; ++x) {
-			if (0 == (*pixels >> 24)) {
+			const uint32_t curPixel = *pixels;
+			if (0 == (curPixel >> 24)) {
 				*pixelOut = 255; //l transparent color
 			} else {
-				Cube* cube = cubes;
-				uint32_t r = (*pixels) & 0xFF;
-				uint32_t g = ((*pixels) >> 8) & 0xFF;
-				uint32_t b = ((*pixels) >> 16) & 0xFF;
+				const int32_t r = static_cast<int32_t>(curPixel & 0xFFu);
+				const int32_t g = static_cast<int32_t>((curPixel >> 8) & 0xFFu);
+				const int32_t b = static_cast<int32_t>((curPixel >> 16) & 0xFFu);
 
-				Cube* closestColorCube = cube;
-				int32_t diffR = cube->color[RED] - r;
-				int32_t diffG = cube->color[GREEN] - g;
-				int32_t diffB = cube->color[BLUE] - b;
-				uint32_t closestDifference = diffR * diffR + diffG * diffG + diffB * diffB;
-				Cube* lastCube = cube + cubeNum;
-
-				for (Cube* testCube = cube; testCube != lastCube; ++testCube) {
-					diffR = testCube->color[RED] - r;
-					diffG = testCube->color[GREEN] - g;
-					diffB = testCube->color[BLUE] - b;
-					uint32_t difference = diffR * diffR + diffG * diffG + diffB * diffB;
-
-					if (difference < closestDifference) {
-						closestDifference = difference;
-						closestColorCube = testCube;
+				uint32_t closestColor = 0;
+				if (useFastPacked) {
+					// Pack (distance << 8) | index so branchless unsigned SIMD min
+					// breaks ties toward the smallest index (bit-exact with strict `<`).
+					uint32_t bestPacked = 0xFFFFFFFFu;
+					for (uint32_t i = 0; i < cubeNum; ++i) {
+						const int32_t dR = palR[i] - r;
+						const int32_t dG = palG[i] - g;
+						const int32_t dB = palB[i] - b;
+						const uint32_t dist = static_cast<uint32_t>(dR * dR + dG * dG + dB * dB);
+						const uint32_t packed = (dist << 8) | i;
+						if (packed < bestPacked) {
+							bestPacked = packed;
+						}
 					}
+					closestColor = bestPacked & 0xFFu;
+				} else {
+					Cube* cube = cubes;
+					Cube* closestColorCube = cube;
+					int32_t diffR = static_cast<int32_t>(cube->color[RED]) - r;
+					int32_t diffG = static_cast<int32_t>(cube->color[GREEN]) - g;
+					int32_t diffB = static_cast<int32_t>(cube->color[BLUE]) - b;
+					uint32_t closestDifference = static_cast<uint32_t>(diffR * diffR + diffG * diffG + diffB * diffB);
+					Cube* lastCube = cube + cubeNum;
+
+					for (Cube* testCube = cube; testCube != lastCube; ++testCube) {
+						diffR = static_cast<int32_t>(testCube->color[RED]) - r;
+						diffG = static_cast<int32_t>(testCube->color[GREEN]) - g;
+						diffB = static_cast<int32_t>(testCube->color[BLUE]) - b;
+						uint32_t difference = static_cast<uint32_t>(diffR * diffR + diffG * diffG + diffB * diffB);
+
+						if (difference < closestDifference) {
+							closestDifference = difference;
+							closestColorCube = testCube;
+						}
+					}
+
+					closestColor = static_cast<uint32_t>(closestColorCube - cube);
 				}
 
-				uint32_t closestColor = closestColorCube - cube;
-				cube = &cubes[closestColor];
-				*pixelOut = closestColor;
-				diffR = r - (uint32_t)cube->color[RED];
-				diffG = g - (uint32_t)cube->color[GREEN];
-				diffB = b - (uint32_t)cube->color[BLUE];
+				Cube* cube = &cubes[closestColor];
+				*pixelOut = static_cast<uint8_t>(closestColor);
+				const int32_t diffR = r - static_cast<int32_t>(cube->color[RED]);
+				const int32_t diffG = g - static_cast<int32_t>(cube->color[GREEN]);
+				const int32_t diffB = b - static_cast<int32_t>(cube->color[BLUE]);
 				for (int directionId = 0; directionId < ERROR_PROPAGATION_DIRECTION_NUM; ++directionId) {
 					if (x + ERROR_PROPAGATION_DIRECTION_X[directionId] >= width ||
-						y + ERROR_PROPAGATION_DIRECTION_Y[directionId] >= height || 0 == (*pixels >> 24)) {
+						y + ERROR_PROPAGATION_DIRECTION_Y[directionId] >= height) {
 						continue;
 					}
-					uint32_t* pixel = pixels + (ERROR_PROPAGATION_DIRECTION_X[directionId] + ERROR_PROPAGATION_DIRECTION_Y[directionId] * width);
-					int32_t weight = ERROR_PROPAGATION_DIRECTION_WEIGHT[directionId];
-					int32_t dstR = ((int32_t)((*pixel) & 0xFF) + (diffR * weight + 8) / 16);
-					int32_t dstG = (((int32_t)((*pixel) >> 8) & 0xFF) + (diffG * weight + 8) / 16);
-					int32_t dstB = (((int32_t)((*pixel) >> 16) & 0xFF) + (diffB * weight + 8) / 16);
-					uint32_t alpha = *pixel & 0xFF000000u;
-					int32_t newR = MIN(255, MAX(0, dstR));
-					int32_t newG = MIN(255, MAX(0, dstG));
-					int32_t newB = MIN(255, MAX(0, dstB));
-					*pixel = alpha | (newB << 16) | (newG << 8) | newR;
+					uint32_t* pixel = pixels + (ERROR_PROPAGATION_DIRECTION_X[directionId] + ERROR_PROPAGATION_DIRECTION_Y[directionId] * static_cast<int32_t>(width));
+					const int32_t weight = ERROR_PROPAGATION_DIRECTION_WEIGHT[directionId];
+					const int32_t dstR = (static_cast<int32_t>((*pixel) & 0xFFu) + (diffR * weight + 8) / 16);
+					const int32_t dstG = (static_cast<int32_t>(((*pixel) >> 8) & 0xFFu) + (diffG * weight + 8) / 16);
+					const int32_t dstB = (static_cast<int32_t>(((*pixel) >> 16) & 0xFFu) + (diffB * weight + 8) / 16);
+					const uint32_t alpha = *pixel & 0xFF000000u;
+					const int32_t newR = MIN(255, MAX(0, dstR));
+					const int32_t newG = MIN(255, MAX(0, dstG));
+					const int32_t newB = MIN(255, MAX(0, dstB));
+					*pixel = alpha | (static_cast<uint32_t>(newB) << 16) | (static_cast<uint32_t>(newG) << 8) | static_cast<uint32_t>(newR);
 				}
 			}
 			++pixels;

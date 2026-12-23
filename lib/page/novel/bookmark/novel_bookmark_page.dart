@@ -16,12 +16,13 @@
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_common.dart';
+import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_lighting_list.dart';
-import 'package:pixez/theme/app_tokens.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class NovelBookmarkPage extends StatefulWidget {
@@ -58,7 +59,7 @@ class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = AppTokens.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final l10n = I18n.of(context);
 
     return Observer(
@@ -78,28 +79,35 @@ class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
         if (currentUserId == resolvedId) {
           return Column(
             children: <Widget>[
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: tokens.spacingMd,
-                  vertical: tokens.spacingXs,
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colorScheme.surface,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: colorScheme.outlineVariant.withValues(
+                        alpha: userSetting.isEInkMode ? 1.0 : 0.45,
+                      ),
+                    ),
+                  ),
                 ),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Wrap(
-                    spacing: tokens.spacingSm,
-                    runSpacing: tokens.spacingXs,
-                    children: [
-                      ChoiceChip(
-                        label: Text(l10n.public),
-                        selected: restrict == 'public',
-                        onSelected: (_) => _selectRestrict('public'),
+                child: SizedBox(
+                  height: 52,
+                  width: double.infinity,
+                  child: AppReadableContainer(
+                    maxWidth: 720,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                        child: SortGroup(
+                          children: [l10n.public, l10n.private],
+                          initIndex: restrict == 'private' ? 1 : 0,
+                          onChange: (index) =>
+                              _selectRestrict(index == 1 ? 'private' : 'public'),
+                        ),
                       ),
-                      ChoiceChip(
-                        label: Text(l10n.private),
-                        selected: restrict == 'private',
-                        onSelected: (_) => _selectRestrict('private'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

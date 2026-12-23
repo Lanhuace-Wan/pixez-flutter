@@ -671,3 +671,160 @@ class _Md3TranslateXTransition extends AnimatedWidget {
     return Transform.translate(offset: Offset(dx, 0.0), child: child);
   }
 }
+
+/// Android 15/16 Material Design 3 `SearchBar -> SearchView` container-reveal
+/// route extending [MaterialPageRoute] so Hero / [Md3SharedElement] flights,
+/// Cupertino swipe-back, and `isA<MaterialPageRoute>()` checks work seamlessly.
+///
+/// - Normal motion: 350ms (`AppMotion.medium3`) `emphasizedDecelerate` enter /
+///   250ms (`AppMotion.medium1`) `emphasizedAccelerate` exit, keeping the
+///   underlying page still under a subtle scrim while the search surface
+///   expands from the top search bar region with a 28dp -> 0dp corner morph.
+/// - Reduced motion: 150ms opacity-only crossfade (zero scale/translation/scrim).
+/// - Instant (E-Ink / disabled animations): [Duration.zero], no scrim.
+/// - Invariant child ancestry across animating and settled states so autofocused
+///   search [TextField]s never remount or drop IME focus when settling.
+class Md3SearchExpandPageRoute<T> extends MaterialPageRoute<T> {
+  Md3SearchExpandPageRoute({
+    required super.builder,
+    super.settings,
+    super.maintainState = true,
+    super.fullscreenDialog = false,
+    super.allowSnapshotting = true,
+  });
+
+  bool get _reducedFromNavigator {
+    final BuildContext? navContext = navigator?.context;
+    final bool mediaDisable =
+        navContext
+            ?.getInheritedWidgetOfExactType<MediaQuery>()
+            ?.data
+            .disableAnimations ??
+        false;
+    return mediaDisable || Md3MotionPolicy.isReduced();
+  }
+
+  bool get _isCupertinoRoute {
+    final BuildContext? navContext = navigator?.context;
+    if (navContext == null) return false;
+    final TargetPlatform platform = Theme.of(navContext).platform;
+    return platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+  }
+
+  @override
+  Duration get transitionDuration {
+    if (Md3MotionPolicy.isInstant()) return Duration.zero;
+    if (_reducedFromNavigator) return Md3MotionPolicy.reducedFadeDuration;
+    return AppMotion.medium3;
+  }
+
+  @override
+  Duration get reverseTransitionDuration {
+    if (Md3MotionPolicy.isInstant()) return Duration.zero;
+    if (_reducedFromNavigator) return Md3MotionPolicy.reducedFadeDuration;
+    return AppMotion.medium1;
+  }
+
+  @override
+  bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) {
+    if (_isCupertinoRoute) return super.canTransitionFrom(previousRoute);
+    return false;
+  }
+
+  @override
+  bool didPop(T? result) {
+    controller?.reverseDuration = reverseTransitionDuration;
+    return super.didPop(result);
+  }
+
+  static const _progressTween = _DirectionalCurveTween(
+    curve: AppMotion.emphasizedDecelerate,
+    reverseCurve: AppMotion.emphasizedAccelerate,
+  );
+
+  static const _opacityTween = _DirectionalCurveTween(
+    curve: Interval(0.0, 0.58, curve: AppMotion.emphasizedDecelerate),
+    reverseCurve: Interval(0.0, 0.68, curve: AppMotion.emphasizedAccelerate),
+  );
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (Md3MotionPolicy.isInstant(context)) {
+      return child;
+    }
+    final TargetPlatform platform = Theme.of(context).platform;
+    if ((navigator?.userGestureInProgress ?? false) ||
+        platform == TargetPlatform.iOS ||
+        platform == TargetPlatform.macOS) {
+      return super.buildTransitions(
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
+    if (Md3MotionPolicy.isReduced(context)) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+
+    final Animation<double> opacity = animation.drive(_opacityTween);
+    final Color scrimColor = Theme.of(context).colorScheme.scrim;
+
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: animation,
+              builder: (BuildContext context, Widget? _) {
+                if (!animation.isAnimating) return const SizedBox.expand();
+                final double t = _progressTween.evaluate(animation);
+                final double alpha = 0.24 * t.clamp(0.0, 1.0);
+                return alpha > 0.001
+                    ? ColoredBox(color: scrimColor.withValues(alpha: alpha))
+                    : const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+        FadeTransition(
+          opacity: opacity,
+          child: AnimatedBuilder(
+            animation: animation,
+            child: RepaintBoundary(child: child),
+            builder: (BuildContext context, Widget? cachedChild) {
+              final double t = _progressTween
+                  .evaluate(animation)
+                  .clamp(0.0, 1.0);
+              final double scale = 0.965 + 0.035 * t;
+              final double dy = -12.0 * (1.0 - t);
+              final double cornerRadius = 28.0 * (1.0 - t);
+              final bool shouldClip = cornerRadius > 0.5;
+
+              return Transform.translate(
+                offset: Offset(0.0, dy),
+                child: Transform.scale(
+                  scale: scale,
+                  alignment: Alignment.topCenter,
+                  child: ClipRRect(
+                    clipBehavior: shouldClip ? Clip.antiAlias : Clip.none,
+                    borderRadius: shouldClip
+                        ? BorderRadius.circular(cornerRadius)
+                        : BorderRadius.zero,
+                    child: cachedChild,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

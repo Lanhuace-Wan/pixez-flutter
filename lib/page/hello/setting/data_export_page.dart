@@ -10,55 +10,127 @@ import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
 import 'package:pixez/theme/foldable_layout.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 class DataExportPage extends HookConsumerWidget {
   const DataExportPage({super.key});
 
+  ThemeData _buildGroupedCardTheme(BuildContext context) {
+    final ThemeData baseTheme = Theme.of(context);
+    final ColorScheme colorScheme = baseTheme.colorScheme;
+    final AppTokens tokens = AppTokens.of(context);
+    final BorderSide existingSide =
+        baseTheme.cardTheme.shape is RoundedRectangleBorder
+        ? (baseTheme.cardTheme.shape! as RoundedRectangleBorder).side
+        : BorderSide.none;
+    return baseTheme.copyWith(
+      cardTheme: baseTheme.cardTheme.copyWith(
+        elevation: 0,
+        color: colorScheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(tokens.radiusLg),
+          side: existingSide,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLeadingBadge(
+    BuildContext context,
+    IconData icon, {
+    Color? containerColor,
+    Color? iconColor,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bool isEInk = userSetting.isEInkMode;
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: isEInk
+            ? Colors.transparent
+            : (containerColor ??
+                  colorScheme.primaryContainer.withValues(alpha: 0.72)),
+        borderRadius: BorderRadius.circular(10),
+        border: isEInk
+            ? Border.all(color: colorScheme.outlineVariant, width: 1)
+            : null,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        icon,
+        size: 20,
+        color: isEInk
+            ? colorScheme.onSurface
+            : (iconColor ?? colorScheme.onPrimaryContainer),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = I18n.of(context);
-    final errorColor = Theme.of(context).colorScheme.error;
+    final colorScheme = Theme.of(context).colorScheme;
+    final errorColor = colorScheme.error;
     final tokens = AppTokens.of(context);
     final mediaPadding = MediaQuery.paddingOf(context);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.app_data)),
-      body: AppReadableContainer(
-        maxWidth: 720.0,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            tokens.spacingLg + mediaPadding.left,
-            tokens.spacingLg,
-            tokens.spacingLg + mediaPadding.right,
-            tokens.spacingLg + mediaPadding.bottom,
-          ),
-          children: [
-            Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: _buildColumn(context, ref),
+      body: Theme(
+        data: _buildGroupedCardTheme(context),
+        child: AppReadableContainer(
+          maxWidth: 720.0,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spacingLg + mediaPadding.left,
+              tokens.spacingLg,
+              tokens.spacingLg + mediaPadding.right,
+              tokens.spacingLg + mediaPadding.bottom,
             ),
-            SizedBox(height: tokens.spacingLg),
-            Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                leading: Icon(
-                  Icons.cleaning_services_outlined,
-                  color: errorColor,
-                ),
-                title: Text(
-                  l10n.clear_all_cache,
-                  style: TextStyle(color: errorColor),
-                ),
-                onTap: () async {
-                  try {
-                    await _showClearCacheDialog(context);
-                  } catch (_) {}
-                },
+            children: [
+              Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: _buildColumn(context, ref),
               ),
-            ),
-          ],
+              SizedBox(height: tokens.spacingLg),
+              Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  minVerticalPadding: 10,
+                  leading: _buildLeadingBadge(
+                    context,
+                    Icons.cleaning_services_outlined,
+                    containerColor: colorScheme.errorContainer.withValues(
+                      alpha: 0.75,
+                    ),
+                    iconColor: colorScheme.onErrorContainer,
+                  ),
+                  title: Text(
+                    l10n.clear_all_cache,
+                    style: TextStyle(
+                      color: errorColor,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  onTap: () async {
+                    HapticUtil.selectionClick();
+                    try {
+                      await _showClearCacheDialog(context);
+                    } catch (_) {}
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -66,9 +138,14 @@ class DataExportPage extends HookConsumerWidget {
 
   Widget _buildColumn(BuildContext context, WidgetRef ref) {
     final l10n = I18n.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final divider = Divider(
       height: 1,
-      color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.5),
+      indent: 68,
+      endIndent: 16,
+      color: userSetting.isEInkMode
+          ? colorScheme.outlineVariant
+          : colorScheme.outlineVariant.withValues(alpha: 0.45),
     );
 
     return Column(
@@ -238,17 +315,22 @@ class DataExportPage extends HookConsumerWidget {
   ) {
     final l10n = I18n.of(context);
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      minVerticalPadding: 10,
       title: Text(
         title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
-      leading: Icon(icon),
+      leading: _buildLeadingBadge(context, icon),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextButton(
-            onPressed: onImport,
+            onPressed: () {
+              HapticUtil.selectionClick();
+              onImport();
+            },
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -256,7 +338,10 @@ class DataExportPage extends HookConsumerWidget {
             child: Text(l10n.import_title),
           ),
           TextButton(
-            onPressed: onExport,
+            onPressed: () {
+              HapticUtil.selectionClick();
+              onExport();
+            },
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: 10),
