@@ -129,6 +129,8 @@ class _NovelNewPageState extends State<NovelNewPage>
       appBar: showSwitcher
           ? AppBar(
               automaticallyImplyLeading: false,
+              scrolledUnderElevation: showSwitcher ? null : 0,
+              surfaceTintColor: showSwitcher ? null : Colors.transparent,
               title: Text(
                 l10n.news,
                 maxLines: 1,
@@ -145,6 +147,8 @@ class _NovelNewPageState extends State<NovelNewPage>
             )
           : AppBar(
               automaticallyImplyLeading: false,
+              scrolledUnderElevation: showSwitcher ? null : 0,
+              surfaceTintColor: showSwitcher ? null : Colors.transparent,
               titleSpacing: 0,
               title: tabBar,
               actions: [_buildAvatarAction(context)],

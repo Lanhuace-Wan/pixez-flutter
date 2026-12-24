@@ -302,6 +302,9 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                     SliverAppBar(
                       pinned: true,
                       automaticallyImplyLeading: false,
+                      scrolledUnderElevation: showSwitcher ? null : 0,
+                      surfaceTintColor:
+                          showSwitcher ? null : Colors.transparent,
                       title: Text(
                         l10n.search,
                         maxLines: 1,
@@ -339,6 +342,9 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                     SliverAppBar(
                       pinned: true,
                       toolbarHeight: 68,
+                      scrolledUnderElevation: showSwitcher ? null : 0,
+                      surfaceTintColor:
+                          showSwitcher ? null : Colors.transparent,
                       automaticallyImplyLeading: canPop,
                       titleSpacing: canPop ? 0 : 0,
                       title: isDefaultLauncher

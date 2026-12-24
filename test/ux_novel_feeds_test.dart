@@ -468,4 +468,32 @@ void main() {
       expect(container.read(p2), isNull);
     });
   });
+
+  group('MainShell-hosted NovelRecomPage AppBar surface continuity', () {
+    testWidgets(
+      'suppresses scrolledUnderElevation and surfaceTintColor under MainShell compact mode bar',
+      (tester) async {
+        const compactSize = Size(392, 852);
+        await tester.pumpWidget(
+          _wrapTestApp(
+            MainShellScope(
+              sizeClass: AppWindowSizeClass.compact,
+              foldableSpec: AppFoldableSpec.resolve(compactSize),
+              chromeShowsModeSwitcher: true,
+              child: const NovelRecomPage(),
+            ),
+            size: compactSize,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final sliverAppBar = tester.widget<SliverAppBar>(
+          find.byType(SliverAppBar),
+        );
+        expect(sliverAppBar.scrolledUnderElevation, equals(0));
+        expect(sliverAppBar.surfaceTintColor, equals(Colors.transparent));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }

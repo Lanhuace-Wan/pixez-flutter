@@ -136,6 +136,9 @@ class _SearchPageState extends State<SearchPage>
               children: <Widget>[
                 AppBar(
                   automaticallyImplyLeading: false,
+                  scrolledUnderElevation: showInlineSwitcher ? null : 0,
+                  surfaceTintColor:
+                      showInlineSwitcher ? null : Colors.transparent,
                   title: showInlineSwitcher
                       ? const ContentModeSwitcher(
                           layout: ContentModeSwitcherLayout.compact,

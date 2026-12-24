@@ -53,7 +53,8 @@ import 'package:pixez/page/novel/viewer/novel_store.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_tokens.dart';
-import 'package:pixez/theme/foldable_layout.dart' show AppMotion;
+import 'package:pixez/theme/foldable_layout.dart'
+    show AppFoldablePosture, AppFoldableSpec, AppMotion;
 import 'package:pixez/theme/md3_shared_element.dart';
 import 'package:pixez/theme/md3_transitions.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -101,6 +102,24 @@ class NovelViewerPage extends StatefulWidget {
     this.initialTitle,
     this.coverHeroTag,
   });
+
+  /// Decides whether the novel reader should request `SystemUiMode.immersiveSticky`
+  /// on mobile platforms.
+  ///
+  /// - Always enabled in E-Ink mode (including large E-Ink tablets) so OS status
+  ///   bars do not flash on page turns.
+  /// - Disabled on unfolded foldables / large screens / multi-window layouts
+  ///   (`width >= 600dp` or non-compact foldable posture) so the OS top
+  ///   window-operations bar is never swallowed on enter or restored with a
+  ///   layout jump on exit.
+  static bool shouldUseImmersiveSystemUiFor({
+    required bool isEInk,
+    required AppFoldableSpec foldable,
+  }) {
+    if (isEInk) return true;
+    return foldable.posture == AppFoldablePosture.compact &&
+        foldable.viewportSize.width < 600.0;
+  }
 
   @override
   State<NovelViewerPage> createState() => _NovelViewerPageState();
@@ -152,6 +171,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Animation<double>? _routeAnimation;
   bool _shownSkeleton = false;
   bool _revealScrollBodyOnMount = false;
+  bool _immersiveApplied = false;
 
   bool get _contentReady =>
       _routeSettled &&
@@ -161,6 +181,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncReaderSystemUi(context);
     if (_routeSettled) return;
     final route = ModalRoute.of(context);
     _hostRoute = route;
@@ -238,18 +259,34 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     } catch (_) {}
   }
 
-  void _applyReaderSystemUi() {
-    _activeReaderCount++;
-    if (kIsWeb) return;
-    if (!Platform.isAndroid && !Platform.isIOS) return;
-    try {
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
-      );
-    } catch (_) {}
+  bool _shouldUseImmersiveSystemUi(BuildContext context) {
+    if (kIsWeb) return false;
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
+    return NovelViewerPage.shouldUseImmersiveSystemUiFor(
+      isEInk: _settings.isEInkMode || userSetting.isEInkMode,
+      foldable: AppFoldableSpec.of(context),
+    );
   }
 
-  void _restoreSystemUi() {
+  void _syncReaderSystemUi(BuildContext context) {
+    final wantImmersive = _shouldUseImmersiveSystemUi(context);
+    if (wantImmersive == _immersiveApplied) return;
+    if (wantImmersive) {
+      _immersiveApplied = true;
+      _activeReaderCount++;
+      try {
+        unawaited(
+          SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+        );
+      } catch (_) {}
+    } else {
+      _releaseImmersiveSystemUi();
+    }
+  }
+
+  void _releaseImmersiveSystemUi() {
+    if (!_immersiveApplied) return;
+    _immersiveApplied = false;
     _activeReaderCount = max(0, _activeReaderCount - 1);
     if (_activeReaderCount > 0) return;
     if (kIsWeb) return;
@@ -324,14 +361,13 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     }
 
     super.initState();
-    _applyReaderSystemUi();
     initMethod();
   }
 
   @override
   void dispose() {
     _detachRouteAnimation();
-    _restoreSystemUi();
+    _releaseImmersiveSystemUi();
     _progressSaveDebounce?.cancel();
     _offsetDisposer?.call();
     if (_settings.readingMode == NovelReadingMode.paged) {
@@ -780,6 +816,9 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     setState(() {
       _settings = next;
     });
+    if (next.isEInkMode != prev.isEInkMode) {
+      _syncReaderSystemUi(context);
+    }
   }
 
   void _toggleReadingMode(BuildContext context) {

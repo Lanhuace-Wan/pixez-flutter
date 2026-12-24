@@ -55,6 +55,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   bool shareShow = false;
   bool _loadSource = false;
   bool _fullScreen = false;
+  bool _systemImmersiveApplied = false;
   bool _isZoomed = false;
 
   @override
@@ -102,8 +103,16 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     return url;
   }
 
+  bool _allowImmersiveSystemUi(BuildContext context) {
+    if (_isEInk) return true;
+    final foldable = AppFoldableSpec.of(context);
+    return foldable.posture == AppFoldablePosture.compact &&
+        foldable.viewportSize.width < 600.0;
+  }
+
   void _restoreEdgeToEdge() {
-    if (_fullScreen) {
+    if (_systemImmersiveApplied) {
+      _systemImmersiveApplied = false;
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
   }
@@ -136,14 +145,17 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     setState(() {
       _fullScreen = true;
     });
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    if (_allowImmersiveSystemUi(this.context)) {
+      _systemImmersiveApplied = true;
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    }
   }
 
   void _exitFullscreen() {
     setState(() {
       _fullScreen = false;
     });
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    _restoreEdgeToEdge();
   }
 
   bool get _isEInk => userSetting.isEInkMode;

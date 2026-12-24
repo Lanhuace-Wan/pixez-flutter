@@ -92,6 +92,8 @@ class _NovelRecomPageState extends State<NovelRecomPage>
           return Scaffold(
             appBar: AppBar(
               automaticallyImplyLeading: false,
+              scrolledUnderElevation: showSwitcher ? null : 0,
+              surfaceTintColor: showSwitcher ? null : Colors.transparent,
               title: Text(
                 I18n.of(context).recommend,
                 maxLines: 1,
@@ -166,6 +168,9 @@ class _NovelRecomPageState extends State<NovelRecomPage>
                     SliverAppBar(
                       pinned: true,
                       automaticallyImplyLeading: false,
+                      scrolledUnderElevation: showSwitcher ? null : 0,
+                      surfaceTintColor:
+                          showSwitcher ? null : Colors.transparent,
                       title: Text(
                         I18n.of(context).recommend,
                         maxLines: 1,

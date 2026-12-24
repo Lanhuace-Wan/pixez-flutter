@@ -18,6 +18,7 @@ import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/theme/app_feedback.dart';
 import 'package:pixez/theme/app_theme.dart';
+import 'package:pixez/theme/foldable_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _OfflineTestCacheManager implements CacheManager {
@@ -555,6 +556,44 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+
+    test(
+      'skips immersiveSticky on unfolded foldables/large screens while keeping it on compact phones and E-Ink tablets',
+      () {
+        final compactPhone = AppFoldableSpec.resolve(const Size(392, 852));
+        final unfoldedFoldable = AppFoldableSpec.resolve(const Size(884, 768));
+        final mediumUnfolded = AppFoldableSpec.resolve(const Size(680, 768));
+
+        expect(
+          NovelViewerPage.shouldUseImmersiveSystemUiFor(
+            isEInk: false,
+            foldable: compactPhone,
+          ),
+          isTrue,
+        );
+        expect(
+          NovelViewerPage.shouldUseImmersiveSystemUiFor(
+            isEInk: false,
+            foldable: unfoldedFoldable,
+          ),
+          isFalse,
+        );
+        expect(
+          NovelViewerPage.shouldUseImmersiveSystemUiFor(
+            isEInk: false,
+            foldable: mediumUnfolded,
+          ),
+          isFalse,
+        );
+        expect(
+          NovelViewerPage.shouldUseImmersiveSystemUiFor(
+            isEInk: true,
+            foldable: unfoldedFoldable,
+          ),
+          isTrue,
+        );
       },
     );
   });

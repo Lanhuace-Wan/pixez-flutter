@@ -116,6 +116,8 @@ class _NovelRankPageState extends State<NovelRankPage>
         appBar: showSwitcher
             ? AppBar(
                 automaticallyImplyLeading: false,
+                scrolledUnderElevation: showSwitcher ? null : 0,
+                surfaceTintColor: showSwitcher ? null : Colors.transparent,
                 title: Text(
                   I18n.of(context).rank,
                   maxLines: 1,
@@ -132,6 +134,8 @@ class _NovelRankPageState extends State<NovelRankPage>
               )
             : AppBar(
                 automaticallyImplyLeading: false,
+                scrolledUnderElevation: showSwitcher ? null : 0,
+                surfaceTintColor: showSwitcher ? null : Colors.transparent,
                 titleSpacing: 0,
                 title: tabBar,
                 actions: [_buildDateButton(context)],
