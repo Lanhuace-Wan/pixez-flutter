@@ -23,7 +23,6 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -144,6 +143,7 @@ class _WorksPageState extends State<WorksPage> {
                 ),
                 childBuilder: (context, phy) {
                   return Observer(builder: (_) {
+                    _store.pruneMutedIfNeeded();
                     return LayoutBuilder(
                       builder: (context, constraints) => CustomScrollView(
                         physics: phy,
@@ -197,8 +197,7 @@ class _WorksPageState extends State<WorksPage> {
 
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
       BuildContext context) {
-    _store.iStores
-        .removeWhere((element) => element.illusts!.hateByUser(ai: false));
+    _store.pruneMutedIfNeeded();
     return SliverChildBuilderDelegate((BuildContext context, int index) {
       return IllustCard(
         lightingStore: _store,

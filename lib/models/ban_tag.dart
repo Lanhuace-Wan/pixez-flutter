@@ -32,21 +32,58 @@ class BanTagPersist {
   Map<String, dynamic> toJson() => _$BanTagPersistToJson(this);
 }
 
+class BanTagRegexCache {
+  static final Map<String, RegExp?> _cache = <String, RegExp?>{};
+
+  static bool isRegexRule(String name) =>
+      name.length >= 3 && name.startsWith("r'") && name.endsWith("'");
+
+  static String? extractPattern(String name) {
+    if (!isRegexRule(name)) {
+      return null;
+    }
+    return name.substring(2, name.length - 1);
+  }
+
+  static RegExp? compile(String pattern) {
+    if (_cache.containsKey(pattern)) {
+      return _cache[pattern];
+    }
+    try {
+      final regex = RegExp(pattern);
+      _cache[pattern] = regex;
+      return regex;
+    } catch (_) {
+      _cache[pattern] = null;
+      return null;
+    }
+  }
+
+  static void retainPatterns(Set<String> activePatterns) {
+    _cache.removeWhere((pattern, _) => !activePatterns.contains(pattern));
+  }
+
+  static void clear() {
+    _cache.clear();
+  }
+
+  static int get length => _cache.length;
+}
+
 extension BanTagPersistExtension on BanTagPersist {
   bool isRegexMatch(String tag) {
     if (name == tag) {
       return true;
     }
-    if (!name.startsWith('r\'') || !name.endsWith('\'')) {
+    final pattern = BanTagRegexCache.extractPattern(name);
+    if (pattern == null) {
       return false;
     }
-    try {
-      final str = name.substring(2, name.length - 1);
-      final regex = RegExp(str);
-      return regex.hasMatch(tag);
-    } catch (e) {
+    final regex = BanTagRegexCache.compile(pattern);
+    if (regex == null) {
       return false;
     }
+    return regex.hasMatch(tag);
   }
 }
 
