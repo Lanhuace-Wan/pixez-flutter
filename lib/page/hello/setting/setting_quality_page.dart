@@ -577,8 +577,6 @@ class _SettingSelectMenuState extends State<SettingSelectMenu> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-      clipBehavior: Clip.antiAlias,
       elevation: 0.0,
       color: Theme.of(context).colorScheme.secondaryContainer,
       child: InkWell(

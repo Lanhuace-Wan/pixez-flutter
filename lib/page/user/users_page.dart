@@ -271,7 +271,6 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
         sliver: SliverAppBar(
           pinned: true,
-          elevation: 0.0,
           forceElevated: innerBoxIsScrolled ?? false,
           expandedHeight:
               userStore.userDetail?.profile.background_image_url != null

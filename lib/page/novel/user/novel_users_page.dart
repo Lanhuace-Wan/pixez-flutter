@@ -118,7 +118,6 @@ class _NovelUsersPageState extends State<NovelUsersPage>
         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
         sliver: SliverAppBar(
           pinned: true,
-          elevation: 0.0,
           forceElevated: innerBoxIsScrolled ?? false,
           expandedHeight: 280,
           actions: <Widget>[
