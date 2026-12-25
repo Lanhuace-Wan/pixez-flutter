@@ -44,6 +44,18 @@ class _PainterAvatarState extends State<PainterAvatar> {
 
   @override
   Widget build(BuildContext context) {
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final logicalWidth = widget.size?.width ?? 60.0;
+    final logicalHeight = widget.size?.height ?? 60.0;
+    final memCacheWidth = computePhysicalDecodeDimension(
+      logicalWidth,
+      devicePixelRatio,
+    );
+    final memCacheHeight = computePhysicalDecodeDimension(
+      logicalHeight,
+      devicePixelRatio,
+    );
+
     return GestureDetector(
         onTap: () {
           if (widget.onTap == null) {
@@ -54,13 +66,20 @@ class _PainterAvatarState extends State<PainterAvatar> {
         child: widget.size == null
             ? CachedNetworkImage(
                 imageUrl: widget.url,
+                memCacheWidth: memCacheWidth,
+                memCacheHeight: memCacheHeight,
                 imageBuilder: (context, imageProvider) => Container(
                   width: 60.0,
                   height: 60.0,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     image: DecorationImage(
-                        image: imageProvider, fit: BoxFit.cover),
+                        image: ResizeImage.resizeIfNeeded(
+                          memCacheWidth,
+                          memCacheHeight,
+                          imageProvider,
+                        ),
+                        fit: BoxFit.cover),
                   ),
                 ),
                 httpHeaders: Hoster.header(url: widget.url),
@@ -75,6 +94,8 @@ class _PainterAvatarState extends State<PainterAvatar> {
               )
             : CachedNetworkImage(
                 imageUrl: widget.url,
+                memCacheWidth: memCacheWidth,
+                memCacheHeight: memCacheHeight,
                 cacheManager: pixivCacheManager,
                 errorWidget: (context, url, error) => Container(
                   width: widget.size!.width,
@@ -89,7 +110,12 @@ class _PainterAvatarState extends State<PainterAvatar> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     image: DecorationImage(
-                        image: imageProvider, fit: BoxFit.cover),
+                        image: ResizeImage.resizeIfNeeded(
+                          memCacheWidth,
+                          memCacheHeight,
+                          imageProvider,
+                        ),
+                        fit: BoxFit.cover),
                   ),
                 ),
                 width: widget.size!.width,

@@ -16,6 +16,8 @@
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:material_ui/material_ui.dart' show CircleAvatar;
+import 'package:pixez/component/pixiv_image.dart'
+    show computePhysicalDecodeDimension;
 import 'package:pixez/fluent/component/focus_wrap.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -55,6 +57,18 @@ class _PainterAvatarState extends State<PainterAvatar> {
 
   @override
   Widget build(BuildContext context) {
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final logicalWidth = widget.size?.width ?? 60.0;
+    final logicalHeight = widget.size?.height ?? 60.0;
+    final maxWidth = computePhysicalDecodeDimension(
+      logicalWidth,
+      devicePixelRatio,
+    );
+    final maxHeight = computePhysicalDecodeDimension(
+      logicalHeight,
+      devicePixelRatio,
+    );
+
     return FocusWrap(
       onInvoke: _onTap,
       child: GestureDetector(
@@ -67,6 +81,8 @@ class _PainterAvatarState extends State<PainterAvatar> {
                   backgroundImage: PixivProvider.url(
                     widget.url,
                     preUrl: widget.url,
+                    maxWidth: maxWidth,
+                    maxHeight: maxHeight,
                   ),
                   radius: 100.0,
                   backgroundColor: FluentTheme.of(context).accentColor,
@@ -81,6 +97,8 @@ class _PainterAvatarState extends State<PainterAvatar> {
                     image: PixivProvider.url(
                       widget.url,
                       preUrl: widget.url,
+                      maxWidth: maxWidth,
+                      maxHeight: maxHeight,
                     ),
                     fit: BoxFit.cover,
                   ),
