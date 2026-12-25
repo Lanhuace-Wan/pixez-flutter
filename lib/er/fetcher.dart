@@ -35,6 +35,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
+import 'package:pixez/store/save_path_utils.dart';
 import 'package:pixez/store/save_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:quiver/collection.dart';
@@ -239,8 +240,13 @@ class Fetcher {
   ) async {
     var taskPersist = await taskPersistProvider.getAccount(url);
     if (taskPersist == null) return;
+    final safeFilePath = resolveSafeDestinationPath(savePath, fileName);
+    if (safeFilePath == null) {
+      await _errorD(url);
+      return;
+    }
     await taskPersistProvider.update(taskPersist..status = 2);
-    File file = File(savePath + Platform.pathSeparator + fileName);
+    File file = File(safeFilePath);
     final uint8list = await file.readAsBytes();
     await saveStore.saveToGallery(uint8list, illusts, fileName);
     Toaster.downloadOk("${illusts.title} ${I18n.of(context!).saved}");
@@ -349,10 +355,13 @@ entryPoint(SendMessage message) async {
             currentNetworkMode = taskBean.networkMode ?? message.networkMode;
             currentProxyUrl = taskBean.proxyUrl;
             print("========taskBean.savePath: ${taskBean.savePath}");
-            var savePath =
-                taskBean.savePath! +
-                Platform.pathSeparator +
-                taskBean.fileName!;
+            final baseDir = taskBean.savePath ?? '';
+            final fileName = taskBean.fileName ?? '';
+            if (resolveSafeDestinationPath(baseDir, fileName) == null) {
+              throw FormatException(
+                'Refusing to save outside cache directory: "$fileName"',
+              );
+            }
             await for (final response in pixivCacheManager!.getFileStream(
               taskBean.url!,
               headers: {
@@ -373,7 +382,16 @@ entryPoint(SendMessage message) async {
                   ),
                 );
               } else if (response is FileInfo) {
-                File file = File(savePath);
+                final validatedSavePath = resolveSafeDestinationPath(
+                  baseDir,
+                  fileName,
+                );
+                if (validatedSavePath == null) {
+                  throw FormatException(
+                    'Refusing to save outside cache directory: "$fileName"',
+                  );
+                }
+                File file = File(validatedSavePath);
                 if (!file.parent.existsSync()) {
                   file.parent.createSync(recursive: true);
                 }

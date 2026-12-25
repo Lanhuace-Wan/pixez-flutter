@@ -15,6 +15,9 @@ import FlutterMacOS
 
 struct DocumentHandler: DocumentApi {
     func save(data: FlutterStandardTypedData, name: String, saveMode: Int64, clearOld: Bool) async -> Bool {
+        guard Self.safeCacheFileURL(for: name) != nil else {
+            return false
+        }
         Self.save(data.data, name: name, in: name.contains("sanity") ? "pxez_sanity" : "pxez")
         return true
     }
@@ -117,7 +120,54 @@ struct DocumentHandler: DocumentApi {
         return collection.firstObject
     }
     
+    static func safeCacheFileURL(for name: String, in baseDir: URL = picCacheDir) -> URL? {
+        guard !name.isEmpty, !name.contains("\0") else {
+            return nil
+        }
+
+        let normalized = name.replacingOccurrences(of: "\\", with: "/")
+        guard !normalized.hasPrefix("/"), !normalized.hasSuffix("/") else {
+            return nil
+        }
+
+        let segments = normalized.split(separator: "/", omittingEmptySubsequences: false)
+        guard !segments.isEmpty else {
+            return nil
+        }
+        for segment in segments {
+            if segment.isEmpty || segment == "." || segment == ".." {
+                return nil
+            }
+        }
+
+        let candidate = URL(fileURLWithPath: normalized).lastPathComponent
+        guard !candidate.isEmpty,
+              candidate != ".",
+              candidate != "..",
+              !candidate.contains("/"),
+              !candidate.contains("\\") else {
+            return nil
+        }
+
+        let canonicalBase = baseDir.resolvingSymlinksInPath().standardizedFileURL
+        let fileUrl = canonicalBase
+            .appendingPathComponent(candidate, isDirectory: false)
+            .standardizedFileURL
+        let basePrefix = canonicalBase.path.hasSuffix("/")
+            ? canonicalBase.path
+            : canonicalBase.path + "/"
+
+        guard fileUrl.path != canonicalBase.path,
+              fileUrl.path.hasPrefix(basePrefix) else {
+            return nil
+        }
+
+        return fileUrl
+    }
+
     static func save(data:Data,name:String, assetCollection: PHAssetCollection){
+        guard let fileUrl = safeCacheFileURL(for: name) else { return }
+
         if !FileManager.default.fileExists(atPath: picCacheDir.path) {
             do{
                 try FileManager.default.createDirectory(at: picCacheDir, withIntermediateDirectories: true)
@@ -126,11 +176,8 @@ struct DocumentHandler: DocumentApi {
                 return
             }
         }
-        
-        guard let fileName = name.split(separator: " ").last else { return }
-        print("fileName = \(fileName)")
-        
-        let fileUrl = picCacheDir.appendingPathComponent("\(fileName)")
+
+        print("fileName = \(fileUrl.lastPathComponent)")
         
         do {
             try data.write(to: fileUrl)
