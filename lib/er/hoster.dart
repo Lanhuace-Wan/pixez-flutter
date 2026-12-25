@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
-import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/prefer.dart';
-import 'package:pixez/main.dart';
 import 'package:pixez/models/onezero_response.dart';
 import 'package:rhttp/rhttp.dart' as r;
 
@@ -22,8 +20,8 @@ class Hoster {
   }
 
   static final List<String> QUERY_HOST = [
-    ImageHost,
-    ImageSHost,
+    'i.pximg.net',
+    's.pximg.net',
     'app-api.pixiv.net',
     'oauth.secure.pixiv.net',
   ];
@@ -46,13 +44,13 @@ class Hoster {
   }
 
   static Future<void> dnsQueryAll() async {
-    for (var key in [ImageHost, ImageSHost]) {
+    for (var key in ['i.pximg.net', 's.pximg.net']) {
       await dnsQuery(key);
     }
   }
 
   static Future<void> dnsQueryFetcher() async {
-    for (var key in [ImageHost, ImageSHost]) {
+    for (var key in ['i.pximg.net', 's.pximg.net']) {
       await dnsQuery(key);
     }
   }
@@ -131,10 +129,6 @@ class Hoster {
     final result = _map[key];
     if (result == null) return _constMap[key];
     return result;
-  }
-
-  static String host(String url) {
-    return splashStore.host;
   }
 
   static Map<String, String> header({String? url}) {
