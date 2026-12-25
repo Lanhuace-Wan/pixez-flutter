@@ -167,23 +167,37 @@ class _LightingListState extends State<LightingList> {
             _store.fetchNext();
           },
           childBuilder: (context, physics) => LayoutBuilder(
-            builder: (context, constraints) => WaterfallFlow.builder(
-              physics: physics,
-              controller: widget.isNested ?? false ? null : _scrollController,
-              padding: EdgeInsets.all(5.0),
-              itemCount: _store.iStores.length,
-              itemBuilder: (context, index) {
-                return _buildItem(index);
+            builder: (context, constraints) => Observer(
+              builder: (context) {
+                final bottomPadding = fullScreenStore.fullscreen
+                    ? 0.0
+                    : MediaQuery.paddingOf(context).bottom;
+                return WaterfallFlow.builder(
+                  physics: physics,
+                  controller: widget.isNested ?? false
+                      ? null
+                      : _scrollController,
+                  padding: EdgeInsets.fromLTRB(
+                    5.0,
+                    5.0,
+                    5.0,
+                    5.0 + bottomPadding,
+                  ),
+                  itemCount: _store.iStores.length,
+                  itemBuilder: (context, index) {
+                    return _buildItem(index);
+                  },
+                  gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+                    constraints.maxWidth,
+                    crossCount: userSetting.crossCount,
+                    hCrossCount: userSetting.hCrossCount,
+                    crossAdapt: userSetting.crossAdapt,
+                    hCrossAdapt: userSetting.hCrossAdapt,
+                    crossAdapterWidth: userSetting.crossAdapterWidth,
+                    hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
+                  ),
+                );
               },
-              gridDelegate: AdaptiveGridHelper.buildGridDelegate(
-                constraints.maxWidth,
-                crossCount: userSetting.crossCount,
-                hCrossCount: userSetting.hCrossCount,
-                crossAdapt: userSetting.crossAdapt,
-                hCrossAdapt: userSetting.hCrossAdapt,
-                crossAdapterWidth: userSetting.crossAdapterWidth,
-                hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
-              ),
             ),
           ),
         ));
@@ -280,27 +294,42 @@ class _LightingListState extends State<LightingList> {
         },
         childBuilder: ((context, physics) {
           return LayoutBuilder(
-            builder: (context, constraints) => CustomScrollView(
-              physics: physics,
-              controller: widget.isNested ?? false ? null : _scrollController,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Container(child: widget.header),
-                ),
-                SliverWaterfallFlow(
-                  gridDelegate: AdaptiveGridHelper.buildGridDelegate(
-                    constraints.maxWidth,
-                    crossCount: userSetting.crossCount,
-                    hCrossCount: userSetting.hCrossCount,
-                    crossAdapt: userSetting.crossAdapt,
-                    hCrossAdapt: userSetting.hCrossAdapt,
-                    crossAdapterWidth: userSetting.crossAdapterWidth,
-                    hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
-                  ),
-                  delegate: _buildSliverChildBuilderDelegate(context),
-                ),
-                const FooterLocator.sliver(),
-              ],
+            builder: (context, constraints) => Observer(
+              builder: (context) {
+                final bottomPadding = fullScreenStore.fullscreen
+                    ? 0.0
+                    : MediaQuery.paddingOf(context).bottom;
+                return CustomScrollView(
+                  physics: physics,
+                  controller: widget.isNested ?? false
+                      ? null
+                      : _scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Container(child: widget.header),
+                    ),
+                    SliverWaterfallFlow(
+                      gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+                        constraints.maxWidth,
+                        crossCount: userSetting.crossCount,
+                        hCrossCount: userSetting.hCrossCount,
+                        crossAdapt: userSetting.crossAdapt,
+                        hCrossAdapt: userSetting.hCrossAdapt,
+                        crossAdapterWidth: userSetting.crossAdapterWidth,
+                        hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
+                      ),
+                      delegate: _buildSliverChildBuilderDelegate(context),
+                    ),
+                    const FooterLocator.sliver(),
+                    SliverPadding(
+                      padding: EdgeInsets.only(bottom: bottomPadding),
+                      sliver: const SliverToBoxAdapter(
+                        child: SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           );
         }),

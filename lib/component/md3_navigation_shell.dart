@@ -15,6 +15,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/utils/window_size_class.dart';
 
@@ -165,7 +166,7 @@ class Md3NavigationShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottomBarSlideOffset =
-        MediaQuery.of(context).padding.bottom + navigationBarHeight;
+        MediaQuery.paddingOf(context).bottom + navigationBarHeight;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -188,14 +189,22 @@ class Md3NavigationShell extends StatelessWidget {
             ],
           ),
           bottomNavigationBar: isCompact
-              ? AnimatedContainer(
-                  duration: const Duration(milliseconds: 400),
-                  transform: Matrix4.translationValues(
-                    0,
-                    isFullscreen ? bottomBarSlideOffset : 0,
-                    0,
+              ? IgnorePointer(
+                  ignoring: isFullscreen,
+                  child: AnimatedContainer(
+                    duration: isFullscreen
+                        ? FullscreenMotionTokens.exitDuration
+                        : FullscreenMotionTokens.enterDuration,
+                    curve: isFullscreen
+                        ? FullscreenMotionTokens.exitCurve
+                        : FullscreenMotionTokens.enterCurve,
+                    transform: Matrix4.translationValues(
+                      0,
+                      isFullscreen ? bottomBarSlideOffset : 0,
+                      0,
+                    ),
+                    child: _buildNavigationBar(context),
                   ),
-                  child: _buildNavigationBar(context),
                 )
               : null,
         );

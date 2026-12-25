@@ -367,5 +367,6 @@
   "back": "戻る",
   "finish": "完了",
   "token": "トークン",
-  "logout_all_accounts_warning": "ログアウトすると、この端末に保存されているすべてのアカウントが削除されます。"
+  "logout_all_accounts_warning": "ログアウトすると、この端末に保存されているすべてのアカウントが削除されます。",
+  "exit_fullscreen": "全画面表示を終了"
 }

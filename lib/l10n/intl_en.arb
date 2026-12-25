@@ -378,5 +378,6 @@
   "back": "Back",
   "finish": "Finish",
   "token": "Token",
-  "logout_all_accounts_warning": "This will log out and remove all saved accounts on this device."
+  "logout_all_accounts_warning": "This will log out and remove all saved accounts on this device.",
+  "exit_fullscreen": "Exit fullscreen"
 }

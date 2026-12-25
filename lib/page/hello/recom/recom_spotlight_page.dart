@@ -131,6 +131,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   Widget _buildWaterFall(BuildContext context, ScrollPhysics physics) {
     _lightingStore.iStores
         .removeWhere((element) => element.illusts!.hateByUser());
+    final bottomPadding = fullScreenStore.fullscreen
+        ? 0.0
+        : MediaQuery.paddingOf(context).bottom;
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         ScrollMetrics metrics = notification.metrics;
@@ -159,7 +162,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               child:
                   _buildSecondRow(context, I18n.of(context).recommend_for_you),
             ),
-            _buildWaterfall(context, constraints.maxWidth)
+            _buildWaterfall(context, constraints.maxWidth),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: bottomPadding),
+              sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+            ),
           ],
         ),
       ),

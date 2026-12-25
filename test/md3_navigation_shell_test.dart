@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/md3_navigation_shell.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
@@ -148,6 +149,97 @@ void main() {
       expect(
         animatedContainer.transform,
         Matrix4.translationValues(0, bottomPadding + 80.0, 0),
+      );
+    },
+  );
+
+  testWidgets(
+    'Compact NavigationBar uses FullscreenMotionTokens, IgnorePointer, and live bottom inset updates',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      bool isFullscreen = false;
+      double bottomPadding = 24.0;
+      late StateSetter setHostState;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(useMaterial3: true),
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: StatefulBuilder(
+            builder: (context, setState) {
+              setHostState = setState;
+              final l10n = AppLocalizations.of(context)!;
+              return MediaQuery(
+                data: MediaQueryData(
+                  size: const Size(400, 800),
+                  padding: EdgeInsets.only(bottom: bottomPadding),
+                ),
+                child: Md3NavigationShell(
+                  destinations: Md3NavigationDestinations.illust(l10n),
+                  selectedIndex: 0,
+                  onDestinationSelected: (_) {},
+                  isFullscreen: isFullscreen,
+                  extendBody: true,
+                  body: const Center(child: Text('Body')),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      AnimatedContainer animatedContainer = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      IgnorePointer ignorePointer = tester.widget<IgnorePointer>(
+        find.ancestor(
+          of: find.byType(AnimatedContainer),
+          matching: find.byType(IgnorePointer),
+        ).first,
+      );
+      expect(animatedContainer.duration, FullscreenMotionTokens.enterDuration);
+      expect(animatedContainer.curve, FullscreenMotionTokens.enterCurve);
+      expect(ignorePointer.ignoring, isFalse);
+
+      // Enter fullscreen: uses exit tokens, blocks pointer events, slides by padding + 80dp.
+      setHostState(() => isFullscreen = true);
+      await tester.pump();
+
+      animatedContainer = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      ignorePointer = tester.widget<IgnorePointer>(
+        find.ancestor(
+          of: find.byType(AnimatedContainer),
+          matching: find.byType(IgnorePointer),
+        ).first,
+      );
+      expect(animatedContainer.duration, FullscreenMotionTokens.exitDuration);
+      expect(animatedContainer.curve, FullscreenMotionTokens.exitCurve);
+      expect(ignorePointer.ignoring, isTrue);
+      expect(
+        animatedContainer.transform,
+        Matrix4.translationValues(0, 24.0 + 80.0, 0),
+      );
+
+      // Live bottom inset update recomputes slide offset immediately.
+      setHostState(() => bottomPadding = 48.0);
+      await tester.pump();
+
+      animatedContainer = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      expect(
+        animatedContainer.transform,
+        Matrix4.translationValues(0, 48.0 + 80.0, 0),
       );
     },
   );
