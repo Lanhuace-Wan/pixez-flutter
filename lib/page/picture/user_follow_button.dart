@@ -33,6 +33,7 @@ class _UserFollowButtonState extends State<UserFollowButton> {
   @override
   void didUpdateWidget(covariant UserFollowButton oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _onPressed = widget.onPressed;
     if (_followed != widget.followed) {
       setState(() {
         _followed = widget.followed;
@@ -40,96 +41,60 @@ class _UserFollowButtonState extends State<UserFollowButton> {
     }
   }
 
+  Future<void> _handlePress() async {
+    if (_followed) {
+      HapticUtil.light();
+    } else {
+      HapticUtil.medium();
+    }
+    setState(() {
+      _loading = true;
+    });
+    try {
+      await _onPressed();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final buttonStyle = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+    );
+
     if (_loading) {
-      return Container(
-        height: 32,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1,
-                )),
-          ),
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
+      return OutlinedButton(
+        style: buttonStyle,
+        onPressed: null,
+        child: const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
       );
     }
     if (_followed) {
-      return GestureDetector(
-        onTap: () async {
-          HapticUtil.light();
-          setState(() {
-            _loading = true;
-            _onPressed().then((value) {
-              _loading = false;
-            });
-          });
-        },
-        onLongPress: () {
-          _longPressAction();
-        },
-        child: Container(
-          height: 32,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text(
-                I18n.of(context).followed,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ),
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.secondary,
-            ),
-          ),
-        ),
+      return OutlinedButton(
+        style: buttonStyle,
+        onPressed: _handlePress,
+        onLongPress: _longPressAction,
+        child: Text(I18n.of(context).followed),
       );
     }
-    return GestureDetector(
-      onTap: () {
-        HapticUtil.medium();
-        _onPressed();
-      },
-      onLongPress: () {
-        _longPressAction();
-      },
-      child: Container(
-        height: 32,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              I18n.of(context).follow,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ),
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: Theme.of(context).colorScheme.secondary,
-        ),
-      ),
+    return FilledButton.tonal(
+      style: buttonStyle,
+      onPressed: _handlePress,
+      onLongPress: _longPressAction,
+      child: Text(I18n.of(context).follow),
     );
   }
 

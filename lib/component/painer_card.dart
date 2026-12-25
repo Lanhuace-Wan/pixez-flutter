@@ -50,28 +50,26 @@ class _PainterCardState extends State<PainterCard> {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () async {
-        await Navigator.of(context, rootNavigator: true)
-            .push(MaterialPageRoute(builder: (BuildContext context) {
-          if (isNovel) {
-            return NovelUsersPage(
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () async {
+          await Navigator.of(context, rootNavigator: true)
+              .push(MaterialPageRoute(builder: (BuildContext context) {
+            if (isNovel) {
+              return NovelUsersPage(
+                id: _user.user.id,
+              );
+            }
+            return UsersPage(
               id: _user.user.id,
+              userStore: UserStore(_user.user.id, null, _user.user),
             );
-          }
-          return UsersPage(
-            id: _user.user.id,
-            userStore: UserStore(_user.user.id, null, _user.user),
-          );
-        }));
-        setState(() {});
-      },
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: Container(
-          child: Column(
-            children: [_buildPreviewSlivers(context), buildPadding(context)],
-          ),
+          }));
+          setState(() {});
+        },
+        child: Column(
+          children: [_buildPreviewSlivers(context), buildPadding(context)],
         ),
       ),
     );
@@ -95,14 +93,31 @@ class _PainterCardState extends State<PainterCard> {
                                   fit: BoxFit.cover,
                                 ),
                               ),
+                              Positioned.fill(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: 0.72),
+                                      ],
+                                      stops: const [0.35, 1.0],
+                                    ),
+                                  ),
+                                ),
+                              ),
                               Align(
-                                alignment: Alignment.bottomCenter,
+                                alignment: Alignment.bottomLeft,
                                 child: Padding(
                                   padding: const EdgeInsets.all(8.0),
                                   child: Text(
                                     _user.novels[i].title,
-                                    style:
-                                        Theme.of(context).textTheme.titleSmall,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(color: Colors.white),
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -173,11 +188,17 @@ class _PainterCardState extends State<PainterCard> {
               },
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Center(child: Text(_user.user.name)),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12.0),
+              child: Text(
+                _user.user.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
           ),
-          Spacer(),
           if (_user.user.isFollowed != null)
             UserFollowButton(
               id: _user.user.id,

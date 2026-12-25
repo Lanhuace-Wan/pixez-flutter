@@ -81,16 +81,12 @@ class _IllustCardState extends State<IllustCard> {
     if (userSetting.hIsNotAllow)
       for (int i = 0; i < store.illusts!.tags.length; i++) {
         if (store.illusts!.tags[i].name.startsWith('R-18')) {
-          return InkWell(
-            onTap: () => _buildTap(context),
-            onLongPress: () => _onLongPressSave(),
-            child: Card(
-              margin: EdgeInsets.all(8.0),
-              elevation: 8.0,
-              clipBehavior: Clip.antiAlias,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(Radius.circular(8.0)),
-              ),
+          return Card(
+            margin: const EdgeInsets.all(8.0),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _buildTap(context),
+              onLongPress: () => _onLongPressSave(),
               child: Image.asset(Constants.no_h),
             ),
           );
@@ -205,9 +201,8 @@ class _IllustCardState extends State<IllustCard> {
         ? 1.0
         : store.illusts!.width.toDouble() / store.illusts!.height.toDouble();
     return Card(
-      margin: EdgeInsets.all(8.0),
+      margin: const EdgeInsets.all(8.0),
       clipBehavior: Clip.antiAlias,
-      color: Theme.of(context).colorScheme.surface,
       child: _buildAnimationWraper(
         context,
         Column(
@@ -260,6 +255,8 @@ class _IllustCardState extends State<IllustCard> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         '${store.illusts?.series?.title ?? ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -365,14 +362,14 @@ class _IllustCardState extends State<IllustCard> {
                 Text(
                   store.illusts!.title,
                   maxLines: 1,
-                  overflow: TextOverflow.clip,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium,
                   strutStyle: StrutStyle(forceStrutHeight: true, leading: 0),
                 ),
                 Text(
                   store.illusts!.user.name,
                   maxLines: 1,
-                  overflow: TextOverflow.clip,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall,
                   strutStyle: StrutStyle(forceStrutHeight: true, leading: 0),
                 ),

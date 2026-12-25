@@ -16,7 +16,7 @@
 
 import 'dart:async';
 import 'dart:math';
-import 'package:material_ui/material_ui.dart' hide SearchBar;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -77,8 +77,8 @@ class _SearchPageState extends State<SearchPage>
     if (!mounted) return;
     Navigator.push(
       context,
-      PageRouteBuilder(
-        pageBuilder: (_, __, ___) => SearchSuggestionPage(),
+      MaterialPageRoute(
+        builder: (_) => const SearchSuggestionPage(),
       ),
     );
   }
@@ -101,10 +101,8 @@ class _SearchPageState extends State<SearchPage>
             child: Padding(
               child: Text(
                 I18n.of(context).search,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
-                  fontSize: 30.0,
-                  color: Theme.of(context).textTheme.titleLarge!.color,
                 ),
               ),
               padding: EdgeInsets.only(left: 16.0, bottom: 10.0),
@@ -136,7 +134,7 @@ class _SearchPageState extends State<SearchPage>
                           ),
                         ),
                         SliverToBoxAdapter(
-                          child: SearchBar(
+                          child: PixezSearchBar(
                             onSaucenao: () {
                               if (userSetting.useSaunceNaoWebview) {
                                 Leader.push(context, SauncenaoWebview());
@@ -203,12 +201,7 @@ class _SearchPageState extends State<SearchPage>
                       children: [
                         Text(
                           I18n.of(context).history,
-                          style: TextStyle(
-                            fontSize: 16.0,
-                            color: Theme.of(
-                              context,
-                            ).textTheme.headlineSmall!.color,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ],
                     ),
@@ -253,7 +246,6 @@ class _SearchPageState extends State<SearchPage>
                                       : Icons.expand_less,
                                 ),
                               ),
-                              padding: EdgeInsets.all(0.0),
                               onPressed: () {
                                 setState(() {
                                   _tagExpand = !_tagExpand;
@@ -261,8 +253,8 @@ class _SearchPageState extends State<SearchPage>
                               },
                             ),
                           ],
-                          runSpacing: 0.0,
-                          spacing: 5.0,
+                          runSpacing: 4.0,
+                          spacing: 8.0,
                         ),
                       );
                     }
@@ -272,8 +264,8 @@ class _SearchPageState extends State<SearchPage>
                         children: [
                           for (var f in targetTags) buildActionChip(f, context),
                         ],
-                        runSpacing: 0.0,
-                        spacing: 3.0,
+                        runSpacing: 4.0,
+                        spacing: 8.0,
                       ),
                     );
                   }
@@ -354,10 +346,7 @@ class _SearchPageState extends State<SearchPage>
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: Text(
                 I18n.of(context).recommand_tag,
-                style: TextStyle(
-                  fontSize: 16.0,
-                  color: Theme.of(context).textTheme.titleLarge!.color,
-                ),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
           ),
@@ -482,9 +471,8 @@ class _SearchPageState extends State<SearchPage>
           },
         );
       },
-      child: ActionChip(
-        padding: EdgeInsets.all(0.0),
-        label: Text(f.name, style: TextStyle(fontSize: 12.0)),
+      child: InputChip(
+        label: Text(f.name),
         onPressed: () {
           Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute(
