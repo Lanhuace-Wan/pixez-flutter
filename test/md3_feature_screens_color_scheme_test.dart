@@ -799,8 +799,8 @@ void main() {
           );
           await tester.pump();
 
-          // Enter edit mode via the undo icon button.
-          await tester.tap(find.byIcon(Icons.undo));
+          // Enter edit mode via the edit icon button.
+          await tester.tap(find.byIcon(Icons.edit));
           await tester.pumpAndSettle();
 
           final dismissibleFinder = find.byType(Dismissible).first;

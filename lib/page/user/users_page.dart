@@ -17,36 +17,29 @@
 import 'dart:io';
 
 import 'package:pixez/er/toaster.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:pixez/component/common_back_area.dart';
-import 'package:pixez/component/null_hero.dart';
-import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/user_profile_header_sliver.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
-import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
-import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/painter/painter_list.dart';
-import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/report/report_items_page.dart';
 import 'package:pixez/page/shield/shield_page.dart';
 import 'package:pixez/page/user/bookmark/bookmark_page.dart';
 import 'package:pixez/page/user/detail/user_detail.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/works/works_page.dart';
-import 'package:share_plus/share_plus.dart';
 
 /*
 🎵 Lyn-The Whims of Fate🎵
@@ -267,234 +260,24 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
 
   List<Widget> _HeaderSlivers(bool? innerBoxIsScrolled, BuildContext context) {
     return [
-      SliverOverlapAbsorber(
-        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
-        sliver: SliverAppBar(
-          pinned: true,
-          forceElevated: innerBoxIsScrolled ?? false,
-          expandedHeight:
-              userStore.userDetail?.profile.background_image_url != null
-              ? MediaQuery.of(context).size.width / 2 +
-                    205 -
-                    MediaQuery.of(context).padding.top
-              : 300,
-          leading: CommonBackArea(),
-          actions: <Widget>[
-            Builder(
-              builder: (context) {
-                return IconButton(
-                  icon: Icon(Icons.share),
-                  onPressed: () {
-                    final box = context.findRenderObject() as RenderBox?;
-                    final pos = box != null
-                        ? box.localToGlobal(Offset.zero) & box.size
-                        : null;
-                    final link = "https://www.pixiv.net/users/${widget.id}";
-                    SharePlus.instance.share(
-                      ShareParams(text: link, sharePositionOrigin: pos),
-                    );
-                  },
-                );
-              },
-            ),
-            _buildPopMenu(context),
-          ],
-          flexibleSpace: FlexibleSpaceBar(
-            collapseMode: CollapseMode.pin,
-            background: Container(
-              color: Theme.of(context).colorScheme.surface,
-              child: Stack(
-                children: <Widget>[
-                  _buildBackground(context),
-                  _buildFakeBg(context),
-                  Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        _buildHeader(context),
-                        Container(
-                          color: Theme.of(context).colorScheme.surface,
-                          child: Column(
-                            children: <Widget>[
-                              _buildNameFollow(context),
-                              _buildComment(context),
-                              Tab(text: " "),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          bottom: ColoredTabBar(
-            Theme.of(context).colorScheme.surface,
-            TabBar(
-              controller: _tabController,
-              onTap: (index) {
-                HapticUtil.selectionClick();
-                if (_tabController.index == index &&
-                    _scrollController.hasClients) {
-                  _scrollController.animateTo(
-                    0,
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOut,
-                  );
-                }
-              },
-              tabs: [
-                Tab(text: I18n.of(context).works),
-                Tab(text: I18n.of(context).bookmark),
-                Tab(text: I18n.of(context).user_page_info_title),
-              ],
-            ),
-          ),
-        ),
+      UserProfileHeaderSliver(
+        userId: widget.id,
+        userStore: userStore,
+        tabController: _tabController,
+        scrollController: _scrollController,
+        innerBoxIsScrolled: innerBoxIsScrolled ?? false,
+        heroTag: widget.heroTag,
+        popupMenu: _buildPopMenu(context),
+        onSaveBackground: _saveUserBg,
+        onSaveAvatar: _saveUserC,
+        onFollowPressed: () async {
+          await userStore.follow(needPrivate: false);
+        },
+        onFollowConfirm: (follow, restrict) {
+          userStore.followWithRestrict(follow, restrict);
+        },
       ),
-      // SliverPersistentHeader(
-      //   delegate: StickyTabBarDelegate(
-      //       child: TabBar(
-      //     controller: _tabController,
-      //     indicator: MD2Indicator(
-      //         indicatorHeight: 3,
-      //         indicatorColor: Theme.of(context).colorScheme.primary,
-      //         indicatorSize: MD2IndicatorSize.normal),
-      //     onTap: (index) {
-      //       setState(() {
-      //         _tabIndex = index;
-      //       });
-      //     },
-      //     labelColor: Theme.of(context).textTheme.bodyText1!.color,
-      //     indicatorSize: TabBarIndicatorSize.label,
-      //     tabs: [
-      //       GestureDetector(
-      //         onDoubleTap: () {
-      //           if (_tabIndex == 0) _scrollController.position.jumpTo(0);
-      //         },
-      //         child: Tab(
-      //           text: I18n.of(context).works,
-      //         ),
-      //       ),
-      //       GestureDetector(
-      //         onDoubleTap: () {
-      //           if (_tabIndex == 1) _scrollController.position.jumpTo(0);
-      //         },
-      //         child: Tab(
-      //           text: I18n.of(context).bookmark,
-      //         ),
-      //       ),
-      //       GestureDetector(
-      //         onDoubleTap: () {
-      //           if (_tabIndex == 2) _scrollController.position.jumpTo(0);
-      //         },
-      //         child: Tab(
-      //           text: I18n.of(context).detail,
-      //         ),
-      //       ),
-      //     ],
-      //   )),
-      //   pinned: true,
-      // ),
     ];
-  }
-
-  //为什么会需要这段？因为外部Column无法使子元素贴紧，子元素之间在真机上总是有spacing，所以底部又需要一个cardColor来填充
-  Widget _buildFakeBg(BuildContext context) {
-    return Align(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(height: 55, color: Theme.of(context).colorScheme.surface),
-          Container(
-            color: Theme.of(context).colorScheme.surface,
-            child: Column(
-              children: <Widget>[
-                _buildFakeNameFollow(context),
-                Container(height: 60),
-                Tab(text: " "),
-              ],
-            ),
-          ),
-        ],
-      ),
-      alignment: Alignment.bottomCenter,
-    );
-  }
-
-  Widget _buildBackground(BuildContext context) {
-    return Container(
-      width: MediaQuery.of(context).size.width,
-      height: userStore.userDetail?.profile.background_image_url != null
-          ? MediaQuery.of(context).size.width / 2
-          : MediaQuery.of(context).padding.top + 160,
-      child: userStore.userDetail != null
-          ? userStore.userDetail!.profile.background_image_url != null
-                ? InkWell(
-                    onLongPress: () {
-                      showDialog(
-                        context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text(I18n.of(context).save),
-                            content: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: CachedNetworkImage(
-                                imageUrl: userStore
-                                    .userDetail!
-                                    .profile
-                                    .background_image_url!,
-                                fit: BoxFit.cover,
-                                cacheManager: pixivCacheManager,
-                                httpHeaders: Hoster.header(
-                                  url: userStore
-                                      .userDetail!
-                                      .profile
-                                      .background_image_url,
-                                ),
-                              ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () async {
-                                  Navigator.of(context).pop();
-                                },
-                                child: Text(I18n.of(context).cancel),
-                              ),
-                              TextButton(
-                                onPressed: () async {
-                                  Navigator.of(context).pop();
-                                  await _saveUserBg(
-                                    userStore
-                                        .userDetail!
-                                        .profile
-                                        .background_image_url!,
-                                  );
-                                },
-                                child: Text(I18n.of(context).ok),
-                              ),
-                            ],
-                          );
-                        },
-                      );
-                    },
-                    child: CachedNetworkImage(
-                      imageUrl:
-                          userStore.userDetail!.profile.background_image_url!,
-                      fit: BoxFit.fitWidth,
-                      cacheManager: pixivCacheManager,
-                      httpHeaders: Hoster.header(
-                        url: userStore.userDetail!.profile.background_image_url,
-                      ),
-                    ),
-                  )
-                : Container(color: Theme.of(context).colorScheme.secondary)
-          : Container(),
-    );
   }
 
   PopupMenuButton<int> _buildPopMenu(BuildContext context) {
@@ -506,34 +289,15 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             break;
           case 1:
             {
-              final result = await showDialog(
-                context: context,
-                builder: (context) {
-                  return AlertDialog(
-                    title: Text('${I18n.of(context).block_user}?'),
-                    actions: <Widget>[
-                      TextButton(
-                        child: Text("OK"),
-                        onPressed: () {
-                          Navigator.of(context).pop("OK");
-                        },
-                      ),
-                      TextButton(
-                        child: Text("CANCEL"),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                    ],
-                  );
-                },
-              );
-              if (result == "OK") {
+              final confirmed = await showBlockUserConfirmDialog(context);
+              if (confirmed) {
                 await muteStore.insertBanUserId(
                   widget.id.toString(),
                   userStore.userDetail!.user.name,
                 );
-                Navigator.of(context).pop();
+                if (context.mounted) {
+                  Navigator.of(context).pop();
+                }
               }
             }
             break;
@@ -614,200 +378,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildFakeNameFollow(BuildContext context) {
-    return Container(
-      width: MediaQuery.of(context).size.width,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              userStore.user?.name ?? "",
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(
-              userStore.userDetail == null
-                  ? ""
-                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNameFollow(BuildContext context) {
-    return Container(
-      color: Theme.of(context).colorScheme.surface,
-      width: MediaQuery.of(context).size.width,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            NullHero(
-              tag: userStore.user?.name ?? "" + widget.heroTag.toString(),
-              child: Text(
-                userStore.user?.name ?? "",
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-            InkWell(
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (BuildContext context) {
-                      return Scaffold(
-                        appBar: AppBar(title: Text(I18n.of(context).followed)),
-                        body: FollowList(id: widget.id),
-                      );
-                    },
-                  ),
-                );
-              },
-              child: Text(
-                userStore.userDetail == null
-                    ? ""
-                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildComment(BuildContext context) {
-    return Container(
-      color: Theme.of(context).colorScheme.surface,
-      width: MediaQuery.of(context).size.width,
-      height: 60,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 16.0),
-        child: SelectionArea(
-          child: SingleChildScrollView(
-            child: Text(
-              userStore.userDetail == null
-                  ? ""
-                  : '${userStore.userDetail!.user.comment}',
-              style: Theme.of(context).textTheme.bodySmall,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    Widget w = _buildAvatarFollow(context);
-    return Stack(
-      children: <Widget>[
-        Container(
-          padding: EdgeInsets.only(top: 25),
-          alignment: Alignment.bottomCenter,
-          child: SizedBox(
-            height: 55.0,
-            child: Container(color: Theme.of(context).colorScheme.surface),
-          ),
-        ),
-        Align(child: w, alignment: Alignment.bottomCenter),
-      ],
-    );
-  }
-
-  Container _buildAvatarFollow(BuildContext context) {
-    return Container(
-      child: Observer(
-        builder: (_) => Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 0.0,
-              ),
-              child: NullHero(
-                tag:
-                    userStore.user!.profileImageUrls.medium +
-                    widget.heroTag.toString(),
-                child: PainterAvatar(
-                  url: userStore.user!.profileImageUrls.medium,
-                  size: Size(80, 80),
-                  onTap: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        return AlertDialog(
-                          title: Text(I18n.of(context).save_painter_avatar),
-                          content: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: CachedNetworkImage(
-                              imageUrl: userStore.user!.profileImageUrls.medium,
-                              fit: BoxFit.cover,
-                              cacheManager: pixivCacheManager,
-                              httpHeaders: Hoster.header(
-                                url: userStore.user!.profileImageUrls.medium,
-                              ),
-                            ),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () async {
-                                Navigator.of(context).pop();
-                              },
-                              child: Text(I18n.of(context).cancel),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                Navigator.of(context).pop();
-                                await _saveUserC();
-                              },
-                              child: Text(I18n.of(context).ok),
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                  id: userStore.user!.id,
-                ),
-              ),
-            ),
-            Container(
-              child: userStore.userDetail == null
-                  ? Container(
-                      padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                      child: CircularProgressIndicator(
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                      child: UserFollowButton(
-                        id: widget.id,
-                        followed: userStore.isFollow,
-                        onPressed: () async {
-                          await userStore.follow(needPrivate: false);
-                        },
-                        onConfirm: (follow, restrict) {
-                          userStore.followWithRestrict(follow, restrict);
-                        },
-                      ),
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  _saveUserBg(String url) async {
+  Future<void> _saveUserBg(String url) async {
     try {
       final sourceUrl = PixivImageSource.resolve(
         url,
@@ -826,7 +397,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     }
   }
 
-  Future _saveUserC() async {
+  Future<void> _saveUserC() async {
     var url = userStore.userDetail!.user.profileImageUrls.medium;
     String meme = url.split(".").last;
     if (meme.isEmpty) meme = "jpg";
@@ -928,17 +499,4 @@ class StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(SliverPersistentHeaderDelegate oldDelegate) {
     return false;
   }
-}
-
-class ColoredTabBar extends Container implements PreferredSizeWidget {
-  ColoredTabBar(this.color, this.tabBar);
-
-  final Color color;
-  final TabBar tabBar;
-
-  @override
-  Size get preferredSize => tabBar.preferredSize;
-
-  @override
-  Widget build(BuildContext context) => Container(color: color, child: tabBar);
 }
