@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="account.db" />
+    <exclude domain="database" path="account.db-journal" />
+    <exclude domain="database" path="account.db-wal" />
+    <exclude domain="database" path="account.db-shm" />
+    <exclude domain="sharedpref" path="FlutterSecureStorage" />
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+</full-backup-content>
