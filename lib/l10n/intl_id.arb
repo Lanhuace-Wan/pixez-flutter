@@ -257,6 +257,9 @@
   "search_word_hint": "Cari judul atau nama seperti",
   "save_effect": "Simpan efek",
   "layout_mode": "Mode tata letak",
+  "layout_mode_auto": "Otomatis",
+  "layout_mode_single_pane": "Panel tunggal",
+  "layout_mode_split_pane": "Panel terpisah",
   "share_info_format": "Berbagi info format",
   "account_deletion": "Penghapusan akun",
   "account_deletion_subtitle": "Ini akan membuat kamu keluar dari akunmu dan masuk ke halaman web untuk menghapus akun kamu",
@@ -359,5 +362,9 @@
   "date_preset_6months": "6 bulan",
   "date_preset_1year": "1 tahun",
   "date_preset_custom": "Rentang khusus",
-  "related_users": "Pengguna terkait"
+  "related_users": "Pengguna terkait",
+  "back": "Kembali",
+  "finish": "Selesai",
+  "token": "Token",
+  "logout_all_accounts_warning": "Ini akan keluar dan menghapus semua akun yang tersimpan di perangkat ini."
 }

@@ -35,6 +35,7 @@ import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_about_store.dart';
 import 'package:pixez/page/picture/illust_detail_content.dart';
+import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/picture/picture_list_page.dart';
 import 'package:pixez/page/picture/tag_for_illust_page.dart';
@@ -44,9 +45,21 @@ import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez/utils/illust_pane_layout.dart';
 import 'package:share_plus/share_plus.dart';
 
 class IllustRowPage extends StatefulWidget {
+  static const double minArtworkPaneWidth =
+      IllustPaneLayout.minArtworkPaneWidth;
+  static const double minDetailPaneWidth = IllustPaneLayout.minDetailPaneWidth;
+  static const double minTwoPaneWidth = IllustPaneLayout.minTwoPaneWidth;
+
+  static bool canShowTwoPane(double totalWidth) =>
+      IllustPaneLayout.canShowTwoPane(totalWidth);
+
+  static double computeArtworkPaneWidth(double totalWidth, double dragOffset) =>
+      IllustPaneLayout.computeArtworkPaneWidth(totalWidth, dragOffset);
+
   final int id;
   final String? heroString;
   final IllustStore? store;
@@ -175,7 +188,17 @@ class _IllustRowPageState extends State<IllustRowPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Scaffold(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!IllustRowPage.canShowTwoPane(constraints.maxWidth)) {
+          return IllustVerticalPage(
+            id: widget.id,
+            store: _illustStore,
+            heroString: widget.heroString,
+            onHorizontalDragEnd: widget.onHorizontalDragEnd,
+          );
+        }
+        return Scaffold(
       extendBody: true,
       // appBar: AppBar(
       //   elevation: 0.0,
@@ -293,13 +316,15 @@ class _IllustRowPageState extends State<IllustRowPage>
           return Container(
             child: Stack(
               children: [
-                _buildContent(context, _illustStore.illusts),
+                _buildContent(context, _illustStore.illusts, constraints),
                 _buildAppbar(),
               ],
             ),
           );
         },
       ),
+    );
+      },
     );
   }
 
@@ -312,7 +337,11 @@ class _IllustRowPageState extends State<IllustRowPage>
 
   ScrollController scrollController = ScrollController();
 
-  Widget _buildContent(BuildContext context, Illusts? data) {
+  Widget _buildContent(
+    BuildContext context,
+    Illusts? data,
+    BoxConstraints constraints,
+  ) {
     if (_illustStore.errorMessage != null) return _buildErrorContent(context);
     if (data == null)
       return Container(
@@ -322,16 +351,12 @@ class _IllustRowPageState extends State<IllustRowPage>
           ),
         ),
       );
-    var expectWidth =
-        MediaQuery.of(context).size.width * 0.7 + userSetting.dragStartX;
-    var leftWidth = MediaQuery.of(context).size.width - expectWidth;
-    final atLeastWidth = 320.0;
-    if (leftWidth < atLeastWidth) {
-      leftWidth = atLeastWidth;
-      expectWidth = MediaQuery.of(context).size.width - leftWidth;
-    }
+    final expectWidth = IllustRowPage.computeArtworkPaneWidth(
+      constraints.maxWidth,
+      userSetting.dragStartX,
+    );
     final radio = (data.height.toDouble() / data.width);
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenHeight = constraints.maxHeight;
     final height = (radio * expectWidth);
     final centerType = height <= screenHeight;
     if (userStore == null) userStore = UserStore(data.user.id, null, data.user);

@@ -178,13 +178,17 @@ class _ResultIllustListState extends State<ResultIllustList> {
                               preword: widget.word,
                             )));
                   },
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 16.0),
-                      child: Text(
-                        widget.word,
-                        textAlign: TextAlign.center,
+                  child: SizedBox(
+                    height: 48,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 16.0),
+                        child: Text(
+                          widget.word,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                   ),
@@ -193,28 +197,20 @@ class _ResultIllustListState extends State<ResultIllustList> {
               Align(
                 alignment: Alignment.centerRight,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.only(top: 8.0, bottom: 8.0, right: 8.0),
+                  padding: const EdgeInsets.only(right: 4.0),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildDateRangeButton(),
-                      if (accountStore.now?.isPremium == 1)
-                        Padding(
-                          padding: const EdgeInsets.all(4.0),
-                          child: _buildPremiumStar(),
-                        ),
-                      Padding(
-                        padding: const EdgeInsets.all(4.0),
-                        child: _buildStar(),
+                      if (accountStore.now?.isPremium == 1) _buildPremiumStar(),
+                      _buildStar(),
+                      IconButton(
+                        tooltip: I18n.of(context).filter,
+                        icon: const Icon(Icons.filter_alt_outlined),
+                        onPressed: () {
+                          _buildShowBottomSheet(context);
+                        },
                       ),
-                      InkWell(
-                          child: Padding(
-                            padding: const EdgeInsets.all(4.0),
-                            child: Icon(Icons.filter_alt_outlined),
-                          ),
-                          onTap: () {
-                            _buildShowBottomSheet(context);
-                          }),
                     ],
                   ),
                 ),
@@ -254,14 +250,12 @@ class _ResultIllustListState extends State<ResultIllustList> {
 
   Widget _buildDateRangeButton() {
     return PopupMenuButton<SearchDatePreset>(
-      child: Padding(
-        padding: const EdgeInsets.all(4.0),
-        child: Icon(
-          Icons.date_range,
-          color: _dateTimeRange != null
-              ? Theme.of(context).colorScheme.primary
-              : null,
-        ),
+      tooltip: I18n.of(context).date_duration,
+      icon: Icon(
+        Icons.date_range,
+        color: _dateTimeRange != null
+            ? Theme.of(context).colorScheme.primary
+            : null,
       ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(16.0)),
@@ -401,7 +395,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
   Widget _buildPremiumStar() {
     return PopupMenuButton<List<int>>(
       initialValue: _bookmarkNumList,
-      child: Icon(
+      tooltip: I18n.of(context).total_bookmark,
+      icon: const Icon(
         Icons.format_list_numbered,
       ),
       shape: const RoundedRectangleBorder(
@@ -444,9 +439,10 @@ class _ResultIllustListState extends State<ResultIllustList> {
   }
 
   Widget _buildStar() {
-    return PopupMenuButton(
+    return PopupMenuButton<int>(
       initialValue: _starValue,
-      child: Icon(
+      tooltip: I18n.of(context).total_bookmark,
+      icon: const Icon(
         Icons.sort,
       ),
       shape: const RoundedRectangleBorder(

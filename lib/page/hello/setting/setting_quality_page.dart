@@ -213,7 +213,11 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                   title: Text(I18n.of(context).layout_mode),
                   trailing: SettingSelectMenu(
                     index: userSetting.padMode,
-                    items: ["V:H", "V:V", "H:H"],
+                    items: [
+                      I18n.of(context).layout_mode_auto,
+                      I18n.of(context).layout_mode_single_pane,
+                      I18n.of(context).layout_mode_split_pane,
+                    ],
                     onChange: (index) {
                       userSetting.setPadMode(index);
                     },

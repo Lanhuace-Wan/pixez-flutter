@@ -75,6 +75,24 @@ class _SettingPageState extends State<SettingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        elevation: 0.0,
+        automaticallyImplyLeading: false,
+        backgroundColor: Colors.transparent,
+        title: Text(I18n.of(context).setting),
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.palette,
+            ),
+            tooltip: I18n.of(context).theme,
+            onPressed: () {
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (context) => ThemePage()));
+            },
+          ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
@@ -82,108 +100,99 @@ class _SettingPageState extends State<SettingPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                AppBar(
-                  elevation: 0.0,
-                  automaticallyImplyLeading: false,
-                  forceMaterialTransparency: true,
-                  backgroundColor: Colors.transparent,
-                  actions: [
-                    IconButton(
-                      icon: Icon(
-                        Icons.palette,
-                      ),
-                      onPressed: () {
-                        Navigator.of(context).push(MaterialPageRoute(
-                            builder: (context) => ThemePage()));
-                      },
-                    ),
-                  ],
-                ),
                 Observer(builder: (context) {
                   if (accountStore.now != null)
-                    return SingleChildScrollView(
-                      child: Column(
-                        children: <Widget>[
+                    return Column(
+                      children: <Widget>[
                           Padding(
                             padding: const EdgeInsets.all(8.0),
-                            child: InkWell(
-                              onTap: () {
-                                Navigator.of(context, rootNavigator: true)
-                                    .push(MaterialPageRoute(builder: (_) {
-                                  return AccountSelectPage();
-                                }));
-                              },
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  PainterAvatar(
-                                    url: accountStore.now!.userImage,
-                                    id: int.parse(accountStore.now!.userId),
-                                  ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.start,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () {
+                                      Navigator.of(context, rootNavigator: true)
+                                          .push(MaterialPageRoute(builder: (_) {
+                                        return AccountSelectPage();
+                                      }));
+                                    },
+                                    child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                              vertical: 8.0),
-                                          child: Text(accountStore.now!.name,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium),
+                                        PainterAvatar(
+                                          url: accountStore.now!.userImage,
+                                          id: int.parse(
+                                              accountStore.now!.userId),
                                         ),
-                                        if (accountStore
-                                            .now!.mailAddress.isNotEmpty)
-                                          Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                hideEmail
-                                                    ? accountStore.now!
-                                                        .hiddenEmail()
-                                                    : accountStore
-                                                        .now!.mailAddress,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
-                                              ),
-                                              SizedBox(
-                                                width: 6,
-                                              ),
-                                              GestureDetector(
-                                                onTap: () {
-                                                  setState(() {
-                                                    hideEmail = !hideEmail;
-                                                  });
-                                                },
-                                                child: Text(
-                                                    hideEmail
-                                                        ? I18n.of(context)
-                                                            .reveal
-                                                        : I18n.of(context).hide,
+                                        Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8.0),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.max,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(vertical: 8.0),
+                                                  child: Text(
+                                                    accountStore.now!.name,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                     style: Theme.of(context)
                                                         .textTheme
-                                                        .bodySmall!
-                                                        .copyWith(
-                                                            color: Theme.of(
-                                                                    context)
-                                                                .colorScheme
-                                                                .primary)),
-                                              )
-                                            ],
-                                          )
+                                                        .titleMedium,
+                                                  ),
+                                                ),
+                                                if (accountStore.now!
+                                                    .mailAddress.isNotEmpty)
+                                                  Text(
+                                                    hideEmail
+                                                        ? accountStore.now!
+                                                            .hiddenEmail()
+                                                        : accountStore.now!
+                                                            .mailAddress,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodySmall,
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
-                                  )
-                                ],
-                              ),
+                                  ),
+                                ),
+                                if (accountStore.now!.mailAddress.isNotEmpty)
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(48, 48),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.padded,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        hideEmail = !hideEmail;
+                                      });
+                                    },
+                                    child: Text(
+                                      hideEmail
+                                          ? I18n.of(context).reveal
+                                          : I18n.of(context).hide,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                           ListTile(
@@ -196,8 +205,7 @@ class _SettingPageState extends State<SettingPage> {
                             },
                           )
                         ],
-                      ),
-                    );
+                      );
                   return Container();
                 }),
                 Divider(),
@@ -264,7 +272,7 @@ class _SettingPageState extends State<SettingPage> {
                               builder: (context) => NovelRail())),
                     ),
                     ListTile(
-                      leading: Icon(Icons.message),
+                      leading: const Icon(Icons.info_outline),
                       title: Text(I18n.of(context).about),
                       onTap: () => Leader.push(
                         context,
@@ -292,13 +300,13 @@ class _SettingPageState extends State<SettingPage> {
                     Observer(builder: (context) {
                       if (accountStore.now != null)
                         return ListTile(
-                          leading: Icon(Icons.arrow_back),
+                          leading: const Icon(Icons.logout),
                           title: Text(I18n.of(context).logout),
                           onTap: () => _showLogoutDialog(context),
                         );
                       else
                         return ListTile(
-                          leading: Icon(Icons.arrow_back),
+                          leading: const Icon(Icons.login),
                           title: Text(I18n.of(context).login),
                           onTap: () => Leader.push(context, LoginPage()),
                         );
@@ -319,6 +327,7 @@ class _SettingPageState extends State<SettingPage> {
         builder: (context) {
           return AlertDialog(
             title: Text(I18n.of(context).logout),
+            content: Text(I18n.of(context).logout_all_accounts_warning),
             actions: <Widget>[
               TextButton(
                 child: Text(I18n.of(context).cancel),

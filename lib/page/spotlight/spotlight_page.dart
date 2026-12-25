@@ -14,8 +14,6 @@
  *
  */
 
-import 'dart:math';
-
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -24,6 +22,7 @@ import 'package:pixez/component/spotlight_card.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/hello/recom/spotlight_store.dart';
+import 'package:pixez/utils/adaptive_grid_helper.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class SpotLightPage extends StatelessWidget {
@@ -47,51 +46,33 @@ class SpotLightPage extends StatelessWidget {
             )
           ],
         ),
-        body: EasyRefresh(
+        body: LayoutBuilder(
+          builder: (context, constraints) => EasyRefresh(
             onLoad: () => _spotlightStore.next(),
             onRefresh: () => _spotlightStore.fetch(),
             header: PixezDefault.header(context),
             refreshOnStart: true,
             controller: _refreshController,
             child: WaterfallFlow.builder(
-              gridDelegate: _buildGridDelegate(context),
+              gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+                constraints.maxWidth,
+                crossCount: userSetting.crossCount,
+                hCrossCount: userSetting.hCrossCount,
+                crossAdapt: userSetting.crossAdapt,
+                hCrossAdapt: userSetting.hCrossAdapt,
+                crossAdapterWidth: userSetting.crossAdapterWidth,
+                hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
+              ),
               controller: _controller,
               itemBuilder: (BuildContext context, int index) {
                 return SpotlightCard(
                     spotlight: _spotlightStore.articles[index]);
               },
               itemCount: _spotlightStore.articles.length,
-            )),
+            ),
+          ),
+        ),
       );
     });
-  }
-
-  SliverWaterfallFlowDelegate _buildGridDelegate(BuildContext context) {
-    var count = 2;
-    if (MediaQuery.of(context).orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue(context);
-    } else {
-      count = (MediaQuery.of(context).orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
-    return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-      crossAxisCount: count,
-    );
-  }
-
-  int _buildSliderValue(BuildContext context) {
-    final currentValue =
-        (MediaQuery.of(context).orientation == Orientation.portrait
-                ? userSetting.crossAdapterWidth
-                : userSetting.hCrossAdapterWidth)
-            .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
-    final screenWidth = MediaQuery.of(context).size.width;
-    final result = max(screenWidth / nowAdaptWidth, 1.0).toInt();
-    return result;
   }
 }

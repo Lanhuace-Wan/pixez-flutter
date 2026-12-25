@@ -188,7 +188,7 @@ class IllustDetailBody extends StatelessWidget {
               padding: const EdgeInsets.all(8.0),
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 2, // gap between adjacent chips
+                spacing: 8, // gap between adjacent chips
                 runSpacing: 0, // gap between lines
                 children: [
                   if (illust.illustAIType == 2)
@@ -228,36 +228,46 @@ class IllustDetailBody extends StatelessWidget {
   }
 
   Widget buildRow(BuildContext context, Tags f) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.bodySmall!;
     return GestureDetector(
       onLongPress: () async {
         HapticUtil.heavy();
         await _longPressTag(context, f);
       },
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (context) {
-          return ResultPage(
-            word: f.name,
-            translatedName: f.translatedName ?? "",
-          );
-        }));
-      },
-      child: RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-              text: "#${f.name}",
-              children: [
-                TextSpan(
-                  text: " ",
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                TextSpan(
-                    text: "${f.translatedName ?? ""}",
-                    style: Theme.of(context).textTheme.bodySmall)
+      child: ActionChip(
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        backgroundColor: theme.colorScheme.secondaryContainer,
+        side: BorderSide.none,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
+        ),
+        onPressed: () {
+          Navigator.of(context).push(MaterialPageRoute(builder: (context) {
+            return ResultPage(
+              word: f.name,
+              translatedName: f.translatedName ?? "",
+            );
+          }));
+        },
+        label: Text.rich(
+          TextSpan(
+            text: "#${f.name}",
+            children: [
+              if (f.translatedName != null && f.translatedName!.isNotEmpty) ...[
+                TextSpan(text: " ", style: labelStyle),
+                TextSpan(text: "${f.translatedName}", style: labelStyle),
               ],
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall!
-                  .copyWith(color: Theme.of(context).colorScheme.secondary))),
+            ],
+            style: labelStyle.copyWith(color: theme.colorScheme.secondary),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
     );
   }
 

@@ -254,16 +254,18 @@ class _CommentPageState extends State<CommentPage> {
                                                   MainAxisAlignment
                                                       .spaceBetween,
                                               children: <Widget>[
-                                                Text(
-                                                  comment.user!.name,
-                                                  maxLines: 1,
-                                                  style: TextStyle(
-                                                      fontSize: 12,
-                                                      color: Theme.of(context)
-                                                          .colorScheme
-                                                          .secondary,
-                                                      overflow: TextOverflow
-                                                          .ellipsis),
+                                                Expanded(
+                                                  child: Text(
+                                                    comment.user!.name,
+                                                    maxLines: 1,
+                                                    style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .secondary,
+                                                        overflow: TextOverflow
+                                                            .ellipsis),
+                                                  ),
                                                 ),
                                                 _buildTrailingRow(
                                                     comment, context)
@@ -487,62 +489,72 @@ class _CommentPageState extends State<CommentPage> {
   }
 
   Widget _buildTrailingRow(Comment comment, BuildContext context) {
+    if (widget.isReplay) {
+      return const SizedBox.shrink();
+    }
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        InkWell(
-            onTap: () {
-              if (widget.isReplay) return;
+        Tooltip(
+          message: I18n.of(context).reply,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.secondary,
+              minimumSize: const Size(48, 48),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+            onPressed: () {
               parentCommentId = comment.id;
               setState(() {
                 parentCommentName = comment.user!.name;
               });
             },
-            child: Text(
-              widget.isReplay ? "" : I18n.of(context).reply,
-              style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12),
-            )),
-        if (!widget.isReplay)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12.0),
-            child: InkWell(
-                onTap: () {
-                  showModalBottomSheet(
-                      context: context,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(16),
-                        ),
+            child: Text(I18n.of(context).reply),
+          ),
+        ),
+        IconButton(
+          tooltip: I18n.of(context).more,
+          color: Theme.of(context).colorScheme.secondary,
+          icon: const Icon(Icons.more_horiz),
+          onPressed: () {
+            showModalBottomSheet(
+                context: context,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(16),
+                  ),
+                ),
+                builder: (context) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ListTile(
+                        title: Text(I18n.of(context).ban),
+                        onTap: () async {
+                          Navigator.of(context).pop();
+                          await muteStore.insertComment(comment);
+                        },
                       ),
-                      builder: (context) {
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ListTile(
-                              title: Text(I18n.of(context).ban),
-                              onTap: () async {
-                                Navigator.of(context).pop();
-                                await muteStore.insertComment(comment);
-                              },
-                            ),
-                            ListTile(
-                              title: Text(I18n.of(context).report),
-                              onTap: () {
-                                Navigator.of(context).pop();
-                                Reporter.show(
-                                    context,
-                                    () async =>
-                                        await muteStore.insertComment(comment));
-                              },
-                            ),
-                            Container(
-                              height: MediaQuery.of(context).padding.bottom,
-                            )
-                          ],
-                        );
-                      });
-                },
-                child: Icon(Icons.more_horiz, color: Theme.of(context).colorScheme.secondary)),
-          )
+                      ListTile(
+                        title: Text(I18n.of(context).report),
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          Reporter.show(
+                              context,
+                              () async =>
+                                  await muteStore.insertComment(comment));
+                        },
+                      ),
+                      Container(
+                        height: MediaQuery.of(context).padding.bottom,
+                      )
+                    ],
+                  );
+                });
+          },
+        ),
       ],
     );
   }

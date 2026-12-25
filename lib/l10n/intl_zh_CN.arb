@@ -262,6 +262,9 @@
   "search_word_hint": "搜索标题或画师昵称",
   "save_effect": "保存效果",
   "layout_mode": "布局方式",
+  "layout_mode_auto": "自动",
+  "layout_mode_single_pane": "单栏",
+  "layout_mode_split_pane": "分栏",
   "share_info_format": "分享信息格式",
   "account_deletion": "注销账号",
   "account_deletion_subtitle": "这将会登出账号然后前往网页进行账号注销",
@@ -372,5 +375,9 @@
   "date_preset_6months": "6个月",
   "date_preset_1year": "1年",
   "date_preset_custom": "指定期间",
-  "related_users": "相关画师"
+  "related_users": "相关画师",
+  "back": "上一步",
+  "finish": "完成",
+  "token": "令牌",
+  "logout_all_accounts_warning": "此操作将登出并移除此设备上所有已保存的账号。"
 }

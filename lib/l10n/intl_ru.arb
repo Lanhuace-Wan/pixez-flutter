@@ -257,6 +257,9 @@
   "search_word_hint": "Поиск по нравившемуся названию или имени",
   "save_effect": "Сохранить эффект",
   "layout_mode": "Режим оформления",
+  "layout_mode_auto": "Авто",
+  "layout_mode_single_pane": "Одна панель",
+  "layout_mode_split_pane": "Раздельный экран",
   "share_info_format": "Формат обмена информацией",
   "account_deletion": "Удалить аккаунт?",
   "account_deletion_subtitle": "Данное действие приведёт к выходу из вашей учётной записи, после чего вы будете перенаправлены на страницу удаления аккаунта",
@@ -359,5 +362,9 @@
   "date_preset_6months": "6 месяцев",
   "date_preset_1year": "1 год",
   "date_preset_custom": "Указать период",
-  "related_users": "Похожие пользователи"
+  "related_users": "Похожие пользователи",
+  "back": "Назад",
+  "finish": "Готово",
+  "token": "Токен",
+  "logout_all_accounts_warning": "Это приведёт к выходу и удалению всех сохранённых аккаунтов на этом устройстве."
 }

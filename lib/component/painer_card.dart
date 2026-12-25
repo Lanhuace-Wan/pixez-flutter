@@ -101,7 +101,7 @@ class _PainterCardState extends State<PainterCard> {
                                       end: Alignment.bottomCenter,
                                       colors: [
                                         Colors.transparent,
-                                        Colors.black.withValues(alpha: 0.72),
+                                        Colors.black.withValues(alpha: 0.72), // md3-color-allow: dark gradient scrim over novel cover image
                                       ],
                                       stops: const [0.35, 1.0],
                                     ),
@@ -117,7 +117,7 @@ class _PainterCardState extends State<PainterCard> {
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleSmall
-                                        ?.copyWith(color: Colors.white),
+                                        ?.copyWith(color: Colors.white), // md3-color-allow: white text on dark novel cover scrim
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                   ),
