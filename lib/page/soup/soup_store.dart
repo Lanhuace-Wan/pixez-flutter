@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:mobx/mobx.dart';
@@ -56,7 +56,7 @@ abstract class _SoupStoreBase with Store {
         _fetchCNTW(url);
       }
     } on DioException {
-      BotToast.showText(text: "404 NOT FOUND");
+      Toaster.showText("404 NOT FOUND");
     } catch (e) {}
   }
 

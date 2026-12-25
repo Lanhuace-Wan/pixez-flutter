@@ -1,4 +1,5 @@
 import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 
@@ -70,7 +71,7 @@ class _ReportItemsPageState extends State<ReportItemsPage> {
                   await widget.onSubmit();
                   BotToast.closeAllLoading();
                   Navigator.of(context).pop();
-                  BotToast.showText(text: I18n.ofContext().thanks_for_your_feedback);
+                  Toaster.showText(I18n.ofContext().thanks_for_your_feedback);
                 },
                 child: Text(I18n.ofContext().submit),
               ),

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -298,7 +298,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                               ),
                             );
                           } else {
-                            BotToast.showText(text: "can not find image cache");
+                            Toaster.showText("can not find image cache");
                           }
                         },
                       );

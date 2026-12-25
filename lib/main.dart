@@ -29,6 +29,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/fetcher.dart';
 import 'package:pixez/er/illust_cacher.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/fluent/fluentui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/novel/history/novel_history_store.dart';
@@ -198,6 +199,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               );
             }
             return MaterialApp(
+              scaffoldMessengerKey: Toaster.messengerKey,
               navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
               locale: userSetting.locale,
               home: Builder(
@@ -254,6 +256,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 dialogTheme: DialogThemeData(
                   backgroundColor: lightColorScheme.surfaceContainer,
                 ),
+                snackBarTheme: buildMd3SnackBarTheme(lightColorScheme),
               ),
               darkTheme: ThemeData(
                 brightness: Brightness.dark,
@@ -283,6 +286,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
                 tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
                 colorScheme: darkColorScheme,
+                snackBarTheme: buildMd3SnackBarTheme(darkColorScheme),
               ),
               localizationsDelegates: [
                 AppLocalizations.delegate,
