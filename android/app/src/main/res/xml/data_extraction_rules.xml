@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="database" path="account.db" />
+        <exclude domain="database" path="account.db-journal" />
+        <exclude domain="database" path="account.db-wal" />
+        <exclude domain="database" path="account.db-shm" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="database" path="account.db" />
+        <exclude domain="database" path="account.db-journal" />
+        <exclude domain="database" path="account.db-wal" />
+        <exclude domain="database" path="account.db-shm" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>
