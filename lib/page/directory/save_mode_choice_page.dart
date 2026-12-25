@@ -48,7 +48,6 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
     with SingleTickerProviderStateMixin {
   int groupValue = 0;
   late AnimationController _animationController;
-  late Animation<Color?> _animation;
 
   @override
   void initState() {
@@ -56,10 +55,6 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
       vsync: this,
       duration: Duration(milliseconds: 500),
     );
-    _animation = ColorTween(
-      begin: Colors.blue,
-      end: Colors.red,
-    ).animate(_animationController);
     _animationController.addListener(() {
       setState(() {});
     });
@@ -74,6 +69,17 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final fabBackgroundColor = Color.lerp(
+      colorScheme.primaryContainer,
+      colorScheme.errorContainer,
+      _animationController.value,
+    );
+    final fabForegroundColor = Color.lerp(
+      colorScheme.onPrimaryContainer,
+      colorScheme.onErrorContainer,
+      _animationController.value,
+    );
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -104,13 +110,11 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
-        icon: Icon(Icons.next_plan, color: Colors.white),
+        icon: const Icon(Icons.next_plan),
         onPressed: () async => _onPress(context),
-        backgroundColor: _animation.value,
-        label: Text(
-          I18n.of(context).start,
-          style: TextStyle(color: Colors.white),
-        ),
+        backgroundColor: fabBackgroundColor,
+        foregroundColor: fabForegroundColor,
+        label: Text(I18n.of(context).start),
       ),
       body: SafeArea(
         child: Column(

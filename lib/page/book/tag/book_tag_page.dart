@@ -161,6 +161,7 @@ class _BookTagPageState extends State<BookTagPage>
 
   Widget _buildTagChip() {
     final _items = bookTagStore.bookTagList;
+    final colorScheme = Theme.of(context).colorScheme;
     return ReorderableListView(
       children: <Widget>[
         for (int index = 0; index < _items.length; index += 1)
@@ -176,10 +177,10 @@ class _BookTagPageState extends State<BookTagPage>
               return null;
             },
             background: Container(
-              color: Theme.of(context).colorScheme.error,
+              color: colorScheme.errorContainer,
               child: Icon(
                 Icons.delete,
-                color: Theme.of(context).colorScheme.onError,
+                color: colorScheme.onErrorContainer,
               ),
             ),
             child: ListTile(
