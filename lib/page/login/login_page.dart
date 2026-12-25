@@ -59,7 +59,8 @@ class _LoginPageState extends State<LoginPage> {
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
             IconButton(
-              icon: Icon(Icons.settings),
+              icon: const Icon(Icons.settings),
+              tooltip: I18n.of(context).quality_setting,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (context) => SettingQualityPage()),
@@ -67,7 +68,8 @@ class _LoginPageState extends State<LoginPage> {
               },
             ),
             IconButton(
-              icon: Icon(Icons.message),
+              icon: const Icon(Icons.info_outline),
+              tooltip: I18n.of(context).about,
               onPressed: () {
                 Navigator.of(
                   context,
@@ -113,23 +115,27 @@ class _LoginPageState extends State<LoginPage> {
                             try {
                               String url =
                                   await OAuthClient.generateWebviewUrl();
-                              _launch(url);
-                            } catch (e) {}
+                              await _launch(url);
+                            } catch (e) {
+                              _showError(e);
+                            }
                           },
                         ),
-                        SizedBox(height: 4),
-                        FilledButton(
+                        SizedBox(height: 12),
+                        FilledButton.tonal(
                           onPressed: () async {
                             try {
                               String url = await OAuthClient.generateWebviewUrl(
                                 create: true,
                               );
-                              _launch(url);
-                            } catch (e) {}
+                              await _launch(url);
+                            } catch (e) {
+                              _showError(e);
+                            }
                           },
                           child: Text(I18n.of(context).dont_have_account),
                         ),
-                        SizedBox(height: 4),
+                        SizedBox(height: 12),
                         OutlinedButton(
                           onPressed: () async {
                             await showDialog(
@@ -137,17 +143,22 @@ class _LoginPageState extends State<LoginPage> {
                               builder: (context) => TokenPage(),
                             );
                           },
-                          child: Text("Token"),
+                          child: Text(I18n.of(context).token),
                         ),
-                        SizedBox(height: 4),
+                        SizedBox(height: 12),
                         TextButton(
                           child: Text(I18n.of(context).terms),
                           onPressed: () async {
                             final url =
                                 'https://www.pixiv.net/terms/?page=term';
                             try {
-                              await launchUrlString(url);
-                            } catch (e) {}
+                              final launched = await launchUrlString(url);
+                              if (!launched) {
+                                _showError(I18n.of(context).failed);
+                              }
+                            } catch (e) {
+                              _showError(e);
+                            }
                           },
                         ),
                       ],
@@ -161,6 +172,19 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
+    );
+  }
+
+  void _showError(Object error) {
+    if (!mounted) return;
+    final failedLabel = I18n.of(context).failed;
+    final detail = error.toString();
+    final message =
+        detail.isEmpty || detail == failedLabel
+            ? failedLabel
+            : '$failedLabel: $detail';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
     );
   }
 

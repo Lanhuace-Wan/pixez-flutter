@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/collapsible_chrome_bar.dart';
 import 'package:pixez/component/ugoira_painter.dart';
 import 'package:pixez/er/fetcher.dart' show TaskBean;
 import 'package:pixez/er/prefer.dart';
@@ -708,7 +709,7 @@ void main() {
 
   group('Reduced-motion durations on audited screens', () {
     testWidgets(
-      'RankPage fullscreen AnimatedContainer uses Duration.zero when disableAnimations is true',
+      'RankPage fullscreen CollapsibleChromeBar uses Duration.zero when disableAnimations is true',
       (tester) async {
         await Prefer.setStringList('mode_list', ['day', 'week']);
         await tester.pumpWidget(
@@ -720,10 +721,13 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
-        final container = tester.widget<AnimatedContainer>(
-          find.byType(AnimatedContainer).first,
+        final align = tester.widget<AnimatedAlign>(
+          find.descendant(
+            of: find.byType(CollapsibleChromeBar),
+            matching: find.byType(AnimatedAlign),
+          ),
         );
-        expect(container.duration, Duration.zero);
+        expect(align.duration, Duration.zero);
       },
     );
 

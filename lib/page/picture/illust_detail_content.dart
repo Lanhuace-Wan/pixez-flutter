@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_badge.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
 import 'package:pixez/er/leader.dart';
@@ -252,29 +253,8 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
         runSpacing: 0,
         children: [
           if (data.illustAIType == 2)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
-              ),
-              child: RichText(
-                  textAlign: TextAlign.start,
-                  text: TextSpan(
-                      text: "${I18n.of(context).ai_generated}",
-                      children: [
-                        TextSpan(
-                          text: " ",
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall!
-                              .copyWith(fontSize: 12),
-                        ),
-                      ],
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleSmall!
-                          .copyWith(color: Colors.white, fontSize: 12))),
+            Md3Badge(
+              label: I18n.of(context).ai_generated,
             ),
           for (var f in data.tags) buildRow(context, f)
         ],
@@ -318,7 +298,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
         padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 14),
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.onInverseSurface,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.all(Radius.circular(16)),
           ),
           child: Padding(

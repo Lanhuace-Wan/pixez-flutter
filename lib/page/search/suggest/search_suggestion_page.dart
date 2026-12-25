@@ -74,6 +74,7 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
 
   @override
   void dispose() {
+    focusNode.dispose();
     _filter.dispose();
     _sauceStore.dispose();
     super.dispose();
@@ -220,14 +221,15 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
       actions: <Widget>[
         IconButton(
           icon: Icon(Icons.close,
-              color: Theme.of(context).textTheme.bodyLarge!.color),
+              color: Theme.of(context).colorScheme.onSurface),
           onPressed: () {
             _filter.clear();
+            onChange('');
           },
         ),
         IconButton(
           icon: Icon(Icons.paste,
-              color: Theme.of(context).textTheme.bodyLarge!.color),
+              color: Theme.of(context).colorScheme.onSurface),
           onPressed: () async {
             try {
               final data = await Clipboard.getData('text/plain');
@@ -260,7 +262,10 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
       return;
     }
     var word = query.trim();
-    if (word.isEmpty) return;
+    if (word.isEmpty) {
+      _suggestionStore.autoWords = null;
+      return;
+    }
     if (isNum && word.length > 5) return; //超过五个数字应该就不需要给建议了吧
     word = tags.last;
     if (word.isEmpty) return;

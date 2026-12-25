@@ -257,6 +257,9 @@
   "search_word_hint": "Maghanap ng paksa o pangalan tulad ng",
   "save_effect": "Effect ng pag-save",
   "layout_mode": "Mode ng layout",
+  "layout_mode_auto": "Awtomatiko",
+  "layout_mode_single_pane": "Isang pane",
+  "layout_mode_split_pane": "Hati na pane",
   "share_info_format": "Format ng impormasyon ng pagbahagi",
   "account_deletion": "Burahin ang account",
   "account_deletion_subtitle": "Ilo-log out out ka nito sa iyong account dadalhin ka sa webpage para burahin ang iyong account",
@@ -359,5 +362,9 @@
   "date_preset_6months": "6 na buwan",
   "date_preset_1year": "1 taon",
   "date_preset_custom": "Pumili ng saklaw ng petsa",
-  "related_users": "Mga kaugnay na user"
+  "related_users": "Mga kaugnay na user",
+  "back": "Bumalik",
+  "finish": "Tapusin",
+  "token": "Token",
+  "logout_all_accounts_warning": "Magla-log out ito at tatanggalin ang lahat ng naka-save na account sa device na ito."
 }

@@ -138,7 +138,10 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                     right: 8,
                     bottom: 8,
                     child: Material(
-                      color: Colors.black54,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .inverseSurface
+                          .withValues(alpha: 0.88),
                       borderRadius: BorderRadius.circular(24),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -148,7 +151,9 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                               toggled: isPaused,
                               child: IconButton(
                                 tooltip: playPauseLabel,
-                                color: Colors.white,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onInverseSurface,
                                 constraints: const BoxConstraints(
                                   minWidth: 48,
                                   minHeight: 48,
@@ -166,7 +171,9 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                           ),
                           IconButton(
                             tooltip: stopLabel,
-                            color: Colors.white,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onInverseSurface,
                             constraints: const BoxConstraints(
                               minWidth: 48,
                               minHeight: 48,

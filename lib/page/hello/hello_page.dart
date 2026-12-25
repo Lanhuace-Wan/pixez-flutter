@@ -15,10 +15,10 @@
  */
 
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_navigation_shell.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez_deep_link/pixez_deep_link.dart';
@@ -44,7 +44,6 @@ class _HelloPageState extends State<HelloPage> {
   StreamSubscription? _sub;
   late int index;
   late PageController _pageController;
-  double? bottomNavigatorHeight = null;
   late List<Widget> _lists;
 
   @override
@@ -124,161 +123,39 @@ class _HelloPageState extends State<HelloPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (bottomNavigatorHeight == null) {
-      bottomNavigatorHeight = MediaQuery.of(context).padding.bottom + 80;
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth > constraints.maxHeight;
-        return Scaffold(
-          body: Row(
-            children: <Widget>[
-              if (wide) ..._buildRail(context),
-              Expanded(child: _buildPageView(context)),
-            ],
-          ),
+    return Observer(
+      builder: (context) {
+        final currentAccount = accountStore.now;
+        return Md3NavigationShell(
+          destinations: Md3NavigationDestinations.illust(I18n.of(context)),
+          selectedIndex: index,
+          onDestinationSelected: _onDestinationSelected,
+          isFullscreen: fullScreenStore.fullscreen,
           extendBody: true,
-          bottomNavigationBar: wide
-              ? null
-              : Observer(
-                  builder: (context) {
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      transform: Matrix4.translationValues(
-                        0,
-                        fullScreenStore.fullscreen ? bottomNavigatorHeight! : 0,
-                        0,
-                      ),
-                      child: _buildNavigationBar(context),
-                    );
-                  },
-                ),
+          railTrailing: currentAccount != null
+              ? Md3RailAvatarFrame(
+                  child: PainterAvatar(
+                    url: currentAccount.userImage,
+                    id: int.tryParse(currentAccount.userId) ?? 0,
+                    size: const Size(40, 40),
+                  ),
+                )
+              : null,
+          body: _buildPageView(context),
         );
       },
     );
   }
 
-  List<Widget> _buildRail(BuildContext context) {
-    return [
-      Stack(
-        children: [
-          NavigationRail(
-            selectedIndex: index,
-            labelType: NavigationRailLabelType.all,
-            onDestinationSelected: (int index) {
-              HapticUtil.selectionClick();
-              if (this.index == index) {
-                topStore.setTop("${index + 1}00");
-              }
-              _pageController.jumpToPage(index);
-              setState(() {
-                this.index = index;
-              });
-            },
-            destinations: <NavigationRailDestination>[
-              NavigationRailDestination(
-                icon: Icon(Icons.home),
-                label: Text(I18n.of(context).home),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.leaderboard),
-                label: Text(I18n.of(context).rank),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.favorite),
-                label: Text(I18n.of(context).quick_view),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.search),
-                label: Text(I18n.of(context).search),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.more_horiz),
-                label: Text(I18n.of(context).more),
-              ),
-            ],
-          ),
-          Positioned(
-            left: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: MediaQuery.of(context).padding.left,
-                bottom: MediaQuery.of(context).padding.bottom + 4.0,
-              ),
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.primary,
-                    width: 2,
-                  ),
-                ),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: accountStore.now != null
-                      ? PainterAvatar(
-                          url: accountStore.now!.userImage,
-                          id: int.tryParse(accountStore.now!.userId) ?? 0,
-                        )
-                      : Container(),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-      const VerticalDivider(thickness: 1, width: 1),
-    ];
-  }
-
-  Widget _buildNavigationBar(BuildContext context) {
-    return ClipRRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: NavigationBar(
-          height: 68,
-          backgroundColor: Theme.of(
-            context,
-          ).colorScheme.surface.withValues(alpha: 0.9),
-          destinations: [
-            NavigationDestination(
-              icon: Icon(Icons.home),
-              label: I18n.of(context).home,
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.leaderboard),
-              label: I18n.of(context).rank,
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.favorite),
-              label: I18n.of(context).quick_view,
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.search),
-              label: I18n.of(context).search,
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.more_horiz),
-              label: I18n.of(context).more,
-            ),
-          ],
-          selectedIndex: index,
-          onDestinationSelected: (value) {
-            HapticUtil.selectionClick();
-            if (this.index == value) {
-              topStore.setTop("${value + 1}00");
-            }
-            setState(() {
-              this.index = value;
-            });
-            if (_pageController.hasClients) _pageController.jumpToPage(value);
-          },
-        ),
-      ),
-    );
+  void _onDestinationSelected(int value) {
+    HapticUtil.selectionClick();
+    if (index == value) {
+      topStore.setTop("${value + 1}00");
+    }
+    setState(() {
+      index = value;
+    });
+    if (_pageController.hasClients) _pageController.jumpToPage(value);
   }
 
   PageView _buildPageView(BuildContext context) {

@@ -225,6 +225,9 @@
   "search_word_hint": "جستجوی عنوان یا نامی مانند",
   "save_effect": "جلوه ذخیره‌سازی",
   "layout_mode": "حالت چیدمان",
+  "layout_mode_auto": "خودکار",
+  "layout_mode_single_pane": "تک‌پنجره‌ای",
+  "layout_mode_split_pane": "دوپنجره‌ای",
   "share_info_format": "فرمت اطلاعات اشتراک‌گذاری",
   "account_deletion": "حذف حساب",
   "account_deletion_subtitle": "این کار شما را از حسابتان خارج کرده و برای حذف حساب به صفحه وب می‌رود",
@@ -328,5 +331,9 @@
   "date_preset_6months": "۶ ماه",
   "date_preset_1year": "۱ سال",
   "date_preset_custom": "محدوده سفارشی",
-  "related_users": "کاربران مرتبط"
+  "related_users": "کاربران مرتبط",
+  "back": "بازگشت",
+  "finish": "پایان",
+  "token": "توکن",
+  "logout_all_accounts_warning": "این کار باعث خروج و حذف تمام حساب‌های ذخیره‌شده در این دستگاه می‌شود."
 }
