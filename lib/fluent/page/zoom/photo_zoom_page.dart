@@ -209,10 +209,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                     (nowUrl.endsWith(".png") ? ".png" : ".jpg"),
               );
               File targetFile = new File(targetPath);
-              if (!targetFile.existsSync()) {
-                targetFile.createSync(recursive: true);
+              if (!await targetFile.exists()) {
+                await targetFile.create(recursive: true);
               }
-              file.file.copySync(targetPath);
+              await file.file.copy(targetPath);
               SharePlus.instance.share(ShareParams(files: [XFile(targetPath)]));
             } else {
               BotToast.showText(text: "can not find image cache");

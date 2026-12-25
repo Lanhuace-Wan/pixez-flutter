@@ -17,7 +17,6 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:archive/archive.dart';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
@@ -33,6 +32,7 @@ import 'package:pixez/document_plugin.dart';
 import 'package:pixez_saf/pixez_saf.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/page/picture/ugoira_archive_extractor.dart';
 import 'package:pixez_gif/pixez_gif.dart';
 import 'package:pixez/store/save_store.dart';
 
@@ -42,27 +42,8 @@ enum UgoiraStatus { pre, progress, play, paused }
 
 List<String> _extractUgoiraZip(String zipPath, String outputDirPath) {
   final bytes = File(zipPath).readAsBytesSync();
-  final archive = ZipDecoder().decodeBytes(bytes);
-  if (archive.isEmpty) {
-    throw const FormatException('Empty or invalid ugoira ZIP archive');
-  }
-
   final outputDir = Directory(outputDirPath);
-  if (!outputDir.existsSync()) {
-    outputDir.createSync(recursive: true);
-  }
-
-  for (final file in archive) {
-    final filename = file.name;
-    if (file.isFile) {
-      final data = file.content as List<int>;
-      File('$outputDirPath/$filename')
-        ..createSync(recursive: true)
-        ..writeAsBytesSync(data);
-    } else {
-      Directory('$outputDirPath/$filename').createSync(recursive: true);
-    }
-  }
+  extractUgoiraArchive(bytes, outputDir);
 
   final entries = outputDir.listSync()
     ..sort((l, r) => l.path.compareTo(r.path));
@@ -222,6 +203,7 @@ abstract class _UgoiraStoreBase with Store {
     String fullPath = "$tempPath/${id}.zip";
     String outputDirPath = "$tempPath/$id";
     File fullPathFile = File(fullPath);
+    Directory zipDirectory = Directory(outputDirPath);
     try {
       final extractedPaths = await Isolate.run(
         () => _extractUgoiraZip(fullPath, outputDirPath),
@@ -232,9 +214,8 @@ abstract class _UgoiraStoreBase with Store {
       if (await fullPathFile.exists()) {
         await fullPathFile.delete();
       }
-      final extractDir = Directory(outputDirPath);
-      if (await extractDir.exists()) {
-        await extractDir.delete(recursive: true);
+      if (await zipDirectory.exists()) {
+        await zipDirectory.delete(recursive: true);
       }
       status = UgoiraStatus.pre;
     }

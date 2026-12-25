@@ -217,6 +217,29 @@ void main() {
     });
 
     test(
+      'rejects path traversal ZIP entry in isolate and cleans up asynchronously',
+      () async {
+        const id = 10004;
+        final escapeFile = File('${tempDir.path}/escape.txt');
+        final zipFile = File('${tempDir.path}/$id.zip')
+          ..writeAsBytesSync(
+            _encodeZip({
+              '000000.jpg': [1, 2, 3],
+              '../escape.txt': utf8.encode('pwned'),
+            }),
+          );
+
+        final store = UgoiraStore(id);
+        await store.unZip();
+
+        expect(store.status, UgoiraStatus.pre);
+        expect(await escapeFile.exists(), isFalse);
+        expect(await zipFile.exists(), isFalse);
+        expect(await Directory('${tempDir.path}/$id').exists(), isFalse);
+      },
+    );
+
+    test(
       'keeps UI isolate event loop responsive during 100-frame ZIP extraction',
       () async {
         const id = 10003;
