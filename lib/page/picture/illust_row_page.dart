@@ -386,7 +386,8 @@ class _IllustRowPageState extends State<IllustRowPage>
                     ),
                     Expanded(
                       child: Container(
-                        color: Theme.of(context).cardColor,
+                        color:
+                            Theme.of(context).colorScheme.surfaceContainerLow,
                         child: EasyRefresh(
                           controller: _refreshController,
                           onLoad: () {

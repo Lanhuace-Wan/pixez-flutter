@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/utils/app_theme.dart';
 
 Widget _buildTestApp({
   required Brightness brightness,
@@ -117,17 +118,27 @@ void main() {
       expect(closeLoadingCount, 3);
     });
 
-    test('lib/main.dart registers scaffoldMessengerKey and MD3 SnackBarThemeData', () {
+    test('lib/main.dart registers scaffoldMessengerKey and AppTheme wires MD3 SnackBarThemeData', () {
       final mainContent = File('lib/main.dart').readAsStringSync();
+      final appThemeContent = File('lib/utils/app_theme.dart').readAsStringSync();
       expect(mainContent, contains('scaffoldMessengerKey: Toaster.messengerKey'));
+      expect(mainContent, contains('theme: AppTheme.buildTheme(colorScheme: lightColorScheme)'));
+      expect(mainContent, contains('darkTheme: AppTheme.buildTheme('));
       expect(
-        mainContent,
-        contains('snackBarTheme: buildMd3SnackBarTheme(lightColorScheme)'),
+        appThemeContent,
+        contains('snackBarTheme: buildMd3SnackBarTheme(effectiveScheme)'),
       );
-      expect(
-        mainContent,
-        contains('snackBarTheme: buildMd3SnackBarTheme(darkColorScheme)'),
-      );
+      for (final brightness in Brightness.values) {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: brightness,
+        );
+        final built = AppTheme.buildTheme(
+          colorScheme: scheme,
+          isAMOLED: brightness == Brightness.dark,
+        );
+        expect(built.snackBarTheme, buildMd3SnackBarTheme(built.colorScheme));
+      }
       // Guardrail: BotToastInit wiring remains intact for showLoading.
       expect(mainContent, contains('BotToastInit()'));
       expect(mainContent, contains('BotToastNavigatorObserver()'));
