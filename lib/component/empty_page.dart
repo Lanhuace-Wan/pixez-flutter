@@ -1,30 +1,17 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/i18n.dart';
 
+@Deprecated('Use AppEmptyView instead.')
 class EmptyPage extends StatelessWidget {
   const EmptyPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(height: 90),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              '[ ]',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Text('Empty'),
-          ),
-        ],
-      ),
+    final l10n = I18n.of(context);
+    return AppEmptyView(
+      title: l10n.state_empty_title,
+      message: l10n.state_empty_message,
     );
   }
 }

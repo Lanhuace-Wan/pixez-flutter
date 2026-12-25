@@ -15,17 +15,14 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 
-class FailFace extends StatefulWidget {
-  @override
-  _FailFaceState createState() => _FailFaceState();
-}
+@Deprecated('Use AppErrorView instead.')
+class FailFace extends StatelessWidget {
+  const FailFace({super.key});
 
-class _FailFaceState extends State<FailFace> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: Center(child: Text("QAQ"),),
-    );
+    return const AppErrorView();
   }
 }
