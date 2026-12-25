@@ -250,10 +250,9 @@ class _MaterialPickerState extends State<MaterialPicker> {
                           alignment: Alignment.topCenter,
                           child: Text(
                             color.values.first,
-                            style: TextStyle(
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
                               color: useWhiteForeground(_color) ? Colors.white : Colors.black,
                               fontWeight: FontWeight.bold,
-                              fontSize: 14,
                             ),
                             softWrap: false,
                           ),

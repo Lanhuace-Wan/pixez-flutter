@@ -421,9 +421,8 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     return SelectionArea(
       child: Text(
         text,
-        style: TextStyle(
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
           color: Theme.of(context).colorScheme.secondary,
-          fontSize: 12,
         ),
       ),
     );
@@ -854,21 +853,16 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                 children: [
                   TextSpan(
                     text: " ",
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleSmall!.copyWith(fontSize: 12),
+                    style: Theme.of(context).textTheme.labelMedium,
                   ),
                   if (f.translatedName != null)
                     TextSpan(
                       text: "${f.translatedName}",
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleSmall!.copyWith(fontSize: 12),
+                      style: Theme.of(context).textTheme.labelMedium,
                     ),
                 ],
-                style: Theme.of(context).textTheme.titleSmall!.copyWith(
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: Theme.of(context).colorScheme.primary,
-                  fontSize: 12,
                 ),
               ),
             ),
@@ -931,12 +925,12 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         child: SelectionArea(
                           child: Text(
                             illust.user.name,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(
-                                context,
-                              ).textTheme.bodySmall!.color,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ),
                       ),

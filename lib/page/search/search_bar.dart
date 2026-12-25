@@ -54,9 +54,8 @@ class _SearchBarState extends State<SearchBar> {
                 child: Container(
                   child: Text(
                     I18n.of(context).search_word_hint,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Theme.of(context).textTheme.displaySmall!.color,
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),

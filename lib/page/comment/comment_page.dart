@@ -258,13 +258,17 @@ class _CommentPageState extends State<CommentPage> {
                                                   child: Text(
                                                     comment.user!.name,
                                                     maxLines: 1,
-                                                    style: TextStyle(
-                                                        fontSize: 12,
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .secondary,
-                                                        overflow: TextOverflow
-                                                            .ellipsis),
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodySmall
+                                                        ?.copyWith(
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .secondary,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
                                                   ),
                                                 ),
                                                 _buildTrailingRow(
@@ -503,7 +507,7 @@ class _CommentPageState extends State<CommentPage> {
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 12),
               tapTargetSize: MaterialTapTargetSize.padded,
-              textStyle: const TextStyle(fontSize: 12),
+              textStyle: Theme.of(context).textTheme.labelMedium,
             ),
             onPressed: () {
               parentCommentId = comment.id;

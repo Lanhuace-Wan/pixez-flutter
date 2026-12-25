@@ -85,10 +85,8 @@ class _UserFollowButtonState extends State<UserFollowButton> {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Text(
                 I18n.of(context).followed,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: Theme.of(context).colorScheme.secondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
                 ),
               ),
             ),
@@ -117,10 +115,8 @@ class _UserFollowButtonState extends State<UserFollowButton> {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Text(
               I18n.of(context).follow,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSecondary,
               ),
             ),
           ),

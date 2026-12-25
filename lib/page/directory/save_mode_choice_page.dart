@@ -106,21 +106,15 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
                       children: {
                         0: Text(
                           'Media',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge!.copyWith(fontSize: 16.0),
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
                         1: Text(
                           'SAF',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge!.copyWith(fontSize: 16.0),
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
                         2: Text(
                           I18n.of(context).old_way,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodyLarge!.copyWith(fontSize: 16.0),
+                          style: Theme.of(context).textTheme.bodyLarge,
                         ),
                       },
                       onValueChanged: (v) {

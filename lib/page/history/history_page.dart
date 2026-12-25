@@ -34,7 +34,10 @@ class HistoryPage extends HookConsumerWidget {
         child: Padding(
           child: Text(
             I18n.of(context).history,
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 30.0),
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           padding: EdgeInsets.only(left: 20.0, top: 30.0, bottom: 30.0),
         ),

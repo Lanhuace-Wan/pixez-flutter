@@ -101,10 +101,9 @@ class _SearchPageState extends State<SearchPage>
             child: Padding(
               child: Text(
                 I18n.of(context).search,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
-                  fontSize: 30.0,
-                  color: Theme.of(context).textTheme.titleLarge!.color,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               padding: EdgeInsets.only(left: 16.0, bottom: 10.0),
@@ -203,12 +202,10 @@ class _SearchPageState extends State<SearchPage>
                       children: [
                         Text(
                           I18n.of(context).history,
-                          style: TextStyle(
-                            fontSize: 16.0,
-                            color: Theme.of(
-                              context,
-                            ).textTheme.headlineSmall!.color,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
                         ),
                       ],
                     ),
@@ -329,15 +326,15 @@ class _SearchPageState extends State<SearchPage>
                               size: 18.0,
                               color: Theme.of(
                                 context,
-                              ).textTheme.bodySmall!.color,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                             Text(
                               I18n.of(context).clear_search_tag_history,
-                              style: Theme.of(context).textTheme.bodyMedium!
-                                  .copyWith(
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
                                     color: Theme.of(
                                       context,
-                                    ).textTheme.bodySmall!.color,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                           ],
@@ -354,9 +351,8 @@ class _SearchPageState extends State<SearchPage>
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: Text(
                 I18n.of(context).recommand_tag,
-                style: TextStyle(
-                  fontSize: 16.0,
-                  color: Theme.of(context).textTheme.titleLarge!.color,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -414,20 +410,24 @@ class _SearchPageState extends State<SearchPage>
                                   Text(
                                     "#${tags[index].tag}",
                                     textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelMedium
+                                        ?.copyWith(color: Colors.white),
                                   ),
                                   if (tags[index].translatedName != null &&
                                       tags[index].translatedName!.isNotEmpty)
                                     Text(
                                       tags[index].translatedName!,
                                       textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                      ),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(color: Colors.white),
                                     ),
                                 ],
                               ),
@@ -484,7 +484,10 @@ class _SearchPageState extends State<SearchPage>
       },
       child: ActionChip(
         padding: EdgeInsets.all(0.0),
-        label: Text(f.name, style: TextStyle(fontSize: 12.0)),
+        label: Text(
+          f.name,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
         onPressed: () {
           Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute(

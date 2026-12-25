@@ -86,7 +86,7 @@ class LoginInFirst extends StatelessWidget {
           Center(
             child: Text(
               '>_<',
-              style: TextStyle(fontSize: 26),
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
           ),
           Center(
