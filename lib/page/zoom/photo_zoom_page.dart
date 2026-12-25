@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
@@ -15,6 +14,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/utils/motion_util.dart';
+import 'package:pixez/utils/system_ui_helper.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart';
 
@@ -38,6 +38,13 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   late Illusts _illusts;
   late final PageController _pageController;
   int _index = 0;
+  Brightness? _lastBrightness;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _lastBrightness = Theme.of(this.context).brightness;
+  }
 
   String nowUrl = "";
   bool shareShow = false;
@@ -60,7 +67,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   void dispose() {
     _pageController.dispose();
     if (_fullScreen) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemUiHelper.restoreEdgeToEdge(
+        brightness: _lastBrightness,
+        force: true,
+      );
     }
     super.dispose();
   }
@@ -93,9 +103,12 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
       _fullScreen = fullScreen;
     });
     if (fullScreen) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      SystemUiHelper.enterFullscreen();
     } else {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemUiHelper.restoreEdgeToEdge(
+        brightness: Theme.of(this.context).brightness,
+        force: true,
+      );
     }
   }
 
@@ -372,17 +385,19 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                                           : ".jpg"),
                                 );
                                 File targetFile = File(targetPath);
-                                if (!targetFile.existsSync()) {
-                                  targetFile.createSync(recursive: true);
+                                if (!await targetFile.exists()) {
+                                  await targetFile.create(recursive: true);
                                 }
-                                file.file.copySync(targetPath);
+                                await file.file.copy(targetPath);
+                                if (!context.mounted) return;
                                 final box =
                                     context.findRenderObject() as RenderBox?;
+                                if (box == null) return;
                                 SharePlus.instance.share(
                                   ShareParams(
                                     files: [XFile(targetPath)],
                                     sharePositionOrigin:
-                                        box!.localToGlobal(Offset.zero) &
+                                        box.localToGlobal(Offset.zero) &
                                             box.size,
                                   ),
                                 );

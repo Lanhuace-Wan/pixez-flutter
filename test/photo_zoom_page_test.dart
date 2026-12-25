@@ -19,6 +19,7 @@ import 'package:pixez/network/pixiv_cache_manager.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/utils/system_ui_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -186,6 +187,7 @@ void main() {
   late Directory tempDir;
   late Uint8List whitePngBytes;
   final List<String> systemUiModes = [];
+  final List<Object?> systemUiOverlays = [];
 
   setUpAll(() async {
     await _loadMaterialFontsIfAvailable();
@@ -200,6 +202,8 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'SystemChrome.setEnabledSystemUIMode') {
         systemUiModes.add(call.arguments.toString());
+      } else if (call.method == 'SystemChrome.setEnabledSystemUIOverlays') {
+        systemUiOverlays.add(call.arguments);
       }
       return null;
     });
@@ -237,6 +241,8 @@ void main() {
 
   setUp(() {
     systemUiModes.clear();
+    systemUiOverlays.clear();
+    SystemUiHelper.resetStateForTest();
     userSetting.zoomQuality = 0;
   });
 
@@ -361,7 +367,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
 
       expect(find.byIcon(Icons.fullscreen_exit), findsNothing);
-      expect(systemUiModes, contains('SystemUiMode.immersiveSticky'));
+      expect(systemUiOverlays, contains(isEmpty));
 
       final backOpacity = tester.widget<AnimatedOpacity>(
         find.ancestor(

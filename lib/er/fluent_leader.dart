@@ -4,6 +4,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/er/lprinter.dart';
+import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/fluent/navigation_framework.dart';
 import 'package:pixez/fluent/page/hello/fluent_hello_page.dart';
 import 'package:pixez/fluent/page/hello/setting/save_eval_page.dart';
@@ -60,12 +61,11 @@ class FluentLeader {
       }
       return;
     }
-    if (link.host.contains("pixivision.net")) {
+    final pixivisionUri = normalizePixivisionUri(link);
+    if (pixivisionUri != null) {
       FluentLeader.push(
         context,
-        SoupPage(
-            url: link.toString().replaceAll("pixez://", "https://"),
-            spotlight: null),
+        SoupPage(url: pixivisionUri.toString(), spotlight: null),
         icon: const Icon(FluentIcons.image_pixel),
         title: Text("${I18n.of(context).spotlight}"),
       );
