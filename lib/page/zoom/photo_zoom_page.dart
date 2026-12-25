@@ -9,6 +9,7 @@ import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:pixez/clipboard_plugin.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
@@ -35,20 +36,21 @@ class PhotoZoomPage extends StatefulWidget {
 
 class _PhotoZoomPageState extends State<PhotoZoomPage> {
   late Illusts _illusts;
+  late final PageController _pageController;
   int _index = 0;
+
+  String nowUrl = "";
+  bool shareShow = false;
+  bool _loadSource = false;
+  bool _fullScreen = false;
 
   @override
   void initState() {
     _loadSource = userSetting.zoomQuality == 1;
     _illusts = widget.illusts;
     _index = widget.index;
-    nowUrl = _illusts.pageCount == 1
-        ? (_loadSource
-              ? _illusts.metaSinglePage!.originalImageUrl!
-              : _illusts.imageUrls.large)
-        : (_loadSource
-              ? _illusts.metaPages[_index].imageUrls!.original
-              : _illusts.metaPages[_index].imageUrls!.large);
+    _pageController = PageController(initialPage: widget.index);
+    nowUrl = _currentImageUrl();
 
     super.initState();
     initCache();
@@ -56,267 +58,211 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   @override
   void dispose() {
-    if (_fullScreen)
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: SystemUiOverlay.values,
-      );
+    _pageController.dispose();
+    if (_fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     super.dispose();
   }
 
-  initCache() async {
-    var fileInfo = await pixivCacheManager!.getFileFromCache(
-      nowUrl,
-    );
-    if (mounted)
+  String _currentImageUrl([int? pageIndex]) {
+    final idx = pageIndex ?? _index;
+    if (_illusts.pageCount == 1) {
+      return _loadSource
+          ? _illusts.metaSinglePage!.originalImageUrl!
+          : _illusts.imageUrls.large;
+    }
+    return _loadSource
+        ? _illusts.metaPages[idx].imageUrls!.original
+        : _illusts.metaPages[idx].imageUrls!.large;
+  }
+
+  Future<void> initCache() async {
+    final targetUrl = nowUrl;
+    final fileInfo = await pixivCacheManager?.getFileFromCache(targetUrl);
+    if (mounted && nowUrl == targetUrl) {
       setState(() {
         shareShow = fileInfo != null;
       });
+    }
+  }
+
+  void _setFullScreen(bool fullScreen) {
+    if (_fullScreen == fullScreen) return;
+    setState(() {
+      _fullScreen = fullScreen;
+    });
+    if (fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+  void _toggleFullScreen() {
+    _setFullScreen(!_fullScreen);
+  }
+
+  void _toggleLoadSource() {
+    setState(() {
+      _loadSource = !_loadSource;
+      nowUrl = _currentImageUrl();
+      shareShow = false;
+    });
+    initCache();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Builder(
-      builder: (context) {
-        if (_illusts.pageCount == 1) {
-          final url = _loadSource
-              ? _illusts.metaSinglePage!.originalImageUrl!
-              : _illusts.imageUrls.large;
-          return Scaffold(
-            extendBody: true,
-            extendBodyBehindAppBar: true,
-            backgroundColor: Colors.black,
-            bottomNavigationBar: _buildBottom(context),
-            body: Container(
-              child: PhotoView(
-                filterQuality: FilterQuality.high,
-                initialScale: PhotoViewComputedScale.contained,
-                heroAttributes: PhotoViewHeroAttributes(tag: url),
-                imageProvider: PixivProvider.url(url),
-                loadingBuilder: (context, event) => _buildLoading(event),
-              ),
-            ),
-          );
-        } else {
-          return Scaffold(
-            extendBody: true,
-            bottomNavigationBar: _buildBottom(context),
-            extendBodyBehindAppBar: true,
-            backgroundColor: Colors.black,
-            body: ScrollConfiguration(
-              // Flutter excludes mouse from dragDevices by default (#1308).
-              behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: {
-                  PointerDeviceKind.touch,
-                  PointerDeviceKind.stylus,
-                  PointerDeviceKind.invertedStylus,
-                  PointerDeviceKind.trackpad,
-                  PointerDeviceKind.mouse,
-                },
-              ),
-              child: PhotoViewGallery.builder(
-                scrollPhysics: const BouncingScrollPhysics(),
-                pageController: PageController(initialPage: _index),
-                builder: (BuildContext context, int index) {
-                  final url = _loadSource
-                      ? _illusts.metaPages[index].imageUrls!.original
-                      : _illusts.metaPages[index].imageUrls!.large;
-                  return PhotoViewGalleryPageOptions(
-                    imageProvider: PixivProvider.url(url),
-                    initialScale: PhotoViewComputedScale.contained,
-                    heroAttributes: PhotoViewHeroAttributes(tag: url),
-                    filterQuality: FilterQuality.high,
-                  );
-                },
-                itemCount: _illusts.metaPages.length,
-                onPageChanged: (index) async {
-                  nowUrl = _loadSource
-                      ? _illusts.metaPages[index].imageUrls!.original
-                      : _illusts.metaPages[index].imageUrls!.large;
-                  setState(() {
-                    _index = index;
-                    shareShow = false;
-                  });
-                  var file = await pixivCacheManager!.getFileFromCache(
-                    nowUrl,
-                  );
-                  if (file != null && mounted)
-                    setState(() {
-                      shareShow = true;
-                    });
-                },
-                loadingBuilder: (context, event) => _buildLoading(event),
-              ),
-            ),
-          );
-        }
-      },
+    return Scaffold(
+      extendBody: true,
+      extendBodyBehindAppBar: true,
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _illusts.pageCount == 1
+                ? _buildSinglePhoto(context)
+                : _buildGallery(context),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _buildTopBar(context),
+          ),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: _buildBottomBar(context),
+          ),
+        ],
+      ),
     );
   }
 
-  String nowUrl = "";
+  Widget _buildSinglePhoto(BuildContext context) {
+    final url = _currentImageUrl();
+    return PhotoView(
+      filterQuality: FilterQuality.high,
+      initialScale: PhotoViewComputedScale.contained,
+      heroAttributes: PhotoViewHeroAttributes(tag: url),
+      imageProvider: PixivProvider.url(url),
+      onTapUp: (context, details, controllerValue) => _toggleFullScreen(),
+      loadingBuilder: (context, event) => _buildLoading(event),
+    );
+  }
 
-  bool show = false;
-  bool shareShow = false;
-  bool _loadSource = false;
-  bool _fullScreen = false;
+  Widget _buildGallery(BuildContext context) {
+    return ScrollConfiguration(
+      // Flutter excludes mouse from dragDevices by default (#1308).
+      behavior: ScrollConfiguration.of(context).copyWith(
+        dragDevices: {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.invertedStylus,
+          PointerDeviceKind.trackpad,
+          PointerDeviceKind.mouse,
+        },
+      ),
+      child: PhotoViewGallery.builder(
+        scrollPhysics: const BouncingScrollPhysics(),
+        pageController: _pageController,
+        builder: (BuildContext context, int index) {
+          final url = _currentImageUrl(index);
+          return PhotoViewGalleryPageOptions(
+            imageProvider: PixivProvider.url(url),
+            initialScale: PhotoViewComputedScale.contained,
+            heroAttributes: PhotoViewHeroAttributes(tag: url),
+            filterQuality: FilterQuality.high,
+            onTapUp: (context, details, controllerValue) => _toggleFullScreen(),
+          );
+        },
+        itemCount: _illusts.metaPages.length,
+        onPageChanged: (index) {
+          setState(() {
+            _index = index;
+            nowUrl = _currentImageUrl(index);
+            shareShow = false;
+          });
+          initCache();
+        },
+        loadingBuilder: (context, event) => _buildLoading(event),
+      ),
+    );
+  }
 
-  Widget _buildBottom(BuildContext context) {
-    if (_fullScreen) {
-      return BottomAppBar(
-        color: Colors.transparent,
-        child: Row(
+  Widget _buildTopBar(BuildContext context) {
+    final l10n = I18n.of(context);
+    return AnimatedOpacity(
+      opacity: _fullScreen ? 0.0 : 1.0,
+      duration: MotionUtil.resolveDuration(
+        context,
+        const Duration(milliseconds: 200),
+      ),
+      child: IgnorePointer(
+        ignoring: _fullScreen,
+        child: Stack(
           children: [
-            IconButton(
-              onPressed: () {
-                setState(() {
-                  _fullScreen = false;
-                });
-                SystemChrome.setEnabledSystemUIMode(
-                  SystemUiMode.manual,
-                  overlays: SystemUiOverlay.values,
-                );
-              },
-              icon: Icon(
-                Icons.fullscreen_exit,
-                color: Colors.white.withValues(alpha: 0.5),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.72),
+                        Colors.black.withValues(alpha: 0.36),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 0.7, 1.0],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ],
-        ),
-      );
-    }
-    return BottomAppBar(
-      color: Colors.transparent,
-      child: Visibility(
-        visible: true,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  iconSize: 16,
-                  icon: Icon(Icons.photo_library_outlined, color: Colors.white),
-                  onPressed: () {},
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      color: Colors.white,
+                      tooltip: l10n.back,
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    IgnorePointer(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.photo_library_outlined,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              "${_index + 1}/${widget.illusts.pageCount}",
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  "${_index + 1}/${widget.illusts.pageCount}",
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge!.copyWith(color: Colors.white),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  icon: Icon(Icons.arrow_back, color: Colors.white),
-                  onPressed: () async {
-                    Navigator.of(context).pop();
-                  },
-                ),
-                IconButton(
-                  icon: Icon(Icons.fullscreen, color: Colors.white),
-                  onPressed: () {
-                    setState(() {
-                      _fullScreen = true;
-                    });
-                    SystemChrome.setEnabledSystemUIMode(
-                      SystemUiMode.manual,
-                      overlays: [],
-                    );
-                  },
-                ),
-                if (ClipboardPlugin.supported)
-                  IconButton(
-                    icon: Icon(Icons.copy, color: Colors.white),
-                    onPressed: () =>
-                        ClipboardPlugin.copy(context, _illusts, _index),
-                  ),
-                GestureDetector(
-                  child: IconButton(
-                    icon: Icon(Icons.save_alt, color: Colors.white),
-                    onPressed: () {
-                      if (_illusts.metaPages.isNotEmpty)
-                        saveStore.saveImage(widget.illusts, index: _index);
-                      else
-                        saveStore.saveImage(widget.illusts);
-                      if (userSetting.starAfterSave &&
-                          (widget.illustStore.state == 0)) {
-                        widget.illustStore.star(
-                          restrict: userSetting.defaultPrivateLike
-                              ? "private"
-                              : "public",
-                        );
-                      }
-                    },
-                  ),
-                  onLongPress: () async {
-                    HapticUtil.heavy();
-                    if (_illusts.metaPages.isNotEmpty)
-                      saveStore.saveImage(widget.illusts, index: _index);
-                    else
-                      saveStore.saveImage(widget.illusts);
-                  },
-                ),
-                AnimatedOpacity(
-                  opacity: shareShow ? 1 : 0.5,
-                  duration: MotionUtil.resolveDuration(
-                    context,
-                    const Duration(milliseconds: 500),
-                  ),
-                  child: Builder(
-                    builder: (context) {
-                      return IconButton(
-                        icon: Icon(Icons.share, color: Colors.white),
-                        onPressed: () async {
-                          var file = await pixivCacheManager!.getFileFromCache(
-                            nowUrl,
-                          );
-                          if (file != null) {
-                            String targetPath = join(
-                              (await getTemporaryDirectory()).path,
-                              "share_cache",
-                              basenameWithoutExtension(file.file.path) +
-                                  (nowUrl.endsWith(".png") ? ".png" : ".jpg"),
-                            );
-                            File targetFile = new File(targetPath);
-                            if (!targetFile.existsSync()) {
-                              targetFile.createSync(recursive: true);
-                            }
-                            file.file.copySync(targetPath);
-                            final box =
-                                context.findRenderObject() as RenderBox?;
-                            SharePlus.instance.share(
-                              ShareParams(
-                                files: [XFile(targetPath)],
-                                sharePositionOrigin:
-                                    box!.localToGlobal(Offset.zero) & box.size,
-                              ),
-                            );
-                          } else {
-                            BotToast.showText(text: "can not find image cache");
-                          }
-                        },
-                      );
-                    },
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    !_loadSource ? Icons.hd_outlined : Icons.hd,
-                    color: Colors.white,
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _loadSource = !_loadSource;
-                    });
-                  },
-                ),
-              ],
+              ),
             ),
           ],
         ),
@@ -324,12 +270,170 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     );
   }
 
-  Center _buildLoading(ImageChunkEvent? event) {
-    double value = event == null || event.expectedTotalBytes == null
-        ? 0
+  Widget _buildBottomBar(BuildContext context) {
+    final l10n = I18n.of(context);
+    return AnimatedOpacity(
+      opacity: _fullScreen ? 0.0 : 1.0,
+      duration: MotionUtil.resolveDuration(
+        context,
+        const Duration(milliseconds: 200),
+      ),
+      child: IgnorePointer(
+        ignoring: _fullScreen,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.72),
+                        Colors.black.withValues(alpha: 0.36),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 0.7, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (ClipboardPlugin.supported)
+                      IconButton(
+                        icon: const Icon(Icons.copy),
+                        color: Colors.white,
+                        tooltip: l10n.copy,
+                        onPressed: () =>
+                            ClipboardPlugin.copy(context, _illusts, _index),
+                      ),
+                    GestureDetector(
+                      child: IconButton(
+                        icon: const Icon(Icons.save_alt),
+                        color: Colors.white,
+                        tooltip: l10n.save,
+                        onPressed: () {
+                          if (_illusts.metaPages.isNotEmpty) {
+                            saveStore.saveImage(widget.illusts, index: _index);
+                          } else {
+                            saveStore.saveImage(widget.illusts);
+                          }
+                          if (userSetting.starAfterSave &&
+                              (widget.illustStore.state == 0)) {
+                            widget.illustStore.star(
+                              restrict: userSetting.defaultPrivateLike
+                                  ? "private"
+                                  : "public",
+                            );
+                          }
+                        },
+                      ),
+                      onLongPress: () async {
+                        HapticUtil.heavy();
+                        if (_illusts.metaPages.isNotEmpty) {
+                          saveStore.saveImage(widget.illusts, index: _index);
+                        } else {
+                          saveStore.saveImage(widget.illusts);
+                        }
+                      },
+                    ),
+                    AnimatedOpacity(
+                      opacity: shareShow ? 1 : 0.5,
+                      duration: MotionUtil.resolveDuration(
+                        context,
+                        const Duration(milliseconds: 500),
+                      ),
+                      child: Builder(
+                        builder: (context) {
+                          return IconButton(
+                            icon: const Icon(Icons.share),
+                            color: Colors.white,
+                            tooltip: l10n.share,
+                            onPressed: () async {
+                              var file = await pixivCacheManager
+                                  ?.getFileFromCache(nowUrl);
+                              if (file != null) {
+                                String targetPath = join(
+                                  (await getTemporaryDirectory()).path,
+                                  "share_cache",
+                                  basenameWithoutExtension(file.file.path) +
+                                      (nowUrl.endsWith(".png")
+                                          ? ".png"
+                                          : ".jpg"),
+                                );
+                                File targetFile = File(targetPath);
+                                if (!targetFile.existsSync()) {
+                                  targetFile.createSync(recursive: true);
+                                }
+                                file.file.copySync(targetPath);
+                                final box =
+                                    context.findRenderObject() as RenderBox?;
+                                SharePlus.instance.share(
+                                  ShareParams(
+                                    files: [XFile(targetPath)],
+                                    sharePositionOrigin:
+                                        box!.localToGlobal(Offset.zero) &
+                                            box.size,
+                                  ),
+                                );
+                              } else {
+                                BotToast.showText(
+                                  text: "can not find image cache",
+                                );
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    _loadSource
+                        ? IconButton.filledTonal(
+                            isSelected: true,
+                            icon: const Icon(Icons.hd),
+                            tooltip: l10n.source,
+                            onPressed: _toggleLoadSource,
+                          )
+                        : IconButton(
+                            isSelected: false,
+                            icon: const Icon(Icons.hd_outlined),
+                            color: Colors.white,
+                            tooltip: l10n.source,
+                            onPressed: _toggleLoadSource,
+                          ),
+                    IconButton(
+                      icon: const Icon(Icons.fullscreen),
+                      color: Colors.white,
+                      tooltip: l10n.fullscreen,
+                      onPressed: () => _setFullScreen(true),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoading(ImageChunkEvent? event) {
+    final double? value = event == null ||
+            event.expectedTotalBytes == null ||
+            event.expectedTotalBytes == 0
+        ? null
         : event.cumulativeBytesLoaded / event.expectedTotalBytes!;
-    if (value == 1.0) {
-      Future.delayed(Duration(milliseconds: 500), () {
+    if (value != null && value >= 1.0) {
+      Future.delayed(const Duration(milliseconds: 500), () {
         if (mounted) {
           setState(() {
             shareShow = true;
@@ -338,10 +442,14 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
       });
     }
     return Center(
-      child: Container(
-        width: 20.0,
-        height: 20.0,
-        child: CircularProgressIndicator(value: value),
+      child: SizedBox(
+        width: 40.0,
+        height: 40.0,
+        child: CircularProgressIndicator(
+          value: value,
+          color: Colors.white,
+          strokeWidth: 3.0,
+        ),
       ),
     );
   }
