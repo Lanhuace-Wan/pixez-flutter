@@ -360,5 +360,11 @@
   "date_preset_6months": "6ヶ月",
   "date_preset_1year": "1年",
   "date_preset_custom": "期間指定",
-  "related_users": "関連ユーザー"
+  "related_users": "関連ユーザー",
+  "play": "再生",
+  "pause": "一時停止",
+  "stop": "停止",
+  "pause_auto_refresh": "自動更新を一時停止",
+  "resume_auto_refresh": "自動更新を再開",
+  "manual_refresh": "手動更新"
 }

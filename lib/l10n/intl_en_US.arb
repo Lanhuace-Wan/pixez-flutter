@@ -372,5 +372,11 @@
   "date_preset_6months": "6 months",
   "date_preset_1year": "1 year",
   "date_preset_custom": "Custom range",
-  "related_users": "Related users"
+  "related_users": "Related users",
+  "play": "Play",
+  "pause": "Pause",
+  "stop": "Stop",
+  "pause_auto_refresh": "Pause auto-refresh",
+  "resume_auto_refresh": "Resume auto-refresh",
+  "manual_refresh": "Manual refresh"
 }

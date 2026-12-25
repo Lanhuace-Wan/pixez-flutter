@@ -37,7 +37,7 @@ import 'package:pixez/store/save_store.dart';
 
 part 'ugoira_store.g.dart';
 
-enum UgoiraStatus { pre, progress, play }
+enum UgoiraStatus { pre, progress, play, paused }
 
 class UgoiraStore = _UgoiraStoreBase with _$UgoiraStore;
 
@@ -54,6 +54,27 @@ abstract class _UgoiraStoreBase with Store {
   int total = 1;
   @observable
   bool isEncoding = false;
+  @observable
+  int resetToken = 0;
+
+  bool get isPaused => status == UgoiraStatus.paused;
+
+  @action
+  void togglePause() {
+    if (status == UgoiraStatus.play) {
+      status = UgoiraStatus.paused;
+    } else if (status == UgoiraStatus.paused) {
+      status = UgoiraStatus.play;
+    }
+  }
+
+  @action
+  void stop() {
+    if (status == UgoiraStatus.play || status == UgoiraStatus.paused) {
+      status = UgoiraStatus.paused;
+      resetToken++;
+    }
+  }
 
   List<FileSystemEntity> drawPool = [];
   UgoiraMetadataResponse? ugoiraMetadataResponse;

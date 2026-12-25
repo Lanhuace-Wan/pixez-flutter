@@ -49,6 +49,7 @@ import 'package:pixez_win32/pixez_win32.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:pixez/utils/motion_util.dart';
 import 'package:pixez/utils/tray_manager_helper.dart';
 
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -225,8 +226,21 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 useMaterial3: true,
                 pageTransitionsTheme: const PageTransitionsTheme(
                   builders: {
-                    TargetPlatform.android: ZoomPageTransitionsBuilder(),
-                    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
+                      delegate: ZoomPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
+                      delegate: CupertinoPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
+                      delegate: ZoomPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
+                      delegate: CupertinoPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
+                      delegate: ZoomPageTransitionsBuilder(),
+                    ),
                   },
                 ),
                 primaryColor: lightColorScheme.primary,
@@ -246,8 +260,21 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 useMaterial3: true,
                 pageTransitionsTheme: const PageTransitionsTheme(
                   builders: {
-                    TargetPlatform.android: ZoomPageTransitionsBuilder(),
-                    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
+                      delegate: ZoomPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
+                      delegate: CupertinoPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
+                      delegate: ZoomPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
+                      delegate: CupertinoPageTransitionsBuilder(),
+                    ),
+                    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
+                      delegate: ZoomPageTransitionsBuilder(),
+                    ),
                   },
                 ),
                 scaffoldBackgroundColor: userSetting.isAMOLED
@@ -276,7 +303,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       children: [
         widget ?? const SizedBox.shrink(),
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 500),
+          duration: MotionUtil.resolveDuration(
+            context,
+            const Duration(milliseconds: 500),
+          ),
           child: needShowMask
               ? Container(
                   key: const ValueKey('recent_screen_mask'),

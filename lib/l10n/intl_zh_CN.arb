@@ -372,5 +372,11 @@
   "date_preset_6months": "6个月",
   "date_preset_1year": "1年",
   "date_preset_custom": "指定期间",
-  "related_users": "相关画师"
+  "related_users": "相关画师",
+  "play": "播放",
+  "pause": "暂停",
+  "stop": "停止",
+  "pause_auto_refresh": "暂停自动刷新",
+  "resume_auto_refresh": "恢复自动刷新",
+  "manual_refresh": "手动刷新"
 }

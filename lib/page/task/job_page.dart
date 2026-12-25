@@ -24,6 +24,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/store/save_store.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class JobPage extends StatefulWidget {
   @override
@@ -37,6 +38,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   late AnimationController rotationController;
   ScrollController _scrollController = ScrollController();
   bool _itemSimple = true;
+  bool _autoRefreshPaused = false;
   int STATUS_ALL = 10;
 
   @override
@@ -68,10 +70,39 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     if (!mounted) return;
     _refresh();
     // initMethod also runs after every menu action; keep a single timer.
+    _startTimer();
+  }
+
+  void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(Duration(seconds: 1), (time) {
+    if (_autoRefreshPaused) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (time) {
       _fetchLocal();
     });
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _toggleAutoRefresh() {
+    setState(() {
+      _autoRefreshPaused = !_autoRefreshPaused;
+    });
+    if (_autoRefreshPaused) {
+      _stopTimer();
+    } else {
+      _fetchLocal();
+      _startTimer();
+    }
+  }
+
+  void _manualRefresh() {
+    _fetchLocal();
+    if (currentIndex != 1) {
+      _refresh();
+    }
   }
 
   _fetchLocal() async {
@@ -200,6 +231,27 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
         elevation: 0,
         title: Text(I18n.of(context).task_progress),
         actions: [
+          MergeSemantics(
+            child: Semantics(
+              toggled: _autoRefreshPaused,
+              child: IconButton(
+                tooltip: _autoRefreshPaused
+                    ? I18n.of(context).resume_auto_refresh
+                    : I18n.of(context).pause_auto_refresh,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: _toggleAutoRefresh,
+                icon: Icon(
+                  _autoRefreshPaused ? Icons.play_arrow : Icons.pause,
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: I18n.of(context).manual_refresh,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _manualRefresh,
+            icon: const Icon(Icons.refresh),
+          ),
           IconButton(
               onPressed: () {
                 setState(() {
@@ -211,10 +263,18 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
             turns: Tween(begin: 0.0, end: 0.5).animate(rotationController),
             child: IconButton(
                 onPressed: () {
-                  if (asc)
+                  final duration = MotionUtil.resolveDuration(
+                    context,
+                    const Duration(milliseconds: 500),
+                  );
+                  rotationController.duration = duration;
+                  if (duration == Duration.zero) {
+                    rotationController.value = asc ? 1.0 : 0.0;
+                  } else if (asc) {
                     rotationController.forward();
-                  else
+                  } else {
                     rotationController.reverse();
+                  }
                   setState(() {
                     asc = !asc;
                   });

@@ -364,5 +364,11 @@
   "date_preset_6months": "6個月",
   "date_preset_1year": "1年",
   "date_preset_custom": "指定期間",
-  "related_users": "相關繪師"
+  "related_users": "相關繪師",
+  "play": "播放",
+  "pause": "暫停",
+  "stop": "停止",
+  "pause_auto_refresh": "暫停自動重新整理",
+  "resume_auto_refresh": "恢復自動重新整理",
+  "manual_refresh": "手動重新整理"
 }

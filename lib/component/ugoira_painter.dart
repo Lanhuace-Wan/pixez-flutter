@@ -28,6 +28,8 @@ class UgoiraWidget extends StatefulWidget {
   final int delay;
   final Size size;
   final UgoiraMetadataResponse ugoiraMetadataResponse;
+  final bool paused;
+  final int resetToken;
 
   const UgoiraWidget({
     Key? key,
@@ -35,13 +37,15 @@ class UgoiraWidget extends StatefulWidget {
     required this.delay,
     required this.size,
     required this.ugoiraMetadataResponse,
+    this.paused = false,
+    this.resetToken = 0,
   }) : super(key: key);
 
   @override
-  _UgoiraWidgetState createState() => _UgoiraWidgetState();
+  UgoiraWidgetState createState() => UgoiraWidgetState();
 }
 
-class _UgoiraWidgetState extends State<UgoiraWidget>
+class UgoiraWidgetState extends State<UgoiraWidget>
     with SingleTickerProviderStateMixin {
   /// Decoded RGBA bytes kept resident. Short loops stay fully decoded; longer
   /// ones keep a forward window and dispose frames that fall behind it.
@@ -78,6 +82,12 @@ class _UgoiraWidgetState extends State<UgoiraWidget>
   bool _retireScheduled = false;
   bool _disposed = false;
 
+  @visibleForTesting
+  int get currentFrameIndex => _index;
+
+  @visibleForTesting
+  bool get isTickerActive => _ticker.isActive;
+
   @override
   void initState() {
     super.initState();
@@ -107,6 +117,21 @@ class _UgoiraWidgetState extends State<UgoiraWidget>
         oldWidget.delay != widget.delay ||
         oldWidget.size != widget.size) {
       _syncTarget(force: true);
+      return;
+    }
+    if (oldWidget.resetToken != widget.resetToken) {
+      _resetToFirstFrame();
+      return;
+    }
+    if (oldWidget.paused != widget.paused) {
+      if (widget.paused) {
+        _stopTicker();
+      } else {
+        _showCurrentIfReady();
+        if (!_windowReady()) {
+          _schedulePump();
+        }
+      }
     }
   }
 
@@ -345,8 +370,31 @@ class _UgoiraWidgetState extends State<UgoiraWidget>
     _stopTicker();
   }
 
+  void _resetToFirstFrame() {
+    _stopTicker();
+    _index = 0;
+    _intoFrameUs = 0;
+    _lastElapsed = null;
+    if (_count == 0) return;
+    if (_limit < _count || _offstage) {
+      _applyWindow();
+    }
+    final first = _images[0];
+    if (first != null) {
+      _setShown(first);
+      if (!widget.paused) {
+        _ensureTicking();
+      }
+    } else {
+      _schedulePump();
+    }
+    if (!_windowReady()) {
+      _schedulePump();
+    }
+  }
+
   void _ensureTicking() {
-    if (_disposed || _count <= 1 || _ticker.isActive) return;
+    if (_disposed || _count <= 1 || widget.paused || _ticker.isActive) return;
     _lastElapsed = null;
     _ticker.start();
   }
@@ -357,7 +405,7 @@ class _UgoiraWidgetState extends State<UgoiraWidget>
   }
 
   void _onTick(Duration elapsed) {
-    if (_disposed || _count <= 1) return;
+    if (_disposed || _count <= 1 || widget.paused) return;
     final last = _lastElapsed;
     _lastElapsed = elapsed;
     if (last == null) return;

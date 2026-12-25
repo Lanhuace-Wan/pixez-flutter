@@ -13,6 +13,7 @@ import 'package:pixez/constants.dart';
 import 'package:pixez/fluent/page/splash/splash_page.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/utils/motion_util.dart';
 import 'package:pixez_win32/pixez_win32.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -121,6 +122,23 @@ Widget buildFluentUI(BuildContext context) {
             );
           }
 
+          final fasterDuration = MotionUtil.resolveDuration(
+            context,
+            const Duration(milliseconds: 83),
+          );
+          final fastDuration = MotionUtil.resolveDuration(
+            context,
+            const Duration(milliseconds: 167),
+          );
+          final mediumDuration = MotionUtil.resolveDuration(
+            context,
+            const Duration(milliseconds: 250),
+          );
+          final slowDuration = MotionUtil.resolveDuration(
+            context,
+            const Duration(milliseconds: 358),
+          );
+
           return FluentApp(
             navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
             locale: userSetting.locale,
@@ -148,6 +166,10 @@ Widget buildFluentUI(BuildContext context) {
             themeMode: ThemeMode.values[userSetting.themeMode.index],
             theme: FluentThemeData.light().copyWith(
               visualDensity: VisualDensity.standard,
+              fasterAnimationDuration: fasterDuration,
+              fastAnimationDuration: fastDuration,
+              mediumAnimationDuration: mediumDuration,
+              slowAnimationDuration: slowDuration,
               accentColor: lightColorScheme.primary.toAccentColor(),
               scaffoldBackgroundColor: userSetting.isAMOLED
                   ? Colors.white
@@ -164,6 +186,10 @@ Widget buildFluentUI(BuildContext context) {
             ),
             darkTheme: FluentThemeData.dark().copyWith(
               visualDensity: VisualDensity.standard,
+              fasterAnimationDuration: fasterDuration,
+              fastAnimationDuration: fastDuration,
+              mediumAnimationDuration: mediumDuration,
+              slowAnimationDuration: slowDuration,
               accentColor: darkColorScheme.primary.toAccentColor(),
               scaffoldBackgroundColor: userSetting.isAMOLED
                   ? Colors.black

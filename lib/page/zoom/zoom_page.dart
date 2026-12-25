@@ -17,6 +17,7 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class ZoomPage extends StatefulWidget {
   final String url;
@@ -259,25 +260,39 @@ class PinchZoomOverlayImageState extends State<PinchZoomOverlayImage>
     Offset origin = widget.origin;
     Offset reverseStartPosition = position!;
     double reverseStartScale = scale;
+    final duration = MotionUtil.resolveDuration(
+      context,
+      const Duration(milliseconds: 200),
+    );
 
+    reverseAnimationController?.dispose();
     reverseAnimationController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 200),
-    )..addListener(() {
-        setState(() {
-          position = Offset.lerp(
-            reverseStartPosition,
-            origin,
-            Curves.easeInOut.transform(reverseAnimationController!.value),
-          );
-
-          scale = lerpDouble(
-            reverseStartScale,
-            1.0,
-            Curves.easeInOut.transform(reverseAnimationController!.value),
-          )!;
-        });
+      duration: duration,
+    );
+    if (duration == Duration.zero) {
+      setState(() {
+        position = origin;
+        scale = 1.0;
       });
+      reverseAnimationController!.value = 1.0;
+      return TickerFuture.complete();
+    }
+    reverseAnimationController!.addListener(() {
+      setState(() {
+        position = Offset.lerp(
+          reverseStartPosition,
+          origin,
+          Curves.easeInOut.transform(reverseAnimationController!.value),
+        );
+
+        scale = lerpDouble(
+          reverseStartScale,
+          1.0,
+          Curves.easeInOut.transform(reverseAnimationController!.value),
+        )!;
+      });
+    });
 
     return reverseAnimationController!.forward(from: 0.0);
   }

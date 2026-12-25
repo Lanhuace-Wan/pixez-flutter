@@ -24,6 +24,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
 import 'package:pixez/page/hello/ranking/ranking_mode/rank_mode_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class RankPage extends StatefulWidget {
   RankPage({Key? key});
@@ -105,7 +106,10 @@ class _RankPageState extends State<RankPage>
           child: Column(
             children: <Widget>[
               AnimatedContainer(
-                duration: Duration(milliseconds: 400),
+                duration: MotionUtil.resolveDuration(
+                  context,
+                  const Duration(milliseconds: 400),
+                ),
                 height: !fullScreenStore.fullscreen
                     ? (kToolbarHeight + MediaQuery.of(context).padding.top)
                     : 0,

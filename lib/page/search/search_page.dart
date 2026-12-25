@@ -31,6 +31,7 @@ import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/page/search/trend_tags_store.dart';
 import 'package:pixez/page/webview/saucenao_webview_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({Key? key}) : super(key: key);
@@ -50,7 +51,16 @@ class _SearchPageState extends State<SearchPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _animationController.forward();
+    final duration = MotionUtil.resolveDuration(
+      context,
+      const Duration(milliseconds: 500),
+    );
+    _animationController.duration = duration;
+    if (duration == Duration.zero) {
+      _animationController.value = 1.0;
+    } else {
+      _animationController.forward();
+    }
   }
 
   @override
@@ -240,8 +250,14 @@ class _SearchPageState extends State<SearchPage>
                               buildActionChip(f, context),
                             ActionChip(
                               label: AnimatedSwitcher(
-                                duration: Duration(milliseconds: 300),
+                                duration: MotionUtil.resolveDuration(
+                                  context,
+                                  const Duration(milliseconds: 300),
+                                ),
                                 transitionBuilder: (child, anim) {
+                                  if (MotionUtil.reduceMotion(context)) {
+                                    return child;
+                                  }
                                   return ScaleTransition(
                                     child: child,
                                     scale: anim,
@@ -251,6 +267,7 @@ class _SearchPageState extends State<SearchPage>
                                   !_tagExpand
                                       ? Icons.expand_more
                                       : Icons.expand_less,
+                                  key: ValueKey<bool>(_tagExpand),
                                 ),
                               ),
                               padding: EdgeInsets.all(0.0),
