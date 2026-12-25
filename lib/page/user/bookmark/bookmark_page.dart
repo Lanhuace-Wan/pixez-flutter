@@ -175,7 +175,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                       ),
                   ],
                 ),
-                backgroundColor: Theme.of(context).cardColor,
+                backgroundColor:
+                    Theme.of(context).colorScheme.surfaceContainerHigh,
                 elevation: 4.0,
                 padding: EdgeInsets.all(0.0),
               ),
@@ -444,7 +445,8 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                     Text(currentTag ?? I18n.of(context).all),
                   ],
                 ),
-                backgroundColor: Theme.of(context).cardColor,
+                backgroundColor:
+                    Theme.of(context).colorScheme.surfaceContainerHigh,
                 elevation: 4.0,
                 padding: EdgeInsets.all(0.0),
               ),
