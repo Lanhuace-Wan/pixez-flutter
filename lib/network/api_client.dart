@@ -31,6 +31,7 @@ import 'package:pixez/models/follow_detail.dart';
 import 'package:pixez/models/illust_bookmark_tags_response.dart';
 import 'package:pixez/models/tags.dart';
 import 'package:pixez/models/ugoira_metadata_response.dart';
+import 'package:pixez/network/oauth_client.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:pixez/network/refresh_token_interceptor.dart';
 import 'package:rhttp/rhttp.dart' as r;
@@ -104,24 +105,43 @@ class ApiClient {
 
   ApiClient({bool isBookmark = false}) {
     String time = getIsoDate();
-    httpClient =
-        Dio(
-            BaseOptions(
-              baseUrl: 'https://${BASE_API_URL_HOST}',
-              headers: {
-                "X-Client-Time": time,
-                "X-Client-Hash": getHash(time + hashSalt),
-                "User-Agent": "PixivAndroidApp/5.0.155 (Android 10.0; Pixel C)",
-                HttpHeaders.acceptLanguageHeader: Accept_Language,
-                "App-OS": "Android",
-                "App-OS-Version": "Android 10.0",
-                "App-Version": "5.0.166",
-                HttpHeaders.hostHeader: BASE_API_URL_HOST,
-              },
-            ),
-          )
-          ..interceptors.add(DioCacheInterceptor(options: options))
-          ..interceptors.add(RefreshTokenInterceptor());
+    httpClient = Dio(
+      BaseOptions(
+        baseUrl: 'https://${BASE_API_URL_HOST}',
+        headers: {
+          "X-Client-Time": time,
+          "X-Client-Hash": getHash(time + hashSalt),
+          "User-Agent": "PixivAndroidApp/5.0.155 (Android 10.0; Pixel C)",
+          HttpHeaders.acceptLanguageHeader: Accept_Language,
+          "App-OS": "Android",
+          "App-OS-Version": "Android 10.0",
+          "App-Version": "5.0.166",
+          HttpHeaders.hostHeader: BASE_API_URL_HOST,
+        },
+      ),
+    );
+    httpClient.interceptors
+      ..add(DioCacheInterceptor(options: options))
+      ..add(
+        RefreshTokenInterceptor(
+          httpClient,
+          currentAccountProvider: () => accountStore.now,
+          accountIndexProvider: () => accountStore.index,
+          persistAccount: (account) async =>
+              await accountStore.updateSingle(account),
+          refreshAuthToken: ({
+            required String refreshToken,
+            required String deviceToken,
+          }) async {
+            final client = OAuthClient();
+            await client.createDioClient();
+            return client.postRefreshAuthToken(
+              refreshToken: refreshToken,
+              deviceToken: deviceToken,
+            );
+          },
+        ),
+      );
     if (kDebugMode) {
       httpClient.interceptors.add(
         LogInterceptor(

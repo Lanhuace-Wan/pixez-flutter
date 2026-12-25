@@ -16,34 +16,79 @@
 
 import 'dart:async';
 import 'package:dio/dio.dart';
-import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/models/error_message.dart';
-import 'package:pixez/network/api_client.dart';
-import 'package:pixez/network/oauth_client.dart';
 
-class RefreshTokenInterceptor extends QueuedInterceptorsWrapper {
+typedef RefreshAuthTokenCallback = Future<Response<dynamic>> Function({
+  required String refreshToken,
+  required String deviceToken,
+});
+
+class RefreshTokenInterceptor extends Interceptor {
+  static const String authorizationHeader = 'Authorization';
+  static const String connectionClosedRetryExtraKey =
+      '_pixez_connection_closed_retry_count';
+  static const int maxConnectionClosedRetries = 2;
+  static const int refreshCooldownMs = 200000;
+  static const String _connectionClosedErrorMessage =
+      'Connection closed before full header was received';
+
+  final Dio _httpClient;
+  final Dio _retryDio;
+  final Future<String?> Function()? _tokenLoader;
+  final AccountPersist? Function() _currentAccountProvider;
+  final int Function() _accountIndexProvider;
+  final RefreshAuthTokenCallback? _refreshAuthToken;
+  final Future<void> Function(AccountPersist account)? _persistAccount;
+  final int Function() _nowMillis;
+
+  int lastRefreshTime = 0;
+  Future<String?>? _refreshFuture;
+
+  RefreshTokenInterceptor(
+    Dio httpClient, {
+    Future<String?> Function()? tokenLoader,
+    AccountPersist? Function()? currentAccountProvider,
+    int Function()? accountIndexProvider,
+    RefreshAuthTokenCallback? refreshAuthToken,
+    Future<void> Function(AccountPersist account)? persistAccount,
+    int Function()? nowMillis,
+  })  : _httpClient = httpClient,
+        _retryDio = Dio(httpClient.options)
+          ..httpClientAdapter = httpClient.httpClientAdapter,
+        _tokenLoader = tokenLoader,
+        _currentAccountProvider = currentAccountProvider ?? (() => null),
+        _accountIndexProvider = accountIndexProvider ?? (() => 0),
+        _refreshAuthToken = refreshAuthToken,
+        _persistAccount = persistAccount,
+        _nowMillis = nowMillis ?? (() => DateTime.now().millisecondsSinceEpoch);
+
   Future<String?> getToken() async {
-    String? token = accountStore.now?.accessToken; //可能读的时候没有错的快，导致now为null
+    if (_tokenLoader != null) {
+      return _tokenLoader();
+    }
+    String? token = _currentAccountProvider()?.accessToken; //可能读的时候没有错的快，导致now为null
     String result;
-    if (token != null)
+    if (token != null) {
       result = "Bearer " + token;
-    else {
+    } else {
       AccountProvider accountProvider = AccountProvider();
       await accountProvider.open();
       final all = await accountProvider.getAllAccount();
       if (all.isEmpty) return null;
-      result = "Bearer " + all[accountStore.index].accessToken;
+      result = "Bearer " + all[_accountIndexProvider()].accessToken;
     }
     return result;
   }
 
   @override
   Future<void> onRequest(
-      RequestOptions options, RequestInterceptorHandler handler) async {
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     if (!options.path.contains('v1/walkthrough/illusts')) {
-      options.headers[OAuthClient.AUTHORIZATION] = await getToken();
-      if (options.headers[OAuthClient.AUTHORIZATION] == null) {
+      options.headers[authorizationHeader] = await getToken();
+      if (options.headers[authorizationHeader] == null) {
         return handler.reject(DioException(requestOptions: options));
       }
     }
@@ -53,108 +98,219 @@ class RefreshTokenInterceptor extends QueuedInterceptorsWrapper {
   int bti(bool bool) {
     if (bool) {
       return 1;
-    } else
+    } else {
       return 0;
+    }
   }
-
-  int lastRefreshTime = 0;
-  int retryNum = 0;
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    retryNum = -2;
     return handler.next(response);
   }
 
-  bool isRefreshing = false;
+  void _syncRetryClient() {
+    _retryDio.options = _httpClient.options;
+    _retryDio.httpClientAdapter = _httpClient.httpClientAdapter;
+  }
+
+  Future<Response<dynamic>> _retryRequest(
+    RequestOptions options, {
+    String? authorization,
+  }) {
+    _syncRetryClient();
+    final retryHeaders = Map<String, dynamic>.from(options.headers)
+      ..addAll(_httpClient.options.headers);
+    if (authorization != null) {
+      retryHeaders[authorizationHeader] = authorization;
+    }
+    if (options.contentType != null) {
+      retryHeaders.removeWhere(
+        (key, _) => key.toLowerCase() == Headers.contentTypeHeader,
+      );
+    }
+    return _retryDio.request<dynamic>(
+      options.path,
+      data: options.data,
+      queryParameters: options.queryParameters,
+      cancelToken: options.cancelToken,
+      onSendProgress: options.onSendProgress,
+      onReceiveProgress: options.onReceiveProgress,
+      options: Options(
+        method: options.method,
+        headers: retryHeaders,
+        contentType: options.contentType,
+        responseType: options.responseType,
+        extra: Map<String, dynamic>.from(options.extra),
+        followRedirects: options.followRedirects,
+        maxRedirects: options.maxRedirects,
+        validateStatus: options.validateStatus,
+        receiveDataWhenStatusError: options.receiveDataWhenStatusError,
+        sendTimeout: options.sendTimeout,
+        receiveTimeout: options.receiveTimeout,
+        listFormat: options.listFormat,
+        preserveHeaderCase: options.preserveHeaderCase,
+      ),
+    );
+  }
+
+  Future<String?> _refreshTokenSingleFlight(
+    AccountPersist accountPersist,
+  ) async {
+    final existing = _refreshFuture;
+    if (existing != null) {
+      return existing;
+    }
+    final future = _performRefreshToken(accountPersist);
+    _refreshFuture = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_refreshFuture, future)) {
+        _refreshFuture = null;
+      }
+    }
+  }
+
+  Future<String?> _performRefreshToken(AccountPersist accountPersist) async {
+    print("lock start ========================");
+    final refreshAuthToken = _refreshAuthToken;
+    if (refreshAuthToken == null) {
+      throw StateError('refreshAuthToken callback is not configured');
+    }
+    Response response1 = await refreshAuthToken(
+      refreshToken: accountPersist.refreshToken,
+      deviceToken: accountPersist.deviceToken,
+    );
+    AccountResponse accountResponse = Account.fromJson(response1.data).response;
+    final user = accountResponse.user;
+    final persistAccount = _persistAccount;
+    if (persistAccount != null) {
+      await persistAccount(
+        AccountPersist(
+          userId: user.id,
+          userImage: user.profileImageUrls.px170x170,
+          accessToken: accountResponse.accessToken,
+          refreshToken: accountResponse.refreshToken,
+          deviceToken: "",
+          passWord: "no more",
+          name: user.name,
+          account: user.account,
+          mailAddress: user.mailAddress,
+          isPremium: bti(user.isPremium),
+          xRestrict: user.xRestrict,
+          isMailAuthorized: bti(user.isMailAuthorized),
+          id: accountPersist.id,
+        ),
+      );
+    }
+    lastRefreshTime = _nowMillis();
+    print("unlock ========================");
+    return "Bearer ${accountResponse.accessToken}";
+  }
 
   @override
-  void onError(DioException err, handler) async {
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     if (err.response != null && err.response!.statusCode == 400) {
-      DateTime dateTime = DateTime.now();
-      if ((dateTime.millisecondsSinceEpoch - lastRefreshTime) > 200000) {
+      ErrorMessage errorMessage;
+      try {
+        final data = err.response!.data;
+        if (data is! Map<String, dynamic>) {
+          lastRefreshTime = 0;
+          return handler.reject(err);
+        }
+        errorMessage = ErrorMessage.fromJson(data);
+      } catch (e) {
+        print(e);
+        lastRefreshTime = 0;
+        return handler.reject(err);
+      }
+
+      final message = errorMessage.error.message;
+      if (message == null ||
+          message.contains("Limit") ||
+          !message.contains("OAuth")) {
+        lastRefreshTime = 0;
+        print("unlock ========================");
+        return handler.reject(err);
+      }
+
+      String? newToken;
+      final inFlight = _refreshFuture;
+      if (inFlight != null) {
         try {
-          print("lock start ========================");
-          ErrorMessage errorMessage = ErrorMessage.fromJson(err.response!.data);
-          if (errorMessage.error.message!.contains("OAuth") &&
-              accountStore.now != null) {
-            final client = OAuthClient();
-            await client.createDioClient();
-            AccountPersist accountPersist = accountStore.now!;
-            Response response1 = await client.postRefreshAuthToken(
-                refreshToken: accountPersist.refreshToken,
-                deviceToken: accountPersist.deviceToken);
-            AccountResponse accountResponse =
-                Account.fromJson(response1.data).response;
-            final user = accountResponse.user;
-            await accountStore.updateSingle(AccountPersist(
-                userId: user.id,
-                userImage: user.profileImageUrls.px170x170,
-                accessToken: accountResponse.accessToken,
-                refreshToken: accountResponse.refreshToken,
-                deviceToken: "",
-                passWord: "no more",
-                name: user.name,
-                account: user.account,
-                mailAddress: user.mailAddress,
-                isPremium: bti(user.isPremium),
-                xRestrict: user.xRestrict,
-                isMailAuthorized: bti(user.isMailAuthorized),
-                id: accountPersist.id));
-            lastRefreshTime = DateTime.now().millisecondsSinceEpoch;
-            print("unlock ========================");
-          } else if (errorMessage.error.message!.contains("Limit")) {
-            lastRefreshTime = 0;
-            print("unlock ========================");
-            return handler.reject(err);
-          } else {
-            lastRefreshTime = 0;
-            print("unlock ========================");
-            return handler.reject(err);
-          }
+          newToken = await inFlight;
         } catch (e) {
           print(e);
           lastRefreshTime = 0;
           print("unlock ========================");
           return handler.reject(err);
         }
+      } else if ((_nowMillis() - lastRefreshTime) > refreshCooldownMs) {
+        final accountPersist = _currentAccountProvider();
+        if (accountPersist == null) {
+          lastRefreshTime = 0;
+          print("unlock ========================");
+          return handler.reject(err);
+        }
+        try {
+          newToken = await _refreshTokenSingleFlight(accountPersist);
+        } catch (e) {
+          print(e);
+          lastRefreshTime = 0;
+          print("unlock ========================");
+          return handler.reject(err);
+        }
+      } else {
+        newToken = await getToken();
       }
-      var option = err.requestOptions;
-      final newToken = (await getToken());
+
+      if (newToken == null) {
+        return handler.reject(err);
+      }
+
+      final option = err.requestOptions;
       print("unlock retry ========================");
-      option.headers[OAuthClient.AUTHORIZATION] = newToken;
-      var response = await apiClient.httpClient.request(
-        option.path,
-        data: option.data,
-        queryParameters: option.queryParameters,
-        cancelToken: option.cancelToken,
-        options: Options(
-          method: option.method,
-          headers: option.headers,
-          contentType: option.contentType,
-        ),
-      );
-      return handler.resolve(response);
+      option.headers[authorizationHeader] = newToken;
+      try {
+        final response = await _retryRequest(option, authorization: newToken);
+        return handler.resolve(response);
+      } on DioException catch (retryErr) {
+        return handler.reject(retryErr);
+      } catch (e) {
+        return handler.reject(DioException(requestOptions: option, error: e));
+      }
     }
-    if (err.message?.contains(
-                "Connection closed before full header was received") ==
-            true &&
-        retryNum < 2) {
-      print('retry $retryNum =========================');
-      retryNum++;
-      RequestOptions options = err.requestOptions;
-      var response = await apiClient.httpClient.request(
-        options.path,
-        options: Options(
-          method: options.method,
-          headers: options.headers,
-          contentType: options.contentType,
-        ),
-        data: options.data,
-        queryParameters: options.queryParameters,
-      );
-      return handler.resolve(response);
+
+    if (err.message?.contains(_connectionClosedErrorMessage) == true) {
+      final options = err.requestOptions;
+      int retryCount =
+          (options.extra[connectionClosedRetryExtraKey] as int?) ?? 0;
+      DioException lastError = err;
+      while (retryCount < maxConnectionClosedRetries) {
+        print('retry $retryCount =========================');
+        retryCount++;
+        options.extra[connectionClosedRetryExtraKey] = retryCount;
+        try {
+          final response = await _retryRequest(options);
+          return handler.resolve(response);
+        } on DioException catch (retryErr) {
+          lastError = retryErr;
+          if (retryErr.message?.contains(_connectionClosedErrorMessage) !=
+              true) {
+            return handler.reject(retryErr);
+          }
+        } catch (e) {
+          return handler.reject(
+            DioException(requestOptions: options, error: e),
+          );
+        }
+      }
+      return handler.reject(lastError);
     }
+
     return handler.reject(err);
   }
 }
