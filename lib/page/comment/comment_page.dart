@@ -118,6 +118,9 @@ class _CommentPageState extends State<CommentPage> {
                   TextSelection textSelection = _editController.selection;
                   if (!textSelection.isValid) {
                     _editController.text = "${_editController.text}${key}";
+                    setState(() {
+                      _commentText = _editController.text;
+                    });
                     return;
                   }
                   String newText = text.replaceRange(
@@ -128,6 +131,9 @@ class _CommentPageState extends State<CommentPage> {
                     baseOffset: textSelection.start + emojiLength,
                     extentOffset: textSelection.start + emojiLength,
                   );
+                  setState(() {
+                    _commentText = newText;
+                  });
                 },
                 child: Image.asset(
                   'assets/emojis/${emojisMap[i]}',
@@ -374,16 +380,21 @@ class _CommentPageState extends State<CommentPage> {
                       color: Theme.of(context).colorScheme.surfaceContainer, // TODO: edge to edge
                       child: Row(
                         children: <Widget>[
-                          IconButton(
-                            icon: Icon(Icons.book),
-                            onPressed: () {
-                              if (widget.isReplay) return;
-                              setState(() {
-                                parentCommentName = null;
-                                parentCommentId = null;
-                              });
-                            },
-                          ),
+                          if (!widget.isReplay && parentCommentName != null)
+                            IconButton(
+                              tooltip: I18n.of(context).clear_reply_target,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                setState(() {
+                                  parentCommentName = null;
+                                  parentCommentId = null;
+                                });
+                              },
+                            ),
                           IconButton(
                             icon: Icon(Icons.emoji_emotions_outlined),
                             onPressed: () {
@@ -417,45 +428,68 @@ class _CommentPageState extends State<CommentPage> {
                                     });
                                   },
                                   decoration: InputDecoration(
-                                      labelText:
-                                          "${I18n.of(context).reply_to} ${parentCommentName == null ? "illust" : parentCommentName}",
-                                      suffixIcon: IconButton(
-                                          icon: Icon(
-                                            Icons.send,
-                                          ),
-                                          onPressed: () async {
-                                            final client = apiClient;
-                                            String txt =
-                                                _editController.text.trim();
-                                            final fun1 = BotToast.showLoading();
-                                            try {
-                                              if (txt.isNotEmpty) {
+                                    labelText:
+                                        "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
+                                    suffixIcon: IconButton(
+                                      tooltip: I18n.of(context).submit,
+                                      icon: const Icon(Icons.send),
+                                      onPressed: _commentText.trim().isEmpty
+                                          ? null
+                                          : () async {
+                                              final client = apiClient;
+                                              final txt =
+                                                  _editController.text.trim();
+                                              if (txt.isEmpty) return;
+                                              final fun1 =
+                                                  BotToast.showLoading();
+                                              try {
                                                 if (banList
                                                     .where((element) =>
                                                         txt.contains(element))
-                                                    .isEmpty) if (widget
-                                                        .type ==
-                                                    CommentArtWorkType.ILLUST)
-                                                  await client
-                                                      .postIllustComment(
-                                                          widget.id, txt,
-                                                          parent_comment_id:
-                                                              parentCommentId);
-                                                else if (widget.type ==
-                                                    CommentArtWorkType.NOVEL)
-                                                  await client.postNovelComment(
-                                                      widget.id, txt,
+                                                    .isEmpty) {
+                                                  if (widget.type ==
+                                                      CommentArtWorkType
+                                                          .ILLUST) {
+                                                    await client
+                                                        .postIllustComment(
+                                                      widget.id,
+                                                      txt,
                                                       parent_comment_id:
-                                                          parentCommentId);
+                                                          parentCommentId,
+                                                    );
+                                                  } else if (widget.type ==
+                                                      CommentArtWorkType
+                                                          .NOVEL) {
+                                                    await client
+                                                        .postNovelComment(
+                                                      widget.id,
+                                                      txt,
+                                                      parent_comment_id:
+                                                          parentCommentId,
+                                                    );
+                                                  }
+                                                }
+                                                _editController.clear();
+                                                if (mounted) {
+                                                  setState(() {
+                                                    _commentText = "";
+                                                  });
+                                                }
+                                                HapticUtil.medium();
+                                                _store.fetch();
+                                              } catch (e) {
+                                                if (mounted) {
+                                                  BotToast.showText(
+                                                    text:
+                                                        I18n.of(context).failed,
+                                                  );
+                                                }
+                                              } finally {
+                                                fun1();
                                               }
-                                              _editController.clear();
-                                              HapticUtil.medium();
-                                              _store.fetch();
-                                            } catch (e) {
-                                              print(e);
-                                            }
-                                            fun1();
-                                          })),
+                                            },
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

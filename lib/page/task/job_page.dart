@@ -16,6 +16,8 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
+import 'package:pixez/component/md3_progress.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/er/leader.dart';
@@ -181,7 +183,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   String toMessage(int i) {
     switch (i) {
       case 0:
-        return "seed";
+        return I18n.of(context).enqueued;
       case 1:
         return I18n.of(context).running;
       case 2:
@@ -189,14 +191,15 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       case 3:
         return I18n.of(context).failed;
       default:
-        return "seed";
+        return I18n.of(context).enqueued;
     }
   }
 
   Widget _buildStatusWidget(int i) {
     switch (i) {
       case 0:
-        return Text("seed", style: Theme.of(context).textTheme.bodySmall);
+        return Text(I18n.of(context).enqueued,
+            style: Theme.of(context).textTheme.bodySmall);
       case 1:
         return Text(I18n.of(context).running,
             style: Theme.of(context).textTheme.bodySmall);
@@ -209,12 +212,13 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       case 3:
         return Icon(
           Icons.error,
+          color: Theme.of(context).colorScheme.error,
           size: 16,
         );
       default:
         return Text(
-          "seed",
-          style: Theme.of(context).textTheme.bodyLarge,
+          I18n.of(context).enqueued,
+          style: Theme.of(context).textTheme.bodySmall,
         );
     }
   }
@@ -293,14 +297,15 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
 
   IconButton buildIconButton(BuildContext context) {
     return IconButton(
+        tooltip: I18n.of(context).more,
         icon: Icon(Icons.more_vert),
         onPressed: () async {
-          await showModalBottomSheet(
+          final action = await showModalBottomSheet<String>(
               context: context,
               shape: RoundedRectangleBorder(
                   borderRadius:
                       BorderRadius.vertical(top: Radius.circular(16.0))),
-              builder: (_) {
+              builder: (sheetContext) {
                 return SafeArea(
                   child: Column(
                     children: <Widget>[
@@ -314,7 +319,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                               _retryJob(element);
                             }
                           });
-                          Navigator.of(context).pop();
+                          Navigator.of(sheetContext).pop();
                         },
                       ),
                       ListTile(
@@ -327,20 +332,13 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                               _retryJob(element);
                             }
                           });
-                          Navigator.of(context).pop();
+                          Navigator.of(sheetContext).pop();
                         },
                       ),
                       ListTile(
                         title: Text(I18n.of(context).clear_completed_tasks),
-                        onTap: () async {
-                          final results =
-                              await taskPersistProvider.getAllAccount();
-                          results.forEach((element) {
-                            if (element.status == 2) {
-                              _deleteJob(element);
-                            }
-                          });
-                          Navigator.of(context).pop();
+                        onTap: () {
+                          Navigator.of(sheetContext).pop('clear_completed');
                         },
                       )
                     ],
@@ -348,7 +346,24 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                   ),
                 );
               });
-          initMethod();
+          if (action == 'clear_completed' && mounted) {
+            final confirmed = await showMd3DestructiveConfirmDialog(
+              context: context,
+              title: I18n.of(context).clear_completed_tasks,
+              confirmLabel: I18n.of(context).clear,
+            );
+            if (confirmed) {
+              final results = await taskPersistProvider.getAllAccount();
+              for (final element in results) {
+                if (element.status == 2) {
+                  await _deleteJob(element);
+                }
+              }
+            }
+          }
+          if (mounted) {
+            initMethod();
+          }
         });
   }
 
@@ -455,9 +470,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                     width: 100,
                                     child: Center(
                                       child: CircularProgressIndicator(
-                                        value: ((jobEntity.min ?? 0.0) /
-                                                ((jobEntity.max ?? 0.0)))
-                                            .toDouble(),
+                                        value: safeDownloadProgress(
+                                          jobEntity.min,
+                                          jobEntity.max,
+                                        ),
                                         backgroundColor: Theme.of(context)
                                             .colorScheme
                                             .surfaceContainerHighest,
@@ -489,24 +505,33 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                               child: Text(
                                 taskPersist.title,
                                 maxLines: 1,
-                                overflow: TextOverflow.clip,
+                                overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.bodyLarge,
                               ),
                             ),
                           ),
                           if (_itemSimple) ...[
-                            InkWell(
-                                onTap: () {
-                                  _retryJob(taskPersist);
-                                },
-                                child: Icon(Icons.refresh)),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: InkWell(
-                                  onTap: () {
-                                    _deleteJob(taskPersist);
-                                  },
-                                  child: Icon(Icons.delete)),
+                            IconButton(
+                              tooltip: I18n.of(context).retry,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: () {
+                                _retryJob(taskPersist);
+                              },
+                              icon: const Icon(Icons.refresh),
+                            ),
+                            IconButton(
+                              tooltip: I18n.of(context).delete,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: () {
+                                _confirmDeleteJob(taskPersist);
+                              },
+                              icon: const Icon(Icons.delete),
                             ),
                           ],
                           Padding(
@@ -537,15 +562,27 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                 Row(
                                   children: [
                                     IconButton(
-                                        onPressed: () {
-                                          _retryJob(taskPersist);
-                                        },
-                                        icon: Icon(Icons.refresh)),
+                                      tooltip: I18n.of(context).retry,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      onPressed: () {
+                                        _retryJob(taskPersist);
+                                      },
+                                      icon: const Icon(Icons.refresh),
+                                    ),
                                     IconButton(
-                                        onPressed: () {
-                                          _deleteJob(taskPersist);
-                                        },
-                                        icon: Icon(Icons.delete)),
+                                      tooltip: I18n.of(context).delete,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      onPressed: () {
+                                        _confirmDeleteJob(taskPersist);
+                                      },
+                                      icon: const Icon(Icons.delete),
+                                    ),
                                   ],
                                 )
                               ],
@@ -564,9 +601,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                     right: 0.0,
                     bottom: 0.0,
                     child: LinearProgressIndicator(
-                      value: ((jobEntity.min ?? 0.0) /
-                              ((jobEntity.max ?? 0.0)))
-                          .toDouble(),
+                      value: safeDownloadProgress(
+                        jobEntity.min,
+                        jobEntity.max,
+                      ),
                       backgroundColor: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest,
@@ -579,13 +617,31 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     );
   }
 
+  Future<void> _confirmDeleteJob(TaskPersist persist) async {
+    final confirmed = await showMd3DestructiveConfirmDialog(
+      context: context,
+      title: "${I18n.of(context).delete}?",
+      content: persist.title.isNotEmpty ? persist.title : null,
+      confirmLabel: I18n.of(context).delete,
+    );
+    if (confirmed) {
+      await _deleteJob(persist);
+    }
+  }
+
   Future _deleteJob(TaskPersist persist) async {
-    await taskPersistProvider.remove(persist.id!);
+    if (persist.id != null) {
+      await taskPersistProvider.remove(persist.id!);
+    }
     fetcher.jobMaps.remove(persist.url);
     fetcher.queue.removeWhere((element) => element.url == persist.url);
-    setState(() {
-      _list.removeWhere((element) => element.id == persist.id);
-    });
+    if (mounted) {
+      setState(() {
+        _list.removeWhere((element) => persist.id != null
+            ? element.id == persist.id
+            : element.url == persist.url);
+      });
+    }
   }
 
   Future _retryJob(TaskPersist persist) async {

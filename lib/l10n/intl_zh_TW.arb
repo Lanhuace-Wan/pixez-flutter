@@ -378,5 +378,10 @@
   "stop": "停止",
   "pause_auto_refresh": "暫停自動重新整理",
   "resume_auto_refresh": "恢復自動重新整理",
-  "manual_refresh": "手動重新整理"
+  "manual_refresh": "手動重新整理",
+  "delete_muted_item_confirm": "確定要從屏蔽列表中移除{type}「{name}」嗎？",
+  "regex_example_hint": "正則範例：r'pattern'",
+  "invalid_regex_pattern": "正則表達式語法無效",
+  "clear_reply_target": "清除回覆對象",
+  "select_subfolder_hint": "請選擇子資料夾，而不是儲存根目錄"
 }

@@ -17,6 +17,7 @@
 import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -116,32 +117,19 @@ class _AccountEditPageState extends State<AccountEditPage> {
   }
 
   Future<void> _showAccountDeletionDialog() async {
-    showDialog(
+    final confirmed = await showMd3DestructiveConfirmDialog(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: Text("${I18n.of(ctx).account_deletion}?"),
-          content: Text("${I18n.of(ctx).account_deletion_subtitle}"),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-              },
-              child: Text(I18n.of(ctx).cancel),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.of(ctx).pop();
-                await accountStore.deleteAll();
-                await Leader.push(context, AccountDeletionPage());
-                Navigator.of(context).pop();
-              },
-              child: Text(I18n.of(ctx).ok),
-            ),
-          ],
-        );
-      },
+      title: "${I18n.of(context).account_deletion}?",
+      content: I18n.of(context).account_deletion_subtitle,
+      confirmLabel: I18n.of(context).delete,
     );
+    if (!confirmed || !mounted) return;
+    await accountStore.deleteAll();
+    if (!mounted) return;
+    await Leader.push(context, AccountDeletionPage());
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override

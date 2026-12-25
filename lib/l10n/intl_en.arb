@@ -385,5 +385,10 @@
   "stop": "Stop",
   "pause_auto_refresh": "Pause auto-refresh",
   "resume_auto_refresh": "Resume auto-refresh",
-  "manual_refresh": "Manual refresh"
+  "manual_refresh": "Manual refresh",
+  "delete_muted_item_confirm": "Remove {type} \"{name}\" from mute list?",
+  "regex_example_hint": "Regex example: r'pattern'",
+  "invalid_regex_pattern": "Invalid regular expression",
+  "clear_reply_target": "Clear reply target",
+  "select_subfolder_hint": "Please select a subfolder instead of the root storage directory"
 }

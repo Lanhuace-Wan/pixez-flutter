@@ -4,6 +4,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/glance_illust_persist.dart';
@@ -166,38 +167,17 @@ class DataExportPage extends HookConsumerWidget {
   }
 
   Future _showClearCacheDialog(BuildContext context) async {
-    final result = await showDialog(
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).clear_all_cache),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.of(context).pop("CANCEL");
-              },
-            ),
-            TextButton(
-              child: Text(I18n.of(context).ok),
-              onPressed: () {
-                Navigator.of(context).pop("OK");
-              },
-            ),
-          ],
-        );
-      },
+    final confirmed = await showMd3DestructiveConfirmDialog(
       context: context,
+      title: I18n.of(context).clear_all_cache,
+      confirmLabel: I18n.of(context).clear,
     );
-    switch (result) {
-      case "OK":
-        {
-          try {
-            Directory tempDir = await getTemporaryDirectory();
-            tempDir.deleteSync(recursive: true);
-            cleanGlanceData();
-          } catch (e) {}
-        }
-        break;
+    if (confirmed) {
+      try {
+        Directory tempDir = await getTemporaryDirectory();
+        tempDir.deleteSync(recursive: true);
+        cleanGlanceData();
+      } catch (e) {}
     }
   }
 

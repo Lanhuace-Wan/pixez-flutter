@@ -24,6 +24,22 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/directory/directory_store.dart';
 
+/// Sanitizes user-entered folder names by stripping path separators and
+/// filesystem-reserved characters.
+String sanitizeFolderName(String input) {
+  return input
+      .replaceAll("/", "")
+      .replaceAll("\\", "")
+      .replaceAll(":", "")
+      .replaceAll("*", "")
+      .replaceAll("?", "")
+      .replaceAll(">", "")
+      .replaceAll("|", "")
+      .replaceAll(".", "")
+      .replaceAll("<", "")
+      .trim();
+}
+
 class DirectoryPage extends StatefulWidget {
   final String? initPath;
 
@@ -35,16 +51,24 @@ class DirectoryPage extends StatefulWidget {
 
 class _DirectoryPageState extends State<DirectoryPage> {
   late DirectoryStore directoryStore;
+  ReactionDisposer? _checkReactionDisposer;
 
   @override
   void initState() {
     directoryStore = DirectoryStore();
     super.initState();
     _initMethod();
-    final dispose = reaction((_) => directoryStore.checkSuccess, (value) {
-      if (value) Navigator.of(context).pop(directoryStore.path);
+    _checkReactionDisposer = reaction((_) => directoryStore.checkSuccess, (value) {
+      if (value && mounted) {
+        Navigator.of(context).pop(directoryStore.path);
+      }
     });
-    dispose();
+  }
+
+  @override
+  void dispose() {
+    _checkReactionDisposer?.call();
+    super.dispose();
   }
 
   Future<void> _initMethod() async {
@@ -62,9 +86,15 @@ class _DirectoryPageState extends State<DirectoryPage> {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          if (directoryStore.path == '/storage/emulated/0') return;
+          if (directoryStore.path == '/storage/emulated/0') {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(I18n.of(context).select_subfolder_hint),
+              ),
+            );
+            return;
+          }
           await directoryStore.check();
-          Navigator.of(context).pop(directoryStore.path);
         },
         label: Text(I18n.of(context).ok),
         icon: Icon(Icons.check),
@@ -79,49 +109,19 @@ class _DirectoryPageState extends State<DirectoryPage> {
               }),
           IconButton(
               icon: Icon(Icons.create_new_folder_outlined),
+              tooltip: I18n.of(context).create_folder,
               onPressed: () async {
-                final result = await showDialog(
-                    context: context,
-                    builder: (context) {
-                      final controller = TextEditingController();
-                      return AlertDialog(
-                        title: Text(I18n.of(context).create_folder),
-                        content: TextFormField(
-                          controller: controller,
-                          decoration: InputDecoration(),
-                        ),
-                        actions: [
-                          TextButton(
-                            child: Text(I18n.of(context).cancel),
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                            },
-                          ),
-                          TextButton(
-                            child: Text(I18n.of(context).ok),
-                            onPressed: () {
-                              Navigator.of(context).pop(controller.text);
-                            },
-                          ),
-                        ],
-                      );
-                    });
+                final result = await showDialog<String>(
+                  context: context,
+                  builder: (context) => const _CreateFolderDialog(),
+                );
                 if (result != null) {
-                  String folderName = result
-                      .replaceAll("/", "")
-                      .replaceAll("\\", "")
-                      .replaceAll(":", "")
-                      .replaceAll("*", "")
-                      .replaceAll("?", "")
-                      .replaceAll(">", "")
-                      .replaceAll("|", "")
-                      .replaceAll(".", "")
-                      .replaceAll("<", "");
+                  final folderName = sanitizeFolderName(result);
                   if (folderName.isEmpty) {
                     return;
                   }
                   Directory directory =
-                      Directory('${directoryStore.path}/$result');
+                      Directory('${directoryStore.path}/$folderName');
                   if (!directory.existsSync()) {
                     directory.createSync(recursive: true);
                     directoryStore.enterFolder(directory);
@@ -181,6 +181,55 @@ class _DirectoryPageState extends State<DirectoryPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CreateFolderDialog extends StatefulWidget {
+  const _CreateFolderDialog();
+
+  @override
+  State<_CreateFolderDialog> createState() => _CreateFolderDialogState();
+}
+
+class _CreateFolderDialogState extends State<_CreateFolderDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(I18n.of(context).create_folder),
+      content: TextFormField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(),
+      ),
+      actions: [
+        TextButton(
+          child: Text(I18n.of(context).cancel),
+          onPressed: () {
+            Navigator.of(context).pop();
+          },
+        ),
+        TextButton(
+          child: Text(I18n.of(context).ok),
+          onPressed: () {
+            Navigator.of(context).pop(_controller.text);
+          },
+        ),
+      ],
     );
   }
 }

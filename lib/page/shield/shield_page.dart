@@ -19,6 +19,7 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -29,6 +30,32 @@ import 'package:pixez/models/show_ai_response.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/shield/user_show_ai_setting.dart';
 import 'package:pixez/utils/haptic_util.dart';
+
+/// Validates a mute tag rule. Plain tag strings are valid as long as they are
+/// non-empty; regex rules prefixed with `r'` must end with `'` and compile as
+/// a valid non-empty [RegExp].
+bool isValidBanTagRule(String input) {
+  final trimmed = input.trim();
+  if (trimmed.isEmpty) {
+    return false;
+  }
+  if (trimmed.startsWith("r'")) {
+    if (trimmed.length <= 3 || !trimmed.endsWith("'")) {
+      return false;
+    }
+    final pattern = trimmed.substring(2, trimmed.length - 1);
+    if (pattern.isEmpty) {
+      return false;
+    }
+    try {
+      RegExp(pattern);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+  return true;
+}
 
 class ShieldPage extends StatefulWidget {
   @override
@@ -80,6 +107,9 @@ class _ShieldPageState extends State<ShieldPage> {
                               UserShowAISetting(showAI: showAIResponse.showAI),
                             );
                           } catch (e) {
+                            if (mounted) {
+                              BotToast.showText(text: I18n.of(context).failed);
+                            }
                           } finally {
                             BotToast.closeAllLoading();
                           }
@@ -116,8 +146,9 @@ class _ShieldPageState extends State<ShieldPage> {
                               text: I18n.of(context).copied_to_clipboard,
                             );
                           },
-                          child: ActionChip(
-                            onPressed: () => deleteTag(context, f),
+                          child: InputChip(
+                            onDeleted: () => deleteTag(context, f),
+                            deleteButtonTooltipMessage: I18n.of(context).delete,
                             label: Text(f.name),
                           ),
                         ),
@@ -130,8 +161,9 @@ class _ShieldPageState extends State<ShieldPage> {
                   icon: Icons.person_outline,
                   children: muteStore.banUserIds
                       .map(
-                        (f) => ActionChip(
-                          onPressed: () => _deleteUserIdTag(context, f),
+                        (f) => InputChip(
+                          onDeleted: () => _deleteUserIdTag(context, f),
+                          deleteButtonTooltipMessage: I18n.of(context).delete,
                           label: Text(f.name ?? ""),
                         ),
                       )
@@ -143,8 +175,9 @@ class _ShieldPageState extends State<ShieldPage> {
                   icon: Icons.image_outlined,
                   children: muteStore.banillusts
                       .map(
-                        (f) => ActionChip(
-                          onPressed: () => _deleteIllust(context, f),
+                        (f) => InputChip(
+                          onDeleted: () => _deleteIllust(context, f),
+                          deleteButtonTooltipMessage: I18n.of(context).delete,
                           label: Text(f.name),
                         ),
                       )
@@ -191,149 +224,136 @@ class _ShieldPageState extends State<ShieldPage> {
   }
 
   Future deleteTag(BuildContext context, BanTagPersist f) async {
-    final result = await showDialog(
+    final confirmed = await showMd3DestructiveConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).delete),
-          content: Text(I18n.of(context).delete_tag),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, "OK");
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
+      title: I18n.of(context).delete,
+      content: I18n.of(context).delete_muted_item_confirm(
+        I18n.of(context).tag,
+        f.name,
+      ),
+      confirmLabel: I18n.of(context).delete,
     );
-    switch (result) {
-      case "OK":
-        {
-          muteStore.deleteBanTag(f.id!);
-        }
-        break;
+    if (confirmed) {
+      muteStore.deleteBanTag(f.id!);
     }
   }
 
   _showBanTagAddDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final result = await showDialog(
+    final result = await showDialog<String>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).input),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('regex example:"r\'pattern\'"'),
-              SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: I18n.of(context).input_regexp_hint,
-                  hintStyle: Theme.of(context).textTheme.bodySmall,
-                ),
-                onSubmitted: (value) {
-                  Navigator.pop(context, value);
-                },
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, controller.text);
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
+      builder: (context) => const _BanTagAddDialog(),
     );
-    if (result != null && result is String && result.isNotEmpty) {
+    if (result != null && result.isNotEmpty) {
       muteStore.insertBanTag(BanTagPersist(name: result, translateName: ""));
     }
   }
 
   Future _deleteIllust(BuildContext context, BanIllustIdPersist f) async {
-    final result = await showDialog(
+    final confirmed = await showMd3DestructiveConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).delete),
-          content: Text(I18n.of(context).delete_tag),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, "OK");
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
+      title: I18n.of(context).delete,
+      content: I18n.of(context).delete_muted_item_confirm(
+        I18n.of(context).illust,
+        f.name,
+      ),
+      confirmLabel: I18n.of(context).delete,
     );
-    switch (result) {
-      case "OK":
-        {
-          muteStore.deleteBanIllusts(f.id!);
-        }
-        break;
+    if (confirmed) {
+      muteStore.deleteBanIllusts(f.id!);
     }
   }
 
   Future _deleteUserIdTag(BuildContext context, BanUserIdPersist f) async {
-    final result = await showDialog(
+    final confirmed = await showMd3DestructiveConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).delete),
-          content: Text(I18n.of(context).delete_tag),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, "OK");
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
+      title: I18n.of(context).delete,
+      content: I18n.of(context).delete_muted_item_confirm(
+        I18n.of(context).painter,
+        f.name ?? f.userId ?? "",
+      ),
+      confirmLabel: I18n.of(context).delete,
     );
-    switch (result) {
-      case "OK":
-        {
-          muteStore.deleteBanUserId(f.id!);
-        }
-        break;
+    if (confirmed) {
+      muteStore.deleteBanUserId(f.id!);
     }
+  }
+}
+
+class _BanTagAddDialog extends StatefulWidget {
+  const _BanTagAddDialog();
+
+  @override
+  State<_BanTagAddDialog> createState() => _BanTagAddDialogState();
+}
+
+class _BanTagAddDialogState extends State<_BanTagAddDialog> {
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _controller.text.trim();
+    if (!isValidBanTagRule(value)) {
+      setState(() {
+        _errorText = I18n.of(context).invalid_regex_pattern;
+      });
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(I18n.of(context).input),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(I18n.of(context).regex_example_hint),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() {
+                  _errorText = null;
+                });
+              }
+            },
+            decoration: InputDecoration(
+              hintText: I18n.of(context).input_regexp_hint,
+              hintStyle: Theme.of(context).textTheme.bodySmall,
+              errorText: _errorText,
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          child: Text(I18n.of(context).cancel),
+          onPressed: () {
+            Navigator.pop(context);
+          },
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text(I18n.of(context).ok),
+        ),
+      ],
+    );
   }
 }

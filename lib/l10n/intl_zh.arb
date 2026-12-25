@@ -385,5 +385,10 @@
   "stop": "停止",
   "pause_auto_refresh": "暂停自动刷新",
   "resume_auto_refresh": "恢复自动刷新",
-  "manual_refresh": "手动刷新"
+  "manual_refresh": "手动刷新",
+  "delete_muted_item_confirm": "确定要从屏蔽列表中移除{type}“{name}”吗？",
+  "regex_example_hint": "正则示例：r'pattern'",
+  "invalid_regex_pattern": "正则表达式语法无效",
+  "clear_reply_target": "清除回复对象",
+  "select_subfolder_hint": "请选择子文件夹，而不是存储根目录"
 }

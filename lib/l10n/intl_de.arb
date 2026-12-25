@@ -368,5 +368,10 @@
   "back": "Zurück",
   "finish": "Fertig",
   "token": "Token",
-  "logout_all_accounts_warning": "Dadurch wirst du abgemeldet und alle gespeicherten Konten auf diesem Gerät werden entfernt."
+  "logout_all_accounts_warning": "Dadurch wirst du abgemeldet und alle gespeicherten Konten auf diesem Gerät werden entfernt.",
+  "delete_muted_item_confirm": "Remove {type} \"{name}\" from mute list?",
+  "regex_example_hint": "Regex example: r'pattern'",
+  "invalid_regex_pattern": "Invalid regular expression",
+  "clear_reply_target": "Clear reply target",
+  "select_subfolder_hint": "Please select a subfolder instead of the root storage directory"
 }

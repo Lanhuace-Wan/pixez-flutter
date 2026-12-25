@@ -374,5 +374,10 @@
   "stop": "停止",
   "pause_auto_refresh": "自動更新を一時停止",
   "resume_auto_refresh": "自動更新を再開",
-  "manual_refresh": "手動更新"
+  "manual_refresh": "手動更新",
+  "delete_muted_item_confirm": "ミュートリストから{type}「{name}」を削除しますか？",
+  "regex_example_hint": "正規表現の例: r'pattern'",
+  "invalid_regex_pattern": "無効な正規表現です",
+  "clear_reply_target": "返信先をクリア",
+  "select_subfolder_hint": "ルートディレクトリではなくサブフォルダを選択してください"
 }

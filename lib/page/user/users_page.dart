@@ -24,6 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/component/common_back_area.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -507,34 +508,19 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             break;
           case 1:
             {
-              final result = await showDialog(
+              final confirmed = await showMd3DestructiveConfirmDialog(
                 context: context,
-                builder: (context) {
-                  return AlertDialog(
-                    title: Text('${I18n.of(context).block_user}?'),
-                    actions: <Widget>[
-                      TextButton(
-                        child: Text("OK"),
-                        onPressed: () {
-                          Navigator.of(context).pop("OK");
-                        },
-                      ),
-                      TextButton(
-                        child: Text("CANCEL"),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                    ],
-                  );
-                },
+                title: '${I18n.of(context).block_user}?',
+                confirmLabel: I18n.of(context).ban,
               );
-              if (result == "OK") {
+              if (confirmed) {
                 await muteStore.insertBanUserId(
                   widget.id.toString(),
                   userStore.userDetail!.user.name,
                 );
-                Navigator.of(context).pop();
+                if (mounted) {
+                  Navigator.of(context).pop();
+                }
               }
             }
             break;
