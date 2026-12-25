@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   md3-color-lint:
     name: Check Material Design 3 Color Tokens
