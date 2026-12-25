@@ -251,6 +251,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   backgroundColor: lightColorScheme.surface,
                 ),
                 canvasColor: lightColorScheme.surfaceContainer,
+                tabBarTheme: buildTabBarTheme(lightColorScheme),
                 dialogTheme: DialogThemeData(
                   backgroundColor: lightColorScheme.surfaceContainer,
                 ),
@@ -280,8 +281,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 scaffoldBackgroundColor: userSetting.isAMOLED
                     ? Colors.black
                     : null,
-                // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
-                tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
+                tabBarTheme: buildTabBarTheme(darkColorScheme),
                 colorScheme: darkColorScheme,
               ),
               localizationsDelegates: [
@@ -318,4 +318,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ],
     );
   }
+}
+
+TabBarThemeData buildTabBarTheme(ColorScheme colorScheme) {
+  return TabBarThemeData(
+    indicatorSize: TabBarIndicatorSize.label,
+    indicatorColor: colorScheme.primary,
+    labelColor: colorScheme.primary,
+    unselectedLabelColor: colorScheme.onSurfaceVariant,
+    dividerColor: colorScheme.outlineVariant,
+  );
 }

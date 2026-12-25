@@ -157,7 +157,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                       children: <Widget>[
                         _buildHeader(context),
                         Container(
-                          color: Theme.of(context).cardColor,
+                          color: Theme.of(context).colorScheme.surface,
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
@@ -174,7 +174,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
             ),
           ),
           bottom: ColoredTabBar(
-            Theme.of(context).cardColor,
+            Theme.of(context).colorScheme.surface,
             TabBar(
               controller: _tabController,
               onTap: (index) {

@@ -316,7 +316,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                       children: <Widget>[
                         _buildHeader(context),
                         Container(
-                          color: Theme.of(context).cardColor,
+                          color: Theme.of(context).colorScheme.surface,
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
@@ -333,7 +333,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             ),
           ),
           bottom: ColoredTabBar(
-            Theme.of(context).cardColor,
+            Theme.of(context).colorScheme.surface,
             TabBar(
               controller: _tabController,
               onTap: (index) {
