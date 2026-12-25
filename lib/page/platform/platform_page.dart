@@ -204,11 +204,10 @@ class _PlatformPageState extends State<PlatformPage> {
                 onTap: () {
                   showModalBottomSheet(
                       context: context,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(8.0))),
+                      useSafeArea: true,
                       builder: (_) {
                         return SafeArea(
+                          top: false,
                           child: Container(
                               child: modes.isNotEmpty
                                   ? ListView.builder(

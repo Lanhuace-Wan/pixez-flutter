@@ -525,36 +525,32 @@ class _CommentPageState extends State<CommentPage> {
           onPressed: () {
             showModalBottomSheet(
                 context: context,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                ),
+                useSafeArea: true,
                 builder: (context) {
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        title: Text(I18n.of(context).ban),
-                        onTap: () async {
-                          Navigator.of(context).pop();
-                          await muteStore.insertComment(comment);
-                        },
-                      ),
-                      ListTile(
-                        title: Text(I18n.of(context).report),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          Reporter.show(
-                              context,
-                              () async =>
-                                  await muteStore.insertComment(comment));
-                        },
-                      ),
-                      Container(
-                        height: MediaQuery.of(context).padding.bottom,
-                      )
-                    ],
+                  return SafeArea(
+                    top: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(
+                          title: Text(I18n.of(context).ban),
+                          onTap: () async {
+                            Navigator.of(context).pop();
+                            await muteStore.insertComment(comment);
+                          },
+                        ),
+                        ListTile(
+                          title: Text(I18n.of(context).report),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            Reporter.show(
+                                context,
+                                () async =>
+                                    await muteStore.insertComment(comment));
+                          },
+                        ),
+                      ],
+                    ),
                   );
                 });
           },

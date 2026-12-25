@@ -49,6 +49,7 @@ import 'package:pixez_win32/pixez_win32.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:pixez/theme/app_bottom_sheet_theme.dart';
 import 'package:pixez/utils/motion_util.dart';
 import 'package:pixez/utils/tray_manager_helper.dart';
 
@@ -254,6 +255,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 dialogTheme: DialogThemeData(
                   backgroundColor: lightColorScheme.surfaceContainer,
                 ),
+                bottomSheetTheme: buildAppBottomSheetTheme(lightColorScheme),
               ),
               darkTheme: ThemeData(
                 brightness: Brightness.dark,
@@ -283,6 +285,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
                 tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
                 colorScheme: darkColorScheme,
+                bottomSheetTheme: buildAppBottomSheetTheme(darkColorScheme),
               ),
               localizationsDelegates: [
                 AppLocalizations.delegate,
@@ -319,3 +322,4 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 }
+

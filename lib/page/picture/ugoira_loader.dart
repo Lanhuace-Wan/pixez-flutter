@@ -73,13 +73,10 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                       HapticUtil.heavy();
                       final result = await showModalBottomSheet(
                         context: context,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(16),
-                          ),
-                        ),
+                        useSafeArea: true,
                         builder: (context) {
                           return SafeArea(
+                            top: false,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
