@@ -162,7 +162,7 @@ class _PlatformPageState extends State<PlatformPage> {
                         ? Text(
                             "Script",
                             style: TextStyle(
-                                color: Theme.of(context).primaryColor),
+                                color: Theme.of(context).colorScheme.primary),
                           )
                         : Text("Script"),
                   ),

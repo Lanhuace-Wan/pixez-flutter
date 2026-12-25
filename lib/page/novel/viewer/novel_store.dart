@@ -118,11 +118,8 @@ class ComputeSpan {
   ComputeSpan(this.context, this.webResponse);
 }
 
-Future<List<NovelSpansData>> buildSpans(NovelWebResponse webResponse) {
-  return Future.delayed(Duration(milliseconds: 100), () {
-    NovelSpansGenerator novelSpansGenerator = NovelSpansGenerator();
-    return novelSpansGenerator.buildSpans(webResponse);
-  });
+List<NovelSpansData> buildSpans(NovelWebResponse webResponse) {
+  return NovelSpansGenerator().buildSpans(webResponse);
 }
 
 String? parseNovelJsonFromHtml(String html) {

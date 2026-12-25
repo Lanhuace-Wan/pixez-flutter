@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/theme/app_bottom_sheet_theme.dart';
+import 'package:pixez/utils/app_theme.dart';
 
 void main() {
   group('buildAppBottomSheetTheme', () {
@@ -261,16 +262,37 @@ void main() {
 
       expect(totalCallSites, 21);
 
-      // Verify main.dart wires buildAppBottomSheetTheme to both themes.
+      // Verify AppTheme.buildTheme wires buildAppBottomSheetTheme for light,
+      // dark, and AMOLED themes and main.dart delegates to AppTheme.buildTheme.
+      final lightBuilt = AppTheme.buildTheme(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+      );
+      final darkBuilt = AppTheme.buildTheme(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.dark,
+        ),
+      );
+      final amoledBuilt = AppTheme.buildTheme(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blue,
+          brightness: Brightness.dark,
+        ),
+        isAMOLED: true,
+      );
+      for (final built in [lightBuilt, darkBuilt, amoledBuilt]) {
+        expect(
+          built.bottomSheetTheme,
+          buildAppBottomSheetTheme(built.colorScheme),
+        );
+      }
+      expect(
+        amoledBuilt.bottomSheetTheme.backgroundColor,
+        isNot(equals(Colors.black)),
+      );
+
       final mainSource = File('lib/main.dart').readAsStringSync();
-      expect(
-        mainSource,
-        contains('bottomSheetTheme: buildAppBottomSheetTheme(lightColorScheme)'),
-      );
-      expect(
-        mainSource,
-        contains('bottomSheetTheme: buildAppBottomSheetTheme(darkColorScheme)'),
-      );
+      expect(mainSource, contains('AppTheme.buildTheme('));
 
       // Verify SauceNaoModal removed its hand-drawn 36x4dp handle.
       final sauceNaoSource =
