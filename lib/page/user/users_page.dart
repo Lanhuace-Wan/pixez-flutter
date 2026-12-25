@@ -146,9 +146,13 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                   children: <Widget>[
                     Text('X_X'),
                     Text('${widget.id}'),
-                    MaterialButton(
-                      color: Theme.of(context).colorScheme.secondary,
-                      textColor: Colors.white,
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            Theme.of(context).colorScheme.secondary,
+                        foregroundColor:
+                            Theme.of(context).colorScheme.onSecondary,
+                      ),
                       child: Text(I18n.of(context).shielding_settings),
                       onPressed: () {
                         Navigator.of(context).push(
