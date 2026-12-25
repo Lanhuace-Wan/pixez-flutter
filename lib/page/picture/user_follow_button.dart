@@ -33,6 +33,7 @@ class _UserFollowButtonState extends State<UserFollowButton> {
   @override
   void didUpdateWidget(covariant UserFollowButton oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _onPressed = widget.onPressed;
     if (_followed != widget.followed) {
       setState(() {
         _followed = widget.followed;
@@ -40,84 +41,59 @@ class _UserFollowButtonState extends State<UserFollowButton> {
     }
   }
 
+  Future<void> _handlePress() async {
+    if (_followed) {
+      HapticUtil.light();
+    } else {
+      HapticUtil.medium();
+    }
+    setState(() {
+      _loading = true;
+    });
+    try {
+      await _onPressed();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final buttonStyle = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(64, 40)),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+    );
+
     if (_loading) {
-      return Container(
-        height: 32,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: SizedBox(
-                width: 12,
-                height: 12,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1,
-                )),
-          ),
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: colorScheme.secondary,
-          ),
+      return OutlinedButton(
+        style: buttonStyle,
+        onPressed: null,
+        child: const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
         ),
       );
     }
     if (_followed) {
       return OutlinedButton(
-        onPressed: () {
-          HapticUtil.light();
-          setState(() {
-            _loading = true;
-          });
-          _onPressed().then((value) {
-            if (mounted) {
-              setState(() {
-                _loading = false;
-              });
-            }
-          });
-        },
+        style: buttonStyle,
+        onPressed: _handlePress,
         onLongPress: _longPressAction,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: colorScheme.secondary,
-          side: BorderSide(color: colorScheme.secondary),
-          minimumSize: const Size(0, 32),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
         child: Text(I18n.of(context).followed),
       );
     }
-    return FilledButton(
-      onPressed: () {
-        HapticUtil.medium();
-        _onPressed();
-      },
+    return FilledButton.tonal(
+      style: buttonStyle,
+      onPressed: _handlePress,
       onLongPress: _longPressAction,
-      style: FilledButton.styleFrom(
-        backgroundColor: colorScheme.secondary,
-        foregroundColor: colorScheme.onSecondary,
-        minimumSize: const Size(0, 32),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        textStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-      ),
       child: Text(I18n.of(context).follow),
     );
   }
