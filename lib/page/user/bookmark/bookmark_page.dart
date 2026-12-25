@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/bookmark_tag_filter_chip.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
@@ -138,8 +139,9 @@ class _BookmarkPageState extends State<BookmarkPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: GestureDetector(
-              onTap: () async {
+            child: BookmarkTagFilterChip(
+              currentTag: currentTag,
+              onPressed: () async {
                 final result = await Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
@@ -160,25 +162,6 @@ class _BookmarkPageState extends State<BookmarkPage> {
                   });
                 }
               },
-              behavior: HitTestBehavior.opaque,
-              child: Chip(
-                label: Row(
-                  children: [
-                    Icon(Icons.tag, size: 18),
-                    if (currentTag != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8.0),
-                        child: Text(
-                          currentTag!,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                  ],
-                ),
-                backgroundColor: Theme.of(context).cardColor,
-                elevation: 4.0,
-                padding: EdgeInsets.all(0.0),
-              ),
             ),
           ),
         ],
@@ -416,10 +399,13 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: InkWell(
-              onTap: () async {
+            child: BookmarkTagFilterChip(
+              currentTag: currentTag,
+              onPressed: () async {
                 final result = await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => UserBookmarkTagPage()),
+                  MaterialPageRoute(
+                    builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
+                  ),
                 );
                 if (result != null) {
                   String? tag = result['tag'];
@@ -437,17 +423,6 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                   });
                 }
               },
-              child: Chip(
-                label: Row(
-                  children: [
-                    Icon(Icons.sort),
-                    Text(currentTag ?? I18n.of(context).all),
-                  ],
-                ),
-                backgroundColor: Theme.of(context).cardColor,
-                elevation: 4.0,
-                padding: EdgeInsets.all(0.0),
-              ),
             ),
           ),
         ],

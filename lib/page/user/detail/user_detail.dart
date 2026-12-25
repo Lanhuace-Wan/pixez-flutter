@@ -16,6 +16,7 @@
 
 import 'dart:io';
 
+import 'package:bot_toast/bot_toast.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/component/selectable_html.dart';
@@ -103,99 +104,148 @@ class _UserDetailPageState extends State<UserDetailPage> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(8.0),
-            child: DataTable(
-              columns: <DataColumn>[
-                DataColumn(label: Text(I18n.of(context).nickname)),
-                DataColumn(
-                    label: Expanded(child: Text(detail?.user.name ?? ""))),
-              ],
-              rows: <DataRow>[
-                DataRow(cells: [
-                  DataCell(Text(I18n.of(context).painter_id)),
-                  DataCell(Text(detail?.user.id.toString() ?? ""), onTap: () {
-                    try {
-                      Clipboard.setData(
-                          ClipboardData(text: detail!.user.id.toString()));
-                    } catch (e) {}
-                  }),
-                ]),
-                DataRow(cells: [
-                  DataCell(Text(I18n.of(context).total_follow_users)),
-                  DataCell(
-                      Text(detail?.profile.total_follow_users.toString() ?? ""),
-                      onTap: () {
-                    Navigator.of(context).push(
-                        MaterialPageRoute(builder: (BuildContext context) {
-                      return Scaffold(
-                        appBar: AppBar(
-                          title: Text(I18n.of(context).followed),
-                        ),
-                        body: detail == null
-                            ? Container()
-                            : FollowList(id: detail.user.id, isNovel: _isNovel),
-                      );
-                    }));
-                  }),
-                ]),
-                DataRow(cells: [
-                  DataCell(Text(I18n.of(context).total_mypixiv_users)),
-                  DataCell(
-                      Text(
-                          detail?.profile.total_mypixiv_users.toString() ?? ""),
-                      onTap: () {
-                    Navigator.of(context).push(
-                        MaterialPageRoute(builder: (BuildContext context) {
-                      return Scaffold(
-                        appBar: AppBar(),
-                        body: detail == null
-                            ? Container()
-                            : FollowList(
-                                id: detail.user.id,
-                                isFollowMe: true,
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    title: Text(I18n.of(context).nickname),
+                    subtitle: Text(detail?.user.name ?? ''),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(I18n.of(context).painter_id),
+                    subtitle: Text(detail?.user.id.toString() ?? ''),
+                    trailing: const Icon(Icons.copy_outlined),
+                    onTap: detail == null
+                        ? null
+                        : () {
+                            try {
+                              Clipboard.setData(
+                                ClipboardData(text: detail.user.id.toString()),
+                              );
+                              BotToast.showText(
+                                text: I18n.of(context).copied_to_clipboard,
+                              );
+                            } catch (e) {}
+                          },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(I18n.of(context).total_follow_users),
+                    subtitle: Text(
+                      detail?.profile.total_follow_users.toString() ?? '',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (BuildContext context) {
+                            return Scaffold(
+                              appBar: AppBar(
+                                title: Text(I18n.of(context).followed),
                               ),
+                              body: detail == null
+                                  ? Container()
+                                  : FollowList(
+                                      id: detail.user.id,
+                                      isNovel: _isNovel,
+                                    ),
+                            );
+                          },
+                        ),
                       );
-                    }));
-                  }),
-                ]),
-                DataRow(cells: [
-                  DataCell(Text(I18n.of(context).twitter_account)),
-                  DataCell(Text(profile?.twitter_account ?? ""),
-                      onTap: () async {
-                    final url = profile?.twitter_url;
-                    if (url != null) {
-                      try {
-                        if (Platform.isIOS) {
-                          await launchUrlString(url,
-                              mode: LaunchMode.externalApplication);
-                        } else {
-                          await launchUrlString(url);
-                        }
-                      } catch (e) {
-                        SharePlus.instance.share(ShareParams(text: url));
-                      }
-                    }
-                  }),
-                ]),
-                DataRow(cells: [
-                  DataCell(Text(I18n.of(context).gender)),
-                  DataCell(Text(detail?.profile.gender ?? "")),
-                ]),
-                DataRow(cells: [
-                  DataCell(Text(I18n.of(context).job)),
-                  DataCell(Text(detail?.profile.job ?? "")),
-                ]),
-                DataRow(cells: [
-                  DataCell(Text('Pawoo')),
-                  DataCell(Text(public?.pawoo != null ? 'Link' : 'none'),
-                      onTap: () async {
-                    if (public?.pawoo == null || !public!.pawoo) return;
-                    var url = detail?.profile.pawoo_url;
-                    try {
-                      await launchUrlString(url!);
-                    } catch (e) {}
-                  }),
-                ]),
-              ],
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(I18n.of(context).total_mypixiv_users),
+                    subtitle: Text(
+                      detail?.profile.total_mypixiv_users.toString() ?? '',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (BuildContext context) {
+                            return Scaffold(
+                              appBar: AppBar(
+                                title: Text(
+                                  I18n.of(context).total_mypixiv_users,
+                                ),
+                              ),
+                              body: detail == null
+                                  ? Container()
+                                  : FollowList(
+                                      id: detail.user.id,
+                                      isFollowMe: true,
+                                    ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(I18n.of(context).twitter_account),
+                    subtitle: Text(profile?.twitter_account ?? ''),
+                    trailing: profile?.twitter_url != null
+                        ? const Icon(Icons.open_in_new)
+                        : null,
+                    onTap: profile?.twitter_url == null
+                        ? null
+                        : () async {
+                            final url = profile!.twitter_url!;
+                            try {
+                              if (Platform.isIOS) {
+                                await launchUrlString(
+                                  url,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              } else {
+                                await launchUrlString(url);
+                              }
+                            } catch (e) {
+                              SharePlus.instance.share(ShareParams(text: url));
+                            }
+                          },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(I18n.of(context).gender),
+                    subtitle: Text(detail?.profile.gender ?? ''),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: Text(I18n.of(context).job),
+                    subtitle: Text(detail?.profile.job ?? ''),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    title: const Text('Pawoo'),
+                    subtitle: Text(
+                      public?.pawoo == true ? I18n.of(context).link : 'none',
+                    ),
+                    trailing:
+                        public?.pawoo == true &&
+                            detail?.profile.pawoo_url != null
+                        ? const Icon(Icons.open_in_new)
+                        : null,
+                    onTap:
+                        public?.pawoo != true ||
+                            detail?.profile.pawoo_url == null
+                        ? null
+                        : () async {
+                            final url = detail!.profile.pawoo_url!;
+                            try {
+                              await launchUrlString(url);
+                            } catch (e) {}
+                          },
+                  ),
+                ],
+              ),
             ),
           ),
         ),
