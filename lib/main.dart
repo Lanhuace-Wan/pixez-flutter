@@ -52,9 +52,6 @@ import 'package:pixez/utils/motion_util.dart';
 import 'package:pixez/utils/system_ui_helper.dart';
 import 'package:pixez/utils/tray_manager_helper.dart';
 
-export 'package:pixez/utils/app_theme.dart'
-    show adaptAmoledColorScheme, appPageTransitionsTheme, buildAppTheme;
-
 final RouteObserver<ModalRoute<void>> routeObserver =
     RouteObserver<ModalRoute<void>>();
 final UserSetting userSetting = UserSetting();
@@ -119,20 +116,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangePlatformBrightness() {
-    if (userSetting.themeMode == ThemeMode.system && mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
   void dispose() {
     TrayManagerHelper.instance.dispose();
     saveStore.dispose();
     topStore.dispose();
     fetcher.stop();
     subscription.cancel();
-    WidgetsBinding.instance.removeObserver(this);
+    if (Platform.isIOS) WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -152,7 +142,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     muteStore.init();
 
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    if (!Constants.isFluent) {
+      SystemUiHelper.restoreEdgeToEdge();
+    }
+    if (Platform.isIOS) WidgetsBinding.instance.addObserver(this);
     Future.delayed(Duration.zero, () {
       SingleInstancePlugin.argsParser(widget.arguments);
     });
@@ -167,6 +160,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Widget _buildMaterial(BuildContext context) {
     final botToastBuilder = BotToastInit();
+    final platformBrightness =
+        MediaQuery.maybePlatformBrightnessOf(context) ??
+        SchedulerBinding.instance.platformDispatcher.platformBrightness;
     return DynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         return Observer(
@@ -186,35 +182,21 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 brightness: Brightness.dark,
               );
             }
-            final platformBrightness =
-                MediaQuery.maybePlatformBrightnessOf(context) ??
-                SchedulerBinding.instance.platformDispatcher.platformBrightness;
-            final resolvedBrightness = SystemUiHelper.resolveThemeBrightness(
-              userSetting.themeMode,
-              platformBrightness,
-            );
-            SystemUiHelper.applyEdgeToEdge(brightness: resolvedBrightness);
-            final lightTheme = buildAppTheme(colorScheme: lightColorScheme);
-            final darkTheme = buildAppTheme(
-              colorScheme: darkColorScheme,
-              isAMOLED: userSetting.isAMOLED,
-            );
             if (userSetting.themeInitState != 1) {
-              final loadingColorScheme = resolvedBrightness == Brightness.dark
-                  ? darkTheme.colorScheme
-                  : lightTheme.colorScheme;
+              final loadingColorScheme = platformBrightness == Brightness.dark
+                  ? (userSetting.isAMOLED
+                        ? AppTheme.adaptAmoledColorScheme(darkColorScheme)
+                        : darkColorScheme)
+                  : lightColorScheme;
               return AnnotatedRegion<SystemUiOverlayStyle>(
                 value: SystemUiHelper.edgeToEdgeOverlayStyle(
-                  resolvedBrightness,
+                  platformBrightness,
                 ),
-                child: Container(
+                child: ColoredBox(
                   color: loadingColorScheme.surface,
                   child: Center(
-                    child: Material(
-                      color: loadingColorScheme.surface,
-                      child: CircularProgressIndicator(
-                        color: loadingColorScheme.primary,
-                      ),
+                    child: CircularProgressIndicator(
+                      color: loadingColorScheme.primary,
                     ),
                   ),
                 ),
@@ -246,8 +228,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 );
               },
               themeMode: userSetting.themeMode,
-              theme: lightTheme,
-              darkTheme: darkTheme,
+              theme: AppTheme.buildTheme(colorScheme: lightColorScheme),
+              darkTheme: AppTheme.buildTheme(
+                colorScheme: darkColorScheme,
+                isAMOLED: userSetting.isAMOLED,
+              ),
               localizationsDelegates: [
                 AppLocalizations.delegate,
                 ...GlobalMaterialLocalizations.delegates,

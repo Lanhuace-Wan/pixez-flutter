@@ -144,10 +144,7 @@ class _MaterialPickerState extends State<MaterialPicker> {
                             shape: BoxShape.circle,
                             boxShadow: _currentColorType == _colors
                                 ? [
-                              _colorType ==
-                                      Theme.of(context)
-                                          .colorScheme
-                                          .surfaceContainer
+                              _colorType == Theme.of(context).colorScheme.surfaceContainer
                                   ? BoxShadow(
                                 color: (Theme.of(context).brightness == Brightness.light) ? Colors.grey[300]! : Colors.black38,
                                 blurRadius: 10,
@@ -158,10 +155,7 @@ class _MaterialPickerState extends State<MaterialPicker> {
                               ),
                             ]
                                 : null,
-                            border: _colorType ==
-                                    Theme.of(context)
-                                        .colorScheme
-                                        .surfaceContainer
+                            border: _colorType == Theme.of(context).colorScheme.surfaceContainer
                                 ? Border.all(color: (Theme.of(context).brightness == Brightness.light) ? Colors.grey[300]! : Colors.black38, width: 1)
                                 : null,
                           ),

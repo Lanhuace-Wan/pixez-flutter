@@ -1,27 +1,12 @@
-/*
- * Copyright (C) 2020. by perol_notsf, All rights reserved
- *
- * This program is free software: you can redistribute it and/or modify it under
- * the terms of the GNU General Public License as published by the Free Software
- * Foundation, either version 3 of the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
- * FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License along with
- * this program. If not, see <http://www.gnu.org/licenses/>.
- *
- */
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SystemUiHelper {
-  static bool? _isEdgeToEdgeActive;
-  static Brightness? _lastAppliedBrightness;
+  static bool _edgeToEdgeApplied = false;
 
-  static Brightness resolveThemeBrightness(
+  /// Resolves the effective [Brightness] from [themeMode] and
+  /// [platformBrightness].
+  static Brightness resolveBrightness(
     ThemeMode themeMode,
     Brightness platformBrightness,
   ) {
@@ -35,50 +20,48 @@ class SystemUiHelper {
     }
   }
 
+  /// Returns a transparent edge-to-edge [SystemUiOverlayStyle] whose status bar
+  /// and navigation bar icons contrast with [brightness].
   static SystemUiOverlayStyle edgeToEdgeOverlayStyle(Brightness brightness) {
-    final iconBrightness = brightness == Brightness.dark
-        ? Brightness.light
-        : Brightness.dark;
+    final isDark = brightness == Brightness.dark;
+    final iconBrightness = isDark ? Brightness.light : Brightness.dark;
     return SystemUiOverlayStyle(
       systemNavigationBarColor: Colors.transparent,
       systemNavigationBarDividerColor: Colors.transparent,
       systemNavigationBarContrastEnforced: false,
       statusBarColor: Colors.transparent,
-      statusBarIconBrightness: iconBrightness,
       statusBarBrightness: brightness,
+      statusBarIconBrightness: iconBrightness,
       systemNavigationBarIconBrightness: iconBrightness,
     );
   }
 
-  static Future<void> applyEdgeToEdge({
+  /// Enables [SystemUiMode.edgeToEdge] without redundant calls across rebuilds
+  /// unless [force] is true (e.g. when restoring from fullscreen mode).
+  static Future<void> restoreEdgeToEdge({
     Brightness? brightness,
     bool force = false,
   }) async {
-    if (force || _isEdgeToEdgeActive != true) {
-      _isEdgeToEdgeActive = true;
+    if (force || !_edgeToEdgeApplied) {
+      _edgeToEdgeApplied = true;
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
-    if (brightness != null && (force || _lastAppliedBrightness != brightness)) {
-      _lastAppliedBrightness = brightness;
+    if (brightness != null) {
       SystemChrome.setSystemUIOverlayStyle(edgeToEdgeOverlayStyle(brightness));
     }
   }
 
+  /// Hides system bars for fullscreen media viewing.
   static Future<void> enterFullscreen() async {
-    _isEdgeToEdgeActive = false;
+    _edgeToEdgeApplied = false;
     await SystemChrome.setEnabledSystemUIMode(
       SystemUiMode.manual,
-      overlays: const <SystemUiOverlay>[],
+      overlays: const [],
     );
   }
 
-  static Future<void> exitFullscreen({Brightness? brightness}) async {
-    await applyEdgeToEdge(brightness: brightness, force: true);
-  }
-
   @visibleForTesting
-  static void resetForTesting() {
-    _isEdgeToEdgeActive = null;
-    _lastAppliedBrightness = null;
+  static void resetStateForTest() {
+    _edgeToEdgeApplied = false;
   }
 }

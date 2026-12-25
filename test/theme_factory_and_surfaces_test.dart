@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,26 +10,26 @@ import 'package:pixez/utils/system_ui_helper.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('Shared ThemeData factory and AMOLED surface adaptation', () {
-    test('produces symmetric component themes for light, dark, and AMOLED', () {
-      const seed = Color(0xFF4C6EF5);
-      final lightScheme = ColorScheme.fromSeed(seedColor: seed);
+  group('AppTheme shared factory', () {
+    test('builds light, dark, and AMOLED themes with matching component themes', () {
+      final lightScheme = ColorScheme.fromSeed(seedColor: Colors.blue);
       final darkScheme = ColorScheme.fromSeed(
-        seedColor: seed,
+        seedColor: Colors.blue,
         brightness: Brightness.dark,
       );
 
-      final lightTheme = buildAppTheme(colorScheme: lightScheme);
-      final darkTheme = buildAppTheme(colorScheme: darkScheme);
-      final amoledTheme = buildAppTheme(
+      final lightTheme = AppTheme.buildTheme(colorScheme: lightScheme);
+      final darkTheme = AppTheme.buildTheme(colorScheme: darkScheme);
+      final amoledTheme = AppTheme.buildTheme(
         colorScheme: darkScheme,
         isAMOLED: true,
       );
 
       for (final theme in [lightTheme, darkTheme, amoledTheme]) {
         expect(theme.useMaterial3, isTrue);
-        expect(theme.tabBarTheme.dividerColor, Colors.transparent);
         expect(theme.scaffoldBackgroundColor, theme.colorScheme.surface);
+        expect(theme.pageTransitionsTheme, AppTheme.pageTransitionsTheme);
+        expect(theme.tabBarTheme.dividerColor, Colors.transparent);
         expect(
           theme.chipTheme.backgroundColor,
           theme.colorScheme.surfaceContainerLow,
@@ -37,16 +38,6 @@ void main() {
           theme.dialogTheme.backgroundColor,
           theme.colorScheme.surfaceContainerHigh,
         );
-        expect(
-          theme.pageTransitionsTheme.builders.keys,
-          containsAll([
-            TargetPlatform.android,
-            TargetPlatform.iOS,
-            TargetPlatform.linux,
-            TargetPlatform.macOS,
-            TargetPlatform.windows,
-          ]),
-        );
       }
 
       expect(lightTheme.brightness, Brightness.light);
@@ -54,108 +45,134 @@ void main() {
       expect(amoledTheme.brightness, Brightness.dark);
     });
 
-    test(
-      'adapts AMOLED ColorScheme from pure black up to dark tonal steps',
-      () {
-        final darkScheme = ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFB7299),
-          brightness: Brightness.dark,
-        );
-        final amoled = adaptAmoledColorScheme(darkScheme);
-
-        expect(amoled.surface, const Color(0xFF000000));
-        expect(amoled.surfaceContainerLowest, const Color(0xFF000000));
-
-        final lLow = amoled.surfaceContainerLow.computeLuminance();
-        final lMid = amoled.surfaceContainer.computeLuminance();
-        final lHigh = amoled.surfaceContainerHigh.computeLuminance();
-        final lHighest = amoled.surfaceContainerHighest.computeLuminance();
-
-        expect(lLow, greaterThan(0.0));
-        expect(lMid, greaterThan(lLow));
-        expect(lHigh, greaterThan(lMid));
-        expect(lHighest, greaterThan(lHigh));
-        expect(
-          lHighest,
-          lessThan(darkScheme.surfaceContainerHighest.computeLuminance()),
-        );
-      },
-    );
-
-    test('does not alter light ColorScheme when isAMOLED is true', () {
-      final lightScheme = ColorScheme.fromSeed(seedColor: Colors.cyan);
-      final lightTheme = buildAppTheme(
-        colorScheme: lightScheme,
-        isAMOLED: true,
+    test('adapts AMOLED ColorScheme surface roles from pure black upward', () {
+      final darkScheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFFFB7299),
+        brightness: Brightness.dark,
       );
-      expect(lightTheme.colorScheme.surface, lightScheme.surface);
-      expect(lightTheme.scaffoldBackgroundColor, lightScheme.surface);
+      final amoled = AppTheme.adaptAmoledColorScheme(darkScheme);
+
+      expect(amoled.surface, const Color(0xFF000000));
+      expect(amoled.surfaceContainerLowest, const Color(0xFF000000));
+      expect(
+        amoled.surfaceContainerLow.computeLuminance(),
+        greaterThan(amoled.surfaceContainerLowest.computeLuminance()),
+      );
+      expect(
+        amoled.surfaceContainer.computeLuminance(),
+        greaterThan(amoled.surfaceContainerLow.computeLuminance()),
+      );
+      expect(
+        amoled.surfaceContainerHigh.computeLuminance(),
+        greaterThan(amoled.surfaceContainer.computeLuminance()),
+      );
+      expect(
+        amoled.surfaceContainerHighest.computeLuminance(),
+        greaterThan(amoled.surfaceContainerHigh.computeLuminance()),
+      );
+      expect(amoled.onSurface, darkScheme.onSurface);
+      expect(amoled.primary, darkScheme.primary);
     });
 
-    testWidgets(
-      'AMOLED scaffold, profile surface, and TabBar render pure black surface tokens',
-      (tester) async {
-        final amoledTheme = buildAppTheme(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.blue,
-            brightness: Brightness.dark,
-          ),
-          isAMOLED: true,
-        );
+    test('adaptAmoledColorScheme leaves light schemes unchanged', () {
+      final lightScheme = ColorScheme.fromSeed(seedColor: Colors.cyan);
+      expect(AppTheme.adaptAmoledColorScheme(lightScheme), lightScheme);
+    });
 
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: amoledTheme,
-            home: DefaultTabController(
-              length: 2,
-              child: Builder(
-                builder: (context) {
-                  return Scaffold(
+    test('preserves dynamic color harmonization across light, dark, and AMOLED', () {
+      final lightDynamic = ColorScheme.fromSeed(seedColor: Colors.green)
+          .harmonized();
+      final darkDynamic = ColorScheme.fromSeed(
+        seedColor: Colors.green,
+        brightness: Brightness.dark,
+      ).harmonized();
+
+      final lightTheme = AppTheme.buildTheme(colorScheme: lightDynamic);
+      final darkTheme = AppTheme.buildTheme(colorScheme: darkDynamic);
+      final amoledTheme = AppTheme.buildTheme(
+        colorScheme: darkDynamic,
+        isAMOLED: true,
+      );
+
+      expect(lightTheme.colorScheme.primary, lightDynamic.primary);
+      expect(darkTheme.colorScheme.primary, darkDynamic.primary);
+      expect(amoledTheme.colorScheme.primary, darkDynamic.primary);
+      expect(amoledTheme.colorScheme.surface, const Color(0xFF000000));
+    });
+
+    testWidgets('AMOLED theme renders pure-black scaffold and tonal containers', (
+      WidgetTester tester,
+    ) async {
+      final darkScheme = ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        brightness: Brightness.dark,
+      );
+      final amoledTheme = AppTheme.buildTheme(
+        colorScheme: darkScheme,
+        isAMOLED: true,
+      );
+
+      late ColorScheme resolvedScheme;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: amoledTheme,
+          home: DefaultTabController(
+            length: 2,
+            child: Builder(
+              builder: (context) {
+                resolvedScheme = Theme.of(context).colorScheme;
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiHelper.edgeToEdgeOverlayStyle(
+                    Theme.of(context).brightness,
+                  ),
+                  child: Scaffold(
+                    appBar: AppBar(
+                      bottom: const TabBar(
+                        tabs: [Tab(text: 'Works'), Tab(text: 'Bookmark')],
+                      ),
+                    ),
                     body: Column(
                       children: [
                         Container(
-                          key: const Key('profile_header'),
-                          height: 48,
-                          color: Theme.of(context).colorScheme.surface,
+                          key: const ValueKey('profile_header'),
+                          color: resolvedScheme.surface,
+                          child: const Text('Artist'),
                         ),
-                        Container(
-                          key: const Key('tab_bar_container'),
-                          color: Theme.of(context).colorScheme.surface,
-                          child: const TabBar(
-                            tabs: [
-                              Tab(text: 'Works'),
-                              Tab(text: 'Bookmarks'),
-                            ],
-                          ),
-                        ),
+                        const Chip(label: Text('Tag')),
                       ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
           ),
-        );
+        ),
+      );
 
-        final header = tester.widget<Container>(
-          find.byKey(const Key('profile_header')),
-        );
-        final tabBarContainer = tester.widget<Container>(
-          find.byKey(const Key('tab_bar_container')),
-        );
-        expect(header.color, const Color(0xFF000000));
-        expect(tabBarContainer.color, const Color(0xFF000000));
-        expect(amoledTheme.scaffoldBackgroundColor, const Color(0xFF000000));
-      },
-    );
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, isNull);
+      expect(resolvedScheme.surface, const Color(0xFF000000));
+
+      final header = tester.widget<Container>(
+        find.byKey(const ValueKey('profile_header')),
+      );
+      expect(header.color, const Color(0xFF000000));
+
+      final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+        find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+      );
+      expect(region.value.statusBarIconBrightness, Brightness.light);
+      expect(region.value.systemNavigationBarIconBrightness, Brightness.light);
+      expect(region.value.statusBarBrightness, Brightness.dark);
+    });
   });
 
-  group('SystemUiHelper edge-to-edge and fullscreen restoration', () {
-    late List<MethodCall> platformCalls;
+  group('SystemUiHelper', () {
+    final List<MethodCall> platformCalls = <MethodCall>[];
 
     setUp(() {
-      SystemUiHelper.resetForTesting();
-      platformCalls = <MethodCall>[];
+      platformCalls.clear();
+      SystemUiHelper.resetStateForTest();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
             platformCalls.add(call);
@@ -166,110 +183,111 @@ void main() {
     tearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, null);
-      SystemUiHelper.resetForTesting();
     });
 
-    test(
-      'resolves theme brightness from ThemeMode and platform brightness',
-      () {
-        expect(
-          SystemUiHelper.resolveThemeBrightness(
-            ThemeMode.light,
-            Brightness.dark,
-          ),
-          Brightness.light,
-        );
-        expect(
-          SystemUiHelper.resolveThemeBrightness(
-            ThemeMode.dark,
-            Brightness.light,
-          ),
-          Brightness.dark,
-        );
-        expect(
-          SystemUiHelper.resolveThemeBrightness(
-            ThemeMode.system,
-            Brightness.dark,
-          ),
-          Brightness.dark,
-        );
-        expect(
-          SystemUiHelper.resolveThemeBrightness(
-            ThemeMode.system,
-            Brightness.light,
-          ),
-          Brightness.light,
-        );
-      },
-    );
+    test('resolves brightness from ThemeMode and platformBrightness', () {
+      expect(
+        SystemUiHelper.resolveBrightness(ThemeMode.light, Brightness.dark),
+        Brightness.light,
+      );
+      expect(
+        SystemUiHelper.resolveBrightness(ThemeMode.dark, Brightness.light),
+        Brightness.dark,
+      );
+      expect(
+        SystemUiHelper.resolveBrightness(ThemeMode.system, Brightness.dark),
+        Brightness.dark,
+      );
+      expect(
+        SystemUiHelper.resolveBrightness(ThemeMode.system, Brightness.light),
+        Brightness.light,
+      );
+    });
 
-    test(
-      'binds status and navigation bar icon brightness to theme brightness',
-      () {
-        final lightStyle = SystemUiHelper.edgeToEdgeOverlayStyle(
-          Brightness.light,
-        );
-        expect(lightStyle.statusBarColor, Colors.transparent);
-        expect(lightStyle.systemNavigationBarColor, Colors.transparent);
-        expect(lightStyle.systemNavigationBarContrastEnforced, isFalse);
-        expect(lightStyle.statusBarIconBrightness, Brightness.dark);
-        expect(lightStyle.statusBarBrightness, Brightness.light);
-        expect(lightStyle.systemNavigationBarIconBrightness, Brightness.dark);
+    test('binds icon brightness inversely to theme brightness for Android and iOS', () {
+      final lightOverlay = SystemUiHelper.edgeToEdgeOverlayStyle(
+        Brightness.light,
+      );
+      expect(lightOverlay.statusBarColor, Colors.transparent);
+      expect(lightOverlay.systemNavigationBarColor, Colors.transparent);
+      expect(lightOverlay.systemNavigationBarDividerColor, Colors.transparent);
+      expect(lightOverlay.systemNavigationBarContrastEnforced, isFalse);
+      expect(lightOverlay.statusBarBrightness, Brightness.light);
+      expect(lightOverlay.statusBarIconBrightness, Brightness.dark);
+      expect(lightOverlay.systemNavigationBarIconBrightness, Brightness.dark);
 
-        final darkStyle = SystemUiHelper.edgeToEdgeOverlayStyle(
-          Brightness.dark,
-        );
-        expect(darkStyle.statusBarIconBrightness, Brightness.light);
-        expect(darkStyle.statusBarBrightness, Brightness.dark);
-        expect(darkStyle.systemNavigationBarIconBrightness, Brightness.light);
-      },
-    );
+      final darkOverlay = SystemUiHelper.edgeToEdgeOverlayStyle(
+        Brightness.dark,
+      );
+      expect(darkOverlay.statusBarBrightness, Brightness.dark);
+      expect(darkOverlay.statusBarIconBrightness, Brightness.light);
+      expect(darkOverlay.systemNavigationBarIconBrightness, Brightness.light);
+    });
 
-    test(
-      'deduplicates setEnabledSystemUIMode across repeated rebuilds',
-      () async {
-        await SystemUiHelper.applyEdgeToEdge(brightness: Brightness.light);
-        await SystemUiHelper.applyEdgeToEdge(brightness: Brightness.light);
-        await SystemUiHelper.applyEdgeToEdge(brightness: Brightness.dark);
+    testWidgets('avoids redundant setEnabledSystemUIMode calls unless forced or after fullscreen', (
+      WidgetTester tester,
+    ) async {
+      await SystemUiHelper.restoreEdgeToEdge();
+      await SystemUiHelper.restoreEdgeToEdge();
 
-        final uiModeCalls = platformCalls
-            .where((c) => c.method == 'SystemChrome.setEnabledSystemUIMode')
-            .toList();
-        final overlayCalls = platformCalls
-            .where((c) => c.method == 'SystemChrome.setSystemUIOverlayStyle')
-            .toList();
+      final modeCalls = platformCalls
+          .where((c) => c.method == 'SystemChrome.setEnabledSystemUIMode')
+          .toList();
+      expect(modeCalls.length, 1);
+      expect(modeCalls.single.arguments, 'SystemUiMode.edgeToEdge');
 
-        expect(uiModeCalls.length, 1);
-        expect(uiModeCalls.single.arguments, 'SystemUiMode.edgeToEdge');
-        expect(overlayCalls.length, 2);
-      },
-    );
+      await SystemUiHelper.enterFullscreen();
+      await SystemUiHelper.restoreEdgeToEdge(
+        brightness: Brightness.light,
+        force: true,
+      );
+      await tester.pump();
 
-    test(
-      'enterFullscreen and exitFullscreen restore SystemUiMode.edgeToEdge',
-      () async {
-        await SystemUiHelper.applyEdgeToEdge(brightness: Brightness.dark);
-        platformCalls.clear();
+      final allModeCalls = platformCalls
+          .where((c) => c.method == 'SystemChrome.setEnabledSystemUIMode')
+          .toList();
+      expect(allModeCalls.length, 2);
+      expect(allModeCalls[0].arguments, 'SystemUiMode.edgeToEdge');
+      expect(allModeCalls[1].arguments, 'SystemUiMode.edgeToEdge');
 
-        await SystemUiHelper.enterFullscreen();
-        await SystemUiHelper.exitFullscreen(brightness: Brightness.dark);
+      final overlayCalls = platformCalls
+          .where((c) => c.method == 'SystemChrome.setEnabledSystemUIOverlays')
+          .toList();
+      expect(overlayCalls.length, 1);
+      expect(overlayCalls.single.arguments, isEmpty);
 
-        final overlayHideCalls = platformCalls
-            .where((c) => c.method == 'SystemChrome.setEnabledSystemUIOverlays')
-            .toList();
-        final uiModeCalls = platformCalls
-            .where((c) => c.method == 'SystemChrome.setEnabledSystemUIMode')
-            .toList();
-        expect(overlayHideCalls.length, 1);
-        expect(overlayHideCalls.single.arguments, isEmpty);
-        expect(uiModeCalls.length, 1);
-        expect(uiModeCalls.single.arguments, 'SystemUiMode.edgeToEdge');
-      },
-    );
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.dark,
+      );
+      expect(
+        SystemChrome.latestStyle?.systemNavigationBarIconBrightness,
+        Brightness.dark,
+      );
+      expect(
+        SystemChrome.latestStyle?.statusBarBrightness,
+        Brightness.light,
+      );
+
+      await SystemUiHelper.restoreEdgeToEdge(brightness: Brightness.dark);
+      await tester.pump();
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.light,
+      );
+      expect(
+        SystemChrome.latestStyle?.systemNavigationBarIconBrightness,
+        Brightness.light,
+      );
+      expect(
+        SystemChrome.latestStyle?.statusBarBrightness,
+        Brightness.dark,
+      );
+    });
   });
 
-  group('Static MD3 theme and surface migration guards', () {
-    test('no Material UI file under lib/ uses Theme.of(context).cardColor/canvasColor/primaryColor', () {
+  group('Codebase surface & theme invariants', () {
+    test('zero legacy cardColor, canvasColor, or primaryColor lookups remain outside lib/fluent/', () {
       final libDir = Directory('lib');
       final legacyPattern = RegExp(
         r'Theme\.of\(context\)\.(cardColor|canvasColor|primaryColor)\b',
@@ -279,32 +297,34 @@ void main() {
       for (final entity in libDir.listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         final normalized = entity.path.replaceAll('\\', '/');
-        if (normalized.startsWith('lib/fluent/') ||
-            normalized.startsWith('lib/generated/') ||
-            normalized.startsWith('lib/src/generated/')) {
-          continue;
-        }
+        if (normalized.startsWith('lib/fluent/')) continue;
         final content = entity.readAsStringSync();
-        for (final match in legacyPattern.allMatches(content)) {
-          violations.add('$normalized: ${match.group(0)}');
+        if (legacyPattern.hasMatch(content)) {
+          violations.add(normalized);
         }
       }
 
       expect(violations, isEmpty);
     });
 
-    test('theme_page.dart stores plain Color presets instead of ThemeData', () {
+    test('theme_page.dart skinList stores plain Color entries instead of ThemeData', () {
       final content = File('lib/page/theme/theme_page.dart').readAsStringSync();
       expect(content, contains('List<Color> skinList'));
-      expect(content, isNot(contains(RegExp(r'\bThemeData\('))));
+      expect(content, isNot(contains(RegExp(r'\bThemeData\s*\('))));
     });
 
-    test('photo_zoom_page.dart restores edge-to-edge via SystemUiHelper', () {
-      final content = File('lib/page/zoom/photo_zoom_page.dart')
-          .readAsStringSync();
-      expect(content, contains('SystemUiHelper.exitFullscreen'));
-      expect(content, contains('SystemUiHelper.enterFullscreen'));
+    test('photo_zoom_page.dart restores edge-to-edge via SystemUiHelper instead of SystemUiMode.manual', () {
+      final content = File(
+        'lib/page/zoom/photo_zoom_page.dart',
+      ).readAsStringSync();
       expect(content, isNot(contains('SystemUiMode.manual')));
+      expect(content, contains('SystemUiHelper.enterFullscreen()'));
+      expect(
+        RegExp(r'SystemUiHelper\.restoreEdgeToEdge\(')
+            .allMatches(content)
+            .length,
+        2,
+      );
     });
   });
 }

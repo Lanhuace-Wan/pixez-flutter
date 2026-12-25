@@ -36,12 +36,12 @@ class PhotoZoomPage extends StatefulWidget {
 class _PhotoZoomPageState extends State<PhotoZoomPage> {
   late Illusts _illusts;
   int _index = 0;
-  Brightness? _resolvedBrightness;
+  Brightness? _lastBrightness;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _resolvedBrightness = Theme.of(this.context).brightness;
+    _lastBrightness = Theme.of(this.context).brightness;
   }
 
   @override
@@ -64,7 +64,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   @override
   void dispose() {
     if (_fullScreen) {
-      SystemUiHelper.exitFullscreen(brightness: _resolvedBrightness);
+      SystemUiHelper.restoreEdgeToEdge(
+        brightness: _lastBrightness,
+        force: true,
+      );
     }
     super.dispose();
   }
@@ -177,8 +180,9 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                 setState(() {
                   _fullScreen = false;
                 });
-                SystemUiHelper.exitFullscreen(
+                SystemUiHelper.restoreEdgeToEdge(
                   brightness: Theme.of(context).brightness,
+                  force: true,
                 );
               },
               icon: Icon(
