@@ -47,6 +47,7 @@ import 'package:pixez/page/picture/tag_for_illust_page.dart';
 import 'package:pixez/page/picture/ugoira_loader.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez/utils/illust_pane_layout.dart';
 import 'package:pixez/page/report/report_items_page.dart';
 import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/user/user_store.dart';
@@ -76,21 +77,25 @@ class IllustLightingPage extends StatefulWidget {
 class _IllustLightingPageState extends State<IllustLightingPage> {
   @override
   Widget build(BuildContext context) {
-    switch (userSetting.padMode) {
-      case 0:
-        MediaQueryData mediaQuery = MediaQuery.of(context);
-        final ori = mediaQuery.size.width > mediaQuery.size.height;
-        if (ori)
-          return _buildRow();
-        else
-          return _buildVertical();
-      case 1:
-        return _buildVertical();
-      case 2:
-        return _buildRow();
-      default:
-        return Container();
-    }
+    return Observer(
+      builder: (context) {
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final padMode = userSetting.padMode;
+            if (padMode < 0 || padMode > 2) {
+              return Container();
+            }
+            if (IllustPaneLayout.shouldUseTwoPane(
+              constraints.maxWidth,
+              padMode: padMode,
+            )) {
+              return _buildRow();
+            }
+            return _buildVertical();
+          },
+        );
+      },
+    );
   }
 
   _buildVertical() {

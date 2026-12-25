@@ -294,4 +294,60 @@ void main() {
       expect(find.text('Novel Page 4'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Md3NavigationShell follows MD3 WindowSizeClass across Compact, Medium, and Expanded widths',
+    (WidgetTester tester) async {
+      Widget buildShell() {
+        return _wrapWithApp(
+          Builder(
+            builder: (context) {
+              final l10n = AppLocalizations.of(context)!;
+              return Md3NavigationShell(
+                destinations: Md3NavigationDestinations.illust(l10n),
+                selectedIndex: 0,
+                onDestinationSelected: (_) {},
+                railTrailing: const Md3RailAvatarFrame(
+                  child: CircleAvatar(child: Text('U')),
+                ),
+                body: const Center(child: Text('Body')),
+              );
+            },
+          ),
+        );
+      }
+
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      // Compact landscape (< 600dp): NavigationBar
+      await tester.binding.setSurfaceSize(const Size(550, 360));
+      await tester.pumpWidget(buildShell());
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(NavigationRail), findsNothing);
+
+      // Medium portrait tablet (600-839dp): collapsed NavigationRail
+      await tester.binding.setSurfaceSize(const Size(768, 1024));
+      await tester.pumpWidget(buildShell());
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      final mediumRail =
+          tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(mediumRail.extended, isFalse);
+      expect(mediumRail.labelType, NavigationRailLabelType.all);
+
+      // Expanded tablet/desktop (>= 840dp): extended NavigationRail
+      await tester.binding.setSurfaceSize(const Size(1024, 768));
+      await tester.pumpWidget(buildShell());
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(NavigationRail), findsOneWidget);
+      final expandedRail =
+          tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(expandedRail.extended, isTrue);
+      expect(expandedRail.labelType, NavigationRailLabelType.none);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

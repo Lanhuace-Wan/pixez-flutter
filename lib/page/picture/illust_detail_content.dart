@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_badge.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
 import 'package:pixez/er/leader.dart';
@@ -120,21 +121,25 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
             ),
           ),
           if (data.series != null)
-            GestureDetector(
-              onTap: () {
+            TextButton(
+              style: TextButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: () {
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => IllustSeriesPage(
                           id: data.series!.id,
                         )));
               },
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                  margin: EdgeInsets.only(left: 0, bottom: 0),
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${data.series?.title ?? ''}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  )),
+              child: Text(
+                '${data.series?.title ?? ''}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+              ),
             ),
           SizedBox(
             height: 8.0,
@@ -244,33 +249,12 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
       padding: const EdgeInsets.only(left: 16.0, right: 16.0, top: 8.0),
       child: Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 6,
+        spacing: 8,
+        runSpacing: 0,
         children: [
           if (data.illustAIType == 2)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
-              ),
-              child: RichText(
-                  textAlign: TextAlign.start,
-                  text: TextSpan(
-                      text: "${I18n.of(context).ai_generated}",
-                      children: [
-                        TextSpan(
-                          text: " ",
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall!
-                              .copyWith(fontSize: 12),
-                        ),
-                      ],
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleSmall!
-                          .copyWith(color: Colors.white, fontSize: 12))),
+            Md3Badge(
+              label: I18n.of(context).ai_generated,
             ),
           for (var f in data.tags) buildRow(context, f)
         ],
@@ -284,14 +268,14 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
         : data.caption;
     if (caption.isEmpty && _illustStore?.captionFetchError == true) {
       return Container(
-        margin: EdgeInsets.only(top: 4),
-        child: Container(
-          child: Center(
-            child: InkWell(
-                onTap: () {
-                  _illustStore?.fetch();
-                },
-                child: Icon(Icons.refresh)),
+        margin: const EdgeInsets.only(top: 4),
+        child: Center(
+          child: IconButton(
+            tooltip: I18n.of(context).retry,
+            onPressed: () {
+              _illustStore?.fetch();
+            },
+            icon: const Icon(Icons.refresh),
           ),
         ),
       );
@@ -314,7 +298,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
         padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 14),
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.onInverseSurface,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.all(Radius.circular(16)),
           ),
           child: Padding(
@@ -474,55 +458,47 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
   }
 
   Widget buildRow(BuildContext context, Tags f) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.titleSmall!.copyWith(
+      fontSize: 12,
+      color: theme.colorScheme.onSecondaryContainer,
+    );
     return GestureDetector(
       onLongPress: () async {
         HapticUtil.heavy();
         await _longPressTag(context, f);
       },
-      onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(builder: (context) {
-          return ResultPage(
-            word: f.name,
-            translatedName: f.translatedName ?? "",
-          );
-        }));
-      },
-      child: Container(
-        height: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.secondaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12.5)),
+      child: ActionChip(
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+        backgroundColor: theme.colorScheme.secondaryContainer,
+        side: BorderSide.none,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(8)),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RichText(
-                textAlign: TextAlign.start,
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                text: TextSpan(
-                    text: "#${f.name}",
-                    children: [
-                      TextSpan(
-                        text: " ",
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall!
-                            .copyWith(fontSize: 12),
-                      ),
-                      if (f.translatedName != null)
-                        TextSpan(
-                            text: "${f.translatedName}",
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall!
-                                .copyWith(fontSize: 12))
-                    ],
-                    style: Theme.of(context).textTheme.titleSmall!.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontSize: 12))),
-          ],
+        onPressed: () {
+          Navigator.of(context).push(MaterialPageRoute(builder: (context) {
+            return ResultPage(
+              word: f.name,
+              translatedName: f.translatedName ?? "",
+            );
+          }));
+        },
+        label: Text.rich(
+          TextSpan(
+            text: "#${f.name}",
+            children: [
+              if (f.translatedName != null && f.translatedName!.isNotEmpty) ...[
+                TextSpan(text: " ", style: labelStyle),
+                TextSpan(text: "${f.translatedName}", style: labelStyle),
+              ],
+            ],
+            style: labelStyle.copyWith(color: theme.colorScheme.primary),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

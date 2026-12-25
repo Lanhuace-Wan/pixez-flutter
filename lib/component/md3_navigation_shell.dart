@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/utils/window_size_class.dart';
 
 class Md3NavigationDestination {
   final IconData icon;
@@ -168,22 +169,26 @@ class Md3NavigationShell extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth > constraints.maxHeight;
+        final sizeClass = WindowSizeClass.fromConstraints(constraints);
+        final isCompact = sizeClass.isCompact;
+        final isExpanded = sizeClass.isExpanded;
         return Scaffold(
-          extendBody: !wide && extendBody,
+          extendBody: isCompact && extendBody,
           floatingActionButton: floatingActionButton,
           body: Row(
             children: [
-              if (wide) ...[
-                _buildRail(context),
+              if (!isCompact) ...[
+                _buildRail(context, extended: isExpanded),
                 const VerticalDivider(thickness: 1, width: 1),
               ],
-              Expanded(child: body),
+              Expanded(
+                key: const ValueKey('adaptive_navigation_shell_body'),
+                child: body,
+              ),
             ],
           ),
-          bottomNavigationBar: wide
-              ? null
-              : AnimatedContainer(
+          bottomNavigationBar: isCompact
+              ? AnimatedContainer(
                   duration: const Duration(milliseconds: 400),
                   transform: Matrix4.translationValues(
                     0,
@@ -191,7 +196,8 @@ class Md3NavigationShell extends StatelessWidget {
                     0,
                   ),
                   child: _buildNavigationBar(context),
-                ),
+                )
+              : null,
         );
       },
     );
@@ -212,7 +218,7 @@ class Md3NavigationShell extends StatelessWidget {
     );
   }
 
-  Widget _buildRail(BuildContext context) {
+  Widget _buildRail(BuildContext context, {required bool extended}) {
     return LayoutBuilder(
       builder: (context, railConstraints) {
         return SingleChildScrollView(
@@ -220,8 +226,11 @@ class Md3NavigationShell extends StatelessWidget {
             constraints: BoxConstraints(minHeight: railConstraints.maxHeight),
             child: IntrinsicHeight(
               child: NavigationRail(
+                extended: extended,
                 selectedIndex: selectedIndex,
-                labelType: NavigationRailLabelType.all,
+                labelType: extended
+                    ? NavigationRailLabelType.none
+                    : NavigationRailLabelType.all,
                 onDestinationSelected: onDestinationSelected,
                 destinations: [
                   for (final destination in destinations)

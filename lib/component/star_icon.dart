@@ -18,10 +18,16 @@ import 'package:material_ui/material_ui.dart';
 
 class StarIcon extends StatefulWidget {
   final int state;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final String? tooltip;
 
   const StarIcon({
     Key? key,
     required this.state,
+    this.onTap,
+    this.onLongPress,
+    this.tooltip,
   }) : super(key: key);
 
   @override
@@ -49,28 +55,48 @@ class _StarIconState extends State<StarIcon> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 40,
-      height: 40,
-      color: Colors.transparent,
-      child: _buildData(state),
+    final Widget content = Material(
+      type: MaterialType.transparency,
+      child: InkResponse(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        customBorder: const CircleBorder(),
+        radius: 24,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: _buildData(state),
+          ),
+        ),
+      ),
     );
+    if (widget.tooltip != null) {
+      return Tooltip(
+        message: widget.tooltip!,
+        child: content,
+      );
+    }
+    return content;
   }
 
   Widget _buildData(int state) {
+    final colorScheme = Theme.of(context).colorScheme;
     switch (state) {
       case 0:
         return Icon(
           Icons.favorite_border,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          color: colorScheme.onSurfaceVariant,
         );
       case 1:
-        return Icon(Icons.favorite,
-            color: Theme.of(context).colorScheme.onSurfaceVariant);
+        return Icon(
+          Icons.favorite,
+          color: colorScheme.onSurfaceVariant,
+        );
       default:
         return Icon(
           Icons.favorite,
-          color: Colors.red,
+          color: colorScheme.error,
         );
     }
   }

@@ -248,6 +248,9 @@
   "search_word_hint": "Search title or name like",
   "save_effect": "Save effect",
   "layout_mode": "Layout mode",
+  "layout_mode_auto": "Automático",
+  "layout_mode_single_pane": "Panel único",
+  "layout_mode_split_pane": "Panel dividido",
   "share_info_format": "Share info format",
   "account_deletion": "account_deletion",
   "account_deletion_subtitle": "This will log you out of your account and go to the webpage to delete your account",
@@ -350,5 +353,9 @@
   "date_preset_6months": "6 meses",
   "date_preset_1year": "1 año",
   "date_preset_custom": "Intervalo personalizado",
-  "related_users": "Usuarios relacionados"
+  "related_users": "Usuarios relacionados",
+  "back": "Atrás",
+  "finish": "Finalizar",
+  "token": "Token",
+  "logout_all_accounts_warning": "Esto cerrará la sesión y eliminará todas las cuentas guardadas en este dispositivo."
 }
