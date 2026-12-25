@@ -189,52 +189,67 @@ class NovelSeriesPage extends HookConsumerWidget {
                           ),
                         ),
                         SizedBox(height: 12),
-                        GestureDetector(
-                          onTap: () {
-                            if (data.novelSeriesDetail.watchlistAdded == true) {
-                              ref
-                                  .read(novelSeriesProvider.notifier)
-                                  .removeWatchlist();
-                              ref
-                                  .read(novelWatchListStoreProvider.notifier)
-                                  .fetch();
-                            } else {
-                              ref
-                                  .read(novelSeriesProvider.notifier)
-                                  .addWatchlist();
-                              ref
-                                  .read(novelWatchListStoreProvider.notifier)
-                                  .fetch();
+                        Builder(
+                          builder: (context) {
+                            final colorScheme = Theme.of(context).colorScheme;
+                            final watchlistAdded =
+                                data.novelSeriesDetail.watchlistAdded == true;
+                            void onWatchlistPressed() {
+                              if (watchlistAdded) {
+                                ref
+                                    .read(novelSeriesProvider.notifier)
+                                    .removeWatchlist();
+                                ref
+                                    .read(novelWatchListStoreProvider.notifier)
+                                    .fetch();
+                              } else {
+                                ref
+                                    .read(novelSeriesProvider.notifier)
+                                    .addWatchlist();
+                                ref
+                                    .read(novelWatchListStoreProvider.notifier)
+                                    .fetch();
+                              }
                             }
+
+                            final shape = RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(21),
+                            );
+                            const padding = EdgeInsets.symmetric(
+                              vertical: 8,
+                              horizontal: 12,
+                            );
+
+                            if (watchlistAdded) {
+                              return OutlinedButton(
+                                onPressed: onWatchlistPressed,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: colorScheme.onSurface,
+                                  side: BorderSide(
+                                    color: colorScheme.outline,
+                                    width: 1,
+                                  ),
+                                  padding: padding,
+                                  shape: shape,
+                                ),
+                                child: Text(
+                                  I18n.of(context).watchlist_added,
+                                ),
+                              );
+                            }
+                            return FilledButton(
+                              onPressed: onWatchlistPressed,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: colorScheme.primary,
+                                foregroundColor: colorScheme.onPrimary,
+                                padding: padding,
+                                shape: shape,
+                              ),
+                              child: Text(
+                                I18n.of(context).add_to_watchlist,
+                              ),
+                            );
                           },
-                          behavior: HitTestBehavior.opaque,
-                          child: Container(
-                            decoration: data.novelSeriesDetail.watchlistAdded ==
-                                    true
-                                ? BoxDecoration(
-                                    border: Border.all(
-                                        color: Colors.black, width: 1),
-                                    borderRadius: BorderRadius.circular(21),
-                                  )
-                                : BoxDecoration(
-                                    color: Colors.blue,
-                                    borderRadius: BorderRadius.circular(21)),
-                            padding: EdgeInsets.symmetric(
-                                vertical: 8, horizontal: 12),
-                            child: Text(
-                                data.novelSeriesDetail.watchlistAdded == true
-                                    ? I18n.of(context).watchlist_added
-                                    : I18n.of(context).add_to_watchlist,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelLarge
-                                    ?.copyWith(
-                                        color: data.novelSeriesDetail
-                                                    .watchlistAdded ==
-                                                true
-                                            ? Colors.black
-                                            : Colors.white)),
-                          ),
                         ),
                         SizedBox(height: 12),
                       ],

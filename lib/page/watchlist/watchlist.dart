@@ -132,25 +132,27 @@ class MangaSeriesItem extends StatelessWidget {
                   Text(data.lastPublishedContentDatetime?.toShortTime() ?? '',
                       style: Theme.of(context).textTheme.bodySmall),
                   SizedBox(height: 8),
-                  ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: InkWell(
-                        onTap: () {
+                  Builder(
+                    builder: (context) {
+                      final colorScheme = Theme.of(context).colorScheme;
+                      return FilledButton(
+                        onPressed: () {
                           Leader.push(context,
                               IllustLightingPage(id: data.latestContentId));
                         },
-                        child: Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            child: Text(I18n.of(context).view_latest,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium!
-                                    .copyWith(color: Colors.white))),
-                      ))
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colorScheme.primary,
+                          foregroundColor: colorScheme.onPrimary,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                        child: Text(I18n.of(context).view_latest),
+                      );
+                    },
+                  )
                 ],
               ),
             ],
