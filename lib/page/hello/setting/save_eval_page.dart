@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
+import 'package:pixez/page/hello/setting/save_eval_clipboard.dart';
 
 class SaveEvalPage extends StatefulWidget {
   final String? eval;
@@ -18,6 +19,8 @@ class SaveEvalPage extends StatefulWidget {
 class _SaveEvalPageState extends State<SaveEvalPage> {
   late TextEditingController _textEditingController;
   String? _fileName;
+  String? _clipboardNotice;
+  bool _clipboardNoticeIsError = false;
   Illusts _illusts = Illusts(
       id: 100000,
       title: "title",
@@ -123,6 +126,37 @@ function eval(illust, index, mime) {
               title: Text("Example output file name:"),
               subtitle: Text(_fileName ?? "undefined"),
             ),
+            if (_clipboardNotice != null)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                child: Material(
+                  color: _clipboardNoticeIsError
+                      ? Theme.of(context).colorScheme.errorContainer
+                      : Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(8.0),
+                  child: ListTile(
+                    leading: Icon(
+                      _clipboardNoticeIsError
+                          ? Icons.error_outline
+                          : Icons.info_outline,
+                      color: _clipboardNoticeIsError
+                          ? Theme.of(context).colorScheme.onErrorContainer
+                          : Theme.of(context).colorScheme.onSecondaryContainer,
+                    ),
+                    title: Text(
+                      _clipboardNotice!,
+                      style: TextStyle(
+                        color: _clipboardNoticeIsError
+                            ? Theme.of(context).colorScheme.onErrorContainer
+                            : Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Container(
               height: 200,
               child: Padding(
@@ -142,17 +176,33 @@ function eval(illust, index, mime) {
             ListTile(
               leading: Icon(Icons.read_more),
               title: Text("Read script from scheme"),
-              onTap: () {
-                Clipboard.getData("text/plain").then((value) {
-                  if (value == null || value.text == null) return;
-                  if (!value.text!.startsWith("pixez")) return;
-                  final link = Uri.tryParse(value.text!);
-                  if (link == null) return;
-                  final base64 = link.queryParameters["code"];
-                  if (base64 == null) return;
-                  final result = String.fromCharCodes(base64Decode(base64));
-                  run(result);
-                });
+              onTap: () async {
+                final value = await Clipboard.getData("text/plain");
+                if (!mounted) return;
+                final decoded = decodeClipboardScript(value?.text);
+                switch (decoded.status) {
+                  case ClipboardScriptStatus.ignored:
+                    return;
+                  case ClipboardScriptStatus.loaded:
+                    const notice =
+                        "Script loaded from clipboard. Please review it before tapping \"Run and test\".";
+                    setState(() {
+                      _textEditingController.text = decoded.script!;
+                      _clipboardNotice = notice;
+                      _clipboardNoticeIsError = false;
+                    });
+                    BotToast.showText(text: notice);
+                    return;
+                  case ClipboardScriptStatus.invalid:
+                    final errorText =
+                        decoded.errorMessage ?? "Invalid script link";
+                    setState(() {
+                      _clipboardNotice = errorText;
+                      _clipboardNoticeIsError = true;
+                    });
+                    BotToast.showText(text: errorText);
+                    return;
+                }
               },
             ),
             ListTile(
@@ -161,6 +211,12 @@ function eval(illust, index, mime) {
               onTap: () async {
                 final text = _textEditingController.text.trim();
                 if (text.isEmpty) return;
+                if (_clipboardNotice != null) {
+                  setState(() {
+                    _clipboardNotice = null;
+                    _clipboardNoticeIsError = false;
+                  });
+                }
                 run(text);
               },
             ),

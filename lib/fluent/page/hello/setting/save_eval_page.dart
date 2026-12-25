@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
+import 'package:pixez/page/hello/setting/save_eval_clipboard.dart';
 
 class SaveEvalPage extends StatefulWidget {
   final String? eval;
@@ -17,6 +16,8 @@ class SaveEvalPage extends StatefulWidget {
 class _SaveEvalPageState extends State<SaveEvalPage> {
   late TextEditingController _textEditingController;
   String? _fileName;
+  String? _clipboardNotice;
+  bool _clipboardNoticeIsError = false;
   Illusts _illusts = Illusts(
       id: 100000,
       title: "title",
@@ -103,6 +104,22 @@ class _SaveEvalPageState extends State<SaveEvalPage> {
               title: Text("File Name:"),
               subtitle: Text(_fileName ?? "undefined"),
             ),
+            if (_clipboardNotice != null)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                child: InfoBar(
+                  title: Text(
+                    _clipboardNoticeIsError
+                        ? "Invalid script"
+                        : "Review script",
+                  ),
+                  content: Text(_clipboardNotice!),
+                  severity: _clipboardNoticeIsError
+                      ? InfoBarSeverity.error
+                      : InfoBarSeverity.info,
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: InfoLabel(
@@ -117,17 +134,29 @@ class _SaveEvalPageState extends State<SaveEvalPage> {
               ),
             ),
             HyperlinkButton(
-              onPressed: () {
-                Clipboard.getData("text/plain").then((value) {
-                  if (value == null || value.text == null) return;
-                  if (!value.text!.startsWith("pixez")) return;
-                  final link = Uri.tryParse(value.text!);
-                  if (link == null) return;
-                  final base64 = link.queryParameters["code"];
-                  if (base64 == null) return;
-                  final result = String.fromCharCodes(base64Decode(base64));
-                  run(result);
-                });
+              onPressed: () async {
+                final value = await Clipboard.getData("text/plain");
+                if (!mounted) return;
+                final decoded = decodeClipboardScript(value?.text);
+                switch (decoded.status) {
+                  case ClipboardScriptStatus.ignored:
+                    return;
+                  case ClipboardScriptStatus.loaded:
+                    setState(() {
+                      _textEditingController.text = decoded.script!;
+                      _clipboardNotice =
+                          "Script loaded from clipboard. Please review it before tapping \"Run\".";
+                      _clipboardNoticeIsError = false;
+                    });
+                    return;
+                  case ClipboardScriptStatus.invalid:
+                    setState(() {
+                      _clipboardNotice =
+                          decoded.errorMessage ?? "Invalid script link";
+                      _clipboardNoticeIsError = true;
+                    });
+                    return;
+                }
               },
               child: Text("Read link from scheme"),
             ),
@@ -143,6 +172,12 @@ class _SaveEvalPageState extends State<SaveEvalPage> {
           onPressed: () async {
             final text = _textEditingController.text.trim();
             if (text.isEmpty) return;
+            if (_clipboardNotice != null) {
+              setState(() {
+                _clipboardNotice = null;
+                _clipboardNoticeIsError = false;
+              });
+            }
             run(text);
           },
           child: Text("Run"),
