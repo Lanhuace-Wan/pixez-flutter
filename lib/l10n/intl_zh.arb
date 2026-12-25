@@ -372,5 +372,9 @@
   "date_preset_1year": "1年",
   "date_preset_custom": "指定期间",
   "related_users": "相关画师",
+  "back": "上一步",
+  "finish": "完成",
+  "token": "令牌",
+  "logout_all_accounts_warning": "此操作将登出并移除此设备上所有已保存的账号。",
   "exit_fullscreen": "退出全屏"
 }

@@ -350,5 +350,9 @@
   "date_preset_6months": "6 meses",
   "date_preset_1year": "1 año",
   "date_preset_custom": "Intervalo personalizado",
-  "related_users": "Usuarios relacionados"
+  "related_users": "Usuarios relacionados",
+  "back": "Atrás",
+  "finish": "Finalizar",
+  "token": "Token",
+  "logout_all_accounts_warning": "Esto cerrará la sesión y eliminará todas las cuentas guardadas en este dispositivo."
 }

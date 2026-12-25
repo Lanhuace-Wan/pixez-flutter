@@ -359,5 +359,9 @@
   "date_preset_6months": "6 tháng",
   "date_preset_1year": "1 năm",
   "date_preset_custom": "Khoảng thời gian tùy chỉnh",
-  "related_users": "Người dùng liên quan"
+  "related_users": "Người dùng liên quan",
+  "back": "Quay lại",
+  "finish": "Hoàn tất",
+  "token": "Token",
+  "logout_all_accounts_warning": "Thao tác này sẽ đăng xuất và xóa tất cả tài khoản đã lưu trên thiết bị này."
 }

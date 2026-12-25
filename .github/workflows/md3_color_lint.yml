@@ -1,0 +1,20 @@
+name: MD3 Color Lint
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  md3-color-lint:
+    name: Check Material Design 3 Color Tokens
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run MD3 color lint unit tests
+        run: python3 -m unittest discover -s tool -p "test_*.py" -v
+
+      - name: Run MD3 color lint check
+        run: python3 tool/check_md3_colors.py

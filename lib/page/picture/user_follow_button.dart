@@ -42,6 +42,7 @@ class _UserFollowButtonState extends State<UserFollowButton> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     if (_loading) {
       return Container(
         height: 32,
@@ -59,77 +60,65 @@ class _UserFollowButtonState extends State<UserFollowButton> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: Theme.of(context).colorScheme.secondary,
+            color: colorScheme.secondary,
           ),
         ),
       );
     }
     if (_followed) {
-      return GestureDetector(
-        onTap: () async {
+      return OutlinedButton(
+        onPressed: () {
           HapticUtil.light();
           setState(() {
             _loading = true;
-            _onPressed().then((value) {
-              _loading = false;
-            });
+          });
+          _onPressed().then((value) {
+            if (mounted) {
+              setState(() {
+                _loading = false;
+              });
+            }
           });
         },
-        onLongPress: () {
-          _longPressAction();
-        },
-        child: Container(
-          height: 32,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Text(
-                I18n.of(context).followed,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.secondary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ),
-          ),
-          decoration: BoxDecoration(
+        onLongPress: _longPressAction,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colorScheme.secondary,
+          side: BorderSide(color: colorScheme.secondary),
+          minimumSize: const Size(0, 32),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.secondary,
-            ),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
           ),
         ),
+        child: Text(I18n.of(context).followed),
       );
     }
-    return GestureDetector(
-      onTap: () {
+    return FilledButton(
+      onPressed: () {
         HapticUtil.medium();
         _onPressed();
       },
-      onLongPress: () {
-        _longPressAction();
-      },
-      child: Container(
-        height: 32,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              I18n.of(context).follow,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ),
-        ),
-        decoration: BoxDecoration(
+      onLongPress: _longPressAction,
+      style: FilledButton.styleFrom(
+        backgroundColor: colorScheme.secondary,
+        foregroundColor: colorScheme.onSecondary,
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          color: Theme.of(context).colorScheme.secondary,
+        ),
+        textStyle: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
         ),
       ),
+      child: Text(I18n.of(context).follow),
     );
   }
 

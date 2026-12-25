@@ -56,43 +56,54 @@ class _InitPageState extends State<InitPage> {
                   child: Text("Select Language\n语言选择\n語言選擇\n言語を選択してください"),
                 ),
               ),
-              Observer(
-                builder: (_) {
-                  return Expanded(
-                    child: Container(
-                      width: MediaQuery.of(context).size.width / 2,
-                      child: ListView.builder(
-                        itemBuilder: (context, index) {
-                          final title = languageList[index];
-                          return AnimatedOpacity(
-                            duration: Duration(milliseconds: 300),
-                            opacity: userSetting.languageNum == index ? 1 : 0.3,
-                            child: ListTile(
+              Expanded(
+                child: Observer(
+                  builder: (_) {
+                    final colorScheme = Theme.of(context).colorScheme;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: ListView.builder(
+                          itemBuilder: (context, index) {
+                            final title = languageList[index];
+                            final isSelected = userSetting.languageNum == index;
+                            return ListTile(
+                              selected: isSelected,
+                              selectedTileColor: colorScheme.secondaryContainer,
+                              selectedColor: colorScheme.onSecondaryContainer,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                               title: Text(
                                 title,
-                                style: Theme.of(context).textTheme.titleSmall,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      color:
+                                          isSelected
+                                              ? colorScheme.onSecondaryContainer
+                                              : colorScheme.onSurface,
+                                    ),
                               ),
                               onTap: () async {
                                 await userSetting.setLanguageNum(index);
                                 setState(() {});
                               },
-                              trailing: Icon(
-                                Icons.check,
-                                color:
-                                    userSetting.languageNum == index
-                                        ? Theme.of(
-                                          context,
-                                        ).textTheme.bodyLarge!.color
-                                        : Colors.transparent,
-                              ),
-                            ),
-                          );
-                        },
-                        itemCount: languageList.length,
+                              trailing:
+                                  isSelected
+                                      ? Icon(
+                                        Icons.check,
+                                        color: colorScheme.onSecondaryContainer,
+                                      )
+                                      : null,
+                            );
+                          },
+                          itemCount: languageList.length,
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ],
           ),
