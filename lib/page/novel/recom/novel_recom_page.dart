@@ -90,7 +90,6 @@ class _NovelRecomPageState extends State<NovelRecomPage>
           physics: physics,
           slivers: [
             SliverAppBar(
-              elevation: 0.0,
               titleSpacing: 0.0,
               automaticallyImplyLeading: false,
               backgroundColor: Colors.transparent,

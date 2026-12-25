@@ -401,10 +401,6 @@ class _SearchPageState extends State<SearchPage>
                       );
                     },
                     child: Card(
-                      clipBehavior: Clip.antiAlias,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(8.0)),
-                      ),
                       child: Stack(
                         children: <Widget>[
                           PixivImage(

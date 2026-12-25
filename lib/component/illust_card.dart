@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/null_hero.dart';
@@ -408,9 +408,7 @@ class _IllustCardState extends State<IllustCard> {
                 if (success && userSetting.followAfterStar) {
                   bool followSuccess = await store.followAfterStar();
                   if (followSuccess) {
-                    BotToast.showText(
-                      text:
-                          "${store.illusts!.user.name} ${I18n.of(context).followed}",
+                    Toaster.showText("${store.illusts!.user.name} ${I18n.of(context).followed}",
                     );
                   }
                 }

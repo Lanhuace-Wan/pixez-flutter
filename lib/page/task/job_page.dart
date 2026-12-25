@@ -225,7 +225,6 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        elevation: 0,
         title: Text(I18n.of(context).task_progress),
         actions: [
           MergeSemantics(

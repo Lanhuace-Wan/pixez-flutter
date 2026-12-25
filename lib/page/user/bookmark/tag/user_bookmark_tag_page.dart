@@ -87,7 +87,6 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
       appBar: AppBar(
         title: Text(I18n.of(context).bookmark_tag),
         bottom: _buildTabBar(context),
-        elevation: 0.0,
       ),
       body: Column(
         children: [

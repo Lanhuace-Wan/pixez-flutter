@@ -17,7 +17,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez_app_widget/pixez_app_widget.dart';
@@ -239,8 +239,7 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                       }
                       await userSetting.setCrossAdapt(false);
                       await userSetting.setCrossCount(index + 2);
-                      BotToast.showText(
-                        text: I18n.of(context).need_to_restart_app,
+                      Toaster.showText(I18n.of(context).need_to_restart_app,
                       );
                     },
                   ),
@@ -261,8 +260,7 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                       }
                       await userSetting.setHCrossAdapt(false);
                       userSetting.setHCrossCount(index + 2);
-                      BotToast.showText(
-                        text: I18n.of(context).need_to_restart_app,
+                      Toaster.showText(I18n.of(context).need_to_restart_app,
                       );
                     },
                   ),
@@ -322,7 +320,7 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                   title: Text('H是不行的！'),
                   onChanged: (value) async {
                     HapticUtil.light();
-                    if (!value) BotToast.showText(text: 'H是可以的！(ˉ﹃ˉ)');
+                    if (!value) Toaster.showText('H是可以的！(ˉ﹃ˉ)');
                     userSetting.setHIsNotAllow(value);
                   },
                 ),
@@ -579,8 +577,6 @@ class _SettingSelectMenuState extends State<SettingSelectMenu> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8.0)),
-      clipBehavior: Clip.antiAlias,
       elevation: 0.0,
       color: Theme.of(context).colorScheme.secondaryContainer,
       child: InkWell(

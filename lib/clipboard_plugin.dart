@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -28,16 +28,16 @@ class ClipboardPlugin {
     assert(url != null);
 
     // TODO: i18n
-    BotToast.showText(text: 'Copying to clipboard...');
+    Toaster.showText('Copying to clipboard...');
     try {
       final image = await _downloadImage(url!);
 
       await copyImageFromByteArray(image);
 
-      BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+      Toaster.showText(I18n.of(context).copied_to_clipboard);
     } catch (e) {
       debugPrint(e.toString());
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     }
   }
 

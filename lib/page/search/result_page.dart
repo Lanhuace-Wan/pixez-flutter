@@ -49,7 +49,6 @@ class _ResultPageState extends State<ResultPage> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          elevation: 0.0,
           title: Text(
             widget.word.isNotEmpty ? widget.word : I18n.of(context).search,
           ),

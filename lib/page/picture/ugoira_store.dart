@@ -17,7 +17,7 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:mobx/mobx.dart';
@@ -108,25 +108,25 @@ abstract class _UgoiraStoreBase with Store {
             );
             uriString!;
             await SAFPlugin.writeUri(uriString, data);
-            BotToast.showText(text: "export success");
+            Toaster.showText("export success");
             return;
           } catch (e) {
-            BotToast.showText(text: "export cancelled");
+            Toaster.showText("export cancelled");
             return;
           }
         }
         final success = await DocumentPlugin.save(data, zipFileName);
         if (success == true) {
-          BotToast.showText(text: "export success");
+          Toaster.showText("export success");
         } else {
-          BotToast.showText(text: "export failed");
+          Toaster.showText("export failed");
         }
       } else {
-        BotToast.showText(text: "zip file not found, please download first");
+        Toaster.showText("zip file not found, please download first");
       }
     } catch (e) {
       LPrinter.d(e);
-      BotToast.showText(text: "export error: ${e.toString()}");
+      Toaster.showText("export error: ${e.toString()}");
     }
   }
 
@@ -135,13 +135,13 @@ abstract class _UgoiraStoreBase with Store {
     if (isEncoding) return;
     final frames = ugoiraMetadataResponse?.ugoiraMetadata.frames;
     if (drawPool.isEmpty || frames == null || frames.isEmpty) {
-      BotToast.showText(text: "not ready");
+      Toaster.showText("not ready");
       return;
     }
     try {
       isEncoding = true;
       final gifName = await buildSaveFileName(illusts, 0, ".gif");
-      BotToast.showText(text: "[Encoding] $gifName");
+      Toaster.showText("[Encoding] $gifName");
       final frameDelays = frames.map((frame) => frame.delay).toList();
       final targetName = applySingleFolder(illusts, gifName);
       final files = {
@@ -169,16 +169,16 @@ abstract class _UgoiraStoreBase with Store {
         await tempDir.delete(recursive: true);
       }
       if (saved != true) {
-        BotToast.showText(text: "encode failed: could not save GIF");
+        Toaster.showText("encode failed: could not save GIF");
         return;
       }
-      BotToast.showText(text: "[GifSaved] $gifName");
+      Toaster.showText("[GifSaved] $gifName");
       await _autoBookmarkAfterSave(illusts);
     } on PlatformException catch (e) {
-      BotToast.showText(text: "encode failed: ${e.message ?? e.toString()}");
+      Toaster.showText("encode failed: ${e.message ?? e.toString()}");
     } catch (e) {
       LPrinter.d(e);
-      BotToast.showText(text: "encode failed: $e");
+      Toaster.showText("encode failed: $e");
     } finally {
       isEncoding = false;
     }
