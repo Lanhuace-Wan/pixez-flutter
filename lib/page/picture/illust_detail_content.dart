@@ -113,10 +113,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
             child: SelectionArea(
               child: Text(
                 data.title,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium!
-                    .copyWith(fontSize: 18),
+                style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
           ),
@@ -156,9 +153,9 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                 padding: const EdgeInsets.only(left: 2.0),
                 child: Text(
                   data.totalView.toString(),
-                  style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                 ),
               ),
               Container(
@@ -171,10 +168,12 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
               ),
               Padding(
                 padding: const EdgeInsets.only(left: 2.0),
-                child: Text("${data.totalBookmarks}",
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurface)),
+                child: Text(
+                  "${data.totalBookmarks}",
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
               ),
               Container(
                 width: 4.0,
@@ -186,10 +185,12 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
               ),
               Padding(
                 padding: const EdgeInsets.only(left: 2.0),
-                child: Text(data.createDate.toShortTime(),
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurface)),
+                child: Text(
+                  data.createDate.toShortTime(),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
               )
             ],
           ),
@@ -202,9 +203,9 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
               Container(
                   child: Text(
                 I18n.of(context).illust_id,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurface),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
               )),
               Container(
                 width: 4.0,
@@ -216,9 +217,9 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
               Container(
                   child: Text(
                 I18n.of(context).pixel,
-                style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurface),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
               )),
               Container(
                 width: 4.0,
@@ -238,8 +239,9 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
     return SelectionArea(
       child: Text(
         text,
-        style: TextStyle(
-            color: Theme.of(context).colorScheme.secondary, fontSize: 12),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.secondary,
+            ),
       ),
     );
   }
@@ -459,8 +461,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
 
   Widget buildRow(BuildContext context, Tags f) {
     final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.titleSmall!.copyWith(
-      fontSize: 12,
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
       color: theme.colorScheme.onSecondaryContainer,
     );
     return GestureDetector(
@@ -495,7 +496,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                 TextSpan(text: "${f.translatedName}", style: labelStyle),
               ],
             ],
-            style: labelStyle.copyWith(color: theme.colorScheme.primary),
+            style: labelStyle?.copyWith(color: theme.colorScheme.primary),
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -565,12 +566,12 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                           },
                           child: Text(
                             illust.user.name,
-                            style: TextStyle(
-                                fontSize: 14,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall!
-                                    .color),
+                            style:
+                                Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
                           ),
                         ),
                       ),

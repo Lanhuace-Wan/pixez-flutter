@@ -45,7 +45,7 @@ class _NetworkPageState extends State<NetworkPage> {
               AppBar(
                 backgroundColor: Colors.transparent,
                 iconTheme: IconThemeData(
-                  color: Theme.of(context).textTheme.bodyLarge!.color,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
                 automaticallyImplyLeading: _automaticallyImplyLeading,
                 elevation: 0.0,
@@ -62,7 +62,9 @@ class _NetworkPageState extends State<NetworkPage> {
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
                   I18n.of(context).network_tip,
-                  style: TextStyle(fontSize: 12.0, color: Colors.grey),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),

@@ -235,18 +235,17 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                               Icons.delete_outline,
                               size: 18.0,
                               color:
-                                  Theme.of(context).textTheme.bodySmall!.color,
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                             Text(
                               I18n.of(context).clear_search_tag_history,
                               style: Theme.of(context)
                                   .textTheme
-                                  .bodyMedium!
-                                  .copyWith(
+                                  .bodyMedium
+                                  ?.copyWith(
                                       color: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall!
-                                          .color),
+                                          .colorScheme
+                                          .onSurfaceVariant),
                             )
                           ],
                         ),
@@ -262,9 +261,8 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                     const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4),
                 child: Text(
                   I18n.of(context).recommand_tag,
-                  style: TextStyle(
-                      fontSize: 16.0,
-                      color: Theme.of(context).textTheme.titleLarge!.color),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface),
                 ),
               ),
             ),
@@ -311,14 +309,24 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                     children: [
                       Text(
                         "#${tag.tag}",
-                        style: TextStyle(color: Colors.white, fontSize: 14),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .labelLarge
+                            ?.copyWith(color: Colors.white),
                         textAlign: TextAlign.center,
                       ),
                       if (tag.translatedName != null &&
                           tag.translatedName!.isNotEmpty)
                         Text(
                           "${tag.translatedName}",
-                          style: TextStyle(color: Colors.white, fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelMedium
+                              ?.copyWith(color: Colors.white),
                           textAlign: TextAlign.center,
                         ),
                     ],
@@ -367,7 +375,7 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
         padding: EdgeInsets.all(0.0),
         label: Text(
           f.name,
-          style: TextStyle(fontSize: 12.0),
+          style: Theme.of(context).textTheme.labelMedium,
         ),
       ),
     );

@@ -169,8 +169,7 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
                                             "",
                                         style: Theme.of(context)
                                             .textTheme
-                                            .bodyMedium!
-                                            .copyWith(fontSize: 16),
+                                            .bodyLarge,
                                       ),
                                     ],
                                   ),

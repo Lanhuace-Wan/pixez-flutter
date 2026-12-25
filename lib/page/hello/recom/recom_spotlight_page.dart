@@ -296,17 +296,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                                         child: Text(
                                           "${spotlight.title}",
                                           maxLines: 2,
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.normal,
-                                            // shadows: [
-                                            //   Shadow(
-                                            //       color: Colors.black,
-                                            //       offset: Offset(0.5, 0.5),
-                                            //       blurRadius: 1.0)
-                                            // ]
-                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(color: Colors.white),
                                         ),
                                       ),
                                     ],
@@ -336,10 +330,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             child: Padding(
               child: Text(
                 I18n.of(context).spotlight,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    fontSize: 24.0,
-                    color: Theme.of(context).textTheme.titleLarge!.color),
+                    color: Theme.of(context).colorScheme.onSurface),
               ),
               padding: EdgeInsets.only(left: 20.0, bottom: 10.0),
             ),
@@ -374,7 +367,10 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
             child: Text(
               title,
               overflow: TextOverflow.clip,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24.0),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           padding: EdgeInsets.only(left: 20.0),

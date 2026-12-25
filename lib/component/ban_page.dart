@@ -46,7 +46,7 @@ class _BanPageState extends State<BanPage> {
               padding: const EdgeInsets.all(8.0),
               child: Text(
                 'X_X',
-                style: TextStyle(fontSize: 26),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
             Text(

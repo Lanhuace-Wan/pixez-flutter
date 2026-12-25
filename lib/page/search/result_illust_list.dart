@@ -641,7 +641,7 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
                               child: Text(
                                 entry.value,
                                 textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 12),
+                                style: Theme.of(context).textTheme.labelMedium,
                               ),
                             ),
                           ),

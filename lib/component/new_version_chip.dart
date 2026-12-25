@@ -6,7 +6,10 @@ class NewVersionChip extends StatelessWidget {
     return Container(
       child: Text(
         "New",
-        style: TextStyle(color: Colors.white, fontSize: 12.0),
+        style: Theme.of(context)
+            .textTheme
+            .labelMedium
+            ?.copyWith(color: Colors.white),
       ),
       padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2),
       decoration: BoxDecoration(

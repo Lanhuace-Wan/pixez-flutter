@@ -43,7 +43,7 @@ class Md3Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final resolvedStyle = (textStyle ??
-            Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 12))
+            Theme.of(context).textTheme.labelMedium)
         ?.copyWith(color: foregroundColor ?? colorScheme.onSurface);
 
     return Container(

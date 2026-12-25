@@ -241,7 +241,7 @@ class _ShieldPageState extends State<ShieldPage> {
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: I18n.of(context).input_regexp_hint,
-                  hintStyle: TextStyle(fontSize: 12),
+                  hintStyle: Theme.of(context).textTheme.bodySmall,
                 ),
                 onSubmitted: (value) {
                   Navigator.pop(context, value);

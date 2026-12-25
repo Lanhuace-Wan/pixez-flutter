@@ -165,13 +165,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   Widget _buildStatusWidget(int i) {
     switch (i) {
       case 0:
-        return Text("seed",
-            style:
-                Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12));
+        return Text("seed", style: Theme.of(context).textTheme.bodySmall);
       case 1:
         return Text(I18n.of(context).running,
-            style:
-                Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 12));
+            style: Theme.of(context).textTheme.bodySmall);
       case 2:
         return Icon(
           Icons.check_circle,
@@ -186,7 +183,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       default:
         return Text(
           "seed",
-          style: Theme.of(context).textTheme.bodyMedium!.copyWith(fontSize: 16),
+          style: Theme.of(context).textTheme.bodyLarge,
         );
     }
   }
@@ -344,10 +341,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
             child: Center(
               child: Text(
                 "[ ]",
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium!
-                    .copyWith(fontSize: 24),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
           );
@@ -467,13 +461,9 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                             const EdgeInsets.symmetric(horizontal: 8.0),
                         child: Text(
                           taskPersist.userName,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyLarge!
-                              .copyWith(
-                                  color:
-                                      Theme.of(context).colorScheme.primary,
-                                  fontSize: 12),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
                         ),
                       ),
                       (!_itemSimple)
