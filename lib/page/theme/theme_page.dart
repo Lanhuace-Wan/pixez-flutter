@@ -24,6 +24,16 @@ import 'package:pixez/main.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ColorPickPage extends StatefulWidget {
+  static const List<Color> skinList = <Color>[
+    Colors.cyan,
+    Colors.pink,
+    Colors.green,
+    Colors.brown,
+    Colors.purple,
+    Colors.blue,
+    Color(0xFFFB7299),
+  ];
+
   final Color initialColor;
 
   ColorPickPage({required this.initialColor});
@@ -39,16 +49,6 @@ class _ColorPickPageState extends State<ColorPickPage> {
     pickerColor = widget.initialColor;
     super.initState();
   }
-
-  static const List<Color> skinList = [
-    Colors.cyan,
-    Colors.pink,
-    Colors.green,
-    Colors.brown,
-    Colors.purple,
-    Colors.blue,
-    Color(0xFFFB7299),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +135,7 @@ class _ColorPickPageState extends State<ColorPickPage> {
             SliverGrid.count(
               crossAxisCount: rowCount,
               children: [
-                for (final color in skinList)
+                for (final color in ColorPickPage.skinList)
                   InkWell(
                     onTap: () {
                       setState(() {

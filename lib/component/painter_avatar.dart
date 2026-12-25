@@ -70,7 +70,9 @@ class _PainterAvatarState extends State<PainterAvatar> {
                   height: 60.0,
                   decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Theme.of(context).cardColor),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest),
                 ),
               )
             : CachedNetworkImage(
@@ -81,7 +83,9 @@ class _PainterAvatarState extends State<PainterAvatar> {
                   height: widget.size!.height,
                   decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Theme.of(context).cardColor),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest),
                 ),
                 imageBuilder: (context, imageProvider) => Container(
                   width: widget.size!.width,
