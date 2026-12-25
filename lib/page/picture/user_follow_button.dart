@@ -6,7 +6,7 @@ import 'package:pixez/utils/haptic_util.dart';
 class UserFollowButton extends StatefulWidget {
   final int id;
   final bool followed;
-  final Future<Null> Function() onPressed;
+  final Future<void> Function() onPressed;
   final Function(bool follow, String restrict) onConfirm;
   const UserFollowButton(
       {super.key,
@@ -21,7 +21,7 @@ class UserFollowButton extends StatefulWidget {
 
 class _UserFollowButtonState extends State<UserFollowButton> {
   late bool _followed;
-  late Future<Null> Function() _onPressed;
+  late Future<void> Function() _onPressed;
   bool _loading = false;
   @override
   void initState() {

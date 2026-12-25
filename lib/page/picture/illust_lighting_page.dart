@@ -16,12 +16,13 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/common_back_area.dart';
 import 'package:pixez/component/detail_jump_button.dart';
@@ -315,9 +316,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         bool followSuccess = await _illustStore.followAfterStar();
                         if (followSuccess) {
                           userStore?.isFollow = true;
-                          BotToast.showText(
-                            text:
-                                "${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+                          Toaster.showText("${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
                           );
                         }
                       }
@@ -632,27 +631,20 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     ];
   }
 
-  Center _buildErrorContent(BuildContext context) {
+  Widget _buildErrorContent(BuildContext context) {
     return Center(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              ':(',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
+      child: SingleChildScrollView(
+        child: AppErrorView(
+          rawError: _illustStore.errorMessage,
+          technicalDetails: AppErrorFormatter.formatTechnicalDetails(
+            context,
+            _illustStore.errorMessage,
           ),
-          Text('${_illustStore.errorMessage}', maxLines: 5),
-          ElevatedButton(
-            onPressed: () {
-              _illustStore.fetch();
-            },
-            child: Text(I18n.of(context).refresh),
-          ),
-        ],
+          retryLabel: I18n.of(context).refresh,
+          onRetry: () {
+            _illustStore.fetch();
+          },
+        ),
       ),
     );
   }
@@ -1219,8 +1211,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                             final str =
                                 userSetting.illustToShareInfoText(illusts);
                             await Clipboard.setData(ClipboardData(text: str));
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
+                            Toaster.showText(I18n.of(dialogContext).copied_to_clipboard,
                             );
                             Navigator.of(dialogContext).pop();
                           },
@@ -1249,8 +1240,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                                     "https://www.pixiv.net/artworks/${widget.id}",
                               ),
                             );
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
+                            Toaster.showText(I18n.of(dialogContext).copied_to_clipboard,
                             );
                             Navigator.of(dialogContext).pop();
                           },

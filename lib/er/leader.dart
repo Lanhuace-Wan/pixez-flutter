@@ -16,12 +16,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/fluent_leader.dart';
 import 'package:pixez/er/lprinter.dart';
+import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/network/oauth_client.dart';
@@ -111,7 +112,7 @@ class Leader {
     }
     if (link.host == "pixiv.me") {
       try {
-        BotToast.showText(text: "Pixiv me...");
+        Toaster.showText("Pixiv me...");
         var dio = Dio();
         Response response = await dio.getUri(link);
         if (response.isRedirect == true) {
@@ -126,11 +127,12 @@ class Leader {
       }
       return true;
     }
-    if (link.host.contains("pixivision.net")) {
+    final pixivisionUri = normalizePixivisionUri(link);
+    if (pixivisionUri != null) {
       Leader.push(
         context,
         SoupPage(
-          url: link.toString().replaceAll("pixez://", "https://"),
+          url: pixivisionUri.toString(),
           spotlight: null,
         ),
       );
@@ -139,7 +141,7 @@ class Leader {
     if (link.scheme == "pixiv") {
       if (link.host.contains("account")) {
         try {
-          BotToast.showText(text: "working....");
+          Toaster.showText("working....");
           String code = link.queryParameters['code']!;
           LPrinter.d("here we go:" + code);
           Response response = await oAuthClient.code2Token(code);
@@ -165,11 +167,11 @@ class Leader {
           );
           await accountProvider.insert(accountPersist);
           await accountStore.fetch();
-          BotToast.showText(text: "Login Success");
+          Toaster.showText("Login Success");
           if (Platform.isIOS || Platform.isLinux) pushUntilHome(context);
         } catch (e) {
           LPrinter.d(e);
-          BotToast.showText(text: e.toString());
+          Toaster.showText(e.toString());
         }
       } else if (link.host.contains("illusts") ||
           link.host.contains("user") ||
@@ -272,7 +274,7 @@ class Leader {
         if (link.pathSegments.length == 1 &&
             link.pathSegments[0] == "info.php") {
           try {
-            BotToast.showText(text: "info.php not supported yet");
+            Toaster.showText("info.php not supported yet");
             SharePlus.instance.share(
               ShareParams(
                 text: link.toString(),

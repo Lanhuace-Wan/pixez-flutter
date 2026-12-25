@@ -29,39 +29,90 @@ class NovelHistoryStore = _NovelHistoryStoreBase with _$NovelHistoryStore;
 abstract class _NovelHistoryStoreBase with Store {
   NovelPersistProvider novelPersistProvider = NovelPersistProvider();
   ObservableList<NovelPersist> data = ObservableList();
+  @observable
+  bool hasMore = true;
+  @observable
+  bool isLoadingMore = false;
 
-  @action
-  fetch() async {
-    await novelPersistProvider.open();
-    final result = await novelPersistProvider.getAllAccount();
-    data.clear();
-    data.addAll(result);
+  int? _lastTime;
+  int? _lastId;
+
+  void _resetPagination() {
+    _lastTime = null;
+    _lastId = null;
   }
 
   @action
-  insert(Novel novel) async {
+  Future<void> fetch() async {
+    _resetPagination();
     await novelPersistProvider.open();
-    await novelPersistProvider.insert(NovelPersist(
+    final result = await novelPersistProvider.getPage(
+      limit: NovelPersistProvider.defaultPageSize,
+    );
+    data.clear();
+    data.addAll(result);
+    if (result.isNotEmpty) {
+      _lastTime = result.last.time;
+      _lastId = result.last.id;
+    }
+    hasMore = result.length == NovelPersistProvider.defaultPageSize;
+    isLoadingMore = false;
+  }
+
+  @action
+  Future<void> loadMore() async {
+    if (!hasMore || isLoadingMore || _lastTime == null || _lastId == null) {
+      return;
+    }
+    isLoadingMore = true;
+    try {
+      await novelPersistProvider.open();
+      final nextPage = await novelPersistProvider.getPage(
+        limit: NovelPersistProvider.defaultPageSize,
+        beforeTime: _lastTime,
+        beforeId: _lastId,
+      );
+      data.addAll(nextPage);
+      if (nextPage.isNotEmpty) {
+        _lastTime = nextPage.last.time;
+        _lastId = nextPage.last.id;
+      }
+      hasMore = nextPage.length == NovelPersistProvider.defaultPageSize;
+    } finally {
+      isLoadingMore = false;
+    }
+  }
+
+  @action
+  Future<void> insert(Novel novel) async {
+    await novelPersistProvider.open();
+    final novelPersist = NovelPersist(
         time: DateTime.now().millisecondsSinceEpoch,
         userId: novel.user.id,
         title: novel.title,
         userName: novel.user.name,
         pictureUrl: novel.imageUrls.squareMedium,
-        novelId: novel.id));
-    await fetch();
+        novelId: novel.id);
+    await novelPersistProvider.insert(novelPersist);
+    data.removeWhere((item) => item.novelId == novelPersist.novelId);
+    data.insert(0, novelPersist);
   }
 
   @action
-  delete(int id) async {
+  Future<void> delete(int id) async {
     await novelPersistProvider.open();
     await novelPersistProvider.delete(id);
-    await fetch();
+    data.removeWhere((item) => item.novelId == id);
   }
 
-  deleteAll() async {
+  @action
+  Future<void> deleteAll() async {
     await novelPersistProvider.open();
     await novelPersistProvider.deleteAll();
-    await fetch();
+    data.clear();
+    _resetPagination();
+    hasMore = false;
+    isLoadingMore = false;
   }
 
   Future<void> importData() async {
@@ -70,17 +121,19 @@ abstract class _NovelHistoryStoreBase with Store {
     final json = utf8.decode(result);
     final decoder = JsonDecoder();
     List<dynamic> maps = decoder.convert(json);
-    maps.forEach((illust) {
+    final items = maps.map((illust) {
       var novelMap = Map.from(illust);
-      var novelPersist = NovelPersist(
+      return NovelPersist(
           novelId: novelMap['novel_id'],
           userId: novelMap['user_id'],
           pictureUrl: novelMap['picture_url'],
           time: novelMap['time'],
           title: novelMap['title'],
           userName: novelMap['user_name']);
-      novelPersistProvider.insert(novelPersist);
-    });
+    }).toList();
+    await novelPersistProvider.open();
+    await novelPersistProvider.insertAll(items);
+    await fetch();
   }
 
   Future<void> exportData(BuildContext context) async {

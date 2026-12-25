@@ -16,11 +16,12 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:mobx/mobx.dart';
 import 'package:html/parser.dart' show parse;
+import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/amwork.dart';
 import 'package:pixez/network/api_client.dart';
@@ -47,16 +48,20 @@ abstract class _SoupStoreBase with Store {
 
   @action
   fetch(String url) async {
+    final normalizedUrl = normalizePixivisionUrl(url);
+    if (normalizedUrl == null) {
+      return;
+    }
     try {
       final compatibleClient = await r.RhttpCompatibleClient.create();
       dio.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
       if (userSetting.languageNum == 0 || userSetting.languageNum >= 5) {
-        _fetchEn(url);
+        await _fetchEn(normalizedUrl);
       } else {
-        _fetchCNTW(url);
+        await _fetchCNTW(normalizedUrl);
       }
     } on DioException {
-      BotToast.showText(text: "404 NOT FOUND");
+      Toaster.showText("404 NOT FOUND");
     } catch (e) {}
   }
 

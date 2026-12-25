@@ -1,5 +1,4 @@
-import 'package:bot_toast/bot_toast.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -8,6 +7,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_lighting_list.dart';
 import 'package:pixez/page/novel/search/novel_search_page.dart';
+import 'package:pixez/utils/haptic_util.dart';
 
 enum SearchDatePreset {
   none,
@@ -266,29 +266,47 @@ class _NovelResultListState extends State<NovelResultList> {
                         padding: const EdgeInsets.all(8.0),
                         child: SizedBox(
                           width: double.infinity,
-                          child: CupertinoSlidingSegmentedControl(
-                            groupValue: search_target.indexOf(searchTarget),
-                            children: <int, Widget>{
-                              0: Text(
-                                I18n.of(context).partial_match_for_tag,
-                                maxLines: 1,
+                          child: SegmentedButton<int>(
+                            showSelectedIcon: false,
+                            segments: [
+                              ButtonSegment<int>(
+                                value: 0,
+                                label: Text(
+                                  I18n.of(context).partial_match_for_tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              1: Text(
-                                I18n.of(context).exact_match_for_tag,
-                                maxLines: 1,
+                              ButtonSegment<int>(
+                                value: 1,
+                                label: Text(
+                                  I18n.of(context).exact_match_for_tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              2: Text(
-                                I18n.of(context).text,
-                                maxLines: 1,
+                              ButtonSegment<int>(
+                                value: 2,
+                                label: Text(
+                                  I18n.of(context).text,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              3: Text(
-                                I18n.of(context).key_word,
-                                maxLines: 1,
+                              ButtonSegment<int>(
+                                value: 3,
+                                label: Text(
+                                  I18n.of(context).key_word,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            },
-                            onValueChanged: (int? index) {
+                            ],
+                            selected: {search_target.indexOf(searchTarget)},
+                            onSelectionChanged: (Set<int> selection) {
+                              HapticUtil.selectionClick();
                               setS(() {
-                                searchTarget = search_target[index!];
+                                searchTarget = search_target[selection.first];
                               });
                             },
                           ),
@@ -298,32 +316,46 @@ class _NovelResultListState extends State<NovelResultList> {
                         padding: const EdgeInsets.all(8.0),
                         child: SizedBox(
                           width: double.infinity,
-                          child: CupertinoSlidingSegmentedControl(
-                            groupValue: sort.indexOf(selectSort),
-                            children: <int, Widget>{
-                              0: Text(
-                                I18n.of(context).date_desc,
-                                maxLines: 1,
+                          child: SegmentedButton<int>(
+                            segments: [
+                              ButtonSegment<int>(
+                                value: 0,
+                                label: Text(
+                                  I18n.of(context).date_desc,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              1: Text(
-                                I18n.of(context).date_asc,
-                                maxLines: 1,
+                              ButtonSegment<int>(
+                                value: 1,
+                                label: Text(
+                                  I18n.of(context).date_asc,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              2: Text(
-                                I18n.of(context).popular_desc,
-                                maxLines: 1,
+                              ButtonSegment<int>(
+                                value: 2,
+                                label: Text(
+                                  I18n.of(context).popular_desc,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            },
-                            onValueChanged: (int? index) {
+                            ],
+                            selected: {sort.indexOf(selectSort)},
+                            onSelectionChanged: (Set<int> selection) {
+                              HapticUtil.selectionClick();
+                              final index = selection.first;
                               if (accountStore.now != null && index == 2) {
                                 if (accountStore.now!.isPremium == 0) {
-                                  BotToast.showText(text: 'not premium');
+                                  Toaster.showText('not premium');
                                   Navigator.of(context).pop();
                                   return;
                                 }
                               }
                               setS(() {
-                                selectSort = sort[index!];
+                                selectSort = sort[index];
                               });
                             },
                           ),

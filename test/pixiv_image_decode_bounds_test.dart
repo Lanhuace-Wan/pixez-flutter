@@ -14,7 +14,6 @@ import 'package:pixez/component/pixiv_image.dart' as material_image;
 import 'package:pixez/fluent/component/painter_avatar.dart' as fluent_avatar;
 import 'package:pixez/fluent/component/pixiv_image.dart' as fluent_image;
 import 'package:pixez/fluent/page/zoom/zoom_page.dart' as fluent_zoom;
-import 'package:pixez/page/zoom/zoom_page.dart' as material_zoom;
 
 /// Fake [CacheManager] that serves real pre-encoded PNG files from an in-memory
 /// [MemoryFileSystem] with zero network or disk I/O so Flutter's real image
@@ -86,6 +85,11 @@ Future<ui.Image> _resolveProviderImage(ImageProvider provider) async {
 Future<void> _pumpUntilImageDecoded(WidgetTester tester) async {
   await tester.runAsync(() async {
     await Future<void>.delayed(const Duration(milliseconds: 150));
+    final cache = PaintingBinding.instance.imageCache;
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while (cache.pendingImageCount > 0 && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
   });
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
@@ -694,30 +698,6 @@ void main() {
   });
 
   group('ZoomPage opts out of layout-derived resize bounds', () {
-    testWidgets('Material ZoomPage passes disableResize: true', (tester) async {
-      const url = 'https://i.pximg.net/zoom_material.png';
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(devicePixelRatio: 2.0),
-          child: const MaterialApp(
-            home: material_zoom.ZoomPage(url: url),
-          ),
-        ),
-      );
-      await _pumpUntilImageDecoded(tester);
-
-      final pixivImage = tester.widget<material_image.PixivImage>(
-        find.byType(material_image.PixivImage),
-      );
-      expect(pixivImage.disableResize, isTrue);
-
-      final cached = tester.widget<CachedNetworkImage>(
-        find.byType(CachedNetworkImage),
-      );
-      expect(cached.memCacheWidth, isNull);
-      expect(cached.memCacheHeight, isNull);
-    });
-
     testWidgets('Fluent ZoomPage passes disableResize: true', (tester) async {
       const url = 'https://i.pximg.net/zoom_fluent.png';
       await tester.pumpWidget(

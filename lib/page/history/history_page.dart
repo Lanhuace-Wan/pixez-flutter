@@ -19,6 +19,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/illust_persist.dart';
@@ -43,63 +44,95 @@ class HistoryPage extends HookConsumerWidget {
         ),
       );
 
-  Widget buildBody(List<IllustPersist> data, WidgetRef ref) {
-    final reIllust = data.reversed.toList();
-    if (reIllust.isNotEmpty) {
+  Widget buildBody(
+    List<IllustPersist> data,
+    WidgetRef ref, {
+    String query = '',
+    VoidCallback? onClearSearch,
+  }) {
+    if (data.isNotEmpty) {
       return LayoutBuilder(builder: (context, snapshot) {
         final rowCount = max(2, (snapshot.maxWidth / 200).floor());
-        return GridView.builder(
-            itemCount: reIllust.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: rowCount),
-            itemBuilder: (context, index) {
-              return GestureDetector(
-                  onTap: () {
-                    HapticUtil.selectionClick();
-                    Navigator.of(context, rootNavigator: true).push(
-                        MaterialPageRoute(builder: (BuildContext context) {
-                      return IllustLightingPage(
-                          id: reIllust[index].illustId,
-                          store: IllustStore(reIllust[index].illustId, null));
-                    }));
-                  },
-                  onLongPress: () async {
-                    HapticUtil.heavy();
-                    final result = await showDialog(
-                        context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text("${I18n.of(context).delete}?"),
-                            actions: <Widget>[
-                              TextButton(
-                                child: Text(I18n.of(context).cancel),
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                              ),
-                              TextButton(
-                                child: Text(I18n.of(context).ok),
-                                onPressed: () {
-                                  Navigator.of(context).pop("OK");
-                                },
-                              ),
-                            ],
-                          );
-                        });
-                    if (result == "OK") {
-                      ref
-                          .read(historyProvider.notifier)
-                          .delete(reIllust[index].illustId);
-                    }
-                  },
-                  child: Card(
-                      margin: EdgeInsets.all(8),
-                      child: PixivImage(reIllust[index].pictureUrl)));
-            });
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification.metrics.pixels >=
+                notification.metrics.maxScrollExtent - 400) {
+              ref.read(historyProvider.notifier).loadMore();
+            }
+            return false;
+          },
+          child: GridView.builder(
+              itemCount: data.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: rowCount),
+              itemBuilder: (context, index) {
+                return GestureDetector(
+                    onTap: () {
+                      HapticUtil.selectionClick();
+                      Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(builder: (BuildContext context) {
+                        return IllustLightingPage(
+                            id: data[index].illustId,
+                            store: IllustStore(data[index].illustId, null));
+                      }));
+                    },
+                    onLongPress: () async {
+                      HapticUtil.heavy();
+                      final result = await showDialog(
+                          context: context,
+                          builder: (context) {
+                            return AlertDialog(
+                              title: Text("${I18n.of(context).delete}?"),
+                              actions: <Widget>[
+                                TextButton(
+                                  child: Text(I18n.of(context).cancel),
+                                  onPressed: () {
+                                    Navigator.of(context).pop();
+                                  },
+                                ),
+                                TextButton(
+                                  child: Text(I18n.of(context).ok),
+                                  onPressed: () {
+                                    Navigator.of(context).pop("OK");
+                                  },
+                                ),
+                              ],
+                            );
+                          });
+                      if (result == "OK") {
+                        ref
+                            .read(historyProvider.notifier)
+                            .delete(data[index].illustId);
+                      }
+                    },
+                    child: Card(
+                        margin: EdgeInsets.all(8),
+                        child: PixivImage(data[index].pictureUrl)));
+              }),
+        );
       });
     }
-    return Center(
-      child: Container(),
+    return Builder(
+      builder: (context) {
+        final l10n = I18n.of(context);
+        final isSearching = query.trim().isNotEmpty;
+        if (isSearching) {
+          return AppEmptyView(
+            icon: Icons.search_off_rounded,
+            title: l10n.state_search_empty_title,
+            message: l10n.state_search_empty_message,
+            actionLabel: l10n.state_clear_search,
+            actionIcon: Icons.clear_rounded,
+            useTonalAction: true,
+            onAction: onClearSearch,
+          );
+        }
+        return AppEmptyView(
+          icon: Icons.history_rounded,
+          title: l10n.state_history_empty_title,
+          message: l10n.state_history_empty_message,
+        );
+      },
     );
   }
 
@@ -107,6 +140,7 @@ class HistoryPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataFuture = ref.watch(historyProvider);
     final _textEditingController = useTextEditingController();
+    useValueListenable(_textEditingController);
     useEffect(() {
       Future.delayed(Duration.zero, () async {
         await ref.read(historyProvider.notifier).fetch();
@@ -144,7 +178,15 @@ class HistoryPage extends HookConsumerWidget {
           _cleanAll(context, ref);
         },
       ),
-      body: buildBody(dataFuture.data, ref),
+      body: buildBody(
+        dataFuture.data,
+        ref,
+        query: _textEditingController.text,
+        onClearSearch: () {
+          _textEditingController.clear();
+          ref.read(historyProvider.notifier).fetch();
+        },
+      ),
     );
   }
 

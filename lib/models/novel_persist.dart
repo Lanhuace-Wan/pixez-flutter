@@ -58,14 +58,16 @@ final String ctitle = "title";
 final String cuserName = "user_name";
 
 class NovelPersistProvider {
-  late Database db;
+  static const int defaultPageSize = 50;
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, 'Novelpersist.db');
-    db = await openDatabase(path, version: 1,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Database? _db;
+  Future<void>? _opening;
+
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+
+  void _createTableV2(Batch batch) {
+    batch.execute('''
 create table $tableNovelPersist ( 
   $cid integer primary key autoincrement, 
   $cNovel_id integer not null,
@@ -76,17 +78,134 @@ create table $tableNovelPersist (
   $ctime integer not null
   )
 ''');
-    });
+    batch.execute('''
+CREATE UNIQUE INDEX IF NOT EXISTS idx_novelpersist_novel_id
+ON $tableNovelPersist($cNovel_id)
+''');
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_novelpersist_time
+ON $tableNovelPersist($ctime DESC, $cid DESC)
+''');
   }
 
-  Future<NovelPersist> insert(NovelPersist todo) async {
-    final result = await getAccount(todo.novelId);
-    if (result != null) {
-      todo.id = result.id;
+  void _updateTableV1ToV2(Batch batch) {
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_novelpersist_dedup
+ON $tableNovelPersist($cNovel_id, $ctime DESC, $cid DESC)
+''');
+    batch.execute('''
+DELETE FROM $tableNovelPersist
+WHERE EXISTS (
+  SELECT 1 FROM $tableNovelPersist b
+  WHERE b.$cNovel_id = $tableNovelPersist.$cNovel_id
+    AND (
+      b.$ctime > $tableNovelPersist.$ctime
+      OR (b.$ctime = $tableNovelPersist.$ctime AND b.$cid > $tableNovelPersist.$cid)
+    )
+)
+''');
+    batch.execute('DROP INDEX IF EXISTS idx_novelpersist_dedup');
+    batch.execute('''
+CREATE UNIQUE INDEX IF NOT EXISTS idx_novelpersist_novel_id
+ON $tableNovelPersist($cNovel_id)
+''');
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_novelpersist_time
+ON $tableNovelPersist($ctime DESC, $cid DESC)
+''');
+  }
+
+  Future<void> open({String? path}) async {
+    if (_db != null && _db!.isOpen) return;
+    if (_opening != null) {
+      await _opening;
+      if (_db != null && _db!.isOpen) return;
     }
-    todo.id = await db.insert(tableNovelPersist, todo.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    final openingFuture = _openInternal(path: path);
+    _opening = openingFuture;
+    try {
+      await openingFuture;
+    } finally {
+      if (identical(_opening, openingFuture)) {
+        _opening = null;
+      }
+    }
+  }
+
+  Future<void> _openInternal({String? path}) async {
+    final String dbPath;
+    if (path != null) {
+      dbPath = path;
+    } else {
+      String databasesPath = (await getDatabasesPath());
+      dbPath = join(databasesPath, 'Novelpersist.db');
+    }
+    _db = await openDatabase(
+      dbPath,
+      version: 2,
+      onCreate: (Database db, int version) async {
+        var batch = db.batch();
+        _createTableV2(batch);
+        await batch.commit();
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        var batch = db.batch();
+        if (oldVersion < 2) {
+          _updateTableV1ToV2(batch);
+        }
+        await batch.commit();
+      },
+    );
+  }
+
+  static const String _upsertSql = '''
+INSERT INTO Novelpersist (novel_id, user_id, picture_url, title, user_name, time)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(novel_id) DO UPDATE SET
+  user_id = excluded.user_id,
+  picture_url = excluded.picture_url,
+  title = excluded.title,
+  user_name = excluded.user_name,
+  time = excluded.time
+''';
+
+  Future<NovelPersist> insert(NovelPersist todo) async {
+    final rowId = await db.rawInsert(
+      _upsertSql,
+      [
+        todo.novelId,
+        todo.userId,
+        todo.pictureUrl,
+        todo.title,
+        todo.userName,
+        todo.time,
+      ],
+    );
+    if (todo.id == null && rowId > 0) {
+      todo.id = rowId;
+    }
     return todo;
+  }
+
+  Future<void> insertAll(List<NovelPersist> items) async {
+    if (items.isEmpty) return;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final todo in items) {
+        batch.rawInsert(
+          _upsertSql,
+          [
+            todo.novelId,
+            todo.userId,
+            todo.pictureUrl,
+            todo.title,
+            todo.userName,
+            todo.time,
+          ],
+        );
+      }
+      await batch.commit(noResult: true);
+    });
   }
 
   Future<NovelPersist?> getAccount(int Novel_id) async {
@@ -102,10 +221,72 @@ create table $tableNovelPersist (
         ],
         where: '$cNovel_id = ?',
         whereArgs: [Novel_id]);
-    if (maps.length > 0) {
+    if (maps.isNotEmpty) {
       return NovelPersist.fromJson(maps.first);
     }
     return null;
+  }
+
+  Future<List<NovelPersist>> getPage({
+    int limit = defaultPageSize,
+    int? beforeTime,
+    int? beforeId,
+  }) async {
+    final bool hasCursor = beforeTime != null && beforeId != null;
+    List<Map<String, dynamic>> maps = await db.query(
+      tableNovelPersist,
+      columns: [
+        cid,
+        cNovel_id,
+        cuser_id,
+        cpicture_url,
+        ctime,
+        ctitle,
+        cuserName,
+      ],
+      where: hasCursor
+          ? '$ctime <= ? AND (($ctime < ?) OR ($ctime = ? AND $cid < ?))'
+          : null,
+      whereArgs: hasCursor
+          ? [beforeTime, beforeTime, beforeTime, beforeId]
+          : null,
+      orderBy: '$ctime DESC, $cid DESC',
+      limit: limit,
+    );
+    return maps.map(NovelPersist.fromJson).toList();
+  }
+
+  Future<List<NovelPersist>> searchPage(
+    String word, {
+    int limit = defaultPageSize,
+    int? beforeTime,
+    int? beforeId,
+  }) async {
+    final bool hasCursor = beforeTime != null && beforeId != null;
+    final pattern = '%$word%';
+    final where = hasCursor
+        ? '$ctime <= ? AND (($ctime < ?) OR ($ctime = ? AND $cid < ?)) AND ($ctitle LIKE ? OR $cuserName LIKE ?)'
+        : '$ctitle LIKE ? OR $cuserName LIKE ?';
+    final whereArgs = hasCursor
+        ? [beforeTime, beforeTime, beforeTime, beforeId, pattern, pattern]
+        : [pattern, pattern];
+    List<Map<String, dynamic>> maps = await db.query(
+      tableNovelPersist,
+      columns: [
+        cid,
+        cNovel_id,
+        cuser_id,
+        cpicture_url,
+        ctime,
+        ctitle,
+        cuserName,
+      ],
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: '$ctime DESC, $cid DESC',
+      limit: limit,
+    );
+    return maps.map(NovelPersist.fromJson).toList();
   }
 
   Future<List<NovelPersist>> getAllAccount() async {
@@ -140,7 +321,13 @@ create table $tableNovelPersist (
         where: '$cid = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future close() async {
+    final database = _db;
+    _db = null;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 
   Future deleteAll() async {
     return await db.delete(tableNovelPersist);

@@ -17,8 +17,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bot_toast/bot_toast.dart';
-import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder;
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
@@ -29,6 +27,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/fetcher.dart';
 import 'package:pixez/er/illust_cacher.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/fluent/fluentui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/novel/history/novel_history_store.dart';
@@ -49,7 +48,9 @@ import 'package:pixez_win32/pixez_win32.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:pixez/utils/app_theme.dart';
 import 'package:pixez/utils/motion_util.dart';
+import 'package:pixez/utils/system_ui_helper.dart';
 import 'package:pixez/utils/tray_manager_helper.dart';
 
 final RouteObserver<ModalRoute<void>> routeObserver =
@@ -142,6 +143,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     muteStore.init();
 
     super.initState();
+    if (!Constants.isFluent) {
+      SystemUiHelper.restoreEdgeToEdge();
+    }
     if (Platform.isIOS) WidgetsBinding.instance.addObserver(this);
     Future.delayed(Duration.zero, () {
       SingleInstancePlugin.argsParser(widget.arguments);
@@ -156,16 +160,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Widget _buildMaterial(BuildContext context) {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarContrastEnforced: false,
-        statusBarColor: Colors.transparent,
-      ),
-    );
     final botToastBuilder = BotToastInit();
+    final platformBrightness =
+        MediaQuery.maybePlatformBrightnessOf(context) ??
+        SchedulerBinding.instance.platformDispatcher.platformBrightness;
     return DynamicColorBuilder(
       builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
         return Observer(
@@ -185,29 +183,35 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 brightness: Brightness.dark,
               );
             }
-            final brightness =
-                SchedulerBinding.instance.platformDispatcher.platformBrightness;
             if (userSetting.themeInitState != 1) {
-              return Container(
-                color: brightness == Brightness.dark
-                    ? Colors.black
-                    : Colors.white,
-                child: Center(
-                  child: Material(child: CircularProgressIndicator()),
+              final loadingColorScheme = platformBrightness == Brightness.dark
+                  ? (userSetting.isAMOLED
+                        ? AppTheme.adaptAmoledColorScheme(darkColorScheme)
+                        : darkColorScheme)
+                  : lightColorScheme;
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiHelper.edgeToEdgeOverlayStyle(
+                  platformBrightness,
+                ),
+                child: ColoredBox(
+                  color: loadingColorScheme.surface,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: loadingColorScheme.primary,
+                    ),
+                  ),
                 ),
               );
             }
             return MaterialApp(
+              scaffoldMessengerKey: Toaster.messengerKey,
               navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
               locale: userSetting.locale,
               home: Builder(
                 builder: (context) {
                   return AnnotatedRegion<SystemUiOverlayStyle>(
-                    value: SystemUiOverlayStyle(
-                      systemNavigationBarColor: Colors.transparent,
-                      systemNavigationBarDividerColor: Colors.transparent,
-                      systemNavigationBarContrastEnforced: false,
-                      statusBarColor: Colors.transparent,
+                    value: SystemUiHelper.edgeToEdgeOverlayStyle(
+                      Theme.of(context).brightness,
                     ),
                     child: SplashPage(),
                   );
@@ -218,71 +222,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 if (Platform.isIOS) child = _buildMaskBuilder(context, child);
                 child = botToastBuilder(context, child);
                 I18n.context = context;
-                return child;
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiHelper.edgeToEdgeOverlayStyle(
+                    Theme.of(context).brightness,
+                  ),
+                  child: child,
+                );
               },
               themeMode: userSetting.themeMode,
-              theme: ThemeData(
-                brightness: Brightness.light,
-                useMaterial3: true,
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                  },
-                ),
-                primaryColor: lightColorScheme.primary,
-                colorScheme: lightColorScheme,
-                scaffoldBackgroundColor: lightColorScheme.surface,
-                cardColor: lightColorScheme.surfaceContainer,
-                chipTheme: ChipThemeData(
-                  backgroundColor: lightColorScheme.surface,
-                ),
-                canvasColor: lightColorScheme.surfaceContainer,
-                dialogTheme: DialogThemeData(
-                  backgroundColor: lightColorScheme.surfaceContainer,
-                ),
-              ),
-              darkTheme: ThemeData(
-                brightness: Brightness.dark,
-                useMaterial3: true,
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                  },
-                ),
-                scaffoldBackgroundColor: userSetting.isAMOLED
-                    ? Colors.black
-                    : null,
-                // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
-                tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
+              theme: AppTheme.buildTheme(colorScheme: lightColorScheme),
+              darkTheme: AppTheme.buildTheme(
                 colorScheme: darkColorScheme,
+                isAMOLED: userSetting.isAMOLED,
               ),
               localizationsDelegates: [
                 AppLocalizations.delegate,
@@ -310,7 +261,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           child: needShowMask
               ? Container(
                   key: const ValueKey('recent_screen_mask'),
-                  color: Theme.of(context).canvasColor,
+                  color: Theme.of(context).colorScheme.surface,
                   child: const Center(child: Icon(Icons.privacy_tip_outlined)),
                 )
               : const SizedBox.shrink(key: ValueKey('recent_screen_unmask')),
@@ -319,3 +270,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 }
+
+TabBarThemeData buildTabBarTheme(ColorScheme colorScheme) =>
+    AppTheme.buildTabBarTheme(colorScheme);

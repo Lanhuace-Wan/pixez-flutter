@@ -14,7 +14,7 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -59,7 +59,7 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
                       .toList(),
                 )));
       } else {
-        BotToast.showText(text: I18n.ofContext().no_result);
+        Toaster.showText(I18n.ofContext().no_result);
       }
     });
     var query = widget.preword ?? '';
@@ -174,8 +174,7 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
                             HapticUtil.heavy();
                             Clipboard.setData(
                                 ClipboardData(text: tags[index].name));
-                            BotToast.showText(
-                                text: I18n.of(context).copied_to_clipboard);
+                            Toaster.showText(I18n.of(context).copied_to_clipboard);
                           },
                           child: ListTile(
                             onTap: () {
