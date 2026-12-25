@@ -51,7 +51,6 @@ class _BookTagPageState extends State<BookTagPage>
           child: Column(
             children: [
               AppBar(
-                elevation: 0.0,
                 backgroundColor: Colors.transparent,
                 actions: [
                   IconButton(
@@ -83,7 +82,7 @@ class _BookTagPageState extends State<BookTagPage>
         // Tags are added from the tag long-press menu on the detail page;
         // without a hint the empty page looks broken.
         return Scaffold(
-          appBar: AppBar(elevation: 0.0),
+          appBar: AppBar(),
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -103,7 +102,6 @@ class _BookTagPageState extends State<BookTagPage>
       }
       return Scaffold(
         appBar: AppBar(
-          elevation: 0.0,
           title: Text(I18n.of(context).favorited_tag),
           bottom: TabBar(
             onTap: (i) {

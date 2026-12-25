@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -316,9 +316,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         bool followSuccess = await _illustStore.followAfterStar();
                         if (followSuccess) {
                           userStore?.isFollow = true;
-                          BotToast.showText(
-                            text:
-                                "${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+                          Toaster.showText("${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
                           );
                         }
                       }
@@ -1213,8 +1211,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                             final str =
                                 userSetting.illustToShareInfoText(illusts);
                             await Clipboard.setData(ClipboardData(text: str));
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
+                            Toaster.showText(I18n.of(dialogContext).copied_to_clipboard,
                             );
                             Navigator.of(dialogContext).pop();
                           },
@@ -1243,8 +1240,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                                     "https://www.pixiv.net/artworks/${widget.id}",
                               ),
                             );
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
+                            Toaster.showText(I18n.of(dialogContext).copied_to_clipboard,
                             );
                             Navigator.of(dialogContext).pop();
                           },

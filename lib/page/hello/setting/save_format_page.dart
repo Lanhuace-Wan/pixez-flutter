@@ -14,7 +14,7 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/i18n.dart';
@@ -44,7 +44,7 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
         }
       });
       if (needBack) {
-        BotToast.showText(text: "illegal text");
+        Toaster.showText("illegal text");
         _textEditingController.text = beforeText;
       }
     });
@@ -93,8 +93,7 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
                   }
                 });
                 if (!_textEditingController.text.contains('{part}')) {
-                  BotToast.showText(
-                      text: I18n.of(context)
+                  Toaster.showText(I18n.of(context)
                           .save_format_lose_part_warning('{part}'));
                   return;
                 }

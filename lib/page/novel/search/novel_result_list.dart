@@ -1,4 +1,4 @@
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -349,7 +349,7 @@ class _NovelResultListState extends State<NovelResultList> {
                               final index = selection.first;
                               if (accountStore.now != null && index == 2) {
                                 if (accountStore.now!.isPremium == 0) {
-                                  BotToast.showText(text: 'not premium');
+                                  Toaster.showText('not premium');
                                   Navigator.of(context).pop();
                                   return;
                                 }
