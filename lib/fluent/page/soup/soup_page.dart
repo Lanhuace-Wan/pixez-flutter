@@ -55,7 +55,7 @@ class _SoupPageState extends State<SoupPage> {
   Widget build(BuildContext context) {
     return ScaffoldPage(
       header: PageHeader(
-        title: Text(widget.spotlight!.pureTitle),
+        title: Text(widget.spotlight?.pureTitle ?? I18n.of(context).spotlight),
         commandBar: widget.spotlight != null
             ? CommandBar(
                 mainAxisAlignment: MainAxisAlignment.end,

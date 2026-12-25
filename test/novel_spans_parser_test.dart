@@ -161,7 +161,7 @@ void main() {
       expect(spans[0].text, '前文');
       expect(spans[1].type, NovelSpansType.newPage);
       expect(spans[1].text, '');
-      expect(spans[2].type, NovelSpansType.normal);
+      expect(spans[2].type, NovelSpansType.chapter);
       expect(spans[2].text, '第一章 始まり');
       expect(spans[3].type, NovelSpansType.normal);
       expect(spans[3].text, '本文');
