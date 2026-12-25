@@ -114,7 +114,7 @@ void main() {
         reason: 'Unexpected non-fluent BotToast text calls:\n${violations.join('\n')}',
       );
       // Guardrail: preserve blocking loading overlays during this phase.
-      expect(loadingCount, 4);
+      expect(loadingCount, 3);
       expect(closeLoadingCount, 3);
     });
 

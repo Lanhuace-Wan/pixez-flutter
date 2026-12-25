@@ -18,6 +18,7 @@ import 'dart:async';
 
 import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_page.dart';
@@ -219,10 +220,17 @@ class _ResultIllustListState extends State<ResultIllustList> {
           ),
           Expanded(
               child: !inited
-                  ? Container()
+                  ? const AppLoadingView()
                   : LightingList(
                       source: futureGet,
                       scrollController: _scrollController,
+                      emptyIcon: Icons.search_off_rounded,
+                      emptyTitle: I18n.of(context).state_search_empty_title,
+                      emptyMessage: I18n.of(context).state_search_empty_message,
+                      emptyActionLabel: _hasActiveFilters
+                          ? I18n.of(context).state_clear_search
+                          : I18n.of(context).refresh,
+                      onEmptyAction: _hasActiveFilters ? _resetFilters : null,
                       filter: (illust) {
                         return switch (ugoiraFilter) {
                           UgoiraFilter.all => true,
@@ -319,6 +327,25 @@ class _ResultIllustListState extends State<ResultIllustList> {
         _changeQueryParams();
       });
     }
+  }
+
+  bool get _hasActiveFilters =>
+      _dateTimeRange != null ||
+      _starValue != 0 ||
+      _bookmarkNumList.isNotEmpty ||
+      searchAIType != 0 ||
+      ugoiraFilter != UgoiraFilter.all;
+
+  void _resetFilters() {
+    setState(() {
+      _dateTimeRange = null;
+      _starValue = 0;
+      selectStarNum = 0;
+      _bookmarkNumList = [];
+      searchAIType = 0;
+      ugoiraFilter = UgoiraFilter.all;
+      _changeQueryParams();
+    });
   }
 
   _changeQueryParams() {

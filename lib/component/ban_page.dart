@@ -40,47 +40,52 @@ class _BanPageState extends State<BanPage> {
       extendBody: true,
       extendBodyBehindAppBar: true,
       body: Center(
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Text(
-                'X_X',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ),
-            Text(
-              I18n.of(context).shield_message(widget.name),
-              textAlign: TextAlign.center,
-            ),
-            Padding(
-              padding: const EdgeInsets.only(
-                top: 8.0,
-              ),
-              child: MaterialButton(
-                color: Theme.of(context).colorScheme.primary,
-                textColor: Colors.white,
-                child: Text(I18n.of(context).shielding_settings),
-                onPressed: () {
-                  Navigator.of(context).push(MaterialPageRoute(
-                      builder: (BuildContext context) => ShieldPage()));
-                },
-              ),
-            ),
-            Theme(
-              data: Theme.of(context).copyWith(
-                  colorScheme: Theme.of(context)
-                      .colorScheme
-                      .copyWith(primary: Theme.of(context).colorScheme.primary)),
-              child: TextButton(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(
+                    Icons.visibility_off_outlined,
+                    size: 32,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  I18n.of(context).shield_message(widget.name),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
                   onPressed: () {
-                    if (widget.onPressed != null) widget.onPressed!();
+                    Navigator.of(context).push(MaterialPageRoute(
+                        builder: (BuildContext context) => ShieldPage()));
                   },
-                  child: Text(I18n.of(context).temporarily_visible)),
-            )
-          ],
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.center,
+                  child: Text(I18n.of(context).shielding_settings),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: widget.onPressed,
+                  child: Text(I18n.of(context).temporarily_visible),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

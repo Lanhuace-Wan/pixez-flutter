@@ -122,9 +122,9 @@ class _DirectoryPageState extends State<DirectoryPage> {
                   }
                   Directory directory =
                       Directory('${directoryStore.path}/$result');
-                  if (!directory.existsSync()) {
-                    directory.createSync(recursive: true);
-                    directoryStore.enterFolder(directory);
+                  if (!await directory.exists()) {
+                    await directory.create(recursive: true);
+                    await directoryStore.enterFolder(directory);
                   }
                 }
               })
