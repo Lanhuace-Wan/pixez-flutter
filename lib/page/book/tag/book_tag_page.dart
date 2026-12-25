@@ -102,11 +102,13 @@ class _BookTagPageState extends State<BookTagPage>
       }
       return Scaffold(
         appBar: AppBar(
-          title: TabBar(
+          title: Text(I18n.of(context).favorited_tag),
+          bottom: TabBar(
             onTap: (i) {
               HapticUtil.selectionClick();
             },
             isScrollable: true,
+            tabAlignment: TabAlignment.start,
             controller: _tabController,
             indicatorSize: TabBarIndicatorSize.label,
             tabs: [

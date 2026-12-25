@@ -15,7 +15,6 @@
 
 import 'package:bot_toast/bot_toast.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/document_plugin.dart';
@@ -23,6 +22,7 @@ import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 import 'directory_page.dart';
@@ -77,34 +77,7 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: CupertinoSlidingSegmentedControl(
-          groupValue: groupValue,
-          children: {
-            0: Text(
-              'Media',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            1: Text(
-              'SAF',
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-            2: Text(
-              I18n.of(context).old_way,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-          },
-          onValueChanged: (v) {
-            setState(() {
-              this.groupValue = v as int;
-            });
-            if (groupValue == 0 || groupValue == 1) {
-              _animationController.reverse();
-            }
-            if (groupValue == 2) {
-              _animationController.forward();
-            }
-          },
-        ),
+        title: Text(I18n.of(context).save_path),
         actions: [
           IconButton(
             icon: Icon(Icons.question_answer),
@@ -140,73 +113,117 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
         ),
       ),
       body: SafeArea(
-        child: Builder(
-          builder: (context) {
-            if (groupValue == 0) {
-              return ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Column(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 8.0,
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  segments: [
+                    const ButtonSegment<int>(
+                      value: 0,
+                      label: Text('Media'),
+                    ),
+                    const ButtonSegment<int>(
+                      value: 1,
+                      label: Text('SAF'),
+                    ),
+                    ButtonSegment<int>(
+                      value: 2,
+                      label: Text(I18n.of(context).old_way),
+                    ),
+                  ],
+                  selected: {groupValue},
+                  onSelectionChanged: (Set<int> selection) {
+                    HapticUtil.selectionClick();
+                    final v = selection.first;
+                    setState(() {
+                      this.groupValue = v;
+                    });
+                    if (groupValue == 0 || groupValue == 1) {
+                      _animationController.reverse();
+                    }
+                    if (groupValue == 2) {
+                      _animationController.forward();
+                    }
+                  },
+                ),
+              ),
+            ),
+            if (groupValue == 0)
+              Expanded(
+                child: ListView(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        children: [
+                          Text("MediaStore"),
+                          Text(I18n.of(context).media_hint),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (groupValue == 1)
+              Expanded(
+                child: Stack(
+                  children: [
+                    ListView(
+                      padding: EdgeInsets.all(16.0),
                       children: [
-                        Text("MediaStore"),
-                        Text(I18n.of(context).media_hint),
+                        Text(I18n.of(context).saf_hint),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 8.0,
+                          ),
+                          child: Text(
+                            I18n.of(context).step + 1.toString(),
+                          ),
+                        ),
+                        Image.asset(
+                          'assets/images/step1.png',
+                          fit: BoxFit.fitWidth,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 8.0,
+                          ),
+                          child: Text(
+                            I18n.of(context).step + 2.toString(),
+                          ),
+                        ),
+                        Image.asset(
+                          'assets/images/step2.png',
+                          fit: BoxFit.fitWidth,
+                        ),
                       ],
                     ),
-                  ),
-                ],
-              );
-            }
-            if (groupValue == 1) {
-              return Stack(
-                children: [
-                  ListView(
-                    padding: EdgeInsets.all(16.0),
-                    children: [
-                      Text(I18n.of(context).saf_hint),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8.0,
-                        ),
-                        child: Text(
-                          I18n.of(context).step + 1.toString(),
-                        ),
-                      ),
-                      Image.asset(
-                        'assets/images/step1.png',
-                        fit: BoxFit.fitWidth,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 8.0,
-                        ),
-                        child: Text(
-                          I18n.of(context).step + 2.toString(),
-                        ),
-                      ),
-                      Image.asset(
-                        'assets/images/step2.png',
-                        fit: BoxFit.fitWidth,
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            }
-            return ListView(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    children: [
-                      Text(I18n.of(context).old_way_message),
-                      Text(I18n.of(context).legacy_mode_warning),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
-            );
-          },
+              ),
+            if (groupValue == 2)
+              Expanded(
+                child: ListView(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        children: [
+                          Text(I18n.of(context).old_way_message),
+                          Text(I18n.of(context).legacy_mode_warning),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );
