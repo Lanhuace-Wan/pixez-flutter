@@ -409,9 +409,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
     // showDialog(context: context, builder: (context) => resultIllustSortWidget);
     showModalBottomSheet(
         context: context,
+        useSafeArea: true,
         isScrollControlled: true,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(8.0))),
         builder: (context) {
           return resultIllustSortWidget;
         });
@@ -587,8 +586,9 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
       UgoiraFilter.noUgoira: I18n.of(context).ugoira_none,
     };
     return SafeArea(
-      child: Container(
-          width: MediaQuery.of(context).size.width,
+      top: false,
+      child: SizedBox(
+          width: double.infinity,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,

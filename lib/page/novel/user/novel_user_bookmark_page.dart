@@ -226,10 +226,10 @@ class _NovelUserBookmarkPageState extends State<NovelUserBookmarkPage> {
   Future _buildShowModalBottomSheet(BuildContext context) {
     return showModalBottomSheet(
         context: context,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16.0))),
+        useSafeArea: true,
         builder: (context) {
           return SafeArea(
+            top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[

@@ -118,13 +118,10 @@ class _NewIllustPageState extends State<NewIllustPage> {
           icon: Icon(Icons.list),
           onPressed: () {
             showModalBottomSheet(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(16),
-                  ),
-                ),
                 context: context,
+                useSafeArea: true,
                 builder: (context) => SafeArea(
+                      top: false,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[

@@ -981,11 +981,10 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     }
     showModalBottomSheet(
       context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      useSafeArea: true,
       builder: (c1) {
-        return Container(
+        return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -1017,7 +1016,6 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                 onTap: () => Navigator.of(context).pop(),
                 title: Text(I18n.of(context).cancel),
               ),
-              Container(height: MediaQuery.of(c1).padding.bottom),
             ],
           ),
         );
@@ -1033,14 +1031,13 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     }
     final result = await showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-      ),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return SafeArea(
+              top: false,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.8,
                 child: Column(

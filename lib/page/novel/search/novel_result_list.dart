@@ -227,13 +227,13 @@ class _NovelResultListState extends State<NovelResultList> {
   void _buildShowBottomSheet(BuildContext context) {
     showModalBottomSheet(
         context: context,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(8.0))),
+        useSafeArea: true,
         builder: (context) {
           return StatefulBuilder(builder: (_, setS) {
             return SafeArea(
-              child: Container(
-                  width: MediaQuery.of(context).size.width,
+              top: false,
+              child: SizedBox(
+                  width: double.infinity,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -241,13 +241,14 @@ class _NovelResultListState extends State<NovelResultList> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: <Widget>[
-                          TextButton(
-                              onPressed: () {},
-                              child: Text(I18n.of(context).filter,
-                                  style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary))),
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 16.0),
+                            child: Text(
+                              I18n.of(context).filter,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
                           TextButton(
                               onPressed: () {
                                 setState(() {
