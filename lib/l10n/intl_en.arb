@@ -380,6 +380,7 @@
   "token": "Token",
   "logout_all_accounts_warning": "This will log out and remove all saved accounts on this device.",
   "exit_fullscreen": "Exit fullscreen",
+  "fullscreen": "Fullscreen",
   "play": "Play",
   "pause": "Pause",
   "stop": "Stop",

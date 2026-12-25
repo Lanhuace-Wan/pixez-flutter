@@ -380,6 +380,7 @@
   "token": "令牌",
   "logout_all_accounts_warning": "此操作将登出并移除此设备上所有已保存的账号。",
   "exit_fullscreen": "退出全屏",
+  "fullscreen": "全屏",
   "play": "播放",
   "pause": "暂停",
   "stop": "停止",
