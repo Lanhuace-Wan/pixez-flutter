@@ -13,7 +13,7 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
@@ -255,7 +255,7 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
       AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
       print('Running on ${androidInfo.version.sdkInt}');
       if ((androidInfo.version.sdkInt) > 29) {
-        BotToast.showText(text: I18n.of(context).legacy_mode_warning);
+        Toaster.showText(I18n.of(context).legacy_mode_warning);
       }
       await _helplessfun(context, isFirst: widget.isFirst);
       Navigator.of(context).pop();

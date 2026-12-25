@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/utils/motion_util.dart';
 
 class AppTheme {
@@ -82,6 +83,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: effectiveScheme.surfaceContainerHigh,
       ),
+      snackBarTheme: buildMd3SnackBarTheme(effectiveScheme),
     );
   }
 }

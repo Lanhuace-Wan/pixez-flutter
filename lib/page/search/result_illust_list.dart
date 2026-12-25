@@ -16,7 +16,7 @@
 
 import 'dart:async';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/prefer.dart';
@@ -710,7 +710,7 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
       onTap: () {
         if (accountStore.now != null && index == 2) {
           if (accountStore.now!.isPremium == 0) {
-            BotToast.showText(text: 'not premium');
+            Toaster.showText('not premium');
             widget.onPremium();
             Navigator.of(context).pop();
             return;
