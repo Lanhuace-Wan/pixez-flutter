@@ -175,7 +175,6 @@ class _RankPageState extends State<RankPage>
       child: Column(
         children: <Widget>[
           AppBar(
-            elevation: 0.0,
             title: Text(I18n.of(context).choice_you_like),
             actions: <Widget>[
               IconButton(

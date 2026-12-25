@@ -221,68 +221,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 return child;
               },
               themeMode: userSetting.themeMode,
-              theme: ThemeData(
-                brightness: Brightness.light,
-                useMaterial3: true,
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                  },
-                ),
-                primaryColor: lightColorScheme.primary,
-                colorScheme: lightColorScheme,
-                scaffoldBackgroundColor: lightColorScheme.surface,
-                cardColor: lightColorScheme.surfaceContainer,
-                chipTheme: ChipThemeData(
-                  backgroundColor: lightColorScheme.surface,
-                ),
-                canvasColor: lightColorScheme.surfaceContainer,
-                dialogTheme: DialogThemeData(
-                  backgroundColor: lightColorScheme.surfaceContainer,
-                ),
-              ),
-              darkTheme: ThemeData(
-                brightness: Brightness.dark,
-                useMaterial3: true,
-                pageTransitionsTheme: const PageTransitionsTheme(
-                  builders: {
-                    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
-                      delegate: CupertinoPageTransitionsBuilder(),
-                    ),
-                    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
-                      delegate: ZoomPageTransitionsBuilder(),
-                    ),
-                  },
-                ),
-                scaffoldBackgroundColor: userSetting.isAMOLED
-                    ? Colors.black
-                    : null,
-                // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
-                tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
-                colorScheme: darkColorScheme,
+              theme: buildPixEzLightTheme(lightColorScheme),
+              darkTheme: buildPixEzDarkTheme(
+                darkColorScheme,
+                isAMOLED: userSetting.isAMOLED,
               ),
               localizationsDelegates: [
                 AppLocalizations.delegate,
@@ -319,3 +261,89 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 }
+
+const PageTransitionsTheme _pixEzPageTransitionsTheme = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: ReducedMotionPageTransitionsBuilder(
+      delegate: ZoomPageTransitionsBuilder(),
+    ),
+    TargetPlatform.iOS: ReducedMotionPageTransitionsBuilder(
+      delegate: CupertinoPageTransitionsBuilder(),
+    ),
+    TargetPlatform.linux: ReducedMotionPageTransitionsBuilder(
+      delegate: ZoomPageTransitionsBuilder(),
+    ),
+    TargetPlatform.macOS: ReducedMotionPageTransitionsBuilder(
+      delegate: CupertinoPageTransitionsBuilder(),
+    ),
+    TargetPlatform.windows: ReducedMotionPageTransitionsBuilder(
+      delegate: ZoomPageTransitionsBuilder(),
+    ),
+  },
+);
+
+const RoundedRectangleBorder _pixEzCardShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(12.0)),
+);
+
+ThemeData buildPixEzLightTheme(ColorScheme lightColorScheme) {
+  return ThemeData(
+    brightness: Brightness.light,
+    useMaterial3: true,
+    pageTransitionsTheme: _pixEzPageTransitionsTheme,
+    primaryColor: lightColorScheme.primary,
+    colorScheme: lightColorScheme,
+    scaffoldBackgroundColor: lightColorScheme.surface,
+    cardColor: lightColorScheme.surfaceContainer,
+    cardTheme: CardThemeData(
+      clipBehavior: Clip.antiAlias,
+      elevation: 1.0,
+      shape: _pixEzCardShape,
+      color: lightColorScheme.surfaceContainerLow,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: lightColorScheme.surface,
+      foregroundColor: lightColorScheme.onSurface,
+      elevation: 0.0,
+      scrolledUnderElevation: 3.0,
+      surfaceTintColor: lightColorScheme.surfaceTint,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: lightColorScheme.surface,
+    ),
+    canvasColor: lightColorScheme.surfaceContainer,
+    dialogTheme: DialogThemeData(
+      backgroundColor: lightColorScheme.surfaceContainer,
+    ),
+  );
+}
+
+ThemeData buildPixEzDarkTheme(
+  ColorScheme darkColorScheme, {
+  bool isAMOLED = false,
+}) {
+  final Color? amoledScaffoldBackground = isAMOLED ? Colors.black : null;
+  return ThemeData(
+    brightness: Brightness.dark,
+    useMaterial3: true,
+    pageTransitionsTheme: _pixEzPageTransitionsTheme,
+    scaffoldBackgroundColor: amoledScaffoldBackground,
+    cardTheme: CardThemeData(
+      clipBehavior: Clip.antiAlias,
+      elevation: 1.0,
+      shape: _pixEzCardShape,
+      color: darkColorScheme.surfaceContainerLow,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: amoledScaffoldBackground ?? darkColorScheme.surface,
+      foregroundColor: darkColorScheme.onSurface,
+      elevation: 0.0,
+      scrolledUnderElevation: 3.0,
+      surfaceTintColor: darkColorScheme.surfaceTint,
+    ),
+    // tabBarTheme: TabBarTheme(dividerColor: Colors.transparent),
+    tabBarTheme: TabBarThemeData(dividerColor: Colors.transparent),
+    colorScheme: darkColorScheme,
+  );
+}
+

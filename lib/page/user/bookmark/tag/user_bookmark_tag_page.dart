@@ -84,7 +84,7 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: _buildTabBar(context), elevation: 0.0),
+      appBar: AppBar(title: _buildTabBar(context)),
       body: Column(
         children: [
           Container(

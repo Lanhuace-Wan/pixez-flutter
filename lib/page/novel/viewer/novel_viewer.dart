@@ -142,7 +142,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
   Scaffold _buildErrorContent(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(elevation: 0.0),
+      appBar: AppBar(),
       extendBody: true,
       extendBodyBehindAppBar: true,
       body: SafeArea(

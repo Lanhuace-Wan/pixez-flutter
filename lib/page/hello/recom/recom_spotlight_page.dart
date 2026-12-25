@@ -99,7 +99,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
-              elevation: 0.0,
               titleSpacing: 0.0,
               automaticallyImplyLeading: false,
               // backgroundColor: Theme.of(context).canvasColor,
@@ -246,10 +245,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               itemBuilder: (context, index) {
                 final spotlight = spotlightStore.articles[index];
                 return Card(
-                  clipBehavior: Clip.antiAlias,
                   margin: EdgeInsets.symmetric(horizontal: 8.0),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(8.0))),
                   child: Hero(
                     tag: "spotlight_image_${spotlight.hashCode}",
                     child: Material(
