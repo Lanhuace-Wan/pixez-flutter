@@ -18,9 +18,9 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
-import 'package:pixez/constants.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
@@ -39,9 +39,7 @@ class WaterFallLoading extends StatefulWidget {
 class _WaterFallLoadingState extends State<WaterFallLoading> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: Center(child: CircularProgressIndicator()),
-    );
+    return const AppLoadingView();
   }
 }
 
@@ -53,6 +51,11 @@ class LightingList extends StatefulWidget {
   final String? portal;
   final bool? ai;
   final bool Function(Illusts)? filter;
+  final IconData? emptyIcon;
+  final String? emptyTitle;
+  final String? emptyMessage;
+  final String? emptyActionLabel;
+  final VoidCallback? onEmptyAction;
 
   const LightingList(
       {Key? key,
@@ -62,7 +65,12 @@ class LightingList extends StatefulWidget {
       this.scrollController,
       this.portal,
       this.ai,
-      this.filter})
+      this.filter,
+      this.emptyIcon,
+      this.emptyTitle,
+      this.emptyMessage,
+      this.emptyActionLabel,
+      this.onEmptyAction})
       : super(key: key);
 
   @override
@@ -218,55 +226,76 @@ class _LightingListState extends State<LightingList> {
     return false;
   }
 
-  Widget _buildContent(context) {
+  Widget _buildContent(BuildContext context) {
     return _store.errorMessage != null
         ? _buildErrorContent(context)
         : _store.iStores.isNotEmpty
             ? (widget.header != null
                 ? _buildWithHeader(context)
                 : _buildWithoutHeader(context))
-            : Container(
-                child: _store.refreshing ? WaterFallLoading() : Container(),
-              );
+            : _buildEmptyOrLoadingContent(context);
   }
 
-  Widget _buildErrorContent(context) {
-    final errorText = _buildErrorText(context);
-    return Container(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(
-            height: 50,
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child:
-                Text(':(', style: Theme.of(context).textTheme.headlineMedium),
-          ),
-          TextButton(
-              onPressed: () {
-                _store.fetch(force: true);
-              },
-              child: Text(I18n.of(context).retry)),
-          Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text(
-                errorText,
-              ))
-        ],
-      ),
+  Widget _buildEmptyOrLoadingContent(BuildContext context) {
+    final l10n = I18n.of(context);
+    final isRefreshing = _store.refreshing;
+    return EasyRefresh.builder(
+      controller: _refreshController,
+      header: PixezDefault.header(context),
+      scrollController: _scrollController,
+      onRefresh: () {
+        _store.fetch(force: true);
+      },
+      childBuilder: (context, physics) {
+        return CustomScrollView(
+          physics: physics,
+          controller: widget.isNested ?? false ? null : _scrollController,
+          slivers: [
+            if (widget.header != null)
+              SliverToBoxAdapter(
+                child: widget.header,
+              ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: isRefreshing
+                  ? const WaterFallLoading()
+                  : AppEmptyView(
+                      icon: widget.emptyIcon ?? Icons.inbox_outlined,
+                      title: widget.emptyTitle ?? l10n.state_empty_title,
+                      message: widget.emptyMessage ?? l10n.state_empty_message,
+                      actionLabel: widget.emptyActionLabel ?? l10n.refresh,
+                      actionIcon: widget.onEmptyAction == null
+                          ? Icons.refresh_rounded
+                          : null,
+                      useTonalAction: true,
+                      onAction: widget.onEmptyAction ??
+                          () {
+                            _store.fetch(force: true);
+                          },
+                    ),
+            ),
+          ],
+        );
+      },
     );
   }
 
-  String _buildErrorText(BuildContext context) {
-    final errorMessage = _store.errorMessage;
-    final message = errorMessage?.contains("400") == true
-        ? '${I18n.of(context).error_400_hint}\n $errorMessage'
-        : '$errorMessage';
-    return '(${Constants.tagName}) $message';
+  Widget _buildErrorContent(BuildContext context) {
+    return SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 320),
+        child: AppErrorView(
+          rawError: _store.errorMessage,
+          technicalDetails: AppErrorFormatter.formatTechnicalDetails(
+            context,
+            _store.errorMessage,
+          ),
+          onRetry: () {
+            _store.fetch(force: true);
+          },
+        ),
+      ),
+    );
   }
 
   Widget _buildWithHeader(BuildContext context) {

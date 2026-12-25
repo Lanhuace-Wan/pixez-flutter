@@ -189,7 +189,7 @@ class DataExportPage extends HookConsumerWidget {
         {
           try {
             Directory tempDir = await getTemporaryDirectory();
-            tempDir.deleteSync(recursive: true);
+            await tempDir.delete(recursive: true);
             cleanGlanceData();
           } catch (e) {}
         }

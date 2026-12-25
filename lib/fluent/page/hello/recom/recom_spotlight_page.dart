@@ -36,6 +36,7 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/hello/recom/home_refresh_helper.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
 import 'package:pixez/page/hello/recom/spotlight_store.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
@@ -81,9 +82,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   }
 
   Future<void> fetchT() async {
-    await spotlightStore.fetch();
-    _lightingStore.fetch();
-    _recomUserStore.fetch();
+    await refreshHomeFeeds(
+      fetchSpotlight: spotlightStore.fetch,
+      fetchRecommend: _lightingStore.fetch,
+      fetchRecomUsers: _recomUserStore.fetch,
+    );
   }
 
   @override
