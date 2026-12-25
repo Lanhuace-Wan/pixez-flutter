@@ -15,6 +15,7 @@
  */
 
 import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -108,7 +109,7 @@ class _ShieldPageState extends State<ShieldPage> {
                             );
                           } catch (e) {
                             if (mounted) {
-                              BotToast.showText(text: I18n.of(context).failed);
+                              Toaster.showText(I18n.of(context).failed);
                             }
                           } finally {
                             BotToast.closeAllLoading();
@@ -142,8 +143,7 @@ class _ShieldPageState extends State<ShieldPage> {
                           onLongPress: () {
                             HapticUtil.heavy();
                             Clipboard.setData(ClipboardData(text: f.name));
-                            BotToast.showText(
-                              text: I18n.of(context).copied_to_clipboard,
+                            Toaster.showText(I18n.of(context).copied_to_clipboard,
                             );
                           },
                           child: InputChip(

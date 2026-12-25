@@ -13,7 +13,7 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
@@ -75,6 +75,32 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(I18n.of(context).save_path),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.question_answer),
+            onPressed: () {
+              Constants.isGooglePlay ||
+                      userSetting.networkMode == NetworkMode.standard
+                  ? launchUrlString(
+                      "https://developer.android.com/training/data-storage/shared/documents-files",
+                    )
+                  : launchUrlString(
+                      "https://developer.android.google.cn/training/data-storage/shared/documents-files",
+                    );
+              Navigator.of(context).pop();
+            },
+          ),
+          IconButton(
+            icon: Icon(Icons.close),
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
+      ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: FloatingActionButton.extended(
         heroTag: null,
@@ -86,159 +112,119 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
           style: TextStyle(color: Colors.white),
         ),
       ),
-      body: Builder(
-        builder: (context) {
-          return SafeArea(
-            child: Card(
-              margin: EdgeInsets.all(0.0),
-              elevation: 16.0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 8.0,
               ),
-              child: Column(
-                children: [
-                  AppBar(
-                    automaticallyImplyLeading: false,
-                    elevation: 0.0,
-                    backgroundColor: Colors.transparent,
-                    title: Text(I18n.of(context).save_path),
-                    actions: [
-                      IconButton(
-                        icon: Icon(Icons.question_answer),
-                        onPressed: () {
-                          Constants.isGooglePlay ||
-                                  userSetting.networkMode ==
-                                      NetworkMode.standard
-                              ? launchUrlString(
-                                  "https://developer.android.com/training/data-storage/shared/documents-files",
-                                )
-                              : launchUrlString(
-                                  "https://developer.android.google.cn/training/data-storage/shared/documents-files",
-                                );
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.close),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16.0,
-                      vertical: 8.0,
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<int>(
+                  segments: [
+                    const ButtonSegment<int>(
+                      value: 0,
+                      label: Text('Media'),
                     ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<int>(
-                        segments: [
-                          const ButtonSegment<int>(
-                            value: 0,
-                            label: Text('Media'),
-                          ),
-                          const ButtonSegment<int>(
-                            value: 1,
-                            label: Text('SAF'),
-                          ),
-                          ButtonSegment<int>(
-                            value: 2,
-                            label: Text(I18n.of(context).old_way),
-                          ),
-                        ],
-                        selected: {groupValue},
-                        onSelectionChanged: (Set<int> selection) {
-                          HapticUtil.selectionClick();
-                          final v = selection.first;
-                          setState(() {
-                            this.groupValue = v;
-                          });
-                          if (groupValue == 0 || groupValue == 1) {
-                            _animationController.reverse();
-                          }
-                          if (groupValue == 2) {
-                            _animationController.forward();
-                          }
-                        },
-                      ),
+                    const ButtonSegment<int>(
+                      value: 1,
+                      label: Text('SAF'),
                     ),
-                  ),
-                  if (groupValue == 0)
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Column(
-                              children: [
-                                Text("MediaStore"),
-                                Text(I18n.of(context).media_hint),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                    ButtonSegment<int>(
+                      value: 2,
+                      label: Text(I18n.of(context).old_way),
                     ),
-                  if (groupValue == 1)
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          ListView(
-                            padding: EdgeInsets.all(16.0),
-                            children: [
-                              Text(I18n.of(context).saf_hint),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8.0,
-                                ),
-                                child: Text(
-                                  I18n.of(context).step + 1.toString(),
-                                ),
-                              ),
-                              Image.asset(
-                                'assets/images/step1.png',
-                                fit: BoxFit.fitWidth,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8.0,
-                                ),
-                                child: Text(
-                                  I18n.of(context).step + 2.toString(),
-                                ),
-                              ),
-                              Image.asset(
-                                'assets/images/step2.png',
-                                fit: BoxFit.fitWidth,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (groupValue == 2)
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Column(
-                              children: [
-                                Text(I18n.of(context).old_way_message),
-                                Text(I18n.of(context).legacy_mode_warning),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+                  ],
+                  selected: {groupValue},
+                  onSelectionChanged: (Set<int> selection) {
+                    HapticUtil.selectionClick();
+                    final v = selection.first;
+                    setState(() {
+                      this.groupValue = v;
+                    });
+                    if (groupValue == 0 || groupValue == 1) {
+                      _animationController.reverse();
+                    }
+                    if (groupValue == 2) {
+                      _animationController.forward();
+                    }
+                  },
+                ),
               ),
             ),
-          );
-        },
+            if (groupValue == 0)
+              Expanded(
+                child: ListView(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        children: [
+                          Text("MediaStore"),
+                          Text(I18n.of(context).media_hint),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (groupValue == 1)
+              Expanded(
+                child: Stack(
+                  children: [
+                    ListView(
+                      padding: EdgeInsets.all(16.0),
+                      children: [
+                        Text(I18n.of(context).saf_hint),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 8.0,
+                          ),
+                          child: Text(
+                            I18n.of(context).step + 1.toString(),
+                          ),
+                        ),
+                        Image.asset(
+                          'assets/images/step1.png',
+                          fit: BoxFit.fitWidth,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 8.0,
+                          ),
+                          child: Text(
+                            I18n.of(context).step + 2.toString(),
+                          ),
+                        ),
+                        Image.asset(
+                          'assets/images/step2.png',
+                          fit: BoxFit.fitWidth,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            if (groupValue == 2)
+              Expanded(
+                child: ListView(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                        children: [
+                          Text(I18n.of(context).old_way_message),
+                          Text(I18n.of(context).legacy_mode_warning),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -255,7 +241,7 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
       AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
       print('Running on ${androidInfo.version.sdkInt}');
       if ((androidInfo.version.sdkInt) > 29) {
-        BotToast.showText(text: I18n.of(context).legacy_mode_warning);
+        Toaster.showText(I18n.of(context).legacy_mode_warning);
       }
       await _helplessfun(context, isFirst: widget.isFirst);
       Navigator.of(context).pop();

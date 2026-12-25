@@ -77,9 +77,7 @@ class _SettingPageState extends State<SettingPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        elevation: 0.0,
         automaticallyImplyLeading: false,
-        backgroundColor: Colors.transparent,
         title: Text(I18n.of(context).setting),
         actions: [
           IconButton(

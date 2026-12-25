@@ -115,43 +115,66 @@ class MangaSeriesItem extends StatelessWidget {
               SizedBox(
                 width: 12,
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(data.title,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  Row(
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        data.user?.name ?? '',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      )
-                    ],
-                  ),
-                  SizedBox(height: 4),
-                  Text(data.lastPublishedContentDatetime?.toShortTime() ?? '',
-                      style: Theme.of(context).textTheme.bodySmall),
-                  SizedBox(height: 8),
-                  ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: InkWell(
-                        onTap: () {
-                          Leader.push(context,
-                              IllustLightingPage(id: data.latestContentId));
-                        },
-                        child: Container(
+                        data.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              data.user?.name ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        data.lastPublishedContentDatetime?.toShortTime() ?? '',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: InkWell(
+                          onTap: () {
+                            Leader.push(
+                              context,
+                              IllustLightingPage(id: data.latestContentId),
+                            );
+                          },
+                          child: Container(
                             padding: EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.primary,
                             ),
-                            child: Text(I18n.of(context).view_latest,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium!
-                                    .copyWith(color: Colors.white))),
-                      ))
-                ],
+                            child: Text(
+                              I18n.of(context).view_latest,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium!
+                                  .copyWith(color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

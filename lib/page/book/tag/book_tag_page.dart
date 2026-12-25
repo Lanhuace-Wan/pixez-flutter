@@ -41,40 +41,49 @@ class _BookTagPageState extends State<BookTagPage>
 
   @override
   void dispose() {
+    _tabController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (edit)
-      return Observer(builder: (context) {
-        return Container(
-          child: Column(
-            children: [
-              AppBar(
-                elevation: 0.0,
-                backgroundColor: Colors.transparent,
-                actions: [
-                  IconButton(
-                      icon: Icon(Icons.save),
-                      onPressed: () {
-                        setState(() {
-                          edit = false;
-                        });
-                      })
-                ],
+    if (edit) {
+      return Observer(
+        builder: (context) {
+          return Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  setState(() {
+                    edit = false;
+                  });
+                },
               ),
-              Expanded(child: _buildTagChip())
-            ],
-          ),
-        );
-      });
+              title: Text(I18n.of(context).favorited_tag),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.save),
+                  onPressed: () {
+                    setState(() {
+                      edit = false;
+                    });
+                  },
+                ),
+              ],
+            ),
+            body: _buildTagChip(),
+          );
+        },
+      );
+    }
     return Observer(builder: (_) {
       if (_tabController.length != bookTagStore.bookTagList.length) {
         var index = (_tabController.index >= bookTagStore.bookTagList.length)
             ? bookTagStore.bookTagList.length - 1
             : _tabController.index;
         index = (index < 0) ? 0 : index;
+        _tabController.dispose();
         _tabController = TabController(
             initialIndex: index,
             length: bookTagStore.bookTagList.length,
@@ -84,7 +93,9 @@ class _BookTagPageState extends State<BookTagPage>
         // Tags are added from the tag long-press menu on the detail page;
         // without a hint the empty page looks broken.
         return Scaffold(
-          appBar: AppBar(elevation: 0.0),
+          appBar: AppBar(
+            title: Text(I18n.of(context).favorited_tag),
+          ),
           body: Center(
             child: Padding(
               padding: const EdgeInsets.all(24.0),
@@ -94,17 +105,10 @@ class _BookTagPageState extends State<BookTagPage>
               ),
             ),
           ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-            },
-            child: Icon(Icons.close),
-          ),
         );
       }
       return Scaffold(
         appBar: AppBar(
-          elevation: 0.0,
           title: Text(I18n.of(context).favorited_tag),
           bottom: TabBar(
             onTap: (i) {
@@ -123,14 +127,13 @@ class _BookTagPageState extends State<BookTagPage>
           ),
           actions: [
             IconButton(
-                icon: Icon(
-                  Icons.undo,
-                ),
-                onPressed: () {
-                  setState(() {
-                    edit = true;
-                  });
-                }),
+              icon: const Icon(Icons.edit),
+              onPressed: () {
+                setState(() {
+                  edit = true;
+                });
+              },
+            ),
           ],
         ),
         body: TabBarView(controller: _tabController, children: [
@@ -139,12 +142,6 @@ class _BookTagPageState extends State<BookTagPage>
               word: j,
             )
         ]),
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          child: Icon(Icons.close),
-        ),
         endDrawer: Drawer(
           child: ListView(
             children: [
@@ -180,8 +177,11 @@ class _BookTagPageState extends State<BookTagPage>
               return null;
             },
             background: Container(
-              color: Colors.red,
-              child: Icon(Icons.delete),
+              color: Theme.of(context).colorScheme.error,
+              child: Icon(
+                Icons.delete,
+                color: Theme.of(context).colorScheme.onError,
+              ),
             ),
             child: ListTile(
               key: Key('$index'),

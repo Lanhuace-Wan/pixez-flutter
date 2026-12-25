@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/md3_progress.dart';
 import 'package:pixez/er/prefer.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_illust_id.dart';
 import 'package:pixez/models/ban_tag.dart';
@@ -133,6 +134,7 @@ class _TestHttpClientAdapter implements HttpClientAdapter {
 Widget _buildTestApp({required Widget home}) {
   return ProviderScope(
     child: MaterialApp(
+      scaffoldMessengerKey: Toaster.messengerKey,
       locale: const Locale('en', 'US'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
