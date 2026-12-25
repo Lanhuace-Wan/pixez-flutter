@@ -284,17 +284,19 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                                   (nowUrl.endsWith(".png") ? ".png" : ".jpg"),
                             );
                             File targetFile = new File(targetPath);
-                            if (!targetFile.existsSync()) {
-                              targetFile.createSync(recursive: true);
+                            if (!await targetFile.exists()) {
+                              await targetFile.create(recursive: true);
                             }
-                            file.file.copySync(targetPath);
+                            await file.file.copy(targetPath);
+                            if (!context.mounted) return;
                             final box =
                                 context.findRenderObject() as RenderBox?;
+                            if (box == null) return;
                             SharePlus.instance.share(
                               ShareParams(
                                 files: [XFile(targetPath)],
                                 sharePositionOrigin:
-                                    box!.localToGlobal(Offset.zero) & box.size,
+                                    box.localToGlobal(Offset.zero) & box.size,
                               ),
                             );
                           } else {
