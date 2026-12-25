@@ -29,7 +29,10 @@ void main() {
         expect(theme.useMaterial3, isTrue);
         expect(theme.scaffoldBackgroundColor, theme.colorScheme.surface);
         expect(theme.pageTransitionsTheme, AppTheme.pageTransitionsTheme);
-        expect(theme.tabBarTheme.dividerColor, Colors.transparent);
+        expect(
+          theme.tabBarTheme,
+          AppTheme.buildTabBarTheme(theme.colorScheme),
+        );
         expect(
           theme.chipTheme.backgroundColor,
           theme.colorScheme.surfaceContainerLow,

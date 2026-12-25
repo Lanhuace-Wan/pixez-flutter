@@ -50,70 +50,67 @@ class _NovelNewPageState extends State<NovelNewPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Container(
-      child: Column(
-        children: [
-          AppBar(
-            title: TabBar(
-              onTap: (i) {
-                HapticUtil.selectionClick();
-              },
-              controller: _tabController,
-              isScrollable: true,
-              tabs: [
-                Tab(
-                  text: I18n.of(context).news,
-                ),
-                Tab(
-                  text: I18n.of(context).bookmark,
-                ),
-                Tab(
-                  text: I18n.of(context).watchlist,
-                ),
-                Tab(
-                  text: I18n.of(context).follow,
-                )
-              ],
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(I18n.of(context).news),
+        bottom: TabBar(
+          onTap: (i) {
+            HapticUtil.selectionClick();
+          },
+          controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [
+            Tab(
+              text: I18n.of(context).news,
             ),
-            actions: [
-              if (accountStore.now != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: Container(
-                    height: 26,
-                    width: 26,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.0)),
-                    child: PainterAvatar(
-                      url: accountStore.now!.userImage,
-                      id: int.parse(accountStore.now!.userId),
-                      onTap: () {
-                        if (accountStore.now != null)
-                          Leader.push(
-                              context,
-                              NovelUsersPage(
-                                id: int.parse(accountStore.now!.userId),
-                              ));
-                      },
-                    ),
-                  ),
+            Tab(
+              text: I18n.of(context).bookmark,
+            ),
+            Tab(
+              text: I18n.of(context).watchlist,
+            ),
+            Tab(
+              text: I18n.of(context).follow,
+            )
+          ],
+        ),
+        actions: [
+          if (accountStore.now != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12.0),
+              child: Container(
+                height: 26,
+                width: 26,
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.0)),
+                child: PainterAvatar(
+                  url: accountStore.now!.userImage,
+                  id: int.parse(accountStore.now!.userId),
+                  onTap: () {
+                    if (accountStore.now != null)
+                      Leader.push(
+                          context,
+                          NovelUsersPage(
+                            id: int.parse(accountStore.now!.userId),
+                          ));
+                  },
                 ),
-            ],
-          ),
-          Expanded(
-              child: TabBarView(
-            controller: _tabController,
-            children: [
-              NovelNewList(),
-              NovelBookmarkPage(),
-              (accountStore.now != null) ? NovelWatchList() : Container(),
-              (accountStore.now != null)
-                  ? FollowList(
-                      id: int.parse(accountStore.now!.userId), isNovel: true)
-                  : Container()
-            ],
-          )),
+              ),
+            ),
+        ],
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          NovelNewList(),
+          NovelBookmarkPage(),
+          (accountStore.now != null) ? NovelWatchList() : Container(),
+          (accountStore.now != null)
+              ? FollowList(
+                  id: int.parse(accountStore.now!.userId), isNovel: true)
+              : Container()
         ],
       ),
     );

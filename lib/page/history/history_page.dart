@@ -50,58 +50,66 @@ class HistoryPage extends HookConsumerWidget {
     String query = '',
     VoidCallback? onClearSearch,
   }) {
-    final reIllust = data.reversed.toList();
-    if (reIllust.isNotEmpty) {
+    if (data.isNotEmpty) {
       return LayoutBuilder(builder: (context, snapshot) {
         final rowCount = max(2, (snapshot.maxWidth / 200).floor());
-        return GridView.builder(
-            itemCount: reIllust.length,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: rowCount),
-            itemBuilder: (context, index) {
-              return GestureDetector(
-                  onTap: () {
-                    HapticUtil.selectionClick();
-                    Navigator.of(context, rootNavigator: true).push(
-                        MaterialPageRoute(builder: (BuildContext context) {
-                      return IllustLightingPage(
-                          id: reIllust[index].illustId,
-                          store: IllustStore(reIllust[index].illustId, null));
-                    }));
-                  },
-                  onLongPress: () async {
-                    HapticUtil.heavy();
-                    final result = await showDialog(
-                        context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text("${I18n.of(context).delete}?"),
-                            actions: <Widget>[
-                              TextButton(
-                                child: Text(I18n.of(context).cancel),
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                              ),
-                              TextButton(
-                                child: Text(I18n.of(context).ok),
-                                onPressed: () {
-                                  Navigator.of(context).pop("OK");
-                                },
-                              ),
-                            ],
-                          );
-                        });
-                    if (result == "OK") {
-                      ref
-                          .read(historyProvider.notifier)
-                          .delete(reIllust[index].illustId);
-                    }
-                  },
-                  child: Card(
-                      margin: EdgeInsets.all(8),
-                      child: PixivImage(reIllust[index].pictureUrl)));
-            });
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification.metrics.pixels >=
+                notification.metrics.maxScrollExtent - 400) {
+              ref.read(historyProvider.notifier).loadMore();
+            }
+            return false;
+          },
+          child: GridView.builder(
+              itemCount: data.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: rowCount),
+              itemBuilder: (context, index) {
+                return GestureDetector(
+                    onTap: () {
+                      HapticUtil.selectionClick();
+                      Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(builder: (BuildContext context) {
+                        return IllustLightingPage(
+                            id: data[index].illustId,
+                            store: IllustStore(data[index].illustId, null));
+                      }));
+                    },
+                    onLongPress: () async {
+                      HapticUtil.heavy();
+                      final result = await showDialog(
+                          context: context,
+                          builder: (context) {
+                            return AlertDialog(
+                              title: Text("${I18n.of(context).delete}?"),
+                              actions: <Widget>[
+                                TextButton(
+                                  child: Text(I18n.of(context).cancel),
+                                  onPressed: () {
+                                    Navigator.of(context).pop();
+                                  },
+                                ),
+                                TextButton(
+                                  child: Text(I18n.of(context).ok),
+                                  onPressed: () {
+                                    Navigator.of(context).pop("OK");
+                                  },
+                                ),
+                              ],
+                            );
+                          });
+                      if (result == "OK") {
+                        ref
+                            .read(historyProvider.notifier)
+                            .delete(data[index].illustId);
+                      }
+                    },
+                    child: Card(
+                        margin: EdgeInsets.all(8),
+                        child: PixivImage(data[index].pictureUrl)));
+              }),
+        );
       });
     }
     return Builder(

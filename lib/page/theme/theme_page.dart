@@ -172,7 +172,7 @@ class ThemePage extends StatefulWidget {
   _ThemePageState createState() => _ThemePageState();
 }
 
-class _ThemePageState extends State<ThemePage> with TickerProviderStateMixin {
+class _ThemePageState extends State<ThemePage> {
   @override
   void initState() {
     super.initState();
@@ -180,80 +180,97 @@ class _ThemePageState extends State<ThemePage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return Observer(builder: (context) {
-      return Scaffold(
-        appBar: AppBar(
-            title: Text(I18n.of(context).theme),
-            bottom: TabBar(
-                controller: TabController(
-                  length: 3,
-                  initialIndex: ThemeMode.values.indexOf(userSetting.themeMode),
-                  vsync: this,
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(I18n.of(context).theme),
+      ),
+      body: Observer(builder: (_) {
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 12.0,
                 ),
-                onTap: (i) {
-                  HapticUtil.selectionClick();
-                  userSetting.setThemeMode(i);
-                },
-                tabs: [
-                  Tab(
-                    text: I18n.of(context).system,
-                  ),
-                  Tab(
-                    text: I18n.of(context).light,
-                  ),
-                  Tab(text: I18n.of(context).dark)
-                ])),
-        body: Observer(builder: (_) {
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Card(
-                    child: SwitchListTile(
-                  value: userSetting.isAMOLED,
-                  onChanged: (v) {
-                    HapticUtil.light();
-                    userSetting.setIsAMOLED(v);
-                  },
-                  title: Text("AMOLED"),
-                )),
-              ),
-              SliverToBoxAdapter(
-                child: Card(
-                    child: SwitchListTile(
-                  value: userSetting.useDynamicColor,
-                  onChanged: (v) async {
-                    HapticUtil.light();
-                    await userSetting.setUseDynamicColor(v);
-                    topStore.setTop("main");
-                  },
-                  title: Text(I18n.of(context).dynamic_color),
-                )),
-              ),
-              if (!userSetting.useDynamicColor)
-                SliverToBoxAdapter(
-                  child: Card(
-                    child: ListTile(
-                      leading: SizedBox(
-                        width: 30,
-                        height: 30,
-                        child: Container(
-                          decoration: BoxDecoration(
-                              color: userSetting.seedColor,
-                              borderRadius: BorderRadius.circular(10)),
-                        ),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<ThemeMode>(
+                    segments: [
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.system,
+                        label: Text(I18n.of(context).system),
+                        icon: const Icon(Icons.brightness_auto_outlined),
                       ),
-                      title: Text(I18n.of(context).seed_color),
-                      onTap: () {
-                        _pickColor();
-                      },
-                    ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.light,
+                        label: Text(I18n.of(context).light),
+                        icon: const Icon(Icons.light_mode_outlined),
+                      ),
+                      ButtonSegment<ThemeMode>(
+                        value: ThemeMode.dark,
+                        label: Text(I18n.of(context).dark),
+                        icon: const Icon(Icons.dark_mode_outlined),
+                      ),
+                    ],
+                    selected: {userSetting.themeMode},
+                    onSelectionChanged: (Set<ThemeMode> selection) {
+                      HapticUtil.selectionClick();
+                      userSetting.setThemeMode(
+                        ThemeMode.values.indexOf(selection.first),
+                      );
+                    },
                   ),
-                )
-            ],
-          );
-        }),
-      );
-    });
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Card(
+                  child: SwitchListTile(
+                value: userSetting.isAMOLED,
+                onChanged: (v) {
+                  HapticUtil.light();
+                  userSetting.setIsAMOLED(v);
+                },
+                title: Text("AMOLED"),
+              )),
+            ),
+            SliverToBoxAdapter(
+              child: Card(
+                  child: SwitchListTile(
+                value: userSetting.useDynamicColor,
+                onChanged: (v) async {
+                  HapticUtil.light();
+                  await userSetting.setUseDynamicColor(v);
+                  topStore.setTop("main");
+                },
+                title: Text(I18n.of(context).dynamic_color),
+              )),
+            ),
+            if (!userSetting.useDynamicColor)
+              SliverToBoxAdapter(
+                child: Card(
+                  child: ListTile(
+                    leading: SizedBox(
+                      width: 30,
+                      height: 30,
+                      child: Container(
+                        decoration: BoxDecoration(
+                            color: userSetting.seedColor,
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                    title: Text(I18n.of(context).seed_color),
+                    onTap: () {
+                      _pickColor();
+                    },
+                  ),
+                ),
+              )
+          ],
+        );
+      }),
+    );
   }
 
   _pickColor() async {
