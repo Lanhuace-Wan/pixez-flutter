@@ -483,7 +483,10 @@ class StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(child: this.child, color: Theme.of(context).cardColor);
+    return Container(
+      child: this.child,
+      color: Theme.of(context).colorScheme.surface,
+    );
   }
 
   @override
