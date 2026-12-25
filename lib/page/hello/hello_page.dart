@@ -19,6 +19,7 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez_deep_link/pixez_deep_link.dart';
@@ -44,7 +45,6 @@ class _HelloPageState extends State<HelloPage> {
   StreamSubscription? _sub;
   late int index;
   late PageController _pageController;
-  double? bottomNavigatorHeight = null;
   late List<Widget> _lists;
 
   @override
@@ -124,9 +124,6 @@ class _HelloPageState extends State<HelloPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (bottomNavigatorHeight == null) {
-      bottomNavigatorHeight = MediaQuery.of(context).padding.bottom + 80;
-    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth > constraints.maxHeight;
@@ -142,14 +139,26 @@ class _HelloPageState extends State<HelloPage> {
               ? null
               : Observer(
                   builder: (context) {
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      transform: Matrix4.translationValues(
-                        0,
-                        fullScreenStore.fullscreen ? bottomNavigatorHeight! : 0,
-                        0,
+                    final isFullscreen = fullScreenStore.fullscreen;
+                    final bottomSlideOffset =
+                        MediaQuery.paddingOf(context).bottom +
+                        FullscreenMotionTokens.navigationBarHeight;
+                    return IgnorePointer(
+                      ignoring: isFullscreen,
+                      child: AnimatedContainer(
+                        duration: isFullscreen
+                            ? FullscreenMotionTokens.exitDuration
+                            : FullscreenMotionTokens.enterDuration,
+                        curve: isFullscreen
+                            ? FullscreenMotionTokens.exitCurve
+                            : FullscreenMotionTokens.enterCurve,
+                        transform: Matrix4.translationValues(
+                          0,
+                          isFullscreen ? bottomSlideOffset : 0,
+                          0,
+                        ),
+                        child: _buildNavigationBar(context),
                       ),
-                      child: _buildNavigationBar(context),
                     );
                   },
                 ),
@@ -239,7 +248,7 @@ class _HelloPageState extends State<HelloPage> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: NavigationBar(
-          height: 68,
+          height: FullscreenMotionTokens.navigationBarHeight,
           backgroundColor: Theme.of(
             context,
           ).colorScheme.surface.withValues(alpha: 0.9),

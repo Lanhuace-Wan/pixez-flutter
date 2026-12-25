@@ -157,7 +157,15 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           SliverToBoxAdapter(
             child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
           ),
-          _buildWaterfall(context, MediaQuery.of(context).orientation)
+          _buildWaterfall(context, MediaQuery.of(context).orientation),
+          SliverPadding(
+            padding: EdgeInsets.only(
+              bottom: fullScreenStore.fullscreen
+                  ? 0.0
+                  : MediaQuery.paddingOf(context).bottom,
+            ),
+            sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+          ),
         ],
       ),
     );

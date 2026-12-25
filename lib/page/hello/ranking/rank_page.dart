@@ -19,6 +19,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/collapsible_chrome_bar.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
@@ -104,11 +105,8 @@ class _RankPageState extends State<RankPage>
           length: rankStore.modeList.length,
           child: Column(
             children: <Widget>[
-              AnimatedContainer(
-                duration: Duration(milliseconds: 400),
-                height: !fullScreenStore.fullscreen
-                    ? (kToolbarHeight + MediaQuery.of(context).padding.top)
-                    : 0,
+              CollapsibleChromeBar(
+                collapsed: fullScreenStore.fullscreen,
                 child: AppBar(
                   title: TabBar(
                     onTap: (i) {

@@ -372,5 +372,6 @@
   "date_preset_6months": "6 months",
   "date_preset_1year": "1 year",
   "date_preset_custom": "Custom range",
-  "related_users": "Related users"
+  "related_users": "Related users",
+  "exit_fullscreen": "Exit fullscreen"
 }

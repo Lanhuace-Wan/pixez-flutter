@@ -372,5 +372,6 @@
   "date_preset_6months": "6个月",
   "date_preset_1year": "1年",
   "date_preset_custom": "指定期间",
-  "related_users": "相关画师"
+  "related_users": "相关画师",
+  "exit_fullscreen": "退出全屏"
 }

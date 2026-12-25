@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez_deep_link/pixez_deep_link.dart';
@@ -44,6 +45,9 @@ import 'package:pixez/page/webview/saucenao_webview_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
+export 'package:pixez/component/fullscreen_motion.dart'
+    show AnimatedToggleFullscreenFAB;
+
 class AndroidHelloPage extends StatefulWidget {
   const AndroidHelloPage({Key? key}) : super(key: key);
 
@@ -54,7 +58,6 @@ class AndroidHelloPage extends StatefulWidget {
 class _AndroidHelloPageState extends State<AndroidHelloPage> {
   late List<Widget> _pageList;
   DateTime? _preTime;
-  double? bottomNavigatorHeight = null;
 
   void toggleFullscreen() {
     fullScreenStore.toggle();
@@ -77,9 +80,6 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
   }
 
   Widget _buildScaffold(BuildContext context) {
-    if (bottomNavigatorHeight == null) {
-      bottomNavigatorHeight = MediaQuery.of(context).padding.bottom + 80;
-    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth > constraints.maxHeight;
@@ -115,20 +115,38 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
               ],
             ),
             extendBody: true,
+            floatingActionButton: Observer(
+              builder: (context) {
+                return AnimatedToggleFullscreenFAB(
+                  isFullscreen: fullScreenStore.fullscreen,
+                  toggleFullscreen: toggleFullscreen,
+                );
+              },
+            ),
             bottomNavigationBar: wide
                 ? null
                 : Observer(
                     builder: (context) {
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 400),
-                        transform: Matrix4.translationValues(
-                          0,
-                          fullScreenStore.fullscreen
-                              ? bottomNavigatorHeight!
-                              : 0,
-                          0,
+                      final isFullscreen = fullScreenStore.fullscreen;
+                      final bottomSlideOffset =
+                          MediaQuery.paddingOf(context).bottom +
+                          FullscreenMotionTokens.navigationBarHeight;
+                      return IgnorePointer(
+                        ignoring: isFullscreen,
+                        child: AnimatedContainer(
+                          duration: isFullscreen
+                              ? FullscreenMotionTokens.exitDuration
+                              : FullscreenMotionTokens.enterDuration,
+                          curve: isFullscreen
+                              ? FullscreenMotionTokens.exitCurve
+                              : FullscreenMotionTokens.enterCurve,
+                          transform: Matrix4.translationValues(
+                            0,
+                            isFullscreen ? bottomSlideOffset : 0,
+                            0,
+                          ),
+                          child: _buildNavigationBar(context),
                         ),
-                        child: _buildNavigationBar(context),
                       );
                     },
                   ),
@@ -139,23 +157,7 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
   }
 
   Widget _buildPageView(BuildContext context) {
-    return Stack(
-      children: [
-        _buildPageContent(context),
-        Positioned(
-          bottom: MediaQuery.of(context).padding.bottom + 16,
-          right: 16,
-          child: Observer(
-            builder: (context) {
-              return AnimatedToggleFullscreenFAB(
-                isFullscreen: fullScreenStore.fullscreen,
-                toggleFullscreen: toggleFullscreen,
-              );
-            },
-          ),
-        ),
-      ],
-    );
+    return _buildPageContent(context);
   }
 
   Widget _buildNavigationBar(BuildContext context) {
@@ -163,7 +165,7 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: NavigationBar(
-          height: 68,
+          height: FullscreenMotionTokens.navigationBarHeight,
           backgroundColor: Theme.of(
             context,
           ).colorScheme.surface.withValues(alpha: 0.9),
@@ -508,65 +510,5 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
       }
     });
     initPermission(context);
-  }
-}
-
-// 用来实现退出全屏功能的FAB
-class AnimatedToggleFullscreenFAB extends StatefulWidget {
-  final bool isFullscreen;
-  final Function toggleFullscreen;
-
-  const AnimatedToggleFullscreenFAB({
-    Key? key,
-    required this.isFullscreen,
-    required this.toggleFullscreen,
-  }) : super(key: key);
-
-  @override
-  _AnimatedToggleFullscreenFABState createState() =>
-      _AnimatedToggleFullscreenFABState();
-}
-
-class _AnimatedToggleFullscreenFABState
-    extends State<AnimatedToggleFullscreenFAB>
-    with SingleTickerProviderStateMixin {
-  // 用动画实现滑动出现效果
-  late Animation<Offset> _offsetAnimation = Tween<Offset>(
-    begin: const Offset(0.0, 4.0),
-    end: Offset.zero,
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.linear));
-  late AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 400),
-    vsync: this,
-  );
-
-  @override
-  void didUpdateWidget(covariant AnimatedToggleFullscreenFAB oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isFullscreen != widget.isFullscreen) {
-      if (widget.isFullscreen) {
-        _controller.forward();
-      } else {
-        _controller.reverse();
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Visibility(
-      visible: widget.isFullscreen,
-      child: SlideTransition(
-        position: _offsetAnimation,
-        child: SizedBox(
-          child: FloatingActionButton(
-            onPressed: () {
-              widget.toggleFullscreen();
-            },
-            child: Container(child: Icon(Icons.close_fullscreen)),
-          ),
-        ),
-      ),
-    );
   }
 }

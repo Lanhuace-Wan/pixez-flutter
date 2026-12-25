@@ -167,15 +167,27 @@ class _LightingListState extends State<LightingList> {
           onLoad: () {
             _store.fetchNext();
           },
-          childBuilder: (context, physics) => WaterfallFlow.builder(
-            physics: physics,
-            controller: widget.isNested ?? false ? null : _scrollController,
-            padding: EdgeInsets.all(5.0),
-            itemCount: _store.iStores.length,
-            itemBuilder: (context, index) {
-              return _buildItem(index);
+          childBuilder: (context, physics) => Observer(
+            builder: (context) {
+              final bottomPadding = fullScreenStore.fullscreen
+                  ? 0.0
+                  : MediaQuery.paddingOf(context).bottom;
+              return WaterfallFlow.builder(
+                physics: physics,
+                controller: widget.isNested ?? false ? null : _scrollController,
+                padding: EdgeInsets.fromLTRB(
+                  5.0,
+                  5.0,
+                  5.0,
+                  5.0 + bottomPadding,
+                ),
+                itemCount: _store.iStores.length,
+                itemBuilder: (context, index) {
+                  return _buildItem(index);
+                },
+                gridDelegate: _buildGridDelegate(),
+              );
             },
-            gridDelegate: _buildGridDelegate(),
           ),
         ));
   }
@@ -270,19 +282,30 @@ class _LightingListState extends State<LightingList> {
           _store.fetchNext();
         },
         childBuilder: ((context, physics) {
-          return CustomScrollView(
-            physics: physics,
-            controller: widget.isNested ?? false ? null : _scrollController,
-            slivers: [
-              SliverToBoxAdapter(
-                child: Container(child: widget.header),
-              ),
-              SliverWaterfallFlow(
-                gridDelegate: _buildGridDelegate(),
-                delegate: _buildSliverChildBuilderDelegate(context),
-              ),
-              const FooterLocator.sliver(),
-            ],
+          return Observer(
+            builder: (context) {
+              final bottomPadding = fullScreenStore.fullscreen
+                  ? 0.0
+                  : MediaQuery.paddingOf(context).bottom;
+              return CustomScrollView(
+                physics: physics,
+                controller: widget.isNested ?? false ? null : _scrollController,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Container(child: widget.header),
+                  ),
+                  SliverWaterfallFlow(
+                    gridDelegate: _buildGridDelegate(),
+                    delegate: _buildSliverChildBuilderDelegate(context),
+                  ),
+                  const FooterLocator.sliver(),
+                  SliverPadding(
+                    padding: EdgeInsets.only(bottom: bottomPadding),
+                    sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+                  ),
+                ],
+              );
+            },
           );
         }),
       ),
