@@ -23,7 +23,6 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -131,8 +130,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   }
 
   Widget _buildWaterFall(BuildContext context, ScrollPhysics physics) {
-    _lightingStore.iStores
-        .removeWhere((element) => element.illusts!.hateByUser());
+    _lightingStore.pruneMutedIfNeeded();
     final bottomPadding = fullScreenStore.fullscreen
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;

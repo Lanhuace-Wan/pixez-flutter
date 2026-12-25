@@ -12,12 +12,15 @@
  *  You should have received a copy of the GNU General Public License along with
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:intl/intl.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/main.dart';
-import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/novel_recom_response.dart';
+
+@visibleForTesting
+void Function()? debugOnHateByUserEvaluated;
 
 extension HostExts on Uri {
   Uri toTureUri() {
@@ -66,26 +69,16 @@ extension TimeExts on String {
 
 extension NovelExts on Novel {
   bool hateByUser() {
-    for (var t in muteStore.banTags) {
-      for (var f in this.tags) {
-        if (t.isRegexMatch(f.name)) {
-          return true;
-        }
-      }
-      final allText = tags.map((e) => '#${e.name}').join('');
-      if (t.isRegexMatch(allText)) {
-        return true;
-      }
+    debugOnHateByUserEvaluated?.call();
+    if (muteStore.matchesBannedTags(tags.map((e) => e.name))) {
+      return true;
     }
-    for (var j in muteStore.banUserIds) {
-      if (j.userId == this.user.id.toString()) {
-        return true;
-      }
+    if (muteStore.isUserMuted(user.id)) {
+      return true;
     }
-    for (var i in muteStore.banillusts)
-      if (this.id == int.parse(i.illustId)) {
-        return true;
-      }
+    if (muteStore.isIllustMuted(id)) {
+      return true;
+    }
     return false;
   }
 }
@@ -105,6 +98,7 @@ extension IllustExts on Illusts {
   }
 
   bool hateByUser({bool ai = false, bool includeR18Setting = false}) {
+    debugOnHateByUserEvaluated?.call();
     if (includeR18Setting) {
       if (userSetting.hIsNotAllow) {
         for (final tag in tags) {
@@ -115,26 +109,15 @@ extension IllustExts on Illusts {
     if (muteStore.banAIIllust && illustAIType == 2 && !ai) {
       return true;
     }
-    for (var t in muteStore.banTags) {
-      for (var f in this.tags) {
-        if (t.isRegexMatch(f.name)) {
-          return true;
-        }
-      }
-      final allText = tags.map((e) => '#${e.name}').join('');
-      if (t.isRegexMatch(allText)) {
-        return true;
-      }
+    if (muteStore.matchesBannedTags(tags.map((e) => e.name))) {
+      return true;
     }
-    for (var j in muteStore.banUserIds) {
-      if (j.userId == this.user.id.toString()) {
-        return true;
-      }
+    if (muteStore.isUserMuted(user.id)) {
+      return true;
     }
-    for (var i in muteStore.banillusts)
-      if (this.id == int.parse(i.illustId)) {
-        return true;
-      }
+    if (muteStore.isIllustMuted(id)) {
+      return true;
+    }
     if (accountStore.now?.mailAddress.toLowerCase().contains(
           "pxezfeedback@outlook.com",
         ) ==

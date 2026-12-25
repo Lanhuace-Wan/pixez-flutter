@@ -23,7 +23,6 @@ import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
@@ -271,6 +270,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
             childBuilder: (context, phy) {
               return Observer(
                 builder: (_) {
+                  _store.pruneMutedIfNeeded();
                   final userIsMe =
                       accountStore.now != null &&
                       accountStore.now!.userId == widget.id.toString();
@@ -386,9 +386,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
     BuildContext context,
   ) {
-    _store.iStores.removeWhere(
-      (element) => element.illusts!.hateByUser(ai: false),
-    );
+    _store.pruneMutedIfNeeded();
     return SliverChildBuilderDelegate((BuildContext context, int index) {
       return IllustCard(
         lightingStore: _store,

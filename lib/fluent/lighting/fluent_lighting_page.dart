@@ -22,7 +22,6 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/fluent/component/illust_card.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/utils.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
@@ -134,7 +133,7 @@ class _LightingListState extends State<LightingList> {
   late EasyRefreshController _refreshController;
 
   Widget _buildWithoutHeader(context) {
-    _store.iStores.removeWhere((element) => element.illusts!.hateByUser());
+    _store.pruneMutedIfNeeded();
     return NotificationListener<ScrollNotification>(
         onNotification: (ScrollNotification notification) {
           if (widget.isNested == true) {
@@ -231,6 +230,7 @@ class _LightingListState extends State<LightingList> {
   }
 
   Widget _buildWithHeader(BuildContext context) {
+    _store.pruneMutedIfNeeded();
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         ScrollMetrics metrics = notification.metrics;
@@ -272,7 +272,7 @@ class _LightingListState extends State<LightingList> {
 
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
       BuildContext context) {
-    _store.iStores.removeWhere((element) => element.illusts!.hateByUser());
+    _store.pruneMutedIfNeeded();
     return SliverChildBuilderDelegate((BuildContext context, int index) {
       return IllustCard(
         store: _store.iStores[index],

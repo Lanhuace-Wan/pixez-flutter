@@ -26,7 +26,6 @@ import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
-import 'package:pixez/exts.dart';
 
 class NovelLightingList extends StatefulWidget {
   final FutureGet futureGet;
@@ -99,7 +98,7 @@ class _NovelLightingListState extends State<NovelLightingList> {
   }
 
   ListView _buildListBody() {
-    _store.novels.removeWhere((element) => element.novel?.hateByUser() == true);
+    _store.pruneMutedIfNeeded();
     return ListView.builder(
       padding: EdgeInsets.all(0),
       itemBuilder: (context, index) {
