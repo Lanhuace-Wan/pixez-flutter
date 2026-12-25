@@ -50,7 +50,10 @@ class _ResultPageState extends State<ResultPage> {
       child: Scaffold(
         appBar: AppBar(
           elevation: 0.0,
-          title: TabBar(
+          title: Text(
+            widget.word.isNotEmpty ? widget.word : I18n.of(context).search,
+          ),
+          bottom: TabBar(
               indicatorSize: TabBarIndicatorSize.label,
               onTap: (i) {
                 HapticUtil.selectionClick();

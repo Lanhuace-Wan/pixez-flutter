@@ -1,6 +1,7 @@
 
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/network/api_client.dart';
@@ -14,10 +15,12 @@ class NovelNewList extends StatefulWidget {
 }
 
 class _NovelNewListState extends State<NovelNewList> {
+  String restrict = 'public';
   late FutureGet futureGet;
+
   @override
   void initState() {
-    futureGet = () => apiClient.getNovelFollow('public');
+    futureGet = () => apiClient.getNovelFollow(restrict);
     super.initState();
   }
 
@@ -25,42 +28,21 @@ class _NovelNewListState extends State<NovelNewList> {
   Widget build(BuildContext context) {
     return Container(
       child: Column(children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: IconButton(
-              icon: Icon(Icons.list),
-              onPressed: () {
-                showModalBottomSheet(
-                    context: context,
-                    shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(16.0))),
-                    builder: (context) {
-                      return SafeArea(
-                          child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ListTile(
-                            title: Text(I18n.of(context).public),
-                            onTap: () {
-                              setState(() {
-                                futureGet =
-                                    () => apiClient.getNovelFollow('public');
-                              });
-                            },
-                          ),
-                          ListTile(
-                              title: Text(I18n.of(context).private),
-                              onTap: () {
-                                setState(() {
-                                  futureGet =
-                                      () => apiClient.getNovelFollow('private');
-                                });
-                              }),
-                        ],
-                      ));
-                    });
-              }),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8.0),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SortGroup(
+              children: [I18n.of(context).public, I18n.of(context).private],
+              initIndex: restrict == 'private' ? 1 : 0,
+              onChange: (index) {
+                setState(() {
+                  restrict = index == 0 ? 'public' : 'private';
+                  futureGet = () => apiClient.getNovelFollow(restrict);
+                });
+              },
+            ),
+          ),
         ),
         Expanded(
           child: NovelLightingList(
