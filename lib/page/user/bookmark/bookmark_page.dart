@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
@@ -28,6 +29,7 @@ import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/login/login_page.dart';
 import 'package:pixez/page/user/bookmark/tag/user_bookmark_tag_page.dart';
 import 'package:pixez/page/user/works/works_page.dart';
 import 'package:pixez/utils/adaptive_grid_helper.dart';
@@ -100,7 +102,19 @@ class _BookmarkPageState extends State<BookmarkPage> {
         source: futureGet,
       );
     } else {
-      return Container();
+      final l10n = I18n.of(context);
+      return AppEmptyView(
+        icon: Icons.bookmarks_outlined,
+        title: l10n.state_bookmark_login_title,
+        message: l10n.state_bookmark_login_message,
+        actionLabel: l10n.go_to_login,
+        actionIcon: Icons.login_rounded,
+        onAction: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => LoginPage()),
+          );
+        },
+      );
     }
   }
 

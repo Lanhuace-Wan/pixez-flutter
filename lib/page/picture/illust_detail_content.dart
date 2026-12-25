@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_badge.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
@@ -269,27 +270,18 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
         ? _illustStore?.illusts?.caption ?? ""
         : data.caption;
     if (caption.isEmpty && _illustStore?.captionFetchError == true) {
-      return Container(
-        margin: const EdgeInsets.only(top: 4),
-        child: Center(
-          child: IconButton(
-            tooltip: I18n.of(context).retry,
-            onPressed: () {
-              _illustStore?.fetch();
-            },
-            icon: const Icon(Icons.refresh),
-          ),
-        ),
+      return AppErrorView(
+        compact: true,
+        message: I18n.of(context).state_caption_error_message,
+        onRetry: () {
+          _illustStore?.fetch();
+        },
       );
     }
     if (caption.isEmpty && _illustStore?.captionFetching == true) {
-      return Container(
-          child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: CircularProgressIndicator(),
-        ),
-      ));
+      return const AppLoadingView(
+        padding: EdgeInsets.all(16.0),
+      );
     }
     if (caption.isEmpty) {
       return Container(height: 1);
