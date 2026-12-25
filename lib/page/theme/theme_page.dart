@@ -24,6 +24,16 @@ import 'package:pixez/main.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class ColorPickPage extends StatefulWidget {
+  static const List<Color> skinList = <Color>[
+    Colors.cyan,
+    Colors.pink,
+    Colors.green,
+    Colors.brown,
+    Colors.purple,
+    Colors.blue,
+    Color(0xFFFB7299),
+  ];
+
   final Color initialColor;
 
   ColorPickPage({required this.initialColor});
@@ -39,37 +49,6 @@ class _ColorPickPageState extends State<ColorPickPage> {
     pickerColor = widget.initialColor;
     super.initState();
   }
-
-  final skinList = [
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Colors.cyan[500], tabBarTheme: TabBarThemeData(indicatorColor: Colors.cyan[500]),
-    ),
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Colors.pink[500], tabBarTheme: TabBarThemeData(indicatorColor: Colors.pink[500]),
-    ),
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Colors.green[500], tabBarTheme: TabBarThemeData(indicatorColor: Colors.green[600]),
-    ),
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Colors.brown[500], tabBarTheme: TabBarThemeData(indicatorColor: Colors.brown[600]),
-    ),
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Colors.purple[500], tabBarTheme: TabBarThemeData(indicatorColor: Colors.purple[600]),
-    ),
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Colors.blue[500], tabBarTheme: TabBarThemeData(indicatorColor: Colors.blue[500]),
-    ),
-    ThemeData(
-      brightness: Brightness.light,
-      primaryColor: Color(0xFFFB7299), tabBarTheme: TabBarThemeData(indicatorColor: Color(0xFFFB7299)),
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -156,18 +135,18 @@ class _ColorPickPageState extends State<ColorPickPage> {
             SliverGrid.count(
               crossAxisCount: rowCount,
               children: [
-                for (final i in skinList)
+                for (final color in ColorPickPage.skinList)
                   InkWell(
                     onTap: () {
                       setState(() {
-                        pickerColor = i.primaryColor;
+                        pickerColor = color;
                       });
                     },
                     child: Container(
                       margin: EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(10),
-                        color: i.primaryColor,
+                        color: color,
                       ),
                     ),
                   )

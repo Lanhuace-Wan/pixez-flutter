@@ -202,7 +202,8 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                     placeWidget: Container(height: height),
                   ),
                   LinearProgressIndicator(
-                    backgroundColor: Theme.of(context).cardColor,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     valueColor: AlwaysStoppedAnimation(
                       Theme.of(context).colorScheme.secondary,
                     ),
