@@ -17,7 +17,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -30,6 +29,7 @@ import 'package:pixez/constants.dart';
 import 'package:pixez_deep_link/pixez_deep_link.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/prefer.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/Init/guide_page.dart';
@@ -234,8 +234,6 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
     initPlatform();
   }
 
-  VoidCallback? _LinkCloser = null;
-
   _showChromeLink(String link) {
     final numId = int.tryParse(link);
     if (numId != null) {
@@ -247,59 +245,20 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
     if (uri.scheme == "pixiv") {
       if (uri.host.contains("account")) return;
     }
-    _LinkCloser = BotToast.showCustomText(
-      onlyOne: true,
-      duration: Duration(seconds: 4),
-      toastBuilder: (textCancel) => Align(
-        alignment: Alignment(0, 0.8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-          child: Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
-            child: InkWell(
-              onTap: () {
-                if (_LinkCloser != null) _LinkCloser!();
-                var uri = Uri.tryParse(link);
-                if (uri != null) {
-                  Leader.pushWithUri(context, uri);
-                }
-              },
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0,
-                        vertical: 8.0,
-                      ),
-                      child: Text(link),
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8.0),
-                    child: IconButton(
-                      icon: Icon(Icons.copy),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: link));
-                        if (_LinkCloser != null) {
-                          _LinkCloser!();
-                        }
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8.0),
-                    child: Icon(Icons.link_rounded),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    Toaster.showAction(
+      link,
+      leading: const Icon(Icons.link_rounded),
+      actionLabel: I18n.of(context).copy,
+      onTap: () {
+        if (!mounted) return;
+        final parsedUri = Uri.tryParse(link);
+        if (parsedUri != null) {
+          Leader.pushWithUri(context, parsedUri);
+        }
+      },
+      onAction: () {
+        Clipboard.setData(ClipboardData(text: link));
+      },
     );
   }
 

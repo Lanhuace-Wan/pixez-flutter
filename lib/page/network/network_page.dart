@@ -38,18 +38,13 @@ class _NetworkPageState extends State<NetworkPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: _automaticallyImplyLeading,
+      ),
       body: Observer(
         builder: (_) {
           return ListView(
             children: [
-              AppBar(
-                backgroundColor: Colors.transparent,
-                iconTheme: IconThemeData(
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-                automaticallyImplyLeading: _automaticallyImplyLeading,
-                elevation: 0.0,
-              ),
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Text(

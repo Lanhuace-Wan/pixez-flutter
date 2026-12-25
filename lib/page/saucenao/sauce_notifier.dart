@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -138,9 +138,9 @@ class Sauce extends _$Sauce {
       MapEntry("file", await MultipartFile.fromFile(path)),
     ]);
     try {
-      BotToast.showText(text: I18n.ofContext().uploading);
+      Toaster.showText(I18n.ofContext().uploading);
       Response response = await dio.post('/search.php', data: formData);
-      BotToast.showText(text: I18n.ofContext().parsing);
+      Toaster.showText(I18n.ofContext().parsing);
       var document = parse(response.data);
       document.querySelectorAll('a').forEach((element) {
         var link = element.attributes['href'];
@@ -160,7 +160,7 @@ class Sauce extends _$Sauce {
       });
       _streamController.add(1);
     } catch (e) {
-      BotToast.showText(text: "error${e}");
+      Toaster.showText("error${e}");
     }
   }
 

@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:pixez/er/leader.dart';
@@ -200,7 +200,7 @@ class _LoginPageState extends State<LoginPage> {
       try {
         CustomTabPlugin.launch(url);
       } catch (e) {
-        BotToast.showText(text: e.toString());
+        Toaster.showText(e.toString());
       }
       return;
     }
@@ -213,7 +213,7 @@ class _LoginPageState extends State<LoginPage> {
       try {
         CustomTabPlugin.launch(url);
       } catch (e) {
-        BotToast.showText(text: e.toString());
+        Toaster.showText(e.toString());
       }
     }
   }

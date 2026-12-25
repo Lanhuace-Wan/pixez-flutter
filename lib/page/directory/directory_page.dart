@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
@@ -51,7 +51,7 @@ class _DirectoryPageState extends State<DirectoryPage> {
     PermissionStatus statuses =
         await Permission.storage.request();
     if (statuses == PermissionStatus.denied) {
-      BotToast.showText(text: I18n.of(context).permission_denied);
+      Toaster.showText(I18n.of(context).permission_denied);
       Navigator.of(context).pop();
     }
     directoryStore.init(widget.initPath);
@@ -122,9 +122,9 @@ class _DirectoryPageState extends State<DirectoryPage> {
                   }
                   Directory directory =
                       Directory('${directoryStore.path}/$result');
-                  if (!directory.existsSync()) {
-                    directory.createSync(recursive: true);
-                    directoryStore.enterFolder(directory);
+                  if (!await directory.exists()) {
+                    await directory.create(recursive: true);
+                    await directoryStore.enterFolder(directory);
                   }
                 }
               })

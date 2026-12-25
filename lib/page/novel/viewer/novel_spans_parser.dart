@@ -88,8 +88,9 @@ class NovelSpansParser {
     if (spanStr.startsWith('[newpage]')) {
       return NovelSpansData(NovelSpansType.newPage, "");
     } else if (spanStr.startsWith('[chapter:')) {
-      final title = spanStr.replaceAll('[chapter:', '').replaceAll(']', '');
-      return NovelSpansData(NovelSpansType.normal, title);
+      final title =
+          spanStr.replaceAll('[chapter:', '').replaceAll(']', '').trim();
+      return NovelSpansData(NovelSpansType.chapter, title);
     } else if (spanStr.startsWith('[pixivimage:')) {
       final String key = spanStr;
       final flag = '[pixivimage:';
@@ -151,7 +152,15 @@ class NovelSpansParser {
   }
 }
 
-enum NovelSpansType { normal, newPage, pixivImage, uploadedImage, jumpUri, rb }
+enum NovelSpansType {
+  normal,
+  newPage,
+  chapter,
+  pixivImage,
+  uploadedImage,
+  jumpUri,
+  rb,
+}
 
 class NovelSpansData {
   final NovelSpansType type;

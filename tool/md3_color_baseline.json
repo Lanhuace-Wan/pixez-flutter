@@ -1,11 +1,9 @@
 {
   "description": "Legacy hardcoded Material color counts per file. New files and remediated files must stay at 0; counts may only decrease.",
   "files": {
-    "lib/component/ban_page.dart": 1,
     "lib/component/illust_card.dart": 6,
     "lib/component/new_version_chip.dart": 2,
     "lib/component/pixiv_image_shielded.dart": 1,
-    "lib/er/toaster.dart": 1,
     "lib/page/hello/new/new_page.dart": 1,
     "lib/page/hello/recom/recom_spotlight_page.dart": 3,
     "lib/page/hello/setting/setting_cross_adapter_page.dart": 1,

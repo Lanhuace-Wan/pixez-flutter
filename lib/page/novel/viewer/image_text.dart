@@ -210,7 +210,28 @@ class NovelSpansGenerator extends NovelSpansParser {
   ) {
     if (data.type == NovelSpansType.newPage) {
       return WidgetSpan(
-        child: Container(child: Center(child: Text(''))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20.0),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+      );
+    } else if (data.type == NovelSpansType.chapter) {
+      final theme = Theme.of(context);
+      return WidgetSpan(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 24.0, bottom: 12.0),
+          child: Text(
+            data.text,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       );
     } else if (data.type == NovelSpansType.jumpUri) {
       return TextSpan(

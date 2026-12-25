@@ -28,6 +28,7 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/hello/recom/home_refresh_helper.dart';
 import 'package:pixez/page/hello/recom/recom_user_road.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
 import 'package:pixez/page/hello/recom/spotlight_store.dart';
@@ -65,7 +66,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     _scrollController = ScrollController();
     _easyRefreshController = EasyRefreshController(
         controlFinishLoad: true, controlFinishRefresh: true);
-    _recomUserStore = RecomUserStore(_easyRefreshController);
+    _recomUserStore = RecomUserStore(null);
     spotlightStore = SpotlightStore(null);
     _lightingStore = LightingStore(
       ApiForceSource(
@@ -80,9 +81,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   }
 
   Future<void> fetchT() async {
-    await spotlightStore.fetch();
-    _lightingStore.fetch();
-    _recomUserStore.fetch();
+    await refreshHomeFeeds(
+      fetchSpotlight: spotlightStore.fetch,
+      fetchRecommend: _lightingStore.fetch,
+      fetchRecomUsers: _recomUserStore.fetch,
+    );
   }
 
   @override
@@ -99,7 +102,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
-              elevation: 0.0,
               titleSpacing: 0.0,
               automaticallyImplyLeading: false,
               title: Text(""),
@@ -245,10 +247,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               itemBuilder: (context, index) {
                 final spotlight = spotlightStore.articles[index];
                 return Card(
-                  clipBehavior: Clip.antiAlias,
                   margin: EdgeInsets.symmetric(horizontal: 8.0),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(8.0))),
                   child: Hero(
                     tag: "spotlight_image_${spotlight.hashCode}",
                     child: Material(

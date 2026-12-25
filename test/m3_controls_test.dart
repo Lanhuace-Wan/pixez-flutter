@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/er/prefer.dart';
@@ -409,19 +410,13 @@ void main() {
         expect(seriesSize.width, greaterThanOrEqualTo(48.0));
         expect(seriesSize.height, greaterThanOrEqualTo(48.0));
 
-        // Caption retry is an IconButton with >= 48x48dp hit box and tooltip.
-        final refreshButtonFinder = find.ancestor(
-          of: find.byIcon(Icons.refresh),
-          matching: find.byType(IconButton),
-        );
+        // Caption retry uses compact AppErrorView with >= 48x48dp FilledButton.
+        expect(find.byType(AppErrorView), findsOneWidget);
+        final refreshButtonFinder = find.widgetWithText(FilledButton, 'Retry');
         expect(refreshButtonFinder, findsOneWidget);
         final refreshSize = tester.getSize(refreshButtonFinder);
         expect(refreshSize.width, greaterThanOrEqualTo(48.0));
         expect(refreshSize.height, greaterThanOrEqualTo(48.0));
-        expect(
-          tester.widget<IconButton>(refreshButtonFinder).tooltip,
-          equals('Retry'),
-        );
         await tester.tap(refreshButtonFinder);
         await tester.pump();
         expect(store.fetchCalls, 1);

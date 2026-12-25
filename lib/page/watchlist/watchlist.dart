@@ -115,45 +115,64 @@ class MangaSeriesItem extends StatelessWidget {
               SizedBox(
                 width: 12,
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(data.title,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  Row(
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        data.user?.name ?? '',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      )
+                        data.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              data.user?.name ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        data.lastPublishedContentDatetime?.toShortTime() ?? '',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      SizedBox(height: 8),
+                      Builder(
+                        builder: (context) {
+                          final colorScheme = Theme.of(context).colorScheme;
+                          return FilledButton(
+                            onPressed: () {
+                              Leader.push(
+                                context,
+                                IllustLightingPage(id: data.latestContentId),
+                              );
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: colorScheme.onPrimary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                            ),
+                            child: Text(I18n.of(context).view_latest),
+                          );
+                        },
+                      ),
                     ],
                   ),
-                  SizedBox(height: 4),
-                  Text(data.lastPublishedContentDatetime?.toShortTime() ?? '',
-                      style: Theme.of(context).textTheme.bodySmall),
-                  SizedBox(height: 8),
-                  Builder(
-                    builder: (context) {
-                      final colorScheme = Theme.of(context).colorScheme;
-                      return FilledButton(
-                        onPressed: () {
-                          Leader.push(context,
-                              IllustLightingPage(id: data.latestContentId));
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colorScheme.primary,
-                          foregroundColor: colorScheme.onPrimary,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 6),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                        ),
-                        child: Text(I18n.of(context).view_latest),
-                      );
-                    },
-                  )
-                ],
+                ),
               ),
             ],
           ),

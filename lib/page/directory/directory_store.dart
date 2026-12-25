@@ -16,7 +16,8 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:flutter/foundation.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/er/prefer.dart';
@@ -34,25 +35,39 @@ abstract class _DirectoryStoreBase with Store {
   @observable
   ObservableList<FileSystemEntity> list = ObservableList();
 
+  int _requestId = 0;
+
+  @visibleForTesting
+  String defaultPicturesPath = "/storage/emulated/0/Pictures";
+
   @action
   Future<void> enterFolder(Directory fileSystemEntity) async {
+    final requestId = ++_requestId;
     try {
       path = fileSystemEntity.path;
-      list = ObservableList.of(fileSystemEntity.listSync());
+      final entities = await fileSystemEntity.list().toList();
+      if (requestId != _requestId) return;
+      list = ObservableList.of(entities);
     } on Exception catch (e) {
+      if (requestId != _requestId) return;
       print('Exception details:\n $e');
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     } catch (e, s) {
+      if (requestId != _requestId) return;
       print('Exception details:\n $e');
       print('Stack trace:\n $s');
-      BotToast.showText(text: s.toString());
+      Toaster.showText(s.toString());
     }
   }
 
   @action
   Future<void> undo() async {
-    path = "/storage/emulated/0/Pictures";
-    list = ObservableList.of(Directory(path!).listSync());
+    final requestId = ++_requestId;
+    final targetPath = defaultPicturesPath;
+    path = targetPath;
+    final entities = await Directory(targetPath).list().toList();
+    if (requestId != _requestId) return;
+    list = ObservableList.of(entities);
   }
 
   @action
@@ -66,46 +81,61 @@ abstract class _DirectoryStoreBase with Store {
 
   @action
   Future<void> backFolder() async {
+    int? requestId;
     try {
       final fileSystemEntity = Directory(path!).parent;
       if (!fileSystemEntity.path.contains("/storage/emulated/0")) {
         return;
       }
+      requestId = ++_requestId;
       path = fileSystemEntity.path;
-      list = ObservableList.of(fileSystemEntity.listSync());
+      final entities = await fileSystemEntity.list().toList();
+      if (requestId != _requestId) return;
+      list = ObservableList.of(entities);
     } on Exception catch (e) {
+      if (requestId != null && requestId != _requestId) return;
       print('Exception details:\n $e');
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     } catch (e, s) {
+      if (requestId != null && requestId != _requestId) return;
       print('Exception details:\n $e');
       print('Stack trace:\n $s');
-      BotToast.showText(text: s.toString());
+      Toaster.showText(s.toString());
     }
   }
 
   @action
   setPath(String result) {
+    _requestId++;
     path = result;
   }
 
   @action
   Future<void> init(String? initPath) async {
+    final requestId = ++_requestId;
     try {
-      path = initPath ??
+      final targetPath = initPath ??
           Prefer.getString("store_path") ??
           (await getExternalStorageDirectory())!.path; //绝了
-      final directory = Directory(path!);
-      if (!directory.existsSync()) {
-        directory.createSync();
+      if (requestId != _requestId) return;
+      path = targetPath;
+      final directory = Directory(targetPath);
+      if (!await directory.exists()) {
+        await directory.create();
       }
-      list = ObservableList.of(Directory(path!).listSync());
+      if (requestId != _requestId) return;
+      final entities = await directory.list().toList();
+      if (requestId != _requestId) return;
+      list = ObservableList.of(entities);
     } on Exception catch (e) {
+      if (requestId != _requestId) return;
       print('Exception details:\n $e');
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     } catch (e, s) {
+      if (requestId != _requestId) return;
       print('Exception details:\n $e');
       print('Stack trace:\n $s');
-      BotToast.showText(text: s.toString());
+      Toaster.showText(s.toString());
     }
   }
 }

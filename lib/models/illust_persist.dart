@@ -60,9 +60,15 @@ final String cuser_name = "user_name";
 final String ctime = "time";
 
 class IllustPersistProvider {
-  late Database db;
+  static const int defaultPageSize = 50;
 
-  void _createTableV2(Batch batch) {
+  Database? _db;
+  Future<void>? _opening;
+
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+
+  void _createTableV3(Batch batch) {
     batch.execute('''
 create table $tableIllustPersist ( 
   $cid integer primary key autoincrement, 
@@ -73,6 +79,14 @@ create table $tableIllustPersist (
   $cuser_name text,
     $ctime integer not null
   )
+''');
+    batch.execute('''
+CREATE UNIQUE INDEX IF NOT EXISTS idx_illustpersist_illust_id
+ON $tableIllustPersist($cillust_id)
+''');
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_illustpersist_time
+ON $tableIllustPersist($ctime DESC, $cid DESC)
 ''');
   }
 
@@ -85,15 +99,64 @@ create table $tableIllustPersist (
     ''');
   }
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, 'illustpersist.db');
-    db = await openDatabase(
-      path,
-      version: 2,
+  void _updateTableV2ToV3(Batch batch) {
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_illustpersist_dedup
+ON $tableIllustPersist($cillust_id, $ctime DESC, $cid DESC)
+''');
+    batch.execute('''
+DELETE FROM $tableIllustPersist
+WHERE EXISTS (
+  SELECT 1 FROM $tableIllustPersist b
+  WHERE b.$cillust_id = $tableIllustPersist.$cillust_id
+    AND (
+      b.$ctime > $tableIllustPersist.$ctime
+      OR (b.$ctime = $tableIllustPersist.$ctime AND b.$cid > $tableIllustPersist.$cid)
+    )
+)
+''');
+    batch.execute('DROP INDEX IF EXISTS idx_illustpersist_dedup');
+    batch.execute('''
+CREATE UNIQUE INDEX IF NOT EXISTS idx_illustpersist_illust_id
+ON $tableIllustPersist($cillust_id)
+''');
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_illustpersist_time
+ON $tableIllustPersist($ctime DESC, $cid DESC)
+''');
+  }
+
+  Future<void> open({String? path}) async {
+    if (_db != null && _db!.isOpen) return;
+    if (_opening != null) {
+      await _opening;
+      if (_db != null && _db!.isOpen) return;
+    }
+    final openingFuture = _openInternal(path: path);
+    _opening = openingFuture;
+    try {
+      await openingFuture;
+    } finally {
+      if (identical(_opening, openingFuture)) {
+        _opening = null;
+      }
+    }
+  }
+
+  Future<void> _openInternal({String? path}) async {
+    final String dbPath;
+    if (path != null) {
+      dbPath = path;
+    } else {
+      String databasesPath = (await getDatabasesPath());
+      dbPath = join(databasesPath, 'illustpersist.db');
+    }
+    _db = await openDatabase(
+      dbPath,
+      version: 3,
       onCreate: (Database db, int version) async {
         var batch = db.batch();
-        _createTableV2(batch);
+        _createTableV3(batch);
         await batch.commit();
       },
       onUpgrade: (db, oldVersion, newVersion) async {
@@ -101,30 +164,145 @@ create table $tableIllustPersist (
         if (oldVersion < 2) {
           _updateTableV1ToV2(batch);
         }
+        if (oldVersion < 3) {
+          _updateTableV2ToV3(batch);
+        }
         await batch.commit();
       },
     );
   }
 
+  static const String _upsertSql = '''
+INSERT INTO illustpersist (illust_id, user_id, picture_url, title, user_name, time)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(illust_id) DO UPDATE SET
+  user_id = excluded.user_id,
+  picture_url = excluded.picture_url,
+  title = excluded.title,
+  user_name = excluded.user_name,
+  time = excluded.time
+''';
+
   Future<IllustPersist> insert(IllustPersist todo) async {
-    final result = await getAccount(todo.illustId);
-    if (result != null) {
-      todo.id = result.id;
+    final rowId = await db.rawInsert(
+      _upsertSql,
+      [
+        todo.illustId,
+        todo.userId,
+        todo.pictureUrl,
+        todo.title,
+        todo.userName,
+        todo.time,
+      ],
+    );
+    if (todo.id == null && rowId > 0) {
+      todo.id = rowId;
     }
-    todo.id = await db.insert(tableIllustPersist, todo.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
     return todo;
   }
 
+  Future<void> insertAll(List<IllustPersist> items) async {
+    if (items.isEmpty) return;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final todo in items) {
+        batch.rawInsert(
+          _upsertSql,
+          [
+            todo.illustId,
+            todo.userId,
+            todo.pictureUrl,
+            todo.title,
+            todo.userName,
+            todo.time,
+          ],
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   Future<IllustPersist?> getAccount(int illust_id) async {
-    List<Map<String, dynamic>> maps = await db.query(tableIllustPersist,
-        columns: [cid, cillust_id, cuser_id, cpicture_url, ctime],
-        where: '$cillust_id = ?',
-        whereArgs: [illust_id]);
-    if (maps.length > 0) {
+    List<Map<String, dynamic>> maps = await db.query(
+      tableIllustPersist,
+      columns: [
+        cid,
+        cillust_id,
+        cuser_id,
+        cpicture_url,
+        ctime,
+        cuser_name,
+        ctitle,
+      ],
+      where: '$cillust_id = ?',
+      whereArgs: [illust_id],
+    );
+    if (maps.isNotEmpty) {
       return IllustPersist.fromJson(maps.first);
     }
     return null;
+  }
+
+  Future<List<IllustPersist>> getPage({
+    int limit = defaultPageSize,
+    int? beforeTime,
+    int? beforeId,
+  }) async {
+    final bool hasCursor = beforeTime != null && beforeId != null;
+    List<Map<String, dynamic>> maps = await db.query(
+      tableIllustPersist,
+      columns: [
+        cid,
+        cillust_id,
+        cuser_id,
+        cpicture_url,
+        ctime,
+        cuser_name,
+        ctitle,
+      ],
+      where: hasCursor
+          ? '$ctime <= ? AND (($ctime < ?) OR ($ctime = ? AND $cid < ?))'
+          : null,
+      whereArgs: hasCursor
+          ? [beforeTime, beforeTime, beforeTime, beforeId]
+          : null,
+      orderBy: '$ctime DESC, $cid DESC',
+      limit: limit,
+    );
+    return maps.map(IllustPersist.fromJson).toList();
+  }
+
+  Future<List<IllustPersist>> searchPage(
+    String word, {
+    int limit = defaultPageSize,
+    int? beforeTime,
+    int? beforeId,
+  }) async {
+    final bool hasCursor = beforeTime != null && beforeId != null;
+    final pattern = '%$word%';
+    final where = hasCursor
+        ? '$ctime <= ? AND (($ctime < ?) OR ($ctime = ? AND $cid < ?)) AND ($ctitle LIKE ? OR $cuser_name LIKE ?)'
+        : '$ctitle LIKE ? OR $cuser_name LIKE ?';
+    final whereArgs = hasCursor
+        ? [beforeTime, beforeTime, beforeTime, beforeId, pattern, pattern]
+        : [pattern, pattern];
+    List<Map<String, dynamic>> maps = await db.query(
+      tableIllustPersist,
+      columns: [
+        cid,
+        cillust_id,
+        cuser_id,
+        cpicture_url,
+        ctime,
+        cuser_name,
+        ctitle,
+      ],
+      where: where,
+      whereArgs: whereArgs,
+      orderBy: '$ctime DESC, $cid DESC',
+      limit: limit,
+    );
+    return maps.map(IllustPersist.fromJson).toList();
   }
 
   Future<List<IllustPersist>> getLikeIllusts(String word) async {
@@ -183,7 +361,13 @@ create table $tableIllustPersist (
         where: '$cid = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future close() async {
+    final database = _db;
+    _db = null;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 
   Future deleteAll() async {
     return await db.delete(tableIllustPersist);
