@@ -30,7 +30,7 @@ fun Context.save(byteArray: ByteArray, name: String): String? {
         val dirFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "pixez")
         if (!dirFile.exists())
             dirFile.mkdirs()
-        val targetFile = File(dirFile.absolutePath + "/" + name)
+        val targetFile = resolveSafeTargetFile(dirFile, name) ?: return null
         val parentFile = targetFile.parentFile
         if (parentFile != null && !parentFile.exists())
             parentFile.mkdirs();
@@ -86,7 +86,7 @@ fun Context.exist(name: String): Boolean {
         val dirFile = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "pixez")
         if (!dirFile.exists())
             dirFile.mkdirs()
-        val targetFile = File(dirFile.absolutePath + "/" + name)
+        val targetFile = resolveSafeTargetFile(dirFile, name) ?: return false
         return targetFile.exists()
     }
     val projection = arrayOf(

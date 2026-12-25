@@ -32,6 +32,9 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/page/task/job_page.dart';
+import 'package:pixez/store/save_path_utils.dart';
+
+export 'package:pixez/store/save_path_utils.dart' show sanitizeSaveFileName;
 
 part 'save_store.g.dart';
 
@@ -86,7 +89,8 @@ Future<String> buildSaveFileName(
         index,
         memType,
       );
-      if (result != null && result.isNotEmpty) return result;
+      final sanitized = sanitizeSaveFileName(result);
+      if (sanitized != null && sanitized.isNotEmpty) return sanitized;
     } else {
       await userSetting.setFileNameEval(0);
     }
@@ -97,10 +101,13 @@ Future<String> buildSaveFileName(
       .replaceAll("{part}", index.toString())
       .replaceAll("{user_name}", illust.user.name.toString())
       .replaceAll("{title}", illust.title);
-  if (withExtension) {
-    return "$result$memType".toLegal();
+  final formatted = withExtension ? "$result$memType".toLegal() : result.toLegal();
+  final trimmed = formatted.trim();
+  if (trimmed.isEmpty || trimmed == '.' || trimmed == '..') {
+    final fallback = "${illust.id}_p$index${withExtension ? memType : ''}";
+    return fallback.toLegal();
   }
-  return result.toLegal();
+  return formatted;
 }
 
 /// 如果用户启用了 [singleFolder]，将 [baseName] 包装到作者子目录中。
@@ -422,7 +429,7 @@ abstract class _SaveStoreBase with Store {
     String memType,
   ) async {
     final result = await JSEvalPlugin.eval(illust, func, index, memType);
-    return result ?? "";
+    return sanitizeSaveFileName(result) ?? "";
   }
 
 

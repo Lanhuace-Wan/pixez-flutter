@@ -73,7 +73,7 @@ internal class DocumentHandler(private val activity: Activity) :
         saveDocument(name, saveMode, clearOld, { data }) { target ->
             target.writeBytesOrDelete(data)
             if (clearOld && name.contains("_p0")) {
-                File(storageDirectory(), name.replace("_p0", "")).delete()
+                resolveSafeTargetFile(File(storageDirectory()), name.replace("_p0", ""))?.delete()
             }
         }
 
@@ -113,7 +113,8 @@ internal class DocumentHandler(private val activity: Activity) :
                         return@withContext true
                     }
                     2L -> {
-                        val target = File(storageDirectory(), name)
+                        val target = resolveSafeTargetFile(File(storageDirectory()), name)
+                            ?: return@withContext false
                         target.parentFile?.mkdirs()
                         writeFile(target)
                         target.path
@@ -246,10 +247,12 @@ internal class DocumentHandler(private val activity: Activity) :
             }
 
             2L -> {
-                return File(storageDirectory(), name).exists()
+                val target = resolveSafeTargetFile(File(storageDirectory()), name) ?: return false
+                return target.exists()
             }
 
             else -> {
+                if (!isSafeRelativeDocumentName(name)) return false
                 val treeDocument = DocumentFile.fromTreeUri(
                     applicationContext,
                     contentResolver.persistedUriPermissions.takeWhile { it.isReadPermission && it.isWritePermission }
@@ -294,6 +297,7 @@ internal class DocumentHandler(private val activity: Activity) :
     }
 
     private suspend fun writeFileUri(fileName: String, clearOld: Boolean): Uri? {
+        if (!isSafeRelativeDocumentName(fileName)) return null
         val mimeType = if (fileName.endsWith("jpg", ignoreCase = true) || fileName.endsWith(
                 "jpeg",
                 ignoreCase = true
