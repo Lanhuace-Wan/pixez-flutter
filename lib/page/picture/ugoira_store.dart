@@ -15,8 +15,8 @@
  */
 
 import 'dart:io';
+import 'dart:isolate';
 
-import 'package:archive/archive.dart';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
@@ -32,12 +32,23 @@ import 'package:pixez/document_plugin.dart';
 import 'package:pixez_saf/pixez_saf.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/page/picture/ugoira_archive_extractor.dart';
 import 'package:pixez_gif/pixez_gif.dart';
 import 'package:pixez/store/save_store.dart';
 
 part 'ugoira_store.g.dart';
 
 enum UgoiraStatus { pre, progress, play, paused }
+
+List<String> _extractUgoiraZip(String zipPath, String outputDirPath) {
+  final bytes = File(zipPath).readAsBytesSync();
+  final outputDir = Directory(outputDirPath);
+  extractUgoiraArchive(bytes, outputDir);
+
+  final entries = outputDir.listSync()
+    ..sort((l, r) => l.path.compareTo(r.path));
+  return entries.map((e) => e.path).toList(growable: false);
+}
 
 class UgoiraStore = _UgoiraStoreBase with _$UgoiraStore;
 
@@ -85,8 +96,8 @@ abstract class _UgoiraStoreBase with Store {
       String tempPath = tempDir.path;
       String fullPath = "$tempPath/${id}.zip";
       File fullPathFile = File(fullPath);
-      if (fullPathFile.existsSync()) {
-        final data = fullPathFile.readAsBytesSync();
+      if (await fullPathFile.exists()) {
+        final data = await fullPathFile.readAsBytes();
         String zipFileName = await buildSaveFileName(illusts, 0, ".zip");
         zipFileName = applySingleFolder(illusts, zipFileName);
         if (Platform.isAndroid) {
@@ -190,35 +201,21 @@ abstract class _UgoiraStoreBase with Store {
     Directory tempDir = await getTemporaryDirectory();
     String tempPath = tempDir.path;
     String fullPath = "$tempPath/${id}.zip";
+    String outputDirPath = "$tempPath/$id";
     File fullPathFile = File(fullPath);
+    Directory zipDirectory = Directory(outputDirPath);
     try {
-      // Read the Zip file from disk.
-      final bytes = fullPathFile.readAsBytesSync();
-
-      // Decode the Zip file
-      final archive = ZipDecoder().decodeBytes(bytes);
-
-      // Extract the contents of the Zip archive to disk.
-      for (final file in archive) {
-        final filename = file.name;
-        if (file.isFile) {
-          final data = file.content as List<int>;
-          File('$tempPath/$id/' + filename)
-            ..createSync(recursive: true)
-            ..writeAsBytesSync(data);
-        } else {
-          Directory('$tempPath/$id/' + filename)..create(recursive: true);
-        }
-      }
-      Directory zipDirectory = Directory('$tempPath/$id/');
-      var listSync = zipDirectory.listSync();
-      listSync.sort((l, r) => l.path.compareTo(r.path));
-      drawPool = listSync;
+      final extractedPaths = await Isolate.run(
+        () => _extractUgoiraZip(fullPath, outputDirPath),
+      );
+      drawPool = extractedPaths.map<FileSystemEntity>(File.new).toList();
       status = UgoiraStatus.play;
     } catch (e) {
-      if (fullPathFile.existsSync()) fullPathFile.deleteSync();
-      if (Directory('$tempPath/$id/').existsSync()) {
-        Directory('$tempPath/$id/').deleteSync(recursive: true);
+      if (await fullPathFile.exists()) {
+        await fullPathFile.delete();
+      }
+      if (await zipDirectory.exists()) {
+        await zipDirectory.delete(recursive: true);
       }
       status = UgoiraStatus.pre;
     }
@@ -226,7 +223,10 @@ abstract class _UgoiraStoreBase with Store {
 
   @action
   downloadAndUnzip() async {
+    if (status == UgoiraStatus.progress) return;
     status = UgoiraStatus.progress;
+    count = 0;
+    total = 1;
     Directory tempDir = await getTemporaryDirectory();
     String tempPath = tempDir.path;
     String fullPath = "$tempPath/$id.zip";
@@ -239,7 +239,7 @@ abstract class _UgoiraStoreBase with Store {
         networkMode: userSetting.networkMode,
         pictureSource: userSetting.pictureSource,
       );
-      if (!fullPathFile.existsSync()) {
+      if (!await fullPathFile.exists()) {
         var dio = Dio(
           BaseOptions(
             headers: Hoster.header(
@@ -250,25 +250,29 @@ abstract class _UgoiraStoreBase with Store {
         if (userSetting.networkMode.usesCompatibleConnection) {
           dio.httpClientAdapter = await ApiClient.createCompatibleClient();
         }
-        dio.download(
+        await dio.download(
           sourceZipUrl,
           fullPath,
           onReceiveProgress: (int count, int total) {
-            this.count = count;
-            this.total = total;
-            if (count / total == 1) {
-              unZip();
+            if (total > 0) {
+              this.count = count.clamp(0, total);
+              this.total = total;
+            } else {
+              this.count = 0;
+              this.total = 1;
             }
           },
           deleteOnError: true,
         );
-      } else {
-        unZip();
       }
+      await unZip();
     } catch (e) {
-      if (fullPathFile.existsSync()) fullPathFile.deleteSync();
-      if (Directory('$tempPath/$id/').existsSync()) {
-        Directory('$tempPath/$id/').deleteSync(recursive: true);
+      if (await fullPathFile.exists()) {
+        await fullPathFile.delete();
+      }
+      final extractDir = Directory('$tempPath/$id');
+      if (await extractDir.exists()) {
+        await extractDir.delete(recursive: true);
       }
       status = UgoiraStatus.pre;
     }

@@ -16,10 +16,10 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/comment_emoji_text.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixez_default_header.dart';
@@ -64,6 +64,7 @@ class _CommentPageState extends State<CommentPage> {
   String? parentCommentName;
   late EasyRefreshController easyRefreshController;
   late CommentStore _store;
+  bool _isSending = false;
   String _commentText = "";
 
   List<String> banList = [
@@ -101,6 +102,64 @@ class _CommentPageState extends State<CommentPage> {
   }
 
   bool _emojiPanelShow = false;
+
+  Future<void> _submitComment(BuildContext context) async {
+    final txt = _editController.text.trim();
+    if (txt.isEmpty || _isSending) return;
+    setState(() {
+      _isSending = true;
+    });
+    final client = apiClient;
+    try {
+      if (banList.where((element) => txt.contains(element)).isEmpty) {
+        if (widget.type == CommentArtWorkType.ILLUST) {
+          await client.postIllustComment(
+            widget.id,
+            txt,
+            parent_comment_id: parentCommentId,
+          );
+        } else if (widget.type == CommentArtWorkType.NOVEL) {
+          await client.postNovelComment(
+            widget.id,
+            txt,
+            parent_comment_id: parentCommentId,
+          );
+        }
+      }
+      _editController.clear();
+      if (mounted) {
+        setState(() {
+          _commentText = "";
+        });
+      }
+      HapticUtil.medium();
+      _store.fetch();
+    } catch (e) {
+      if (mounted) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        final l10n = I18n.of(context);
+        messenger?.hideCurrentSnackBar();
+        messenger?.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(l10n.state_comment_post_failed),
+            action: SnackBarAction(
+              label: l10n.retry,
+              onPressed: () {
+                _submitComment(context);
+              },
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSending = false;
+        });
+      }
+    }
+  }
 
   Widget _buildEmojiPanel(BuildContext context) {
     return Container(
@@ -192,31 +251,78 @@ class _CommentPageState extends State<CommentPage> {
                   onLoad: () => _store.next(),
                   child: Observer(
                     builder: (context) {
+                      final l10n = I18n.of(context);
                       if (_store.errorMessage != null) {
-                        return Container(
-                          child: Center(
-                            child: Text(_store.errorMessage!),
-                          ),
+                        return CustomScrollView(
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: AppErrorView(
+                                rawError: _store.errorMessage,
+                                technicalDetails:
+                                    AppErrorFormatter.formatTechnicalDetails(
+                                  context,
+                                  _store.errorMessage,
+                                ),
+                                onRetry: () {
+                                  _store.fetch();
+                                },
+                              ),
+                            ),
+                          ],
                         );
                       }
                       if (_store.isEmpty) {
-                        return Container(
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Text('[ ]',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium),
+                        return CustomScrollView(
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: AppEmptyView(
+                                icon: Icons.chat_bubble_outline_rounded,
+                                title: l10n.state_comments_empty_title,
+                                message: l10n.state_comments_empty_message,
+                                actionLabel: l10n.refresh,
+                                actionIcon: Icons.refresh_rounded,
+                                useTonalAction: true,
+                                onAction: () {
+                                  _store.fetch();
+                                },
+                              ),
                             ),
-                          ),
+                          ],
                         );
+                      }
+                      if (_store.comments.isEmpty) {
+                        return const AppLoadingView();
                       }
                       var comments = _store.comments
                           .where((element) => !commentHateByUser(element))
+                          .where((element) => banList
+                              .where((banned) =>
+                                  (element.comment ?? '').contains(banned))
+                              .isEmpty)
                           .toList();
-                      return comments.isNotEmpty
-                          ? ListView.separated(
+                      if (comments.isEmpty) {
+                        return CustomScrollView(
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: AppEmptyView(
+                                icon: Icons.speaker_notes_off_outlined,
+                                title: l10n.state_comments_muted_title,
+                                message: l10n.state_comments_muted_message,
+                                actionLabel: l10n.refresh,
+                                actionIcon: Icons.refresh_rounded,
+                                useTonalAction: true,
+                                onAction: () {
+                                  _store.fetch();
+                                },
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return ListView.separated(
                               itemCount: comments.length,
                               padding: EdgeInsets.only(top: 10),
                               itemBuilder: (context, index) {
@@ -353,21 +459,13 @@ class _CommentPageState extends State<CommentPage> {
                                     visible: false,
                                     child: Container(),
                                   );
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.0),
-                                  child: Divider(thickness: 0.5),
-                                );
-                              },
-                            )
-                          : Container(
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  color:
-                                      Theme.of(context).colorScheme.secondary,
-                                ),
-                              ),
-                            );
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8.0),
+                                    child: Divider(thickness: 0.5),
+                                  );
+                                },
+                              );
                     },
                   ),
                 ),
@@ -410,85 +508,36 @@ class _CommentPageState extends State<CommentPage> {
                             child: Padding(
                               padding: const EdgeInsets.only(
                                   bottom: 2.0, right: 8.0),
-                              child: Theme(
-                                data: Theme.of(context).copyWith(
-                                  colorScheme: Theme.of(context)
-                                      .colorScheme
-                                      .copyWith(
-                                          primary: Theme.of(context)
-                                              .colorScheme
-                                              .secondary),
-                                ),
-                                child: TextField(
-                                  controller: _editController,
-                                  maxLength: 140,
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _commentText = value;
-                                    });
-                                  },
-                                  decoration: InputDecoration(
-                                    labelText:
-                                        "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
-                                    suffixIcon: IconButton(
-                                      tooltip: I18n.of(context).submit,
-                                      icon: const Icon(Icons.send),
-                                      onPressed: _commentText.trim().isEmpty
-                                          ? null
-                                          : () async {
-                                              final client = apiClient;
-                                              final txt =
-                                                  _editController.text.trim();
-                                              if (txt.isEmpty) return;
-                                              final fun1 =
-                                                  BotToast.showLoading();
-                                              try {
-                                                if (banList
-                                                    .where((element) =>
-                                                        txt.contains(element))
-                                                    .isEmpty) {
-                                                  if (widget.type ==
-                                                      CommentArtWorkType
-                                                          .ILLUST) {
-                                                    await client
-                                                        .postIllustComment(
-                                                      widget.id,
-                                                      txt,
-                                                      parent_comment_id:
-                                                          parentCommentId,
-                                                    );
-                                                  } else if (widget.type ==
-                                                      CommentArtWorkType
-                                                          .NOVEL) {
-                                                    await client
-                                                        .postNovelComment(
-                                                      widget.id,
-                                                      txt,
-                                                      parent_comment_id:
-                                                          parentCommentId,
-                                                    );
-                                                  }
-                                                }
-                                                _editController.clear();
-                                                if (mounted) {
-                                                  setState(() {
-                                                    _commentText = "";
-                                                  });
-                                                }
-                                                HapticUtil.medium();
-                                                _store.fetch();
-                                              } catch (e) {
-                                                if (mounted) {
-                                                  BotToast.showText(
-                                                    text:
-                                                        I18n.of(context).failed,
-                                                  );
-                                                }
-                                              } finally {
-                                                fun1();
-                                              }
-                                            },
-                                    ),
+                              child: TextField(
+                                controller: _editController,
+                                maxLength: 140,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _commentText = value;
+                                  });
+                                },
+                                decoration: InputDecoration(
+                                  labelText:
+                                      "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
+                                  suffixIcon: IconButton(
+                                    tooltip: I18n.of(context).submit,
+                                    icon: _isSending
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.send,
+                                          ),
+                                    onPressed:
+                                        (_isSending || _commentText.trim().isEmpty)
+                                            ? null
+                                            : () async {
+                                                await _submitComment(context);
+                                              },
                                   ),
                                 ),
                               ),

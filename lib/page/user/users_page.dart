@@ -304,7 +304,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           flexibleSpace: FlexibleSpaceBar(
             collapseMode: CollapseMode.pin,
             background: Container(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).colorScheme.surface,
               child: Stack(
                 children: <Widget>[
                   _buildBackground(context),
@@ -317,7 +317,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                       children: <Widget>[
                         _buildHeader(context),
                         Container(
-                          color: Theme.of(context).cardColor,
+                          color: Theme.of(context).colorScheme.surface,
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
@@ -334,7 +334,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             ),
           ),
           bottom: ColoredTabBar(
-            Theme.of(context).cardColor,
+            Theme.of(context).colorScheme.surface,
             TabBar(
               controller: _tabController,
               onTap: (index) {
@@ -411,9 +411,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(height: 55, color: Theme.of(context).cardColor),
+          Container(height: 55, color: Theme.of(context).colorScheme.surface),
           Container(
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).colorScheme.surface,
             child: Column(
               children: <Widget>[
                 _buildFakeNameFollow(context),
@@ -627,7 +627,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
 
   Widget _buildNameFollow(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       width: MediaQuery.of(context).size.width,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -669,7 +669,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
 
   Widget _buildComment(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       width: MediaQuery.of(context).size.width,
       height: 60,
       child: Padding(
@@ -698,7 +698,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           alignment: Alignment.bottomCenter,
           child: SizedBox(
             height: 55.0,
-            child: Container(color: Theme.of(context).cardColor),
+            child: Container(color: Theme.of(context).colorScheme.surface),
           ),
         ),
         Align(child: w, alignment: Alignment.bottomCenter),
@@ -899,7 +899,10 @@ class StickyTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(child: this.child, color: Theme.of(context).cardColor);
+    return Container(
+      child: this.child,
+      color: Theme.of(context).colorScheme.surface,
+    );
   }
 
   @override

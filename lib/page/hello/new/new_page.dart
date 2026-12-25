@@ -71,75 +71,72 @@ class _NewPageState extends State<NewPage>
     super.build(context);
     return Observer(builder: (context) {
       if (accountStore.now != null)
-        return Column(
-          mainAxisSize: MainAxisSize.max,
-          children: <Widget>[
-            AppBar(
-              automaticallyImplyLeading: false,
-              title: TabBar(
-                  indicatorSize: TabBarIndicatorSize.label,
-                  tabAlignment: TabAlignment.start,
-                  controller: _tabController,
-                  isScrollable: true,
-                  onTap: (i) {
-                    HapticUtil.selectionClick();
-                    if (_tabController.index == i)
-                      topStore.setTop((301 + i).toString());
-                  },
-                  tabs: [
-                    Tab(
-                      text: I18n.of(context).news,
-                    ),
-                    Tab(
-                      text: I18n.of(context).bookmark,
-                    ),
-                    Tab(
-                      text: I18n.of(context).watchlist,
-                    ),
-                    Tab(
-                      text: I18n.of(context).news_follow_title,
-                    ),
-                  ]),
-              actions: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                  child: Container(
-                    height: 26,
-                    width: 26,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.0)),
-                    child: PainterAvatar(
-                      url: accountStore.now!.userImage,
-                      id: int.parse(accountStore.now!.userId),
-                    ),
+        return Scaffold(
+          appBar: AppBar(
+            automaticallyImplyLeading: false,
+            title: Text(I18n.of(context).news),
+            bottom: TabBar(
+                indicatorSize: TabBarIndicatorSize.label,
+                tabAlignment: TabAlignment.start,
+                controller: _tabController,
+                isScrollable: true,
+                onTap: (i) {
+                  HapticUtil.selectionClick();
+                  if (_tabController.index == i)
+                    topStore.setTop((301 + i).toString());
+                },
+                tabs: [
+                  Tab(
+                    text: I18n.of(context).news,
+                  ),
+                  Tab(
+                    text: I18n.of(context).bookmark,
+                  ),
+                  Tab(
+                    text: I18n.of(context).watchlist,
+                  ),
+                  Tab(
+                    text: I18n.of(context).news_follow_title,
+                  ),
+                ]),
+            actions: <Widget>[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                child: Container(
+                  height: 26,
+                  width: 26,
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.0)),
+                  child: PainterAvatar(
+                    url: accountStore.now!.userImage,
+                    id: int.parse(accountStore.now!.userId),
                   ),
                 ),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: <Widget>[
-                  NewIllustPage(),
-                  BookmarkPage(
-                    isNested: false,
-                    id: int.parse(accountStore.now!.userId),
-                  ),
-                  WatchlistPage(),
-                  FollowList(
-                    id: int.parse(accountStore.now!.userId),
-                  ),
-                ],
               ),
-            )
-          ],
+            ],
+          ),
+          body: TabBarView(
+            controller: _tabController,
+            children: <Widget>[
+              NewIllustPage(),
+              BookmarkPage(
+                isNested: false,
+                id: int.parse(accountStore.now!.userId),
+              ),
+              WatchlistPage(),
+              FollowList(
+                id: int.parse(accountStore.now!.userId),
+              ),
+            ],
+          ),
         );
       return DefaultTabController(
           length: 3,
           child: Scaffold(
             appBar: AppBar(
-              title: TabBar(
+              title: Text(I18n.of(context).news),
+              bottom: TabBar(
                 onTap: (i) {
                   HapticUtil.selectionClick();
                 },

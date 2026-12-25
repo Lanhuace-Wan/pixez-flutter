@@ -59,36 +59,45 @@ class _NovelHistoryState extends State<NovelHistory> {
           ],
         ),
         body: novelHistoryStore.data.isNotEmpty
-            ? ListView.builder(
-                itemBuilder: (context, index) {
-                  final novel = novelHistoryStore.data[index];
-                  return ListTile(
-                    title: Text(novel.title),
-                    subtitle: Text(novel.userName),
-                    onTap: () {
-                      HapticUtil.selectionClick();
-                      Leader.push(context, NovelViewerPage(id: novel.novelId));
-                    },
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete),
-                      tooltip: I18n.of(context).delete,
-                      onPressed: () async {
-                        HapticUtil.selectionClick();
-                        final confirmed =
-                            await showMd3DestructiveConfirmDialog(
-                          context: context,
-                          title: "${I18n.of(context).delete}?",
-                          content: novel.title,
-                          confirmLabel: I18n.of(context).delete,
-                        );
-                        if (confirmed) {
-                          novelHistoryStore.delete(novel.novelId);
-                        }
-                      },
-                    ),
-                  );
+            ? NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification.metrics.pixels >=
+                      notification.metrics.maxScrollExtent - 400) {
+                    novelHistoryStore.loadMore();
+                  }
+                  return false;
                 },
-                itemCount: novelHistoryStore.data.length,
+                child: ListView.builder(
+                  itemBuilder: (context, index) {
+                    final novel = novelHistoryStore.data[index];
+                    return ListTile(
+                      title: Text(novel.title),
+                      subtitle: Text(novel.userName),
+                      onTap: () {
+                        HapticUtil.selectionClick();
+                        Leader.push(context, NovelViewerPage(id: novel.novelId));
+                      },
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete),
+                        tooltip: I18n.of(context).delete,
+                        onPressed: () async {
+                          HapticUtil.selectionClick();
+                          final confirmed =
+                              await showMd3DestructiveConfirmDialog(
+                            context: context,
+                            title: "${I18n.of(context).delete}?",
+                            content: novel.title,
+                            confirmLabel: I18n.of(context).delete,
+                          );
+                          if (confirmed) {
+                            novelHistoryStore.delete(novel.novelId);
+                          }
+                        },
+                      ),
+                    );
+                  },
+                  itemCount: novelHistoryStore.data.length,
+                ),
               )
             : Container(),
       );

@@ -274,13 +274,12 @@ void main() {
 
         expect(find.byType(FloatingActionButton), findsNothing);
         expect(find.text('History'), findsOneWidget);
-        expect(find.byTooltip('Search'), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
         expect(find.byTooltip('Delete All'), findsOneWidget);
 
-        // Toggle search open and closed.
-        await tester.tap(find.byTooltip('Search'));
+        // Entering search text shows clear button and clearing resets search.
+        await tester.enterText(find.byType(TextField), 'sample');
         await tester.pump();
-        expect(find.byType(TextField), findsOneWidget);
         expect(find.byTooltip('Cancel'), findsOneWidget);
 
         await tester.tap(find.byTooltip('Cancel'));
@@ -290,6 +289,10 @@ void main() {
         );
         await tester.pump();
         expect(find.text('History'), findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller?.text,
+          isEmpty,
+        );
 
         // Delete All opens MD3 confirmation dialog.
         await tester.tap(find.byTooltip('Delete All'));
@@ -643,7 +646,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump(const Duration(milliseconds: 200));
         expect(adapter.postCommentCalls, equals(1));
-        expect(find.text('Failed'), findsOneWidget);
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(
+          find.text('Failed to post comment. Your draft was kept.'),
+          findsOneWidget,
+        );
         expect(find.text('Hello world'), findsOneWidget);
 
         await tester.pump(const Duration(seconds: 3));
@@ -690,6 +697,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+          await tester.pump();
+        }
 
         final expectedFolder = Directory('${testDir.path}/abcd');
         expect(expectedFolder.existsSync(), isTrue);
