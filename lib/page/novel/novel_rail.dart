@@ -15,7 +15,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez/component/adaptive_navigation_shell.dart';
+import 'package:pixez/component/md3_navigation_shell.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -29,6 +29,10 @@ import 'package:pixez/page/novel/recom/novel_recom_page.dart';
 import 'package:pixez/page/novel/search/novel_search_page.dart';
 
 class NovelRail extends StatefulWidget {
+  final List<Widget>? pages;
+
+  const NovelRail({super.key, this.pages});
+
   @override
   _NovelRailState createState() => _NovelRailState();
 }
@@ -36,17 +40,20 @@ class NovelRail extends StatefulWidget {
 class _NovelRailState extends State<NovelRail> {
   int selectedIndex = 0;
   DateTime? _preTime;
-  final _pageList = [
-    NovelRecomPage(),
-    NovelRankPage(),
-    NovelNewPage(),
-    NovelSearchPage(),
-    SettingPage()
-  ];
+  late final List<Widget> _pageList;
   late PageController _pageController;
 
   @override
   void initState() {
+    _pageList =
+        widget.pages ??
+        [
+          NovelRecomPage(),
+          NovelRankPage(),
+          NovelNewPage(),
+          NovelSearchPage(),
+          SettingPage(),
+        ];
     _pageController = PageController();
     Constants.type = 1;
     fetcher.context = context;
@@ -73,75 +80,57 @@ class _NovelRailState extends State<NovelRail> {
           setState(() {
             _preTime = DateTime.now();
           });
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            duration: Duration(seconds: 1),
-            content: Text(I18n.of(context).return_again_to_exit),
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: Duration(seconds: 1),
+              content: Text(I18n.of(context).return_again_to_exit),
+            ),
+          );
         }
       },
-      canPop: !userSetting.isReturnAgainToExit ||
+      canPop:
+          !userSetting.isReturnAgainToExit ||
           _preTime != null &&
               DateTime.now().difference(_preTime!) <= Duration(seconds: 2),
-      child: AdaptiveNavigationShell(
-        floatingActionButton: FloatingActionButton(
-          onPressed: () {
-            Navigator.of(context).pushReplacement(MaterialPageRoute(
-                builder: (context) => Platform.isIOS || Platform.isMacOS
-                    ? HelloPage()
-                    : AndroidHelloPage()));
-          },
-          child: Icon(Icons.picture_in_picture),
-        ),
-        destinations: _buildDestinations(context),
+      child: Md3NavigationShell(
+        destinations: Md3NavigationDestinations.novel(I18n.of(context)),
         selectedIndex: selectedIndex,
         onDestinationSelected: _onDestinationSelected,
+        floatingActionButton: Md3NovelModeSwitchFab(
+          tooltip: I18n.of(context).illust_page,
+          onPressed: () {
+            Navigator.of(context).pushReplacement(
+              MaterialPageRoute(
+                builder: (context) => Platform.isIOS || Platform.isMacOS
+                    ? HelloPage()
+                    : AndroidHelloPage(),
+              ),
+            );
+          },
+        ),
         body: PageView.builder(
-            itemCount: _pageList.length,
-            controller: _pageController,
-            onPageChanged: (index) {
-              setState(() {
-                this.selectedIndex = index;
-              });
-            },
-            itemBuilder: (context, index) {
-              return _pageList[index];
-            }),
+          itemCount: _pageList.length,
+          controller: _pageController,
+          onPageChanged: (index) {
+            setState(() {
+              this.selectedIndex = index;
+            });
+          },
+          itemBuilder: (context, index) {
+            return _pageList[index];
+          },
+        ),
       ),
     );
   }
 
-  List<AdaptiveNavigationDestination> _buildDestinations(BuildContext context) {
-    return [
-      AdaptiveNavigationDestination(
-        icon: Icon(Icons.home),
-        label: I18n.of(context).home,
-      ),
-      AdaptiveNavigationDestination(
-        icon: Icon(Icons.leaderboard),
-        label: I18n.of(context).rank,
-      ),
-      AdaptiveNavigationDestination(
-        icon: Icon(Icons.favorite),
-        label: I18n.of(context).news,
-      ),
-      AdaptiveNavigationDestination(
-        icon: Icon(Icons.search),
-        label: I18n.of(context).search,
-      ),
-      AdaptiveNavigationDestination(
-        icon: Icon(Icons.settings),
-        label: I18n.of(context).setting,
-      ),
-    ];
-  }
-
   void _onDestinationSelected(int index) {
     HapticUtil.selectionClick();
-    if (this.selectedIndex == index) {
+    if (selectedIndex == index) {
       topStore.setTop("${index + 1}00");
     }
     setState(() {
-      this.selectedIndex = index;
+      selectedIndex = index;
     });
     if (_pageController.hasClients) _pageController.jumpToPage(index);
   }
