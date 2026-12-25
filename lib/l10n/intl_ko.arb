@@ -359,5 +359,9 @@
   "date_preset_6months": "6개월",
   "date_preset_1year": "1년",
   "date_preset_custom": "기간 지정",
-  "related_users": "관련 유저"
+  "related_users": "관련 유저",
+  "back": "이전",
+  "finish": "완료",
+  "token": "토큰",
+  "logout_all_accounts_warning": "로그아웃하면 이 기기에 저장된 모든 계정이 삭제됩니다."
 }

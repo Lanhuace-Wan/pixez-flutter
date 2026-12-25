@@ -328,5 +328,9 @@
   "date_preset_6months": "۶ ماه",
   "date_preset_1year": "۱ سال",
   "date_preset_custom": "محدوده سفارشی",
-  "related_users": "کاربران مرتبط"
+  "related_users": "کاربران مرتبط",
+  "back": "بازگشت",
+  "finish": "پایان",
+  "token": "توکن",
+  "logout_all_accounts_warning": "این کار باعث خروج و حذف تمام حساب‌های ذخیره‌شده در این دستگاه می‌شود."
 }

@@ -4,6 +4,7 @@ import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/prefer.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/Init/init_page.dart';
@@ -28,6 +29,8 @@ class _GuidePageState extends State<GuidePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isFirstStep = index == 0;
+    final isLastStep = index == _pageList.length - 1;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -57,20 +60,26 @@ class _GuidePageState extends State<GuidePage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
-                  AnimatedOpacity(
-                    duration: Duration(milliseconds: 300),
-                    opacity: index == 0 ? 0 : 1,
-                    child: TextButton(
-                      onPressed: () {
-                        int backValue = index - 1;
-                        if (backValue == 1 || backValue == 0) {
-                          setState(() {
-                            index = backValue;
-                            isNext = false;
-                          });
-                        }
-                      },
-                      child: const Text('BACK'),
+                  IgnorePointer(
+                    ignoring: isFirstStep,
+                    child: ExcludeSemantics(
+                      excluding: isFirstStep,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 300),
+                        opacity: isFirstStep ? 0 : 1,
+                        child: TextButton(
+                          onPressed: () {
+                            int backValue = index - 1;
+                            if (backValue == 1 || backValue == 0) {
+                              setState(() {
+                                index = backValue;
+                                isNext = false;
+                              });
+                            }
+                          },
+                          child: Text(I18n.of(context).back),
+                        ),
+                      ),
                     ),
                   ),
                   ElevatedButton(
@@ -96,7 +105,11 @@ class _GuidePageState extends State<GuidePage> {
                         Leader.pushUntilHome(context);
                       }
                     },
-                    child: const Text('NEXT'),
+                    child: Text(
+                      isLastStep
+                          ? I18n.of(context).finish
+                          : I18n.of(context).next,
+                    ),
                   ),
                 ],
               ),

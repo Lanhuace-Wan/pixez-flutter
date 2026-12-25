@@ -359,5 +359,9 @@
   "date_preset_6months": "6 bulan",
   "date_preset_1year": "1 tahun",
   "date_preset_custom": "Rentang khusus",
-  "related_users": "Pengguna terkait"
+  "related_users": "Pengguna terkait",
+  "back": "Kembali",
+  "finish": "Selesai",
+  "token": "Token",
+  "logout_all_accounts_warning": "Ini akan keluar dan menghapus semua akun yang tersimpan di perangkat ini."
 }

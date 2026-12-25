@@ -371,5 +371,9 @@
   "date_preset_6months": "6 months",
   "date_preset_1year": "1 year",
   "date_preset_custom": "Custom range",
-  "related_users": "Related users"
+  "related_users": "Related users",
+  "back": "Back",
+  "finish": "Finish",
+  "token": "Token",
+  "logout_all_accounts_warning": "This will log out and remove all saved accounts on this device."
 }
