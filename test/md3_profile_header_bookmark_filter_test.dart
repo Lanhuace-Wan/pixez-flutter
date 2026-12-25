@@ -12,6 +12,7 @@ import 'package:pixez/component/common_back_area.dart';
 import 'package:pixez/component/follow_detail_alert.dart';
 import 'package:pixez/component/user_profile_header_sliver.dart';
 import 'package:pixez/er/prefer.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart' hide User, ProfileImageUrls;
@@ -197,6 +198,7 @@ AccountPersist _sampleAccount({String userId = '10001'}) {
 
 Widget _wrapApp(Widget home, {Locale locale = const Locale('en')}) {
   return MaterialApp(
+    scaffoldMessengerKey: Toaster.messengerKey,
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
@@ -442,15 +444,16 @@ void main() {
         expect(find.byType(ListTile), findsNWidgets(8));
         expect(find.byIcon(Icons.copy_outlined), findsOneWidget);
 
-        // Tap Painter ID row to copy and verify clipboard + BotToast feedback
+        // Tap Painter ID row to copy and verify clipboard + Toaster SnackBar feedback
         await tester.tap(find.text('987654'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
         expect(lastClipboardText, '987654');
         expect(find.text('Copied to clipboard'), findsOneWidget);
 
-        // Let toast dismiss cleanly
-        await tester.pump(const Duration(seconds: 3));
+        // Let SnackBar dismiss cleanly
+        Toaster.messengerKey.currentState?.clearSnackBars();
+        await tester.pumpAndSettle();
 
         // Tap MyPixiv / Followers row and verify FollowList(isFollowMe: true) has a localized AppBar title
         await tester.tap(find.text('Total My Pixiv users'));

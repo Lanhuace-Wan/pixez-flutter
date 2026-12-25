@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -309,7 +309,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                       'painter:${userStore.userDetail?.user.name ?? ''}\npid:${widget.id}',
                 ),
               );
-              BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+              Toaster.showText(I18n.of(context).copied_to_clipboard);
               break;
             }
           case 3:
@@ -391,7 +391,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
       );
       final bytes = await result.file.readAsBytes();
       await DocumentPlugin.save(bytes, "${widget.id}_bg.jpg");
-      BotToast.showText(text: I18n.of(context).saved);
+      Toaster.showText(I18n.of(context).saved);
     } catch (e) {
       print(e);
     }
@@ -463,9 +463,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           ),
           fileName,
         );
-        BotToast.showText(text: I18n.of(context).complete);
+        Toaster.showText(I18n.of(context).complete);
       } else
-        BotToast.showText(text: I18n.of(context).failed);
+        Toaster.showText(I18n.of(context).failed);
     } catch (e) {
       print(e);
     }

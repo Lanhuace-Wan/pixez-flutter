@@ -29,6 +29,9 @@ final RegExp _windowsDrivePrefixPattern = RegExp(r'^[a-zA-Z]:');
 /// parent-directory (`..`) segments, or resolves outside [destDir].
 void extractUgoiraArchive(List<int> bytes, Directory destDir) {
   final archive = ZipDecoder().decodeBytes(bytes);
+  if (archive.isEmpty) {
+    throw const FormatException('Empty or invalid ugoira ZIP archive');
+  }
   final canonicalDestDir = p.canonicalize(destDir.path);
   final validatedEntries = <({ArchiveFile entry, String targetPath})>[];
 

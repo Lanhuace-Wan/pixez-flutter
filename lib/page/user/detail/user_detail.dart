@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/component/selectable_html.dart';
@@ -125,8 +125,8 @@ class _UserDetailPageState extends State<UserDetailPage> {
                               Clipboard.setData(
                                 ClipboardData(text: detail.user.id.toString()),
                               );
-                              BotToast.showText(
-                                text: I18n.of(context).copied_to_clipboard,
+                              Toaster.showText(
+                                I18n.of(context).copied_to_clipboard,
                               );
                             } catch (e) {}
                           },

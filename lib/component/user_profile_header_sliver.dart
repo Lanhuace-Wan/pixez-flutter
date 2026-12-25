@@ -95,7 +95,6 @@ class UserProfileHeaderSliver extends StatelessWidget {
       handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
       sliver: SliverAppBar(
         pinned: true,
-        elevation: 0.0,
         backgroundColor: surfaceColor,
         surfaceTintColor: colorScheme.surfaceTint,
         forceElevated: innerBoxIsScrolled,

@@ -51,7 +51,6 @@ class _BookTagPageState extends State<BookTagPage>
         builder: (context) {
           return Scaffold(
             appBar: AppBar(
-              elevation: 0.0,
               leading: IconButton(
                 icon: const Icon(Icons.close),
                 onPressed: () {
@@ -94,7 +93,6 @@ class _BookTagPageState extends State<BookTagPage>
         // without a hint the empty page looks broken.
         return Scaffold(
           appBar: AppBar(
-            elevation: 0.0,
             title: Text(I18n.of(context).favorited_tag),
           ),
           body: Center(
@@ -110,12 +108,13 @@ class _BookTagPageState extends State<BookTagPage>
       }
       return Scaffold(
         appBar: AppBar(
-          elevation: 0.0,
-          title: TabBar(
+          title: Text(I18n.of(context).favorited_tag),
+          bottom: TabBar(
             onTap: (i) {
               HapticUtil.selectionClick();
             },
             isScrollable: true,
+            tabAlignment: TabAlignment.start,
             controller: _tabController,
             indicatorSize: TabBarIndicatorSize.label,
             tabs: [

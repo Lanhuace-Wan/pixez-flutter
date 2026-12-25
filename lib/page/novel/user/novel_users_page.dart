@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
@@ -168,7 +168,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
       );
       final bytes = await result.file.readAsBytes();
       await DocumentPlugin.save(bytes, "${widget.id}_bg.jpg");
-      BotToast.showText(text: I18n.of(context).saved);
+      Toaster.showText(I18n.of(context).saved);
     } catch (e) {
       print(e);
     }
@@ -240,9 +240,9 @@ class _NovelUsersPageState extends State<NovelUsersPage>
           ),
           fileName,
         );
-        BotToast.showText(text: I18n.of(context).complete);
+        Toaster.showText(I18n.of(context).complete);
       } else
-        BotToast.showText(text: I18n.of(context).failed);
+        Toaster.showText(I18n.of(context).failed);
     } catch (e) {
       print(e);
     }
@@ -277,7 +277,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                       'painter:${userStore.userDetail?.user.name ?? ''}\npid:${widget.id}',
                 ),
               );
-              BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+              Toaster.showText(I18n.of(context).copied_to_clipboard);
               break;
             }
           case 3:
