@@ -53,7 +53,7 @@ class _BoardPageState extends State<BoardPage> {
         onRefresh: () async {
           await fetchBoard();
         },
-        backgroundColor: Theme.of(context).cardColor,
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
         child: ListView(
           children: [
             for (final board in _boardList)

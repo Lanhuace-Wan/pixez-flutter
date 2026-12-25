@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
@@ -14,6 +13,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/utils/motion_util.dart';
+import 'package:pixez/utils/system_ui_helper.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart';
 
@@ -36,6 +36,13 @@ class PhotoZoomPage extends StatefulWidget {
 class _PhotoZoomPageState extends State<PhotoZoomPage> {
   late Illusts _illusts;
   int _index = 0;
+  Brightness? _resolvedBrightness;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolvedBrightness = Theme.of(this.context).brightness;
+  }
 
   @override
   void initState() {
@@ -56,11 +63,9 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   @override
   void dispose() {
-    if (_fullScreen)
-      SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: SystemUiOverlay.values,
-      );
+    if (_fullScreen) {
+      SystemUiHelper.exitFullscreen(brightness: _resolvedBrightness);
+    }
     super.dispose();
   }
 
@@ -172,9 +177,8 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                 setState(() {
                   _fullScreen = false;
                 });
-                SystemChrome.setEnabledSystemUIMode(
-                  SystemUiMode.manual,
-                  overlays: SystemUiOverlay.values,
+                SystemUiHelper.exitFullscreen(
+                  brightness: Theme.of(context).brightness,
                 );
               },
               icon: Icon(
@@ -224,10 +228,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                     setState(() {
                       _fullScreen = true;
                     });
-                    SystemChrome.setEnabledSystemUIMode(
-                      SystemUiMode.manual,
-                      overlays: [],
-                    );
+                    SystemUiHelper.enterFullscreen();
                   },
                 ),
                 if (ClipboardPlugin.supported)
