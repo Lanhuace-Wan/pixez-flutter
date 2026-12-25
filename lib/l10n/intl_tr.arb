@@ -93,7 +93,7 @@
   },
   "muti_choice_save": "Seçilenleri kaydet",
   "my": "Benim",
-    "need_to_restart_app": "Uygulamayı yeniden başlatman gerekiyor",
+  "need_to_restart_app": "Uygulamayı yeniden başlatman gerekiyor",
   "news": "Aktiviteler",
   "new_password": "Yeni şifre",
   "change_password": "Şifre değiştir",
@@ -104,7 +104,7 @@
   "no_more_data": "Daha fazla veri yok",
   "not_bookmarked": "Favorilere eklenmedi",
   "ok": "Tamam",
- "painter": "Çizer",
+  "painter": "Çizer",
   "painter_id": "Çizer ID",
   "painter_name": "Çizer adı",
   "partial_match_for_tag": "Kısmi eşleşen etiketler",
@@ -257,6 +257,9 @@
   "search_word_hint": "Bir şeyler ara",
   "save_effect": "Efekti kaydet",
   "layout_mode": "Düzen modu",
+  "layout_mode_auto": "Otomatik",
+  "layout_mode_single_pane": "Tek bölme",
+  "layout_mode_split_pane": "Bölünmüş bölme",
   "share_info_format": "Paylaşım formatı",
   "account_deletion": "Hesap Silme",
   "account_deletion_subtitle": "Bu işlem oturumunu kapatacak ve seni hesap silme web sayfasına yönlendirecek.",
@@ -360,5 +363,9 @@
   "date_preset_6months": "6 ay",
   "date_preset_1year": "1 yıl",
   "date_preset_custom": "Özel tarih aralığı",
-  "related_users": "İlgili kullanıcılar"
+  "related_users": "İlgili kullanıcılar",
+  "back": "Geri",
+  "finish": "Bitir",
+  "token": "Token",
+  "logout_all_accounts_warning": "Bu işlem oturumu kapatacak ve bu cihazda kayıtlı tüm hesapları silecektir."
 }

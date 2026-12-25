@@ -16,7 +16,7 @@
 
 import 'dart:async';
 import 'dart:math';
-import 'package:material_ui/material_ui.dart' hide SearchBar;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -77,8 +77,8 @@ class _SearchPageState extends State<SearchPage>
     if (!mounted) return;
     Navigator.push(
       context,
-      PageRouteBuilder(
-        pageBuilder: (_, __, ___) => SearchSuggestionPage(),
+      MaterialPageRoute(
+        builder: (_) => const SearchSuggestionPage(),
       ),
     );
   }
@@ -135,7 +135,7 @@ class _SearchPageState extends State<SearchPage>
                           ),
                         ),
                         SliverToBoxAdapter(
-                          child: SearchBar(
+                          child: PixezSearchBar(
                             onSaucenao: () {
                               if (userSetting.useSaunceNaoWebview) {
                                 Leader.push(context, SauncenaoWebview());
@@ -250,7 +250,6 @@ class _SearchPageState extends State<SearchPage>
                                       : Icons.expand_less,
                                 ),
                               ),
-                              padding: EdgeInsets.all(0.0),
                               onPressed: () {
                                 setState(() {
                                   _tagExpand = !_tagExpand;
@@ -258,8 +257,8 @@ class _SearchPageState extends State<SearchPage>
                               },
                             ),
                           ],
-                          runSpacing: 0.0,
-                          spacing: 5.0,
+                          runSpacing: 4.0,
+                          spacing: 8.0,
                         ),
                       );
                     }
@@ -269,8 +268,8 @@ class _SearchPageState extends State<SearchPage>
                         children: [
                           for (var f in targetTags) buildActionChip(f, context),
                         ],
-                        runSpacing: 0.0,
-                        spacing: 3.0,
+                        runSpacing: 4.0,
+                        spacing: 8.0,
                       ),
                     );
                   }
@@ -482,12 +481,8 @@ class _SearchPageState extends State<SearchPage>
           },
         );
       },
-      child: ActionChip(
-        padding: EdgeInsets.all(0.0),
-        label: Text(
-          f.name,
-          style: Theme.of(context).textTheme.labelMedium,
-        ),
+      child: InputChip(
+        label: Text(f.name),
         onPressed: () {
           Navigator.of(context, rootNavigator: true).push(
             MaterialPageRoute(

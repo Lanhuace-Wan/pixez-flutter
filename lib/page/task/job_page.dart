@@ -172,7 +172,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       case 2:
         return Icon(
           Icons.check_circle,
-          color: Colors.green,
+          color: Theme.of(context).colorScheme.primary,
           size: 16,
         );
       case 3:
@@ -398,7 +398,9 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                         value: ((jobEntity.min ?? 0.0) /
                                                 ((jobEntity.max ?? 0.0)))
                                             .toDouble(),
-                                        backgroundColor: Colors.grey[200],
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .surfaceContainerHighest,
                                       ),
                                     ),
                                   )
@@ -505,7 +507,9 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                       value: ((jobEntity.min ?? 0.0) /
                               ((jobEntity.max ?? 0.0)))
                           .toDouble(),
-                      backgroundColor: Colors.grey[200],
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
                     ),
                   )
                 : Container(),

@@ -2,76 +2,71 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 
-class SearchBar extends StatefulWidget {
+class PixezSearchBar extends StatefulWidget {
   final VoidCallback? onSaucenao;
-  const SearchBar({Key? key, this.onSaucenao}) : super(key: key);
+  const PixezSearchBar({Key? key, this.onSaucenao}) : super(key: key);
 
   @override
-  State<SearchBar> createState() => _SearchBarState();
+  State<PixezSearchBar> createState() => _PixezSearchBarState();
 }
 
-class _SearchBarState extends State<SearchBar> {
-  late TextEditingController _textEditingController;
+class _PixezSearchBarState extends State<PixezSearchBar> {
+  late final FocusNode _focusNode;
+
   @override
   void initState() {
-    _textEditingController = TextEditingController();
     super.initState();
+    _focusNode = FocusNode(canRequestFocus: false);
   }
 
   @override
   void dispose() {
-    _textEditingController.dispose();
+    _focusNode.dispose();
     super.dispose();
+  }
+
+  void _openSearch(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SearchSuggestionPage(),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: Colors.grey.withValues(alpha: 0.4),
-      ),
-      child: Container(
-        height: 48,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(left: 8, right: 2),
-              child: IconButton(icon: Icon(Icons.search), onPressed: () {}),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    PageRouteBuilder(
-                      pageBuilder: (_, __, ___) => SearchSuggestionPage(),
-                    ),
-                  );
-                },
-                child: Container(
-                  child: Text(
-                    I18n.of(context).search_word_hint,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Container(
-              margin: const EdgeInsets.only(right: 8, left: 4),
-              child: IconButton(
-                icon: Icon(Icons.image_search),
-                onPressed: () {
-                  if (widget.onSaucenao != null) widget.onSaucenao!();
-                },
-              ),
-            ),
-          ],
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      child: SearchBar(
+        focusNode: _focusNode,
+        constraints: const BoxConstraints(minHeight: 56.0, maxHeight: 56.0),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+        backgroundColor: WidgetStatePropertyAll(
+          colorScheme.surfaceContainerHigh,
         ),
+        elevation: const WidgetStatePropertyAll(0),
+        hintText: I18n.of(context).search_word_hint,
+        hintStyle: WidgetStatePropertyAll(
+          theme.textTheme.bodyLarge?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+        leading: IconButton(
+          icon: const Icon(Icons.search),
+          onPressed: () => _openSearch(context),
+        ),
+        trailing: [
+          IconButton(
+            icon: const Icon(Icons.image_search),
+            onPressed: () {
+              widget.onSaucenao?.call();
+            },
+          ),
+        ],
+        onTap: () => _openSearch(context),
       ),
     );
   }

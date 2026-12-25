@@ -29,16 +29,6 @@ class _SortGroupState extends State<SortGroup> {
   @override
   Widget build(BuildContext context) {
     return SegmentedButton(
-      style: ButtonStyle(backgroundColor:
-          WidgetStateProperty.resolveWith((Set<WidgetState> states) {
-        if (states.contains(WidgetState.disabled)) {
-          return null;
-        }
-        if (states.contains(WidgetState.selected)) {
-          return Theme.of(context).colorScheme.secondaryContainer;
-        }
-        return Theme.of(context).colorScheme.surface;
-      })),
       segments: [
         for (var (index, i) in widget.children.indexed)
           ButtonSegment(value: index, label: Text(i)),

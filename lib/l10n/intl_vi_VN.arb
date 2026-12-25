@@ -257,6 +257,9 @@
   "search_word_hint": "Tìm tiêu đề hoặc tên",
   "save_effect": "Lưu hiệu ứng",
   "layout_mode": "Chế độ bố cục",
+  "layout_mode_auto": "Tự động",
+  "layout_mode_single_pane": "Một khung",
+  "layout_mode_split_pane": "Chia khung",
   "share_info_format": "Định dạng chia sẻ",
   "account_deletion": "Xóa tài khoản",
   "account_deletion_subtitle": "Điều này sẽ đăng xuất tài khoản của bạn và dẫn tới tranh web chính thức của pixiv để xóa tài khoản",
@@ -359,5 +362,9 @@
   "date_preset_6months": "6 tháng",
   "date_preset_1year": "1 năm",
   "date_preset_custom": "Khoảng thời gian tùy chỉnh",
-  "related_users": "Người dùng liên quan"
+  "related_users": "Người dùng liên quan",
+  "back": "Quay lại",
+  "finish": "Hoàn tất",
+  "token": "Token",
+  "logout_all_accounts_warning": "Thao tác này sẽ đăng xuất và xóa tất cả tài khoản đã lưu trên thiết bị này."
 }

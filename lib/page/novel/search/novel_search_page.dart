@@ -80,49 +80,63 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
         child: CustomScrollView(
           slivers: [
             SliverAppBar(
-              title: TextField(
-                cursorColor: Theme.of(context).iconTheme.color,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium!
-                    .copyWith(color: Theme.of(context).iconTheme.color),
+              toolbarHeight: 72,
+              title: SearchBar(
                 controller: _textEditingController,
+                constraints: const BoxConstraints(
+                  minHeight: 56.0,
+                  maxHeight: 56.0,
+                ),
+                shape: const WidgetStatePropertyAll(StadiumBorder()),
+                backgroundColor: WidgetStatePropertyAll(
+                  Theme.of(context).colorScheme.surfaceContainerHigh,
+                ),
+                elevation: const WidgetStatePropertyAll(0),
+                hintText: I18n.of(context).search_word_hint,
+                hintStyle: WidgetStatePropertyAll(
+                  Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                leading: IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: () {
+                    final value = _textEditingController.text.trim();
+                    if (value.isNotEmpty) {
+                      Leader.push(
+                        context,
+                        NovelResultPage(word: value),
+                      );
+                    }
+                  },
+                ),
+                trailing: [
+                  if (_textEditingController.text.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _textEditingController.clear();
+                        setState(() {
+                          _id = null;
+                        });
+                      },
+                    ),
+                ],
                 onChanged: (v) {
                   final i = int.tryParse(v);
-                  if (i == null) {
-                    setState(() {
-                      _id = null;
-                    });
-                  } else {
-                    setState(() {
-                      _id = i;
-                    });
-                  }
+                  setState(() {
+                    _id = i;
+                  });
                 },
                 onSubmitted: (v) {
                   if (v.trim().isEmpty) return;
                   String value = v.trim();
                   Leader.push(
-                      context,
-                      NovelResultPage(
-                        word: value,
-                      ));
+                    context,
+                    NovelResultPage(word: value),
+                  );
                 },
               ),
-              actions: [
-                IconButton(
-                  icon: Icon(Icons.search),
-                  onPressed: () {
-                    if (_textEditingController.text.isNotEmpty) {
-                      Leader.push(
-                          context,
-                          NovelResultPage(
-                            word: _textEditingController.text,
-                          ));
-                    }
-                  },
-                )
-              ],
             ),
             if (_id != null)
               SliverList(

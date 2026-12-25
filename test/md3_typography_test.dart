@@ -229,9 +229,8 @@ void main() {
 
       final followButton =
           File('lib/page/picture/user_follow_button.dart').readAsStringSync();
-      expect(followButton, matches(RegExp(r'textTheme\s*\.\s*labelLarge')));
-      expect(followButton, matches(RegExp(r'colorScheme\s*\.\s*secondary')));
-      expect(followButton, matches(RegExp(r'colorScheme\s*\.\s*onSecondary')));
+      expect(followButton, contains('OutlinedButton'));
+      expect(followButton, contains('FilledButton.tonal'));
 
       final spotlightPage =
           File('lib/page/hello/recom/recom_spotlight_page.dart')

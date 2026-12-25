@@ -177,49 +177,62 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
                                 SizedBox(
                                   height: 12,
                                 ),
-                                GestureDetector(
-                                  onTap: () {
-                                    if (watchListAdded) {
-                                      ref
-                                          .read(illustSeriesStoreProvider(
-                                                  widget.id)
-                                              .notifier)
-                                          .removeWatchlist();
-                                    } else {
-                                      ref
-                                          .read(illustSeriesStoreProvider(
-                                                  widget.id)
-                                              .notifier)
-                                          .addWatchlist();
+                                Builder(
+                                  builder: (context) {
+                                    final colorScheme =
+                                        Theme.of(context).colorScheme;
+                                    void onWatchlistPressed() {
+                                      if (watchListAdded) {
+                                        ref
+                                            .read(illustSeriesStoreProvider(
+                                                    widget.id)
+                                                .notifier)
+                                            .removeWatchlist();
+                                      } else {
+                                        ref
+                                            .read(illustSeriesStoreProvider(
+                                                    widget.id)
+                                                .notifier)
+                                            .addWatchlist();
+                                      }
                                     }
+
+                                    final shape = RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(21),
+                                    );
+                                    const padding = EdgeInsets.symmetric(
+                                        vertical: 8, horizontal: 12);
+
+                                    if (watchListAdded) {
+                                      return OutlinedButton(
+                                        onPressed: onWatchlistPressed,
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor:
+                                              colorScheme.onSurface,
+                                          side: BorderSide(
+                                              color: colorScheme.outline,
+                                              width: 1),
+                                          padding: padding,
+                                          shape: shape,
+                                        ),
+                                        child: Text(
+                                          I18n.of(context).watchlist_added,
+                                        ),
+                                      );
+                                    }
+                                    return FilledButton(
+                                      onPressed: onWatchlistPressed,
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: colorScheme.primary,
+                                        foregroundColor: colorScheme.onPrimary,
+                                        padding: padding,
+                                        shape: shape,
+                                      ),
+                                      child: Text(
+                                        I18n.of(context).add_to_watchlist,
+                                      ),
+                                    );
                                   },
-                                  behavior: HitTestBehavior.opaque,
-                                  child: Container(
-                                    decoration: watchListAdded
-                                        ? BoxDecoration(
-                                            border: Border.all(
-                                                color: Colors.black, width: 1),
-                                            borderRadius:
-                                                BorderRadius.circular(21),
-                                          )
-                                        : BoxDecoration(
-                                            color: Colors.blue,
-                                            borderRadius:
-                                                BorderRadius.circular(21)),
-                                    padding: EdgeInsets.symmetric(
-                                        vertical: 8, horizontal: 12),
-                                    child: Text(
-                                        watchListAdded
-                                            ? I18n.of(context).watchlist_added
-                                            : I18n.of(context).add_to_watchlist,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelLarge
-                                            ?.copyWith(
-                                                color: watchListAdded
-                                                    ? Colors.black
-                                                    : Colors.white)),
-                                  ),
                                 ),
                                 SizedBox(
                                   height: 12,
@@ -336,15 +349,25 @@ class _State extends ConsumerState<IllustSeriesItem> {
                       padding: EdgeInsets.all(4.0),
                       child: Container(
                         decoration: BoxDecoration(
-                            color: Colors.black26,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHigh
+                                .withValues(alpha: 0.85),
+                            border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant,
+                            ),
                             borderRadius:
                                 BorderRadius.all(Radius.circular(4.0))),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
-                              vertical: 2.0, horizontal: 2.0),
+                              vertical: 2.0, horizontal: 4.0),
                           child: Text(
                             illust.metaPages.length.toString(),
-                            style: TextStyle(color: Colors.white),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
                           ),
                         ),
                       ),

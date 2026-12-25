@@ -55,73 +55,45 @@ class _State extends ConsumerState<FollowDetailAlert> {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: GestureDetector(
-        onTap: () {
-          Navigator.of(context).pop();
-        },
-        behavior: HitTestBehavior.opaque,
-        child: Container(
-          child: Center(
-            child: GestureDetector(
-              onTap: () {},
-              child: Container(
-                margin: const EdgeInsets.all(16),
-                constraints: BoxConstraints(maxWidth: 300),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: Theme.of(context).colorScheme.surface,
-                ),
-                child: _isLoading
-                    ? Container(
-                        height: 100,
-                        child: const Center(child: CircularProgressIndicator()))
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SwitchListTile(
-                            value: _restrict == 'private',
-                            title: Text(I18n.of(context).quietly_follow),
-                            onChanged: (value) {
-                              setState(() {
-                                _restrict = value ? 'private' : 'public';
-                              });
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                          ),
-                          if (_isFollowed)
-                            Container(
-                              child: TextButton(
-                                onPressed: () {
-                                  widget.onConfirm(false, _restrict);
-                                  Navigator.of(context).pop();
-                                },
-                                child: Text(I18n.of(context).cancel_follow),
-                              ),
-                            ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextButton(
-                                  onPressed: () {
-                                    Navigator.of(context).pop();
-                                  },
-                                  child: Text(I18n.of(context).cancel),
-                                ),
-                              ),
-                              Expanded(child: _rightButton())
-                            ],
-                          )
-                        ],
-                      ),
-              ),
-            ),
-          ),
-        ),
+    return AlertDialog(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28.0),
       ),
+      content: _isLoading
+          ? const SizedBox(
+              height: 100,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _restrict == 'private',
+              title: Text(I18n.of(context).quietly_follow),
+              onChanged: (value) {
+                setState(() {
+                  _restrict = value ? 'private' : 'public';
+                });
+              },
+            ),
+      actions: _isLoading
+          ? null
+          : [
+              if (_isFollowed)
+                TextButton(
+                  onPressed: () {
+                    widget.onConfirm(false, _restrict);
+                    Navigator.of(context).pop();
+                  },
+                  child: Text(I18n.of(context).cancel_follow),
+                ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                },
+                child: Text(I18n.of(context).cancel),
+              ),
+              _rightButton(),
+            ],
     );
   }
 
