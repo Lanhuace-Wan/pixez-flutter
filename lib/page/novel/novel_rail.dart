@@ -15,6 +15,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/adaptive_navigation_shell.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -81,7 +82,7 @@ class _NovelRailState extends State<NovelRail> {
       canPop: !userSetting.isReturnAgainToExit ||
           _preTime != null &&
               DateTime.now().difference(_preTime!) <= Duration(seconds: 2),
-      child: Scaffold(
+      child: AdaptiveNavigationShell(
         floatingActionButton: FloatingActionButton(
           onPressed: () {
             Navigator.of(context).pushReplacement(MaterialPageRoute(
@@ -91,7 +92,9 @@ class _NovelRailState extends State<NovelRail> {
           },
           child: Icon(Icons.picture_in_picture),
         ),
-        bottomNavigationBar: _buildNavigationBar(context),
+        destinations: _buildDestinations(context),
+        selectedIndex: selectedIndex,
+        onDestinationSelected: _onDestinationSelected,
         body: PageView.builder(
             itemCount: _pageList.length,
             controller: _pageController,
@@ -107,34 +110,39 @@ class _NovelRailState extends State<NovelRail> {
     );
   }
 
-  NavigationBar _buildNavigationBar(BuildContext context) {
-    return NavigationBar(
-      destinations: [
-        NavigationDestination(
-            icon: Icon(Icons.home), label: I18n.of(context).home),
-        NavigationDestination(
-            icon: Icon(
-              Icons.leaderboard,
-            ),
-            label: I18n.of(context).rank),
-        NavigationDestination(
-            icon: Icon(Icons.favorite), label: I18n.of(context).news),
-        NavigationDestination(
-            icon: Icon(Icons.search), label: I18n.of(context).search),
-        NavigationDestination(
-            icon: Icon(Icons.settings), label: I18n.of(context).setting)
-      ],
-      selectedIndex: selectedIndex,
-      onDestinationSelected: (index) {
-        HapticUtil.selectionClick();
-        if (this.selectedIndex == index) {
-          topStore.setTop("${index + 1}00");
-        }
-        setState(() {
-          this.selectedIndex = index;
-        });
-        if (_pageController.hasClients) _pageController.jumpToPage(index);
-      },
-    );
+  List<AdaptiveNavigationDestination> _buildDestinations(BuildContext context) {
+    return [
+      AdaptiveNavigationDestination(
+        icon: Icon(Icons.home),
+        label: I18n.of(context).home,
+      ),
+      AdaptiveNavigationDestination(
+        icon: Icon(Icons.leaderboard),
+        label: I18n.of(context).rank,
+      ),
+      AdaptiveNavigationDestination(
+        icon: Icon(Icons.favorite),
+        label: I18n.of(context).news,
+      ),
+      AdaptiveNavigationDestination(
+        icon: Icon(Icons.search),
+        label: I18n.of(context).search,
+      ),
+      AdaptiveNavigationDestination(
+        icon: Icon(Icons.settings),
+        label: I18n.of(context).setting,
+      ),
+    ];
+  }
+
+  void _onDestinationSelected(int index) {
+    HapticUtil.selectionClick();
+    if (this.selectedIndex == index) {
+      topStore.setTop("${index + 1}00");
+    }
+    setState(() {
+      this.selectedIndex = index;
+    });
+    if (_pageController.hasClients) _pageController.jumpToPage(index);
   }
 }

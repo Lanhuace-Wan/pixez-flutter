@@ -28,6 +28,7 @@ import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/utils/adaptive_grid_helper.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class WorksPage extends StatefulWidget {
@@ -143,61 +144,55 @@ class _WorksPageState extends State<WorksPage> {
                 ),
                 childBuilder: (context, phy) {
                   return Observer(builder: (_) {
-                    return CustomScrollView(
-                      physics: phy,
-                      key: PageStorageKey<String>(widget.portal),
-                      slivers: [
-                        SliverPinnedOverlapInjector(
-                          handle:
-                              NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                  context),
-                        ),
-                        const HeaderLocator.sliver(),
-                        SliverPersistentHeader(
-                            delegate: SliverChipDelegate(
-                                Container(
-                                  child: Center(
-                                    child: _buildSortChip(),
+                    return LayoutBuilder(
+                      builder: (context, constraints) => CustomScrollView(
+                        physics: phy,
+                        key: PageStorageKey<String>(widget.portal),
+                        slivers: [
+                          SliverPinnedOverlapInjector(
+                            handle: NestedScrollView
+                                .sliverOverlapAbsorberHandleFor(context),
+                          ),
+                          const HeaderLocator.sliver(),
+                          SliverPersistentHeader(
+                              delegate: SliverChipDelegate(
+                                  Container(
+                                    child: Center(
+                                      child: _buildSortChip(),
+                                    ),
                                   ),
+                                  height: 52),
+                              pinned: true),
+                          if (_store.refreshing && _store.iStores.isEmpty)
+                            SliverToBoxAdapter(
+                              child: Container(
+                                height: 200,
+                                child: Center(
+                                  child: CircularProgressIndicator(),
                                 ),
-                                height: 52),
-                            pinned: true),
-                        if (_store.refreshing && _store.iStores.isEmpty)
-                          SliverToBoxAdapter(
-                            child: Container(
-                              height: 200,
-                              child: Center(
-                                child: CircularProgressIndicator(),
                               ),
                             ),
+                          SliverWaterfallFlow(
+                            gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+                              constraints.maxWidth,
+                              crossCount: userSetting.crossCount,
+                              hCrossCount: userSetting.hCrossCount,
+                              crossAdapt: userSetting.crossAdapt,
+                              hCrossAdapt: userSetting.hCrossAdapt,
+                              crossAdapterWidth: userSetting.crossAdapterWidth,
+                              hCrossAdapterWidth:
+                                  userSetting.hCrossAdapterWidth,
+                            ),
+                            delegate: _buildSliverChildBuilderDelegate(context),
                           ),
-                        SliverWaterfallFlow(
-                          gridDelegate: _buildGridDelegate(),
-                          delegate: _buildSliverChildBuilderDelegate(context),
-                        ),
-                        const FooterLocator.sliver(),
-                      ],
+                          const FooterLocator.sliver(),
+                        ],
+                      ),
                     );
                   });
                 });
           },
         ));
-  }
-
-  SliverWaterfallFlowDelegate _buildGridDelegate() {
-    var count = 2;
-    if (MediaQuery.of(context).orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue();
-    } else {
-      count = (MediaQuery.of(context).orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
-    return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-      crossAxisCount: count,
-    );
   }
 
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
@@ -211,19 +206,6 @@ class _WorksPageState extends State<WorksPage> {
         iStores: _store.iStores,
       );
     }, childCount: _store.iStores.length);
-  }
-
-  int _buildSliderValue() {
-    final currentValue =
-        (MediaQuery.of(context).orientation == Orientation.portrait
-                ? userSetting.crossAdapterWidth
-                : userSetting.hCrossAdapterWidth)
-            .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
-    final screenWidth = MediaQuery.of(context).size.width;
-    final result = max(screenWidth / nowAdaptWidth, 1.0).toInt();
-    return result;
   }
 
   Widget _buildSortChip() {

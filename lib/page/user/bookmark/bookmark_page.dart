@@ -15,7 +15,6 @@
  */
 
 import 'dart:async';
-import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +30,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/user/bookmark/tag/user_bookmark_tag_page.dart';
 import 'package:pixez/page/user/works/works_page.dart';
+import 'package:pixez/utils/adaptive_grid_helper.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class BookmarkPage extends StatefulWidget {
@@ -259,46 +259,56 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                   final userIsMe =
                       accountStore.now != null &&
                       accountStore.now!.userId == widget.id.toString();
-                  return CustomScrollView(
-                    physics: phy,
-                    key: PageStorageKey<String>(widget.portal),
-                    slivers: [
-                      userIsMe
-                          ? SliverPinnedOverlapInjector(
-                              handle:
-                                  NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                    context,
-                                  ),
-                            )
-                          : SliverOverlapInjector(
-                              handle:
-                                  NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                    context,
-                                  ),
+                  return LayoutBuilder(
+                    builder: (context, constraints) => CustomScrollView(
+                      physics: phy,
+                      key: PageStorageKey<String>(widget.portal),
+                      slivers: [
+                        userIsMe
+                            ? SliverPinnedOverlapInjector(
+                                handle:
+                                    NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                      context,
+                                    ),
+                              )
+                            : SliverOverlapInjector(
+                                handle:
+                                    NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                      context,
+                                    ),
+                              ),
+                        if (userIsMe)
+                          SliverPersistentHeader(
+                            delegate: SliverChipDelegate(
+                              Container(
+                                child: Center(child: buildTopChip(context)),
+                              ),
                             ),
-                      if (userIsMe)
-                        SliverPersistentHeader(
-                          delegate: SliverChipDelegate(
-                            Container(
-                              child: Center(child: buildTopChip(context)),
+                            pinned: true,
+                          ),
+                        const HeaderLocator.sliver(),
+                        if (_store.refreshing && _store.iStores.isEmpty)
+                          SliverToBoxAdapter(
+                            child: Container(
+                              height: 200,
+                              child: Center(child: CircularProgressIndicator()),
                             ),
                           ),
-                          pinned: true,
-                        ),
-                      const HeaderLocator.sliver(),
-                      if (_store.refreshing && _store.iStores.isEmpty)
-                        SliverToBoxAdapter(
-                          child: Container(
-                            height: 200,
-                            child: Center(child: CircularProgressIndicator()),
+                        SliverWaterfallFlow(
+                          gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+                            constraints.maxWidth,
+                            crossCount: userSetting.crossCount,
+                            hCrossCount: userSetting.hCrossCount,
+                            crossAdapt: userSetting.crossAdapt,
+                            hCrossAdapt: userSetting.hCrossAdapt,
+                            crossAdapterWidth: userSetting.crossAdapterWidth,
+                            hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
                           ),
+                          delegate: _buildSliverChildBuilderDelegate(context),
                         ),
-                      SliverWaterfallFlow(
-                        gridDelegate: _buildGridDelegate(),
-                        delegate: _buildSliverChildBuilderDelegate(context),
-                      ),
-                      const FooterLocator.sliver(),
-                    ],
+                        const FooterLocator.sliver(),
+                      ],
+                    ),
                   );
                 },
               );
@@ -358,22 +368,6 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
     );
   }
 
-  SliverWaterfallFlowDelegate _buildGridDelegate() {
-    var count = 2;
-    if (MediaQuery.of(context).orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue();
-    } else {
-      count = (MediaQuery.of(context).orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
-    return SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-      crossAxisCount: count,
-    );
-  }
-
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
     BuildContext context,
   ) {
@@ -387,19 +381,6 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
         iStores: _store.iStores,
       );
     }, childCount: _store.iStores.length);
-  }
-
-  int _buildSliderValue() {
-    final currentValue =
-        (MediaQuery.of(context).orientation == Orientation.portrait
-                ? userSetting.crossAdapterWidth
-                : userSetting.hCrossAdapterWidth)
-            .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160.0);
-    final screenWidth = MediaQuery.of(context).size.width;
-    final result = max(screenWidth / nowAdaptWidth, 1.0).toInt();
-    return result;
   }
 
   Widget buildTopChip(BuildContext context) {

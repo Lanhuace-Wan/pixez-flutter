@@ -16,7 +16,6 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +33,7 @@ import 'package:pixez/page/hello/recom/recom_user_store.dart';
 import 'package:pixez/page/hello/recom/spotlight_store.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/spotlight/spotlight_page.dart';
+import 'package:pixez/utils/adaptive_grid_helper.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class RecomSpolightPage extends StatefulWidget {
@@ -141,54 +141,42 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         }
         return true;
       },
-      child: CustomScrollView(
-        controller: _scrollController,
-        physics: physics,
-        slivers: [
-          SliverToBoxAdapter(
-            child: Container(height: MediaQuery.of(context).padding.top),
-          ),
-          SliverToBoxAdapter(
-            child: _buildFirstRow(context),
-          ),
-          SliverToBoxAdapter(
-            child: _buidTagSpotlightRow(context),
-          ),
-          SliverToBoxAdapter(
-            child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
-          ),
-          _buildWaterfall(context, MediaQuery.of(context).orientation)
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) => CustomScrollView(
+          controller: _scrollController,
+          physics: physics,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(height: MediaQuery.of(context).padding.top),
+            ),
+            SliverToBoxAdapter(
+              child: _buildFirstRow(context),
+            ),
+            SliverToBoxAdapter(
+              child: _buidTagSpotlightRow(context),
+            ),
+            SliverToBoxAdapter(
+              child:
+                  _buildSecondRow(context, I18n.of(context).recommend_for_you),
+            ),
+            _buildWaterfall(context, constraints.maxWidth)
+          ],
+        ),
       ),
     );
   }
 
-  int _buildSliderValue(BuildContext context, Orientation orientation) {
-    final currentValue = (orientation == Orientation.portrait
-            ? userSetting.crossAdapterWidth
-            : userSetting.hCrossAdapterWidth)
-        .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 2160);
-    return max((MediaQuery.of(context).size.width / nowAdaptWidth), 1.0)
-        .toInt();
-  }
-
-  Widget _buildWaterfall(BuildContext context, Orientation orientation) {
-    var count = 2;
-    if (orientation == Orientation.portrait
-        ? userSetting.crossAdapt
-        : userSetting.hCrossAdapt) {
-      count = _buildSliderValue(context, orientation);
-    } else {
-      count = (orientation == Orientation.portrait)
-          ? userSetting.crossCount
-          : userSetting.hCrossCount;
-    }
+  Widget _buildWaterfall(BuildContext context, double containerWidth) {
     return _lightingStore.iStores.isNotEmpty
         ? SliverWaterfallFlow(
-            gridDelegate: SliverWaterfallFlowDelegateWithFixedCrossAxisCount(
-              crossAxisCount: count,
+            gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+              containerWidth,
+              crossCount: userSetting.crossCount,
+              hCrossCount: userSetting.hCrossCount,
+              crossAdapt: userSetting.crossAdapt,
+              hCrossAdapt: userSetting.hCrossAdapt,
+              crossAdapterWidth: userSetting.crossAdapterWidth,
+              hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
             ),
             delegate:
                 SliverChildBuilderDelegate((BuildContext context, int index) {
