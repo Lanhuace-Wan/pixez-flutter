@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class NovelBookmarkButton extends StatefulWidget {
@@ -53,16 +54,23 @@ class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
         }
       },
       child: IconButton(
+        tooltip: widget.novel.isBookmarked
+            ? (AppLocalizations.of(context)?.bookmarked ?? 'Bookmarked')
+            : (AppLocalizations.of(context)?.not_bookmarked ??
+                  'Not bookmarked'),
         icon: widget.novel.isBookmarked
-            ? Icon(Icons.bookmark,
-                color: Theme.of(context).textTheme.bodySmall!.color)
-            : Icon(Icons.bookmark_border,
-                color: Theme.of(context).textTheme.bodySmall!.color),
+            ? Icon(Icons.bookmark, color: Theme.of(context).colorScheme.primary)
+            : Icon(
+                Icons.bookmark_border,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
         onPressed: () async {
           if (!widget.novel.isBookmarked) {
             try {
-              await apiClient.postNovelBookmarkAdd(widget.novel.id,
-                  userSetting.defaultPrivateLike ? "private" : "public");
+              await apiClient.postNovelBookmarkAdd(
+                widget.novel.id,
+                userSetting.defaultPrivateLike ? "private" : "public",
+              );
               HapticUtil.medium();
               setState(() {
                 widget.novel.isBookmarked = true;

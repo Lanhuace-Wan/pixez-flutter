@@ -101,9 +101,8 @@ class UploadedImageSpan extends WidgetSpan {
         );
         final list = response.data;
         if (list == null || list.isEmpty) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
           return;
         }
         data = Uint8List.fromList(list);
@@ -121,15 +120,13 @@ class UploadedImageSpan extends WidgetSpan {
 
       await saveStore.saveToGalleryWithUser(data, 'novel', 0, 0, fileName);
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(I18n.of(context).saved)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(I18n.of(context).saved)));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
       }
     }
   }
@@ -270,8 +267,10 @@ class NovelSpansGenerator {
     if (spanStr.startsWith('[newpage]')) {
       return NovelSpansData(NovelSpansType.newPage, "");
     } else if (spanStr.startsWith('[chapter:')) {
-      final title = spanStr.replaceAll('[chapter:', '').replaceAll(']', '');
-      return NovelSpansData(NovelSpansType.normal, title);
+      final title = spanStr.endsWith(']')
+          ? spanStr.substring('[chapter:'.length, spanStr.length - 1).trim()
+          : spanStr.replaceFirst('[chapter:', '').trim();
+      return NovelSpansData(NovelSpansType.chapter, title);
     } else if (spanStr.startsWith('[pixivimage:')) {
       final String key = spanStr;
       final flag = '[pixivimage:';
@@ -338,7 +337,31 @@ class NovelSpansGenerator {
   ) {
     if (data.type == NovelSpansType.newPage) {
       return WidgetSpan(
-        child: Container(child: Center(child: Text(''))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20.0),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+      );
+    } else if (data.type == NovelSpansType.chapter) {
+      final theme = Theme.of(context);
+      return WidgetSpan(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 24.0, bottom: 12.0),
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              data.text,
+              style: theme.textTheme.titleLarge?.copyWith(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
       );
     } else if (data.type == NovelSpansType.jumpUri) {
       return TextSpan(
@@ -394,7 +417,15 @@ class NovelSpansGenerator {
   }
 }
 
-enum NovelSpansType { normal, newPage, pixivImage, uploadedImage, jumpUri, rb }
+enum NovelSpansType {
+  normal,
+  newPage,
+  chapter,
+  pixivImage,
+  uploadedImage,
+  jumpUri,
+  rb,
+}
 
 class NovelSpansData {
   final NovelSpansType type;

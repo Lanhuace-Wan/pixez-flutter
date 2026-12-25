@@ -39,6 +39,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 part 'user_setting.g.dart';
 
+const double kMinNovelFontsize = 12.0;
+const double kMaxNovelFontsize = 32.0;
+
+double clampNovelFontsize(double value) =>
+    value.clamp(kMinNovelFontsize, kMaxNovelFontsize).toDouble();
+
 class UserSetting = _UserSetting with _$UserSetting;
 
 abstract class _UserSetting with Store {
@@ -388,14 +394,15 @@ abstract class _UserSetting with Store {
 
   @action
   setNovelFontsizeWithoutSave(double v) async {
-    novelFontsize = v;
+    novelFontsize = clampNovelFontsize(v);
     novelTextStyle = novelTextStyle.copyWith(fontSize: novelFontsize);
   }
 
   @action
   setNovelFontsize(double v) async {
-    await prefs.setDouble(NOVEL_FONT_SIZE_KEY, v);
-    novelFontsize = v;
+    final clamped = clampNovelFontsize(v);
+    await prefs.setDouble(NOVEL_FONT_SIZE_KEY, clamped);
+    novelFontsize = clamped;
     novelTextStyle = novelTextStyle.copyWith(fontSize: novelFontsize);
   }
 
@@ -605,7 +612,9 @@ abstract class _UserSetting with Store {
     nsfwMask = prefs.getBool(NSFW_MASK_KEY) ?? false;
     saveAfterStar = prefs.getBool(SAVE_AFTER_STAR) ?? false;
     starAfterSave = prefs.getBool(STAR_AFTER_SAVE) ?? false;
-    novelFontsize = prefs.getDouble(NOVEL_FONT_SIZE_KEY) ?? 16.0;
+    novelFontsize = clampNovelFontsize(
+      prefs.getDouble(NOVEL_FONT_SIZE_KEY) ?? 16.0,
+    );
     novelTextStyle = novelTextStyle.copyWith(fontSize: novelFontsize);
     saveMode =
         prefs.getInt(SAVE_MODE_KEY) ??
