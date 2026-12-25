@@ -360,5 +360,9 @@
   "date_preset_6months": "6ヶ月",
   "date_preset_1year": "1年",
   "date_preset_custom": "期間指定",
-  "related_users": "関連ユーザー"
+  "related_users": "関連ユーザー",
+  "back": "戻る",
+  "finish": "完了",
+  "token": "トークン",
+  "logout_all_accounts_warning": "ログアウトすると、この端末に保存されているすべてのアカウントが削除されます。"
 }

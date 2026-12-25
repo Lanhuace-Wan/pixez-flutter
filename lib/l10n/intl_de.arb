@@ -361,5 +361,9 @@
   "date_preset_6months": "6 Monate",
   "date_preset_1year": "1 Jahr",
   "date_preset_custom": "Zeitraum auswählen",
-  "related_users": "Ähnliche Nutzer"
+  "related_users": "Ähnliche Nutzer",
+  "back": "Zurück",
+  "finish": "Fertig",
+  "token": "Token",
+  "logout_all_accounts_warning": "Dadurch wirst du abgemeldet und alle gespeicherten Konten auf diesem Gerät werden entfernt."
 }

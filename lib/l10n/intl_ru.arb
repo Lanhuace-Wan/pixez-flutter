@@ -359,5 +359,9 @@
   "date_preset_6months": "6 месяцев",
   "date_preset_1year": "1 год",
   "date_preset_custom": "Указать период",
-  "related_users": "Похожие пользователи"
+  "related_users": "Похожие пользователи",
+  "back": "Назад",
+  "finish": "Готово",
+  "token": "Токен",
+  "logout_all_accounts_warning": "Это приведёт к выходу и удалению всех сохранённых аккаунтов на этом устройстве."
 }
