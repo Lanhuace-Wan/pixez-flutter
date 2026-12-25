@@ -17,6 +17,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/common_back_area.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -537,28 +538,10 @@ class ColoredTabBar extends Container implements PreferredSizeWidget {
   Widget build(BuildContext context) => Container(color: color, child: tabBar);
 }
 
-Future<bool> showBlockUserConfirmDialog(BuildContext context) async {
-  final result = await showDialog<bool>(
+Future<bool> showBlockUserConfirmDialog(BuildContext context) {
+  return showMd3DestructiveConfirmDialog(
     context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: Text('${I18n.of(context).block_user}?'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(false);
-            },
-            child: Text(I18n.of(context).cancel),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(true);
-            },
-            child: Text(I18n.of(context).ok),
-          ),
-        ],
-      );
-    },
+    title: '${I18n.of(context).block_user}?',
+    confirmLabel: I18n.of(context).ban,
   );
-  return result == true;
 }

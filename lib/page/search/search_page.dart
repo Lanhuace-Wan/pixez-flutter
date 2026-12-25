@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -304,31 +305,16 @@ class _SearchPageState extends State<SearchPage>
                     )
                     .isNotEmpty)
                   return InkWell(
-                    onTap: () {
+                    onTap: () async {
                       HapticUtil.heavy();
-                      showDialog(
+                      final confirmed = await showMd3DestructiveConfirmDialog(
                         context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text(I18n.of(context).clean_history),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: Text(I18n.of(context).cancel),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  tagHistoryStore.deleteAll();
-                                  Navigator.of(context).pop();
-                                },
-                                child: Text(I18n.of(context).ok),
-                              ),
-                            ],
-                          );
-                        },
+                        title: I18n.of(context).clean_history,
+                        confirmLabel: I18n.of(context).clear,
                       );
+                      if (confirmed) {
+                        tagHistoryStore.deleteAll();
+                      }
                     },
                     child: Center(
                       child: Padding(
@@ -468,31 +454,16 @@ class _SearchPageState extends State<SearchPage>
 
   Widget buildActionChip(TagsPersist f, BuildContext context) {
     return GestureDetector(
-      onLongPress: () {
+      onLongPress: () async {
         HapticUtil.heavy();
-        showDialog(
+        final confirmed = await showMd3DestructiveConfirmDialog(
           context: context,
-          builder: (context) {
-            return AlertDialog(
-              title: Text('${I18n.of(context).delete}?'),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    tagHistoryStore.delete(f.id!);
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(I18n.of(context).ok),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(I18n.of(context).cancel),
-                ),
-              ],
-            );
-          },
+          title: '${I18n.of(context).delete}?',
+          confirmLabel: I18n.of(context).delete,
         );
+        if (confirmed) {
+          tagHistoryStore.delete(f.id!);
+        }
       },
       child: InputChip(
         label: Text(f.name),

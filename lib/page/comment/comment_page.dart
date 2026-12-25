@@ -65,6 +65,7 @@ class _CommentPageState extends State<CommentPage> {
   late EasyRefreshController easyRefreshController;
   late CommentStore _store;
   bool _isSending = false;
+  String _commentText = "";
 
   List<String> banList = [
     "bb8.news",
@@ -126,6 +127,11 @@ class _CommentPageState extends State<CommentPage> {
         }
       }
       _editController.clear();
+      if (mounted) {
+        setState(() {
+          _commentText = "";
+        });
+      }
       HapticUtil.medium();
       _store.fetch();
     } catch (e) {
@@ -171,6 +177,9 @@ class _CommentPageState extends State<CommentPage> {
                   TextSelection textSelection = _editController.selection;
                   if (!textSelection.isValid) {
                     _editController.text = "${_editController.text}${key}";
+                    setState(() {
+                      _commentText = _editController.text;
+                    });
                     return;
                   }
                   String newText = text.replaceRange(
@@ -181,6 +190,9 @@ class _CommentPageState extends State<CommentPage> {
                     baseOffset: textSelection.start + emojiLength,
                     extentOffset: textSelection.start + emojiLength,
                   );
+                  setState(() {
+                    _commentText = newText;
+                  });
                 },
                 child: Image.asset(
                   'assets/emojis/${emojisMap[i]}',
@@ -466,16 +478,21 @@ class _CommentPageState extends State<CommentPage> {
                       color: Theme.of(context).colorScheme.surfaceContainer, // TODO: edge to edge
                       child: Row(
                         children: <Widget>[
-                          IconButton(
-                            icon: Icon(Icons.book),
-                            onPressed: () {
-                              if (widget.isReplay) return;
-                              setState(() {
-                                parentCommentName = null;
-                                parentCommentId = null;
-                              });
-                            },
-                          ),
+                          if (!widget.isReplay && parentCommentName != null)
+                            IconButton(
+                              tooltip: I18n.of(context).clear_reply_target,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                setState(() {
+                                  parentCommentName = null;
+                                  parentCommentId = null;
+                                });
+                              },
+                            ),
                           IconButton(
                             icon: Icon(Icons.emoji_emotions_outlined),
                             onPressed: () {
@@ -494,27 +511,35 @@ class _CommentPageState extends State<CommentPage> {
                               child: TextField(
                                 controller: _editController,
                                 maxLength: 140,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _commentText = value;
+                                  });
+                                },
                                 decoration: InputDecoration(
-                                    labelText:
-                                        "${I18n.of(context).reply_to} ${parentCommentName == null ? "illust" : parentCommentName}",
-                                    suffixIcon: IconButton(
-                                        icon: _isSending
-                                            ? const SizedBox(
-                                                width: 20,
-                                                height: 20,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                ),
-                                              )
-                                            : const Icon(
-                                                Icons.send,
-                                              ),
-                                        onPressed: _isSending
+                                  labelText:
+                                      "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
+                                  suffixIcon: IconButton(
+                                    tooltip: I18n.of(context).submit,
+                                    icon: _isSending
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.send,
+                                          ),
+                                    onPressed:
+                                        (_isSending || _commentText.trim().isEmpty)
                                             ? null
                                             : () async {
                                                 await _submitComment(context);
-                                              })),
+                                              },
+                                  ),
+                                ),
                               ),
                             ),
                           ),

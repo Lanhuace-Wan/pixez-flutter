@@ -15,6 +15,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
@@ -202,25 +203,13 @@ class _BookTagPageState extends State<BookTagPage>
   }
 
   Future _deleteConfirm(String i) async {
-    await showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: Text(I18n.of(context).delete + "$i?"),
-            actions: [
-              TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(I18n.of(context).cancel)),
-              TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    bookTagStore.unBookTag(i);
-                  },
-                  child: Text(I18n.of(context).ok)),
-            ],
-          );
-        });
+    final confirmed = await showMd3DestructiveConfirmDialog(
+      context: context,
+      title: "${I18n.of(context).delete} $i?",
+      confirmLabel: I18n.of(context).delete,
+    );
+    if (confirmed) {
+      bookTagStore.unBookTag(i);
+    }
   }
 }
