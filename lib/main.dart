@@ -268,3 +268,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 }
+
+TabBarThemeData buildTabBarTheme(ColorScheme colorScheme) =>
+    AppTheme.buildTabBarTheme(colorScheme);
