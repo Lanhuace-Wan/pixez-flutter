@@ -372,5 +372,11 @@
   "finish": "完成",
   "token": "權杖",
   "logout_all_accounts_warning": "此操作將登出並移除此裝置上所有已儲存的帳號。",
-  "exit_fullscreen": "退出全螢幕"
+  "exit_fullscreen": "退出全螢幕",
+  "play": "播放",
+  "pause": "暫停",
+  "stop": "停止",
+  "pause_auto_refresh": "暫停自動重新整理",
+  "resume_auto_refresh": "恢復自動重新整理",
+  "manual_refresh": "手動重新整理"
 }

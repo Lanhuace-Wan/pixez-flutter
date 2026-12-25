@@ -368,5 +368,11 @@
   "finish": "完了",
   "token": "トークン",
   "logout_all_accounts_warning": "ログアウトすると、この端末に保存されているすべてのアカウントが削除されます。",
-  "exit_fullscreen": "全画面表示を終了"
+  "exit_fullscreen": "全画面表示を終了",
+  "play": "再生",
+  "pause": "一時停止",
+  "stop": "停止",
+  "pause_auto_refresh": "自動更新を一時停止",
+  "resume_auto_refresh": "自動更新を再開",
+  "manual_refresh": "手動更新"
 }

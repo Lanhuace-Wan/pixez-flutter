@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 /// Collapses top chrome (such as an [AppBar]) smoothly using [ClipRect] and
 /// [AnimatedAlign] so its children keep their intrinsic layout height and slide
@@ -46,7 +47,10 @@ class CollapsibleChromeBar extends StatelessWidget {
         child: AnimatedAlign(
           alignment: Alignment.bottomCenter,
           heightFactor: collapsed ? 0.0 : 1.0,
-          duration: collapsed ? exitDuration : enterDuration,
+          duration: MotionUtil.resolveDuration(
+            context,
+            collapsed ? exitDuration : enterDuration,
+          ),
           curve: collapsed ? exitCurve : enterCurve,
           child: child,
         ),

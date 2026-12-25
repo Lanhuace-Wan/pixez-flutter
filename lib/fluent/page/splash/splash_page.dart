@@ -21,6 +21,7 @@ import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/network/oauth_client.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class SplashPage extends StatefulWidget {
   @override
@@ -44,7 +45,22 @@ class _SplashPageState extends State<SplashPage>
     );
     initMethod();
     super.initState();
-    controller.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final duration = MotionUtil.resolveDuration(
+      context,
+      const Duration(seconds: 2),
+    );
+    controller.duration = duration;
+    if (duration == Duration.zero) {
+      controller.value = 1.0;
+    } else if (!controller.isAnimating &&
+        controller.status != AnimationStatus.completed) {
+      controller.forward();
+    }
   }
 
   late ReactionDisposer reactionDisposer, userDisposer;

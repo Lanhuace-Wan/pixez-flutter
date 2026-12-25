@@ -13,6 +13,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez/utils/motion_util.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path/path.dart';
 
@@ -263,7 +264,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                 ),
                 AnimatedOpacity(
                   opacity: shareShow ? 1 : 0.5,
-                  duration: Duration(milliseconds: 500),
+                  duration: MotionUtil.resolveDuration(
+                    context,
+                    const Duration(milliseconds: 500),
+                  ),
                   child: Builder(
                     builder: (context) {
                       return IconButton(

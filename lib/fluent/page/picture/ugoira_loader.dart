@@ -26,9 +26,14 @@ import 'package:pixez/page/picture/ugoira_store.dart';
 class UgoiraLoader extends StatefulWidget {
   final int id;
   final Illusts illusts;
+  final UgoiraStore? store;
 
-  const UgoiraLoader({Key? key, required this.id, required this.illusts})
-      : super(key: key);
+  const UgoiraLoader({
+    Key? key,
+    required this.id,
+    required this.illusts,
+    this.store,
+  }) : super(key: key);
 
   @override
   _UgoiraLoaderState createState() => _UgoiraLoaderState();
@@ -39,7 +44,7 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
 
   @override
   void initState() {
-    _store = UgoiraStore(widget.id);
+    _store = widget.store ?? UgoiraStore(widget.id);
     super.initState();
   }
 
@@ -58,21 +63,93 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
           width = illWidth / illHeight * height;
         }
 
-        if (_store.status == UgoiraStatus.play) {
+        if (_store.status == UgoiraStatus.play ||
+            _store.status == UgoiraStatus.paused) {
+          final isPaused = _store.status == UgoiraStatus.paused;
+          final playPauseLabel =
+              isPaused ? I18n.of(context).play : I18n.of(context).pause;
+          final stopLabel = I18n.of(context).stop;
           return ContextMenu(
-            child: UgoiraWidget(
-              delay: _store
-                  .ugoiraMetadataResponse!.ugoiraMetadata.frames.first.delay,
-              ugoiraMetadataResponse: _store.ugoiraMetadataResponse!,
-              size: Size(width, height),
-              drawPools: _store.drawPool,
+            child: Stack(
+              children: [
+                UgoiraWidget(
+                  delay: _store
+                      .ugoiraMetadataResponse!.ugoiraMetadata.frames.first.delay,
+                  ugoiraMetadataResponse: _store.ugoiraMetadataResponse!,
+                  size: Size(width, height),
+                  drawPools: _store.drawPool,
+                  paused: isPaused,
+                  resetToken: _store.resetToken,
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Semantics(
+                          button: true,
+                          toggled: isPaused,
+                          label: playPauseLabel,
+                          child: Tooltip(
+                            message: playPauseLabel,
+                            child: IconButton(
+                              icon: Icon(
+                                isPaused
+                                    ? FluentIcons.play
+                                    : FluentIcons.pause,
+                                color: Colors.white,
+                              ),
+                              onPressed: _store.togglePause,
+                            ),
+                          ),
+                        ),
+                        Semantics(
+                          button: true,
+                          label: stopLabel,
+                          child: Tooltip(
+                            message: stopLabel,
+                            child: IconButton(
+                              icon: const Icon(
+                                FluentIcons.stop,
+                                color: Colors.white,
+                              ),
+                              onPressed: _store.stop,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
             items: [
+              MenuFlyoutItem(
+                leading: Icon(isPaused ? FluentIcons.play : FluentIcons.pause),
+                text: Text(playPauseLabel),
+                onPressed: _store.togglePause,
+              ),
+              MenuFlyoutItem(
+                leading: const Icon(FluentIcons.stop),
+                text: Text(stopLabel),
+                onPressed: _store.stop,
+              ),
+              const MenuFlyoutSeparator(),
               MenuFlyoutItem(
                 text: Text(I18n.of(context).encode_message),
                 onPressed: null,
               ),
-              MenuFlyoutSeparator(),
+              const MenuFlyoutSeparator(),
               MenuFlyoutItem(
                 text: Text(I18n.of(context).encode),
                 onPressed: () async {

@@ -26,9 +26,14 @@ import 'package:pixez/utils/haptic_util.dart';
 class UgoiraLoader extends StatefulWidget {
   final int id;
   final Illusts illusts;
+  final UgoiraStore? store;
 
-  const UgoiraLoader({Key? key, required this.id, required this.illusts})
-    : super(key: key);
+  const UgoiraLoader({
+    Key? key,
+    required this.id,
+    required this.illusts,
+    this.store,
+  }) : super(key: key);
 
   @override
   _UgoiraLoaderState createState() => _UgoiraLoaderState();
@@ -39,7 +44,7 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
 
   @override
   void initState() {
-    _store = UgoiraStore(widget.id);
+    _store = widget.store ?? UgoiraStore(widget.id);
     super.initState();
   }
 
@@ -54,70 +59,137 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                 maxWidth *
                 (widget.illusts.height.toDouble() /
                     widget.illusts.width.toDouble());
-            if (_store.status == UgoiraStatus.play) {
-              return InkWell(
-                onLongPress: () async {
-                  HapticUtil.heavy();
-                  final result = await showModalBottomSheet(
-                    context: context,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(16),
+            if (_store.status == UgoiraStatus.play ||
+                _store.status == UgoiraStatus.paused) {
+              final isPaused = _store.status == UgoiraStatus.paused;
+              final playPauseLabel = isPaused
+                  ? I18n.of(context).play
+                  : I18n.of(context).pause;
+              final stopLabel = I18n.of(context).stop;
+              return Stack(
+                children: [
+                  InkWell(
+                    onLongPress: () async {
+                      HapticUtil.heavy();
+                      final result = await showModalBottomSheet(
+                        context: context,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(16),
+                          ),
+                        ),
+                        builder: (context) {
+                          return SafeArea(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ListTile(
+                                  title: Text(I18n.of(context).encode_message),
+                                ),
+                                ListTile(
+                                  title: Text(I18n.of(context).encode),
+                                  onTap: () {
+                                    Navigator.of(context).pop('OK');
+                                  },
+                                ),
+                                ListTile(
+                                  title: Text(I18n.of(context).export),
+                                  onTap: () {
+                                    Navigator.of(context).pop('EXPORT');
+                                  },
+                                ),
+                                ListTile(
+                                  title: Text(I18n.of(context).cancel),
+                                  onTap: () {
+                                    Navigator.of(context).pop('SOURCE');
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      );
+                      if (result == "OK") {
+                        await _store.encodeGif(widget.illusts);
+                      } else if (result == "EXPORT") {
+                        await _store.export(widget.illusts);
+                      }
+                    },
+                    child: UgoiraWidget(
+                      delay: _store
+                          .ugoiraMetadataResponse!
+                          .ugoiraMetadata
+                          .frames
+                          .first
+                          .delay,
+                      ugoiraMetadataResponse: _store.ugoiraMetadataResponse!,
+                      size: Size(
+                        maxWidth,
+                        (widget.illusts.height.toDouble() /
+                                widget.illusts.width.toDouble()) *
+                            maxWidth,
+                      ),
+                      drawPools: _store.drawPool,
+                      paused: isPaused,
+                      resetToken: _store.resetToken,
+                    ),
+                  ),
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: Material(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .inverseSurface
+                          .withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(24),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MergeSemantics(
+                            child: Semantics(
+                              toggled: isPaused,
+                              child: IconButton(
+                                tooltip: playPauseLabel,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onInverseSurface,
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                style: IconButton.styleFrom(
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                  minimumSize: const Size(48, 48),
+                                ),
+                                icon: Icon(
+                                  isPaused ? Icons.play_arrow : Icons.pause,
+                                ),
+                                onPressed: _store.togglePause,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: stopLabel,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onInverseSurface,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            icon: const Icon(Icons.stop),
+                            onPressed: _store.stop,
+                          ),
+                        ],
                       ),
                     ),
-                    builder: (context) {
-                      return SafeArea(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ListTile(
-                              title: Text(I18n.of(context).encode_message),
-                            ),
-                            ListTile(
-                              title: Text(I18n.of(context).encode),
-                              onTap: () {
-                                Navigator.of(context).pop('OK');
-                              },
-                            ),
-                            ListTile(
-                              title: Text(I18n.of(context).export),
-                              onTap: () {
-                                Navigator.of(context).pop('EXPORT');
-                              },
-                            ),
-                            ListTile(
-                              title: Text(I18n.of(context).cancel),
-                              onTap: () {
-                                Navigator.of(context).pop('SOURCE');
-                              },
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                  if (result == "OK") {
-                    await _store.encodeGif(widget.illusts);
-                  } else if (result == "EXPORT") {
-                    await _store.export(widget.illusts);
-                  }
-                },
-                child: UgoiraWidget(
-                  delay: _store
-                      .ugoiraMetadataResponse!
-                      .ugoiraMetadata
-                      .frames
-                      .first
-                      .delay,
-                  ugoiraMetadataResponse: _store.ugoiraMetadataResponse!,
-                  size: Size(
-                    maxWidth,
-                    (widget.illusts.height.toDouble() /
-                            widget.illusts.width.toDouble()) *
-                        maxWidth,
                   ),
-                  drawPools: _store.drawPool,
-                ),
+                ],
               );
             }
             if (_store.status == UgoiraStatus.progress)

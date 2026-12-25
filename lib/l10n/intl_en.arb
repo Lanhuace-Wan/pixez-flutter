@@ -379,5 +379,11 @@
   "finish": "Finish",
   "token": "Token",
   "logout_all_accounts_warning": "This will log out and remove all saved accounts on this device.",
-  "exit_fullscreen": "Exit fullscreen"
+  "exit_fullscreen": "Exit fullscreen",
+  "play": "Play",
+  "pause": "Pause",
+  "stop": "Stop",
+  "pause_auto_refresh": "Pause auto-refresh",
+  "resume_auto_refresh": "Resume auto-refresh",
+  "manual_refresh": "Manual refresh"
 }

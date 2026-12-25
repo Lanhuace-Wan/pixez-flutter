@@ -25,6 +25,7 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/store/save_store.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class JobPage extends StatefulWidget {
   @override
@@ -38,6 +39,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   late AnimationController rotationController;
   ScrollController _scrollController = ScrollController();
   bool _itemSimple = true;
+  bool _autoRefreshPaused = false;
   int STATUS_ALL = 10;
 
   @override
@@ -69,10 +71,39 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     if (!mounted) return;
     _refresh();
     // initMethod also runs after every menu action; keep a single timer.
+    _startTimer();
+  }
+
+  void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(Duration(seconds: 1), (time) {
+    if (_autoRefreshPaused) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (time) {
       _fetchLocal();
     });
+  }
+
+  void _stopTimer() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _toggleAutoRefresh() {
+    setState(() {
+      _autoRefreshPaused = !_autoRefreshPaused;
+    });
+    if (_autoRefreshPaused) {
+      _stopTimer();
+    } else {
+      _fetchLocal();
+      _startTimer();
+    }
+  }
+
+  void _manualRefresh() {
+    _fetchLocal();
+    if (currentIndex != 1) {
+      _refresh();
+    }
   }
 
   _fetchLocal() async {
@@ -208,6 +239,31 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
           mainAxisAlignment: MainAxisAlignment.end,
           primaryItems: [
             CommandBarButton(
+              onPressed: _toggleAutoRefresh,
+              tooltip: _autoRefreshPaused
+                  ? I18n.of(context).resume_auto_refresh
+                  : I18n.of(context).pause_auto_refresh,
+              icon: Semantics(
+                button: true,
+                toggled: _autoRefreshPaused,
+                label: _autoRefreshPaused
+                    ? I18n.of(context).resume_auto_refresh
+                    : I18n.of(context).pause_auto_refresh,
+                child: Icon(
+                  _autoRefreshPaused ? FluentIcons.play : FluentIcons.pause,
+                ),
+              ),
+            ),
+            CommandBarButton(
+              onPressed: _manualRefresh,
+              tooltip: I18n.of(context).manual_refresh,
+              icon: Semantics(
+                button: true,
+                label: I18n.of(context).manual_refresh,
+                child: const Icon(FluentIcons.refresh),
+              ),
+            ),
+            CommandBarButton(
               onPressed: () {
                 setState(() {
                   _itemSimple = !_itemSimple;
@@ -219,10 +275,18 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
             ),
             CommandBarButton(
               onPressed: () {
-                if (asc)
+                final duration = MotionUtil.resolveDuration(
+                  context,
+                  const Duration(milliseconds: 500),
+                );
+                rotationController.duration = duration;
+                if (duration == Duration.zero) {
+                  rotationController.value = asc ? 1.0 : 0.0;
+                } else if (asc) {
                   rotationController.forward();
-                else
+                } else {
                   rotationController.reverse();
+                }
                 setState(() {
                   asc = !asc;
                 });
