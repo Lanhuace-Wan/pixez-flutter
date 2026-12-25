@@ -349,13 +349,13 @@ class _IllustCardState extends State<IllustCard> {
   }
 
   Widget _buildBottom(BuildContext context) {
-    return Container(
-      child: Stack(
-        children: <Widget>[
-          Padding(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Expanded(
+          child: Padding(
             padding: const EdgeInsets.only(
               left: 8.0,
-              right: 36.0,
               top: 4,
               bottom: 4,
             ),
@@ -379,14 +379,12 @@ class _IllustCardState extends State<IllustCard> {
               ],
             ),
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: GestureDetector(
-              child: Observer(
-                builder: (_) {
-                  return StarIcon(state: store.state);
-                },
-              ),
+        ),
+        Observer(
+          builder: (_) {
+            return StarIcon(
+              state: store.state,
+              tooltip: I18n.of(context).bookmark,
               onTap: () async {
                 if (userSetting.saveAfterStar && (store.state == 0)) {
                   saveStore.saveImage(store.illusts!);
@@ -443,10 +441,10 @@ class _IllustCardState extends State<IllustCard> {
                   store.star(restrict: restrict, tags: tags, force: true);
                 }
               },
-            ),
-          ),
-        ],
-      ),
+            );
+          },
+        ),
+      ],
     );
   }
 
