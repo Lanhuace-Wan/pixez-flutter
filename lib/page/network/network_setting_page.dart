@@ -1,7 +1,4 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -63,14 +60,7 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
         networkMode: NetworkMode.compat,
         pictureSource: host,
       );
-      dio.httpClientAdapter = IOHttpClientAdapter(
-        createHttpClient: () {
-          HttpClient httpClient = HttpClient();
-          httpClient.badCertificateCallback =
-              (X509Certificate cert, String host, int port) => true;
-          return httpClient;
-        },
-      );
+      dio.httpClientAdapter = await ApiClient.createCompatibleClient();
       await dio.download(
         trueUrl,
         (await getTemporaryDirectory()).path + "/s.png",
