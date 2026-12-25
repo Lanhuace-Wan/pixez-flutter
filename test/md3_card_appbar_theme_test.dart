@@ -17,6 +17,7 @@ import 'package:pixez/page/hello/setting/setting_quality_page.dart';
 import 'package:pixez/page/network/network_page.dart';
 import 'package:pixez/page/watchlist/watchlist.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/utils/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _PngHttpClientAdapter implements HttpClientAdapter {
@@ -57,9 +58,10 @@ Widget _wrapWithPixEzTheme(
     seedColor: Colors.blue,
     brightness: brightness,
   );
-  final theme = brightness == Brightness.light
-      ? buildPixEzLightTheme(scheme)
-      : buildPixEzDarkTheme(scheme, isAMOLED: isAMOLED);
+  final theme = AppTheme.buildTheme(
+    colorScheme: scheme,
+    isAMOLED: brightness == Brightness.dark && isAMOLED,
+  );
   return MaterialApp(
     locale: const Locale('en', 'US'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -92,7 +94,7 @@ void main() {
   group('Centralized MD3 ThemeData', () {
     test('light theme configures MD3 CardThemeData and AppBarTheme', () {
       final scheme = ColorScheme.fromSeed(seedColor: Colors.blue);
-      final theme = buildPixEzLightTheme(scheme);
+      final theme = AppTheme.buildTheme(colorScheme: scheme);
 
       expect(theme.useMaterial3, isTrue);
       expect(theme.cardTheme.clipBehavior, Clip.antiAlias);
@@ -103,13 +105,13 @@ void main() {
           borderRadius: BorderRadius.all(Radius.circular(12.0)),
         ),
       );
-      expect(theme.cardTheme.color, scheme.surfaceContainerLow);
+      expect(theme.cardTheme.color, theme.colorScheme.surfaceContainerLow);
 
-      expect(theme.appBarTheme.backgroundColor, scheme.surface);
-      expect(theme.appBarTheme.foregroundColor, scheme.onSurface);
+      expect(theme.appBarTheme.backgroundColor, theme.colorScheme.surface);
+      expect(theme.appBarTheme.foregroundColor, theme.colorScheme.onSurface);
       expect(theme.appBarTheme.elevation, 0.0);
       expect(theme.appBarTheme.scrolledUnderElevation, 3.0);
-      expect(theme.appBarTheme.surfaceTintColor, scheme.surfaceTint);
+      expect(theme.appBarTheme.surfaceTintColor, theme.colorScheme.surfaceTint);
     });
 
     test('dark and AMOLED themes configure MD3 CardThemeData and AppBarTheme', () {
@@ -117,8 +119,14 @@ void main() {
         seedColor: Colors.blue,
         brightness: Brightness.dark,
       );
-      final darkTheme = buildPixEzDarkTheme(scheme, isAMOLED: false);
-      final amoledTheme = buildPixEzDarkTheme(scheme, isAMOLED: true);
+      final darkTheme = AppTheme.buildTheme(
+        colorScheme: scheme,
+        isAMOLED: false,
+      );
+      final amoledTheme = AppTheme.buildTheme(
+        colorScheme: scheme,
+        isAMOLED: true,
+      );
 
       for (final theme in [darkTheme, amoledTheme]) {
         expect(theme.useMaterial3, isTrue);
@@ -130,10 +138,13 @@ void main() {
             borderRadius: BorderRadius.all(Radius.circular(12.0)),
           ),
         );
-        expect(theme.cardTheme.color, scheme.surfaceContainerLow);
+        expect(theme.cardTheme.color, theme.colorScheme.surfaceContainerLow);
         expect(theme.appBarTheme.elevation, 0.0);
         expect(theme.appBarTheme.scrolledUnderElevation, 3.0);
-        expect(theme.appBarTheme.surfaceTintColor, scheme.surfaceTint);
+        expect(
+          theme.appBarTheme.surfaceTintColor,
+          theme.colorScheme.surfaceTint,
+        );
       }
 
       // AMOLED keeps pure black scaffold and distinct card surface contrast.

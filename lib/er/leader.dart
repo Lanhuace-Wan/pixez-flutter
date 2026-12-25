@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/fluent_leader.dart';
 import 'package:pixez/er/lprinter.dart';
+import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/network/oauth_client.dart';
@@ -126,11 +127,12 @@ class Leader {
       }
       return true;
     }
-    if (link.host.contains("pixivision.net")) {
+    final pixivisionUri = normalizePixivisionUri(link);
+    if (pixivisionUri != null) {
       Leader.push(
         context,
         SoupPage(
-          url: link.toString().replaceAll("pixez://", "https://"),
+          url: pixivisionUri.toString(),
           spotlight: null,
         ),
       );

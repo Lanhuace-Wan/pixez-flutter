@@ -16,7 +16,6 @@
 
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
@@ -32,6 +31,7 @@ import 'package:pixez/document_plugin.dart';
 import 'package:pixez_saf/pixez_saf.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/page/picture/ugoira_archive_extractor.dart';
 import 'package:pixez_gif/pixez_gif.dart';
 import 'package:pixez/store/save_store.dart';
 
@@ -191,34 +191,22 @@ abstract class _UgoiraStoreBase with Store {
     String tempPath = tempDir.path;
     String fullPath = "$tempPath/${id}.zip";
     File fullPathFile = File(fullPath);
+    Directory zipDirectory = Directory('$tempPath/$id/');
     try {
       // Read the Zip file from disk.
       final bytes = fullPathFile.readAsBytesSync();
 
-      // Decode the Zip file
-      final archive = ZipDecoder().decodeBytes(bytes);
+      // Decode and safely extract the Zip archive to disk.
+      extractUgoiraArchive(bytes, zipDirectory);
 
-      // Extract the contents of the Zip archive to disk.
-      for (final file in archive) {
-        final filename = file.name;
-        if (file.isFile) {
-          final data = file.content as List<int>;
-          File('$tempPath/$id/' + filename)
-            ..createSync(recursive: true)
-            ..writeAsBytesSync(data);
-        } else {
-          Directory('$tempPath/$id/' + filename)..create(recursive: true);
-        }
-      }
-      Directory zipDirectory = Directory('$tempPath/$id/');
       var listSync = zipDirectory.listSync();
       listSync.sort((l, r) => l.path.compareTo(r.path));
       drawPool = listSync;
       status = UgoiraStatus.play;
     } catch (e) {
       if (fullPathFile.existsSync()) fullPathFile.deleteSync();
-      if (Directory('$tempPath/$id/').existsSync()) {
-        Directory('$tempPath/$id/').deleteSync(recursive: true);
+      if (zipDirectory.existsSync()) {
+        zipDirectory.deleteSync(recursive: true);
       }
       status = UgoiraStatus.pre;
     }

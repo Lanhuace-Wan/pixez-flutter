@@ -19,6 +19,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/illust_persist.dart';
@@ -43,7 +44,12 @@ class HistoryPage extends HookConsumerWidget {
         ),
       );
 
-  Widget buildBody(List<IllustPersist> data, WidgetRef ref) {
+  Widget buildBody(
+    List<IllustPersist> data,
+    WidgetRef ref, {
+    String query = '',
+    VoidCallback? onClearSearch,
+  }) {
     final reIllust = data.reversed.toList();
     if (reIllust.isNotEmpty) {
       return LayoutBuilder(builder: (context, snapshot) {
@@ -98,8 +104,27 @@ class HistoryPage extends HookConsumerWidget {
             });
       });
     }
-    return Center(
-      child: Container(),
+    return Builder(
+      builder: (context) {
+        final l10n = I18n.of(context);
+        final isSearching = query.trim().isNotEmpty;
+        if (isSearching) {
+          return AppEmptyView(
+            icon: Icons.search_off_rounded,
+            title: l10n.state_search_empty_title,
+            message: l10n.state_search_empty_message,
+            actionLabel: l10n.state_clear_search,
+            actionIcon: Icons.clear_rounded,
+            useTonalAction: true,
+            onAction: onClearSearch,
+          );
+        }
+        return AppEmptyView(
+          icon: Icons.history_rounded,
+          title: l10n.state_history_empty_title,
+          message: l10n.state_history_empty_message,
+        );
+      },
     );
   }
 
@@ -107,6 +132,7 @@ class HistoryPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataFuture = ref.watch(historyProvider);
     final _textEditingController = useTextEditingController();
+    useValueListenable(_textEditingController);
     useEffect(() {
       Future.delayed(Duration.zero, () async {
         await ref.read(historyProvider.notifier).fetch();
@@ -144,7 +170,15 @@ class HistoryPage extends HookConsumerWidget {
           _cleanAll(context, ref);
         },
       ),
-      body: buildBody(dataFuture.data, ref),
+      body: buildBody(
+        dataFuture.data,
+        ref,
+        query: _textEditingController.text,
+        onClearSearch: () {
+          _textEditingController.clear();
+          ref.read(historyProvider.notifier).fetch();
+        },
+      ),
     );
   }
 

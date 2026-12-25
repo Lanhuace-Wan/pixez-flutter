@@ -143,7 +143,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
           flexibleSpace: FlexibleSpaceBar(
             collapseMode: CollapseMode.pin,
             background: Container(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).colorScheme.surface,
               child: Stack(
                 children: <Widget>[
                   _buildBackground(context),
@@ -156,7 +156,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
                       children: <Widget>[
                         _buildHeader(context),
                         Container(
-                          color: Theme.of(context).cardColor,
+                          color: Theme.of(context).colorScheme.surface,
                           child: Column(
                             children: <Widget>[
                               _buildNameFollow(context),
@@ -173,7 +173,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
             ),
           ),
           bottom: ColoredTabBar(
-            Theme.of(context).cardColor,
+            Theme.of(context).colorScheme.surface,
             TabBar(
               controller: _tabController,
               onTap: (index) {
@@ -464,7 +464,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
 
   Widget _buildNameFollow(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       width: MediaQuery.of(context).size.width,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -508,7 +508,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
 
   Widget _buildComment(BuildContext context) {
     return Container(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surface,
       width: MediaQuery.of(context).size.width,
       height: 60,
       child: Padding(
@@ -536,7 +536,7 @@ class _NovelUsersPageState extends State<NovelUsersPage>
           alignment: Alignment.bottomCenter,
           child: SizedBox(
             height: 55.0,
-            child: Container(color: Theme.of(context).cardColor),
+            child: Container(color: Theme.of(context).colorScheme.surface),
           ),
         ),
         Align(
@@ -693,9 +693,9 @@ class _NovelUsersPageState extends State<NovelUsersPage>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(height: 55, color: Theme.of(context).cardColor),
+          Container(height: 55, color: Theme.of(context).colorScheme.surface),
           Container(
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).colorScheme.surface,
             child: Column(
               children: <Widget>[
                 _buildFakeNameFollow(context),
