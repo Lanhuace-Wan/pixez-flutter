@@ -15,11 +15,13 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/follow/follow_list.dart';
+import 'package:pixez/page/login/login_page.dart';
 import 'package:pixez/page/novel/bookmark/novel_bookmark_page.dart';
 import 'package:pixez/page/novel/new/novel_new_list.dart';
 import 'package:pixez/page/novel/new/novel_watch_list.dart';
@@ -106,13 +108,40 @@ class _NovelNewPageState extends State<NovelNewPage>
         children: [
           NovelNewList(),
           NovelBookmarkPage(),
-          (accountStore.now != null) ? NovelWatchList() : Container(),
+          (accountStore.now != null)
+              ? NovelWatchList()
+              : _buildLoginPrompt(
+                  context,
+                  icon: Icons.bookmarks_outlined,
+                ),
           (accountStore.now != null)
               ? FollowList(
                   id: int.parse(accountStore.now!.userId), isNovel: true)
-              : Container()
+              : _buildLoginPrompt(
+                  context,
+                  icon: Icons.people_outline_rounded,
+                ),
         ],
       ),
+    );
+  }
+
+  Widget _buildLoginPrompt(
+    BuildContext context, {
+    required IconData icon,
+  }) {
+    final l10n = I18n.of(context);
+    return AppEmptyView(
+      icon: icon,
+      title: l10n.state_bookmark_login_title,
+      message: l10n.state_bookmark_login_message,
+      actionLabel: l10n.go_to_login,
+      actionIcon: Icons.login_rounded,
+      onAction: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => LoginPage()),
+        );
+      },
     );
   }
 

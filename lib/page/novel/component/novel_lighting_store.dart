@@ -45,6 +45,10 @@ abstract class _NovelLightingStoreBase with Store {
   ObservableList<NovelStore> novels = ObservableList();
   @observable
   String? errorMessage;
+  @observable
+  bool isLoading = false;
+  @observable
+  bool hasLoaded = false;
 
   bool _shouldKeepNovel(Novel? novel) {
     return novel?.hateByUser() != true;
@@ -63,6 +67,7 @@ abstract class _NovelLightingStoreBase with Store {
   Future<void> fetch() async {
     nextUrl = null;
     errorMessage = null;
+    isLoading = true;
     try {
       Response response = await source();
       NovelRecomResponse novelRecomResponse =
@@ -82,6 +87,9 @@ abstract class _NovelLightingStoreBase with Store {
       print(e);
       errorMessage = e.toString();
       controller.finishRefresh(IndicatorResult.fail);
+    } finally {
+      isLoading = false;
+      hasLoaded = true;
     }
   }
 
@@ -111,6 +119,7 @@ abstract class _NovelLightingStoreBase with Store {
         controller.finishLoad(IndicatorResult.fail);
       }
     } else {
+      await Future<void>.microtask(() {});
       controller.finishLoad(IndicatorResult.noMore);
     }
   }

@@ -29,7 +29,7 @@ class NovelWatchListStore extends _$NovelWatchListStore {
   }
 
   Future<void> fetch() async {
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final response = await apiClient.watchListNovel();
       final data = NovelWatchListModel.fromJson(response.data);
@@ -38,8 +38,12 @@ class NovelWatchListStore extends _$NovelWatchListStore {
       if (nextUrl != null) {
         controller.resetFooter();
       }
-      state =
-          state.copyWith(series: data.series, model: data, isLoading: false);
+      state = state.copyWith(
+        series: data.series,
+        model: data,
+        isLoading: false,
+        errorMessage: null,
+      );
     } catch (e) {
       controller.finishRefresh(IndicatorResult.fail);
       state = state.copyWith(errorMessage: e.toString(), isLoading: false);
