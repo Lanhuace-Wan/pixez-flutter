@@ -414,5 +414,17 @@
   "no_saved_accounts": "保存されたアカウントはありません",
   "no_saved_accounts_message": "ログインしてPixivアカウントを追加してください。",
   "pixiv_token_hint": "Pixivトークン",
-  "token_required": "トークンを入力してください"
+  "token_required": "トークンを入力してください",
+  "not_premium": "プレミアム会員ではありません",
+  "pixivision_id": "Pixivision ID",
+  "novel_id": "小説 ID",
+  "series_id": "シリーズ ID",
+  "author_id": "作者 ID",
+  "search_by_image": "画像で検索",
+  "paste": "貼り付け",
+  "show_more": "もっと見る",
+  "show_less": "折りたたむ",
+  "search_target": "検索対象",
+  "sort_order": "並び順",
+  "ugoira": "うごイラ"
 }

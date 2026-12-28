@@ -383,5 +383,17 @@
   "no_saved_accounts": "Tidak ada akun tersimpan",
   "no_saved_accounts_message": "Masuk untuk menambahkan akun Pixiv.",
   "pixiv_token_hint": "Token Pixiv",
-  "token_required": "Masukkan token"
+  "token_required": "Masukkan token",
+  "not_premium": "Bukan anggota premium",
+  "pixivision_id": "ID Pixivision",
+  "novel_id": "ID Novel",
+  "series_id": "ID Seri",
+  "author_id": "ID Penulis",
+  "search_by_image": "Cari dengan gambar",
+  "paste": "Tempel",
+  "show_more": "Tampilkan lebih banyak",
+  "show_less": "Tampilkan lebih sedikit",
+  "search_target": "Mode pencarian",
+  "sort_order": "Urutan",
+  "ugoira": "Ugoira"
 }

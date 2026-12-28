@@ -383,5 +383,17 @@
   "no_saved_accounts": "Нет сохранённых аккаунтов",
   "no_saved_accounts_message": "Войдите, чтобы добавить аккаунт Pixiv.",
   "pixiv_token_hint": "Токен Pixiv",
-  "token_required": "Введите токен"
+  "token_required": "Введите токен",
+  "not_premium": "Не премиум-пользователь",
+  "pixivision_id": "ID Pixivision",
+  "novel_id": "ID новеллы",
+  "series_id": "ID серии",
+  "author_id": "ID автора",
+  "search_by_image": "Поиск по изображению",
+  "paste": "Вставить",
+  "show_more": "Показать больше",
+  "show_less": "Свернуть",
+  "search_target": "Режим совпадения",
+  "sort_order": "Порядок сортировки",
+  "ugoira": "Угойра"
 }

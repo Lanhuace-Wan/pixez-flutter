@@ -191,7 +191,7 @@ function eval(illust, index, mime) {
                       _clipboardNotice = notice;
                       _clipboardNoticeIsError = false;
                     });
-                    BotToast.showText(text: notice);
+                    Toaster.showText(notice);
                     return;
                   case ClipboardScriptStatus.invalid:
                     final errorText =
@@ -200,7 +200,7 @@ function eval(illust, index, mime) {
                       _clipboardNotice = errorText;
                       _clipboardNoticeIsError = true;
                     });
-                    BotToast.showText(text: errorText);
+                    Toaster.showText(errorText);
                     return;
                 }
               },

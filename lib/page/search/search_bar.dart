@@ -55,11 +55,13 @@ class _PixezSearchBarState extends State<PixezSearchBar> {
           ),
         ),
         leading: IconButton(
+          tooltip: I18n.of(context).search,
           icon: const Icon(Icons.search),
           onPressed: () => _openSearch(context),
         ),
         trailing: [
           IconButton(
+            tooltip: I18n.of(context).search_by_image,
             icon: const Icon(Icons.image_search),
             onPressed: () {
               widget.onSaucenao?.call();

@@ -426,5 +426,17 @@
   "no_saved_accounts": "暂无已保存的账号",
   "no_saved_accounts_message": "登录以添加 Pixiv 账号。",
   "pixiv_token_hint": "Pixiv 令牌",
-  "token_required": "请输入令牌"
+  "token_required": "请输入令牌",
+  "not_premium": "非高级会员",
+  "pixivision_id": "Pixivision ID",
+  "novel_id": "小说 ID",
+  "series_id": "系列 ID",
+  "author_id": "作者 ID",
+  "search_by_image": "以图搜图",
+  "paste": "粘贴",
+  "show_more": "展开更多",
+  "show_less": "收起",
+  "search_target": "匹配方式",
+  "sort_order": "排序方式",
+  "ugoira": "动图"
 }
