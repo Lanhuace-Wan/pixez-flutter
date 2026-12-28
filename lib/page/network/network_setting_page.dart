@@ -9,6 +9,10 @@ import 'package:pixez/network/api_client.dart';
 import 'package:pixez/network/network_mode.dart';
 
 class NetworkSettingPage extends StatefulWidget {
+  final bool autoCheck;
+
+  const NetworkSettingPage({super.key, this.autoCheck = true});
+
   @override
   _NetworkSettingPageState createState() => _NetworkSettingPageState();
 }
@@ -28,7 +32,9 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
     editingController.addListener(() {
       host = editingController.text.toString();
     });
-    initNetCheck();
+    if (widget.autoCheck) {
+      initNetCheck();
+    }
   }
 
   initNetCheck() async {
@@ -39,11 +45,13 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
   _apiCheck() async {
     try {
       await apiClient.walkthroughIllusts();
+      if (!mounted) return;
       setState(() {
         apiStatus = 1;
       });
     } catch (e) {
       print(e);
+      if (!mounted) return;
       setState(() {
         apiStatus = 2;
       });
@@ -70,6 +78,7 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
         deleteOnError: true,
       );
     } catch (e) {
+      if (!mounted) return;
       if (e is ok) {
         setState(() {
           apiStatus = 1;
@@ -113,11 +122,15 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
 
   Widget _buildCheckIcon(int status) {
     if (status == 0) {
-      return CircularProgressIndicator();
+      return const SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(strokeWidth: 2.5),
+      );
     } else if (status == 1) {
-      return Icon(Icons.check);
+      return const Icon(Icons.check);
     } else {
-      return Icon(Icons.error);
+      return const Icon(Icons.error);
     }
   }
 }

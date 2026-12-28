@@ -16,21 +16,27 @@
 
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/about/last_release.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class UpdatePage extends StatefulWidget {
+  final Dio? dio;
+
+  const UpdatePage({super.key, this.dio});
+
   @override
   _UpdatePageState createState() => _UpdatePageState();
 }
 
 class _UpdatePageState extends State<UpdatePage> {
-  Dio _dio = Dio();
+  late final Dio _dio;
 
   @override
   void initState() {
     super.initState();
+    _dio = widget.dio ?? Dio();
     initData();
   }
 
@@ -43,10 +49,12 @@ class _UpdatePageState extends State<UpdatePage> {
         'https://api.github.com/repos/Notsfsssf/pixez-flutter/releases/latest',
       );
       final result = LastRelease.fromJson(response.data);
+      if (!mounted) return;
       setState(() {
         lastRelease = result;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         error = e;
       });
@@ -58,15 +66,17 @@ class _UpdatePageState extends State<UpdatePage> {
     return Scaffold(
       appBar: AppBar(title: Text(I18n.of(context).update)),
       body: lastRelease == null
-          ? Builder(
-              builder: (_) {
-                return error == null
-                    ? Container(
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    : Container(child: Center(child: Text(error.toString())));
-              },
-            )
+          ? (error == null
+                ? const AppLoadingView()
+                : AppErrorView(
+                    rawError: error,
+                    onRetry: () {
+                      setState(() {
+                        error = null;
+                      });
+                      initData();
+                    },
+                  ))
           : ListView(
               children: <Widget>[
                 ListTile(

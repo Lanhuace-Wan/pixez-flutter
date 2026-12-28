@@ -458,11 +458,9 @@ class UserProfileHeaderSliver extends StatelessWidget {
           ),
           Container(
             child: userStore.userDetail == null
-                ? Padding(
-                    padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                    child: CircularProgressIndicator(
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
+                ? const Padding(
+                    padding: EdgeInsets.only(right: 16.0, bottom: 4.0),
+                    child: CircularProgressIndicator(),
                   )
                 : Padding(
                     padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
