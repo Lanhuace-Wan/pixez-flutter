@@ -508,7 +508,8 @@ void main() {
 
         await tester.enterText(find.byType(TextField), 'nonexistent');
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(HistoryPage.searchDebounceDuration);
+        await tester.pump();
 
         expect(find.text('No matching results'), findsOneWidget);
         expect(find.text('Clear search'), findsOneWidget);

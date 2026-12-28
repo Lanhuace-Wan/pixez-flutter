@@ -14,6 +14,7 @@
  *
  */
 
+import 'package:dio/dio.dart';
 import 'package:mobx/mobx.dart';
 import 'package:pixez/models/tags.dart';
 import 'package:pixez/network/api_client.dart';
@@ -22,13 +23,49 @@ part 'suggestion_store.g.dart';
 class SuggestionStore = _SuggestionStoreBase with _$SuggestionStore;
 
 abstract class _SuggestionStoreBase with Store {
+  final ApiClient _apiClient;
+  CancelToken? _cancelToken;
+  int _requestGeneration = 0;
+
+  _SuggestionStoreBase({ApiClient? client}) : _apiClient = client ?? apiClient;
+
   @observable
   AutoWords? autoWords;
-  fetch(String query) async {
+
+  void cancel({bool clearResults = false}) {
+    _requestGeneration++;
+    if (_cancelToken != null && !_cancelToken!.isCancelled) {
+      _cancelToken!.cancel('Cancelled');
+    }
+    _cancelToken = null;
+    if (clearResults) {
+      autoWords = null;
+    }
+  }
+
+  Future<void> fetch(String query) async {
+    cancel();
+    final generation = _requestGeneration;
+    final cancelToken = CancelToken();
+    _cancelToken = cancelToken;
     try {
-      AutoWords autoWords =
-          await apiClient.getSearchAutoCompleteKeywords(query);
-      this.autoWords = autoWords;
-    } catch (e) {}
+      final result = await _apiClient.getSearchAutoCompleteKeywords(
+        query,
+        cancelToken: cancelToken,
+      );
+      if (generation != _requestGeneration || cancelToken.isCancelled) {
+        return;
+      }
+      autoWords = result;
+    } on DioException catch (e) {
+      if (CancelToken.isCancel(e)) {
+        return;
+      }
+    } catch (_) {
+    } finally {
+      if (identical(_cancelToken, cancelToken)) {
+        _cancelToken = null;
+      }
+    }
   }
 }

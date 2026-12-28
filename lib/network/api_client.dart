@@ -426,10 +426,14 @@ class ApiClient {
     );
   }
 
-  Future<AutoWords> getSearchAutoCompleteKeywords(String word) async {
+  Future<AutoWords> getSearchAutoCompleteKeywords(
+    String word, {
+    CancelToken? cancelToken,
+  }) async {
     final response = await httpClient.get(
       "/v2/search/autocomplete?merge_plain_keyword_results=true",
       queryParameters: {"word": word},
+      cancelToken: cancelToken,
     );
     return AutoWords.fromJson(response.data);
   }
