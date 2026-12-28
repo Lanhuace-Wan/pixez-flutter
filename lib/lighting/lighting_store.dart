@@ -14,6 +14,8 @@
  *
  */
 
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:mobx/mobx.dart';
@@ -168,18 +170,18 @@ abstract class _LightingStoreBase with Store {
       _lastMuteRevision = currentRevision;
       String? glanceKey = source.glanceKey;
       refreshing = false;
-      if (glanceKey != null && glanceKey.isNotEmpty) {
-        await glanceIllustPersistProvider.open();
-        await glanceIllustPersistProvider.insertAll(
-          recommend.illusts
-              .where((element) => !element.hateByUser(includeR18Setting: true))
-              .toGlancePersist(
-                glanceKey,
-                DateTime.now().microsecondsSinceEpoch,
-              ),
-        );
-      }
       easyRefreshController?.finishRefresh(IndicatorResult.success);
+      if (glanceKey != null && glanceKey.isNotEmpty) {
+        final glanceItems = recommend.illusts
+            .where((element) => !element.hateByUser(includeR18Setting: true))
+            .toGlancePersist(
+              glanceKey,
+              DateTime.now().microsecondsSinceEpoch,
+            );
+        if (glanceItems.isNotEmpty) {
+          unawaited(_persistGlanceIllusts(glanceItems));
+        }
+      }
       return true;
     } catch (e) {
       refreshing = false;
@@ -188,6 +190,16 @@ abstract class _LightingStoreBase with Store {
       return false;
     } finally {
       _lock = false;
+    }
+  }
+
+  Future<void> _persistGlanceIllusts(List<GlanceIllustPersist> items) async {
+    try {
+      await glanceIllustPersistProvider.open();
+      await glanceIllustPersistProvider.insertAll(items);
+    } catch (_) {
+      // Isolated error handling: widget persistence failures must not fail
+      // or roll back a completed feed refresh.
     }
   }
 
