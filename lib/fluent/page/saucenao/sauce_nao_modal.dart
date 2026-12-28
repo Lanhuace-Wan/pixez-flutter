@@ -1,12 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:html/parser.dart' show parse;
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/er/hoster.dart';
@@ -17,12 +15,25 @@ import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/saucenao/sauce_nao_image_compressor.dart';
 import 'package:pixez/page/saucenao/sauce_nao_result.dart';
 
 enum _SauceNaoPhase { idle, loading, done, error }
 
 class SauceNaoModal extends StatefulWidget {
-  const SauceNaoModal({super.key});
+  @visibleForTesting
+  final Dio? dio;
+  @visibleForTesting
+  final Future<XFile?> Function()? pickImage;
+  @visibleForTesting
+  final SauceNaoImageCompressor? compressImage;
+
+  const SauceNaoModal({
+    super.key,
+    this.dio,
+    this.pickImage,
+    this.compressImage,
+  });
 
   static Future<void> show(BuildContext context) async {
     final result = await showDialog<SauceNaoResult>(
@@ -48,21 +59,34 @@ class SauceNaoModal extends StatefulWidget {
 }
 
 class _SauceNaoModalState extends State<SauceNaoModal> {
-  final Dio _dio = Dio(BaseOptions(baseUrl: "https://saucenao.com"));
+  late final Dio _dio;
+  late final bool _ownsDio;
   CancelToken? _cancelToken;
+  int _activeRequestId = 0;
   _SauceNaoPhase _phase = _SauceNaoPhase.idle;
   String? _errorMessage;
   String? _pickedPath;
   final List<SauceNaoResult> _results = [];
 
   @override
+  void initState() {
+    super.initState();
+    _ownsDio = widget.dio == null;
+    _dio = widget.dio ?? Dio(BaseOptions(baseUrl: "https://saucenao.com"));
+  }
+
+  @override
   void dispose() {
+    _activeRequestId++;
     _cancelToken?.cancel("disposed");
-    _dio.close(force: true);
+    if (_ownsDio) {
+      _dio.close(force: true);
+    }
     super.dispose();
   }
 
   void _cancelRequest() {
+    _activeRequestId++;
     _cancelToken?.cancel("cancelled");
     _cancelToken = null;
     if (mounted && _phase == _SauceNaoPhase.loading) {
@@ -74,27 +98,66 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
   }
 
   Future<void> _pickAndSearch() async {
-    final picker = ImagePicker();
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    final XFile? pickedFile;
+    if (widget.pickImage != null) {
+      pickedFile = await widget.pickImage!();
+    } else {
+      final picker = ImagePicker();
+      pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    }
     if (pickedFile == null || !mounted) return;
 
-    final originImageBytes = await pickedFile.readAsBytes();
-    final newImageBytes = _compressImage(originImageBytes);
-    LPrinter.d(
-      "Uncompressed image size: ${originImageBytes.length}, compressed image size: ${newImageBytes.length}",
-    );
-    final path =
-        "${(await getTemporaryDirectory()).path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
-    await File(path).writeAsBytes(newImageBytes);
-    if (!mounted) return;
+    final sourcePath = pickedFile.path;
+    final requestId = ++_activeRequestId;
+    _cancelToken?.cancel("restart");
+    _cancelToken = null;
 
     setState(() {
-      _pickedPath = path;
+      _pickedPath = sourcePath.isNotEmpty ? sourcePath : null;
       _phase = _SauceNaoPhase.loading;
       _errorMessage = null;
       _results.clear();
     });
-    await _search(path);
+
+    try {
+      final hasReadableFile =
+          sourcePath.isNotEmpty && await File(sourcePath).exists();
+      final inputBytes = hasReadableFile
+          ? null
+          : await pickedFile.readAsBytes();
+      if (!mounted || requestId != _activeRequestId) return;
+
+      final tempDir = await getTemporaryDirectory();
+      if (!mounted || requestId != _activeRequestId) return;
+
+      final outputPath =
+          "${tempDir.path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
+      final compress = widget.compressImage ?? compressSauceNaoImageToFile;
+      final compressed = await compress(
+        inputPath: hasReadableFile ? sourcePath : null,
+        inputBytes: inputBytes,
+        outputPath: outputPath,
+      );
+      if (!mounted || requestId != _activeRequestId) {
+        File(compressed.path).delete().ignore();
+        return;
+      }
+
+      LPrinter.d(
+        "Uncompressed image size: ${compressed.originalSize}, compressed image size: ${compressed.compressedSize}",
+      );
+      setState(() {
+        _pickedPath = compressed.path;
+      });
+      await _search(compressed.path, requestId: requestId);
+    } catch (e) {
+      if (!mounted || requestId != _activeRequestId) return;
+      setState(() {
+        _pickedPath = null;
+        _phase = _SauceNaoPhase.error;
+        _errorMessage = e.toString();
+      });
+    }
   }
 
   Future<void> _retry() async {
@@ -112,20 +175,26 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     await _search(path);
   }
 
-  Future<void> _search(String path) async {
+  Future<void> _search(String path, {int? requestId}) async {
+    final activeId = requestId ?? ++_activeRequestId;
     _cancelToken?.cancel("restart");
     final cancelToken = CancelToken();
     _cancelToken = cancelToken;
     try {
       final formData = FormData();
       formData.files.add(MapEntry("file", await MultipartFile.fromFile(path)));
+      if (!mounted || cancelToken.isCancelled || activeId != _activeRequestId) {
+        return;
+      }
 
       final response = await _dio.post(
         '/search.php',
         data: formData,
         cancelToken: cancelToken,
       );
-      if (!mounted || cancelToken.isCancelled) return;
+      if (!mounted || cancelToken.isCancelled || activeId != _activeRequestId) {
+        return;
+      }
 
       final results = _parseResponse(response.data);
       setState(() {
@@ -135,13 +204,19 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
         _phase = _SauceNaoPhase.done;
       });
     } on DioException catch (e) {
-      if (CancelToken.isCancel(e) || !mounted) return;
+      if (CancelToken.isCancel(e) ||
+          !mounted ||
+          activeId != _activeRequestId) {
+        return;
+      }
       setState(() {
         _phase = _SauceNaoPhase.error;
         _errorMessage = e.message ?? e.toString();
       });
     } catch (e) {
-      if (!mounted || cancelToken.isCancelled) return;
+      if (!mounted || cancelToken.isCancelled || activeId != _activeRequestId) {
+        return;
+      }
       setState(() {
         _phase = _SauceNaoPhase.error;
         _errorMessage = e.toString();
@@ -289,29 +364,6 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     return null;
   }
 
-  Uint8List _compressImage(Uint8List originImageBytes) {
-    final originImage = img.decodeImage(originImageBytes);
-    final originWidth = originImage!.width;
-    final originHeight = originImage.height;
-    int newWidth, newHeight;
-    if (originWidth < 720 || originHeight < 720) {
-      newWidth = originWidth;
-      newHeight = originHeight;
-    } else if (originWidth > originHeight) {
-      newHeight = 720;
-      newWidth = originWidth * newHeight ~/ originHeight;
-    } else {
-      newWidth = 720;
-      newHeight = originHeight * newWidth ~/ originWidth;
-    }
-    final newImage = img.copyResize(
-      originImage,
-      width: newWidth,
-      height: newHeight,
-    );
-    return img.encodeJpg(newImage, quality: 75);
-  }
-
   void _close() {
     _cancelRequest();
     Navigator.of(context).pop();
@@ -401,6 +453,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
                   width: 120,
                   height: 120,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
             const SizedBox(height: 24),

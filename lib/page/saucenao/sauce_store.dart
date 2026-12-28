@@ -16,14 +16,12 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:html/parser.dart' show parse;
-import 'package:image/image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -33,6 +31,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/saucenao/photo_picker_preference_dialog.dart';
+import 'package:pixez/page/saucenao/sauce_nao_image_compressor.dart';
 
 part 'sauce_store.g.dart';
 
@@ -79,22 +78,34 @@ abstract class SauceStoreBase with Store {
       imagePickerImplementation.useAndroidPhotoPicker =
           userSetting.imagePickerType == 1;
     }
+    XFile? pickedFile;
     if (path == null) {
-      final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+      pickedFile = await picker.pickImage(source: ImageSource.gallery);
       if (pickedFile == null) return;
-      Uint8List originImageBytes = await pickedFile.readAsBytes();
-      var newImageBytes = compressImage(originImageBytes);
-      LPrinter.d(
-          "Uncompressed image size: ${originImageBytes.length}, compressed image size: ${newImageBytes.length}");
-      path =
-          "${(await getTemporaryDirectory()).path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
-      await File(path).writeAsBytes(newImageBytes);
     }
-    var formData = FormData();
-    formData.files.addAll([
-      MapEntry("file", await MultipartFile.fromFile(path)),
-    ]);
     try {
+      if (path == null && pickedFile != null) {
+        final sourcePath = pickedFile.path;
+        final hasReadableFile =
+            sourcePath.isNotEmpty && await File(sourcePath).exists();
+        final inputBytes = hasReadableFile
+            ? null
+            : await pickedFile.readAsBytes();
+        final outputPath =
+            "${(await getTemporaryDirectory()).path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
+        final compressed = await compressSauceNaoImageToFile(
+          inputPath: hasReadableFile ? sourcePath : null,
+          inputBytes: inputBytes,
+          outputPath: outputPath,
+        );
+        LPrinter.d(
+            "Uncompressed image size: ${compressed.originalSize}, compressed image size: ${compressed.compressedSize}");
+        path = compressed.path;
+      }
+      var formData = FormData();
+      formData.files.addAll([
+        MapEntry("file", await MultipartFile.fromFile(path!)),
+      ]);
       final uploadingText = context != null && context.mounted
           ? I18n.of(context).uploading
           : I18n.ofContext().uploading;
@@ -144,24 +155,5 @@ abstract class SauceStoreBase with Store {
           : I18n.ofContext().state_error_generic_message;
       Toaster.showText(message);
     }
-  }
-
-  Uint8List compressImage(Uint8List originImageBytes) {
-    var originImage = decodeImage(originImageBytes);
-    var originWidth = originImage!.width;
-    var originHeight = originImage.height;
-    int newWidth, newHeight;
-    if (originWidth < 720 || originHeight < 720) {
-      newWidth = originWidth;
-      newHeight = originHeight;
-    } else if (originWidth > originHeight) {
-      newHeight = 720;
-      newWidth = originWidth * newHeight ~/ originHeight;
-    } else {
-      newWidth = 720;
-      newHeight = originHeight * newWidth ~/ originWidth;
-    }
-    var newImage = copyResize(originImage, width: newWidth, height: newHeight);
-    return encodeJpg(newImage, quality: 75);
   }
 }
