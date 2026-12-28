@@ -1,10 +1,9 @@
-import 'package:bot_toast/bot_toast.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
 
 class ReportItemsPage extends StatefulWidget {
-  final FutureFunc onSubmit;
+  final Future<void> Function() onSubmit;
   const ReportItemsPage({super.key, required this.onSubmit});
 
   @override
@@ -12,9 +11,15 @@ class ReportItemsPage extends StatefulWidget {
 }
 
 class Reporter {
-  static Future<void> show(BuildContext context, FutureFunc onSubmit) async {
-    await Navigator.of(context).push(MaterialPageRoute(
-        builder: (context) => ReportItemsPage(onSubmit: onSubmit)));
+  static Future<void> show(
+    BuildContext context,
+    Future<void> Function() onSubmit,
+  ) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => ReportItemsPage(onSubmit: onSubmit),
+      ),
+    );
   }
 }
 
@@ -32,54 +37,89 @@ class _ReportItemsPageState extends State<ReportItemsPage> {
   ]; //政策合规问题，应该不需要翻译，或者说翻译有风险
 
   var _selectItem = 0;
+  bool _isSubmitting = false;
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+    });
+    try {
+      await widget.onSubmit();
+      if (!mounted) return;
+      final thanksMessage = I18n.of(context).thanks_for_your_feedback;
+      Navigator.of(context).pop();
+      Toaster.showText(thanksMessage);
+    } catch (e) {
+      if (mounted) {
+        Toaster.showText(I18n.of(context).failed);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(I18n.of(context).report)),
-      body: Stack(
+      body: Column(
         children: [
-          ListView.builder(
+          Expanded(
+            child: ListView.builder(
               itemBuilder: (context, index) {
                 final title = items[index];
-                return Container(
-                  color: index == _selectItem
-                      ? Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.5)
-                      : Colors.transparent,
-                  child: ListTile(
-                    title: Text(title),
-                    onTap: () {
-                      setState(() {
-                        _selectItem = index;
-                      });
-                    },
+                final isSelected = index == _selectItem;
+                return ListTile(
+                  selected: isSelected,
+                  selectedTileColor: colorScheme.secondaryContainer,
+                  selectedColor: colorScheme.onSecondaryContainer,
+                  enabled: !_isSubmitting,
+                  leading: Icon(
+                    isSelected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_unchecked,
                   ),
+                  title: Text(title),
+                  onTap: _isSubmitting
+                      ? null
+                      : () {
+                          setState(() {
+                            _selectItem = index;
+                          });
+                        },
                 );
               },
-              itemCount: items.length),
-          Align(
-            alignment: Alignment.bottomCenter,
+              itemCount: items.length,
+            ),
+          ),
+          SafeArea(
+            top: false,
             child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(vertical: 32.0, horizontal: 16),
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(40), // NEW
+              padding: const EdgeInsets.symmetric(
+                vertical: 16.0,
+                horizontal: 16.0,
+              ),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
                 ),
-                onPressed: () async {
-                  BotToast.showLoading();
-                  await widget.onSubmit();
-                  BotToast.closeAllLoading();
-                  Navigator.of(context).pop();
-                  Toaster.showText(I18n.ofContext().thanks_for_your_feedback);
-                },
-                child: Text(I18n.ofContext().submit),
+                onPressed: _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(I18n.of(context).submit),
               ),
             ),
-          )
+          ),
         ],
       ),
     );

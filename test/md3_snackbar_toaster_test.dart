@@ -77,7 +77,7 @@ Widget _buildTestApp({
 
 void main() {
   group('Static codebase audit', () {
-    test('Zero non-fluent BotToast.showText or BotToast.showCustomText remain', () {
+    test('Zero non-fluent BotToast or bot_toast references remain', () {
       final libDir = Directory('lib');
       expect(libDir.existsSync(), isTrue);
 
@@ -95,8 +95,7 @@ void main() {
         final lines = entity.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final line = lines[i];
-          if (line.contains('BotToast.showText') ||
-              line.contains('BotToast.showCustomText')) {
+          if (line.contains('BotToast') || line.contains('bot_toast')) {
             violations.add('$path:${i + 1}: ${line.trim()}');
           }
           if (line.contains('BotToast.showLoading')) {
@@ -111,11 +110,10 @@ void main() {
       expect(
         violations,
         isEmpty,
-        reason: 'Unexpected non-fluent BotToast text calls:\n${violations.join('\n')}',
+        reason: 'Unexpected non-fluent BotToast references:\n${violations.join('\n')}',
       );
-      // Guardrail: preserve blocking loading overlays during this phase.
-      expect(loadingCount, 3);
-      expect(closeLoadingCount, 3);
+      expect(loadingCount, 0);
+      expect(closeLoadingCount, 0);
     });
 
     test('lib/main.dart registers scaffoldMessengerKey and AppTheme wires MD3 SnackBarThemeData', () {
@@ -139,9 +137,10 @@ void main() {
         );
         expect(built.snackBarTheme, buildMd3SnackBarTheme(built.colorScheme));
       }
-      // Guardrail: BotToastInit wiring remains intact for showLoading.
-      expect(mainContent, contains('BotToastInit()'));
-      expect(mainContent, contains('BotToastNavigatorObserver()'));
+      // BotToast wiring has been removed from MaterialApp in lib/main.dart.
+      expect(mainContent, isNot(contains('BotToastInit()')));
+      expect(mainContent, isNot(contains('BotToastNavigatorObserver()')));
+      expect(mainContent, isNot(contains('bot_toast')));
     });
 
     test('lib/store/save_store.dart removes dead Icons.info button', () {
