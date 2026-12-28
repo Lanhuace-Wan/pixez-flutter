@@ -51,6 +51,20 @@ class SaveData {
   SaveData({required this.illusts, required this.fileName});
 }
 
+class _SaveCandidate {
+  final String url;
+  final Illusts illusts;
+  final String fileName;
+  final int index;
+
+  _SaveCandidate({
+    required this.url,
+    required this.illusts,
+    required this.fileName,
+    required this.index,
+  });
+}
+
 class SaveStream {
   SaveState state;
   Illusts data;
@@ -246,27 +260,97 @@ abstract class _SaveStoreBase with Store {
     } catch (e) {}
   }
 
-  _saveInternal(
-    String url,
-    Illusts illusts,
-    String fileName,
-    int index, {
+  Future<void> _saveBatch(
+    List<_SaveCandidate> candidates, {
     bool redo = false,
   }) async {
-    if (Platform.isAndroid || Platform.isWindows || Platform.isLinux) {
-      try {
-        String targetFileName = applySingleFolder(illusts, fileName);
-        final isExist = await DocumentPlugin.exist(targetFileName);
-        if (isExist! && !redo) {
-          streamController.add(
-            SaveStream(SaveState.ALREADY, illusts, index: index),
-          );
-          return;
-        }
-      } catch (e) {}
+    if (candidates.isEmpty) return;
+    final toQueue = <_SaveCandidate>[];
+    for (final candidate in candidates) {
+      if (Platform.isAndroid || Platform.isWindows || Platform.isLinux) {
+        try {
+          String targetFileName =
+              applySingleFolder(candidate.illusts, candidate.fileName);
+          final isExist = await DocumentPlugin.exist(targetFileName);
+          if (isExist == true && !redo) {
+            streamController.add(
+              SaveStream(
+                SaveState.ALREADY,
+                candidate.illusts,
+                index: candidate.index,
+              ),
+            );
+            continue;
+          }
+        } catch (e) {}
+      }
+      streamController.add(
+        SaveStream(SaveState.JOIN, candidate.illusts, index: candidate.index),
+      );
+      toQueue.add(candidate);
     }
-    streamController.add(SaveStream(SaveState.JOIN, illusts, index: index));
-    _joinQueue(url, illusts, fileName);
+    if (toQueue.isEmpty) return;
+
+    final existingByUrl = await fetcher.taskPersistProvider.getAccountsByUrls(
+      toQueue.map((c) => c.url).toList(),
+    );
+    final newTasks = <TaskPersist>[];
+    final newCandidates = <_SaveCandidate>[];
+    final seenUrls = <String>{};
+
+    for (final candidate in toQueue) {
+      final existing = existingByUrl[candidate.url];
+      if (existing != null) {
+        streamController.add(
+          SaveStream(
+            SaveState.INQUEUE,
+            candidate.illusts,
+            entity: QueueRetryEntity(
+              candidate.url,
+              candidate.illusts,
+              candidate.fileName,
+              existing,
+            ),
+          ),
+        );
+        continue;
+      }
+      if (!seenUrls.add(candidate.url)) {
+        continue;
+      }
+      newTasks.add(
+        TaskPersist(
+          userId: candidate.illusts.user.id,
+          userName: candidate.illusts.user.name,
+          illustId: candidate.illusts.id,
+          title: candidate.illusts.title,
+          sanityLevel: candidate.illusts.sanityLevel,
+          fileName: candidate.fileName,
+          status: 0,
+          medium: candidate.illusts.imageUrls.medium,
+          url: candidate.url,
+        ),
+      );
+      newCandidates.add(candidate);
+    }
+
+    if (newTasks.isEmpty) return;
+    try {
+      await fetcher.taskPersistProvider.insertBatch(newTasks);
+      for (final candidate in newCandidates) {
+        fetcher.save(candidate.url, candidate.illusts, candidate.fileName);
+      }
+    } catch (e) {}
+  }
+
+  Future<void> _ensureIosPermission() async {
+    if (Platform.isIOS) {
+      //IOS APP STORE REVIEW
+      final status = await DocumentPlugin.permissionStatus() ?? false;
+      if (!status) {
+        await DocumentPlugin.requestPermission();
+      }
+    }
   }
 
   Future<void> saveToGalleryWithUser(
@@ -332,16 +416,34 @@ abstract class _SaveStoreBase with Store {
   }
 
   @action
-  void saveChoiceImage(Illusts illusts, List<bool> indexs) {
+  Future<void> saveChoiceImage(Illusts illusts, List<bool> indexs) async {
     if (illusts.pageCount == 1) {
-      saveImage(illusts);
-    } else {
-      for (var i = 0; i < indexs.length; i++) {
-        if (indexs[i]) {
-          saveImage(illusts, index: i);
-        }
+      await saveImage(illusts);
+      return;
+    }
+    final selectedIndices = <int>[];
+    for (var i = 0; i < indexs.length && i < illusts.metaPages.length; i++) {
+      if (indexs[i]) {
+        selectedIndices.add(i);
       }
     }
+    if (selectedIndices.isEmpty) return;
+    await _ensureIosPermission();
+    final candidates = <_SaveCandidate>[];
+    for (final i in selectedIndices) {
+      final url = illusts.metaPages[i].imageUrls!.original;
+      final memType = url.contains('.png') ? '.png' : '.jpg';
+      final fileName = await _handleFileName(illusts, i, memType);
+      candidates.add(
+        _SaveCandidate(
+          url: url,
+          illusts: illusts,
+          fileName: fileName,
+          index: i,
+        ),
+      );
+    }
+    await _saveBatch(candidates);
   }
 
   redo(Illusts illusts, int index) async {
@@ -393,35 +495,51 @@ abstract class _SaveStoreBase with Store {
     int? index,
     bool redo = false,
   }) async {
-    if (Platform.isIOS) {
-      //IOS APP STORE REVIEW
-      final status = await DocumentPlugin.permissionStatus() ?? false;
-      if (!status) {
-        await DocumentPlugin.requestPermission();
-      }
-    }
-    String memType;
+    await _ensureIosPermission();
+    final candidates = <_SaveCandidate>[];
     if (illusts.pageCount == 1) {
       String url = illusts.metaSinglePage!.originalImageUrl!;
-      memType = url.contains('.png') ? '.png' : '.jpg';
+      String memType = url.contains('.png') ? '.png' : '.jpg';
       String fileName = await _handleFileName(illusts, 0, memType);
-      _saveInternal(url, illusts, fileName, 0, redo: redo);
+      candidates.add(
+        _SaveCandidate(
+          url: url,
+          illusts: illusts,
+          fileName: fileName,
+          index: 0,
+        ),
+      );
     } else {
       if (index != null) {
         var url = illusts.metaPages[index].imageUrls!.original;
-        memType = url.contains('.png') ? '.png' : '.jpg';
+        String memType = url.contains('.png') ? '.png' : '.jpg';
         String fileName = await _handleFileName(illusts, index, memType);
-        _saveInternal(url, illusts, fileName, index, redo: redo);
+        candidates.add(
+          _SaveCandidate(
+            url: url,
+            illusts: illusts,
+            fileName: fileName,
+            index: index,
+          ),
+        );
       } else {
-        int index = 0;
+        int pageIndex = 0;
         for (var f in illusts.metaPages) {
           String url = f.imageUrls!.original;
-          memType = url.contains('.png') ? '.png' : '.jpg';
-          String fileName = await _handleFileName(illusts, index, memType);
-          _saveInternal(url, illusts, fileName, index, redo: redo);
-          index++;
+          String memType = url.contains('.png') ? '.png' : '.jpg';
+          String fileName = await _handleFileName(illusts, pageIndex, memType);
+          candidates.add(
+            _SaveCandidate(
+              url: url,
+              illusts: illusts,
+              fileName: fileName,
+              index: pageIndex,
+            ),
+          );
+          pageIndex++;
         }
       }
     }
+    await _saveBatch(candidates, redo: redo);
   }
 }
