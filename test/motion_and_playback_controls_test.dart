@@ -575,7 +575,7 @@ void main() {
         expect(tester.getSize(manualBtn).width, greaterThanOrEqualTo(48.0));
         expect(tester.getSize(manualBtn).height, greaterThanOrEqualTo(48.0));
 
-        // Add first running task and wait > 1s for auto-refresh.
+        // Add first running task and notify listeners for reactive auto-refresh.
         const url1 = 'https://example.com/job1.jpg';
         fetcher.urlPool.add(url1);
         fetcher.queue.add(
@@ -586,7 +586,8 @@ void main() {
             savePath: '/tmp/job1.jpg',
           ),
         );
-        await tester.pump(const Duration(milliseconds: 1100));
+        fetcher.notifyStateChanged();
+        await tester.pump();
         expect(find.text('Auto Job 1'), findsOneWidget);
 
         // Pause auto-refresh.
@@ -599,7 +600,7 @@ void main() {
           Tristate.isTrue,
         );
 
-        // Add second running task and wait 2.5s: should NOT auto-refresh.
+        // Add second running task and notify: should NOT auto-refresh while paused.
         const url2 = 'https://example.com/job2.jpg';
         fetcher.urlPool.add(url2);
         fetcher.queue.add(
@@ -610,6 +611,7 @@ void main() {
             savePath: '/tmp/job2.jpg',
           ),
         );
+        fetcher.notifyStateChanged();
         await tester.pump(const Duration(milliseconds: 2500));
         expect(find.text('Manual Job 2'), findsNothing);
 
@@ -665,7 +667,7 @@ void main() {
         await tester.pump();
         expect(find.byIcon(fluent.FluentIcons.play), findsOneWidget);
 
-        // Add running task and wait 2.5s: should NOT auto-refresh while paused.
+        // Add running task and notify: should NOT auto-refresh while paused.
         const url1 = 'https://example.com/fluent_job1.jpg';
         fetcher.urlPool.add(url1);
         fetcher.queue.add(
@@ -676,6 +678,7 @@ void main() {
             savePath: '/tmp/fluent_job1.jpg',
           ),
         );
+        fetcher.notifyStateChanged();
         await tester.pump(const Duration(milliseconds: 2500));
         expect(find.text('Fluent Manual Job'), findsNothing);
 

@@ -13,6 +13,7 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import 'dart:async';
 import 'dart:io';
 
 import 'dart:isolate';
@@ -42,6 +43,8 @@ import 'package:quiver/collection.dart';
 import 'package:rhttp/rhttp.dart' as r;
 
 enum IsoTaskState { INIT, APPEND, PROGRESS, ERROR, COMPLETE, RELOAD }
+
+enum FetcherChangeType { progress, structural }
 
 class IsoContactBean {
   final IsoTaskState state;
@@ -91,7 +94,9 @@ class NetworkReloadMessage {
   });
 }
 
-class Fetcher {
+class Fetcher with ChangeNotifier {
+  static const Duration progressThrottleDuration = Duration(milliseconds: 200);
+
   BuildContext? context;
   List<TaskBean> queue = [];
   ReceivePort receivePort = ReceivePort();
@@ -100,7 +105,131 @@ class Fetcher {
   TaskPersistProvider taskPersistProvider = TaskPersistProvider();
   LruMap<String, JobEntity> jobMaps = LruMap();
 
+  FetcherChangeType _lastChangeType = FetcherChangeType.structural;
+  Timer? _progressThrottleTimer;
+  bool _hasPendingProgressNotification = false;
+
+  FetcherChangeType get lastChangeType => _lastChangeType;
+
+  @visibleForTesting
+  bool get hasPendingProgressTimer => _progressThrottleTimer != null;
+
   Fetcher() {}
+
+  void _cancelProgressThrottleTimer() {
+    _progressThrottleTimer?.cancel();
+    _progressThrottleTimer = null;
+    _hasPendingProgressNotification = false;
+  }
+
+  void _notifyStructural() {
+    _cancelProgressThrottleTimer();
+    _lastChangeType = FetcherChangeType.structural;
+    notifyListeners();
+  }
+
+  void _notifyProgress() {
+    if (_progressThrottleTimer == null) {
+      _lastChangeType = FetcherChangeType.progress;
+      notifyListeners();
+      _progressThrottleTimer = Timer(
+        progressThrottleDuration,
+        _onProgressThrottleElapsed,
+      );
+    } else {
+      _hasPendingProgressNotification = true;
+    }
+  }
+
+  void _onProgressThrottleElapsed() {
+    _progressThrottleTimer = null;
+    if (_hasPendingProgressNotification) {
+      _hasPendingProgressNotification = false;
+      _lastChangeType = FetcherChangeType.progress;
+      notifyListeners();
+      _progressThrottleTimer = Timer(
+        progressThrottleDuration,
+        _onProgressThrottleElapsed,
+      );
+    }
+  }
+
+  void notifyStateChanged() {
+    _notifyStructural();
+  }
+
+  void removeJob(String url) {
+    urlPool.remove(url);
+    jobMaps.remove(url);
+    queue.removeWhere((element) => element.url == url);
+    _notifyStructural();
+  }
+
+  void removeJobs(Iterable<String> urls) {
+    final urlSet = urls is Set<String> ? urls : urls.toSet();
+    if (urlSet.isEmpty) return;
+    urlPool.removeAll(urlSet);
+    for (final url in urlSet) {
+      jobMaps.remove(url);
+    }
+    queue.removeWhere((element) => urlSet.contains(element.url));
+    _notifyStructural();
+  }
+
+  void _handleIsolateMessage(IsoContactBean isoContactBean) {
+    switch (isoContactBean.state) {
+      case IsoTaskState.INIT:
+        sendPortToChild = isoContactBean.data;
+        break;
+      case IsoTaskState.PROGRESS:
+        IsoProgressBean isoProgressBean = isoContactBean.data;
+        var job = jobMaps[isoProgressBean.url];
+        if (job != null) {
+          job
+            ..min = isoProgressBean.min
+            ..status = 1
+            ..max = isoProgressBean.total;
+        } else {
+          jobMaps[isoProgressBean.url] = JobEntity()
+            ..status = 1
+            ..min = isoProgressBean.min
+            ..max = isoProgressBean.total;
+        }
+        _notifyProgress();
+        break;
+      case IsoTaskState.COMPLETE:
+        TaskBean taskBean = isoContactBean.data;
+        urlPool.remove(taskBean.url);
+        if (queue.isNotEmpty) {
+          queue.removeWhere((element) => element.url == taskBean.url);
+          LPrinter.d("c ${queue.length}");
+        }
+        jobMaps.remove(taskBean.url);
+        _dispatchNextJob();
+        _notifyStructural();
+        _complete(
+          taskBean.url!,
+          taskBean.savePath!,
+          taskBean.fileName!,
+          taskBean.illusts!,
+        );
+        break;
+      case IsoTaskState.ERROR:
+        TaskBean taskBean = isoContactBean.data;
+        urlPool.remove(taskBean.url);
+        if (queue.isNotEmpty) {
+          queue.removeWhere((element) => element.url == taskBean.url);
+          LPrinter.d("c ${queue.length}");
+        }
+        jobMaps.remove(taskBean.url);
+        _dispatchNextJob();
+        _notifyStructural();
+        _errorD(taskBean.url!);
+        break;
+      default:
+        break;
+    }
+  }
 
   start(String pictureSource) async {
     if (receivePort.isBroadcast) return;
@@ -109,55 +238,7 @@ class Fetcher {
     receivePort.listen((message) {
       try {
         IsoContactBean isoContactBean = message;
-        switch (isoContactBean.state) {
-          case IsoTaskState.INIT:
-            sendPortToChild = isoContactBean.data;
-            break;
-          case IsoTaskState.PROGRESS:
-            IsoProgressBean isoProgressBean = isoContactBean.data;
-            var job = fetcher.jobMaps[isoProgressBean.url];
-            if (job != null) {
-              job
-                ..min = isoProgressBean.min
-                ..status = 1
-                ..max = isoProgressBean.total;
-            } else {
-              fetcher.jobMaps[isoProgressBean.url] = JobEntity()
-                ..status = 1
-                ..min = isoProgressBean.min
-                ..max = isoProgressBean.total;
-            }
-            break;
-          case IsoTaskState.COMPLETE:
-            TaskBean taskBean = isoContactBean.data;
-            urlPool.remove(taskBean.url);
-            if (queue.isNotEmpty) {
-              queue.removeWhere((element) => element.url == taskBean.url);
-              LPrinter.d("c ${queue.length}");
-            }
-            fetcher.jobMaps.removeWhere((key, value) => key == taskBean.url);
-            nextJob();
-            _complete(
-              taskBean.url!,
-              taskBean.savePath!,
-              taskBean.fileName!,
-              taskBean.illusts!,
-            );
-            break;
-          case IsoTaskState.ERROR:
-            TaskBean taskBean = isoContactBean.data;
-            urlPool.remove(taskBean.url);
-            if (queue.isNotEmpty) {
-              queue.removeWhere((element) => element.url == taskBean.url);
-              LPrinter.d("c ${queue.length}");
-            }
-            fetcher.jobMaps.removeWhere((key, value) => key == taskBean.url);
-            nextJob();
-            _errorD(taskBean.url!);
-            break;
-          default:
-            break;
-        }
+        _handleIsolateMessage(isoContactBean);
       } catch (e) {}
     });
     isolate = await Isolate.spawn(
@@ -186,12 +267,13 @@ class Fetcher {
       savePath: (await getTemporaryDirectory()).path,
     );
     queue.add(taskBean);
-    nextJob();
+    _dispatchNextJob();
+    _notifyStructural();
   }
 
-  List<String> urlPool = [];
+  Set<String> urlPool = <String>{};
 
-  nextJob() {
+  bool _dispatchNextJob() {
     if (queue.isNotEmpty && urlPool.length < userSetting.maxRunningTask) {
       TaskBean? first = null;
       for (var i in queue) {
@@ -200,7 +282,7 @@ class Fetcher {
           break;
         }
       }
-      if (first == null) return;
+      if (first == null) return false;
       first.networkMode = userSetting.networkMode;
       first.proxyUrl = userSetting.proxyUrl;
       first.source = userSetting.pictureSource;
@@ -211,11 +293,26 @@ class Fetcher {
       );
       sendPortToChild?.send(isoContactBean);
       if (first.url != null) urlPool.add(first.url!);
+      return true;
+    }
+    return false;
+  }
+
+  nextJob() {
+    if (_dispatchNextJob()) {
+      _notifyStructural();
     }
   }
 
   void stop() {
+    _cancelProgressThrottleTimer();
     isolate?.kill(priority: Isolate.immediate);
+  }
+
+  @override
+  void dispose() {
+    _cancelProgressThrottleTimer();
+    super.dispose();
   }
 
   void reloadNetwork() {
@@ -257,6 +354,7 @@ class Fetcher {
         ..min = 1
         ..max = 1;
     }
+    _notifyStructural();
   }
 
   Future<void> _errorD(String url) async {
@@ -272,7 +370,12 @@ class Fetcher {
         ..min = 1
         ..max = 1;
     }
+    _notifyStructural();
   }
+
+  @visibleForTesting
+  void handleMessageForTesting(IsoContactBean isoContactBean) =>
+      _handleIsolateMessage(isoContactBean);
 
   @visibleForTesting
   Future<void> completeForTesting(
