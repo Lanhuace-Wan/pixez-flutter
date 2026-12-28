@@ -13,13 +13,12 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/md3_progress.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/sort_group.dart';
+import 'package:pixez/er/fetcher.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -40,7 +39,7 @@ class JobPage extends StatefulWidget {
 class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   List<TaskPersist> _list = [];
   late TaskPersistProvider taskPersistProvider;
-  Timer? _timer;
+  bool _isListeningToFetcher = false;
   late AnimationController rotationController;
   ScrollController _scrollController = ScrollController();
   bool _itemSimple = true;
@@ -61,14 +60,15 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       }
     });
     super.initState();
+    _attachFetcherListener();
     initMethod();
   }
 
   @override
   void dispose() {
+    _detachFetcherListener();
     _scrollController.dispose();
     rotationController.dispose();
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -76,21 +76,27 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     await taskPersistProvider.open();
     if (!mounted) return;
     _refresh();
-    // initMethod also runs after every menu action; keep a single timer.
-    _startTimer();
   }
 
-  void _startTimer() {
-    _timer?.cancel();
-    if (_autoRefreshPaused) return;
-    _timer = Timer.periodic(const Duration(seconds: 1), (time) {
-      _fetchLocal();
-    });
+  void _attachFetcherListener() {
+    if (_isListeningToFetcher) return;
+    fetcher.addListener(_onFetcherChanged);
+    _isListeningToFetcher = true;
   }
 
-  void _stopTimer() {
-    _timer?.cancel();
-    _timer = null;
+  void _detachFetcherListener() {
+    if (!_isListeningToFetcher) return;
+    fetcher.removeListener(_onFetcherChanged);
+    _isListeningToFetcher = false;
+  }
+
+  void _onFetcherChanged() {
+    if (!mounted || _autoRefreshPaused) return;
+    final isProgress = fetcher.lastChangeType == FetcherChangeType.progress;
+    if (isProgress && (currentIndex == 2 || currentIndex == 3)) {
+      return;
+    }
+    _fetchLocal();
   }
 
   void _toggleAutoRefresh() {
@@ -98,10 +104,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       _autoRefreshPaused = !_autoRefreshPaused;
     });
     if (_autoRefreshPaused) {
-      _stopTimer();
+      _detachFetcherListener();
     } else {
+      _attachFetcherListener();
       _fetchLocal();
-      _startTimer();
     }
   }
 
@@ -400,11 +406,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   }
 
   Widget _body() {
-    final trueList = asc ? _list.reversed.toList() : _list;
     return ListView.builder(
       controller: _scrollController,
       itemBuilder: (context, index) {
-        if (trueList.isEmpty)
+        if (_list.isEmpty)
           return Container(
             height: MediaQuery.of(context).size.width,
             child: Center(
@@ -414,9 +419,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
               ),
             ),
           );
-        return _buildItem(trueList[index], index);
+        final item = asc ? _list[_list.length - 1 - index] : _list[index];
+        return _buildItem(item, index);
       },
-      itemCount: (trueList.isEmpty) ? 1 : trueList.length,
+      itemCount: _list.isEmpty ? 1 : _list.length,
     );
   }
 
@@ -627,8 +633,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     if (persist.id != null) {
       await taskPersistProvider.remove(persist.id!);
     }
-    fetcher.jobMaps.remove(persist.url);
-    fetcher.queue.removeWhere((element) => element.url == persist.url);
+    fetcher.removeJob(persist.url);
     if (mounted) {
       setState(() {
         _list.removeWhere((element) => persist.id != null
@@ -643,10 +648,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     final tasks = await taskPersistProvider.getTasksByStatus(status);
     if (tasks.isEmpty) return;
     final urls = tasks.map((e) => e.url).toSet();
-    for (final url in urls) {
-      fetcher.jobMaps.remove(url);
-    }
-    fetcher.queue.removeWhere((element) => urls.contains(element.url));
+    fetcher.removeJobs(urls);
     await taskPersistProvider.replaceBatch(tasks);
     for (final task in tasks) {
       await fetcher.save(task.url, task.toIllusts(), task.fileName);
@@ -658,10 +660,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     if (tasks.isEmpty) return;
     await taskPersistProvider.deleteByStatus(2);
     final urls = tasks.map((e) => e.url).toSet();
-    for (final url in urls) {
-      fetcher.jobMaps.remove(url);
-    }
-    fetcher.queue.removeWhere((element) => urls.contains(element.url));
+    fetcher.removeJobs(urls);
   }
 
   Future _retryJob(TaskPersist persist) async {
