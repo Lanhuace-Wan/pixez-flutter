@@ -38,7 +38,7 @@ import 'package:pixez/page/hello/ranking/rank_page.dart';
 import 'package:pixez/page/hello/recom/recom_spotlight_page.dart';
 import 'package:pixez/page/hello/setting/setting_page.dart';
 import 'package:pixez/page/login/login_page.dart';
-import 'package:pixez/page/saucenao/saucenao_page.dart';
+import 'package:pixez/page/saucenao/sauce_nao_modal.dart';
 import 'package:pixez/page/search/search_page.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 import 'package:pixez/page/webview/saucenao_webview_page.dart';
@@ -196,19 +196,8 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
         .getMediaStream()
         .listen(
           (List<SharedMediaFile> value) {
-            for (var i in value) {
-              if (i.type == SharedMediaType.text) {
-                _showChromeLink(i.path);
-                continue;
-              }
-              if (i.type == SharedMediaType.image) {
-                if (userSetting.useSaunceNaoWebview) {
-                  Leader.push(context, SauncenaoWebview(path: i.path));
-                } else {
-                  Leader.push(context, SauceNaoPage(path: i.path));
-                }
-              }
-            }
+            if (!mounted) return;
+            _handleSharedMedia(value);
           },
           onError: (err) {
             print("getIntentDataStream error: $err");
@@ -217,21 +206,30 @@ class _AndroidHelloPageState extends State<AndroidHelloPage> {
     ReceiveSharingIntent.instance.getInitialMedia().then((
       List<SharedMediaFile> value,
     ) {
-      for (var i in value) {
-        if (i.type == SharedMediaType.text) {
-          _showChromeLink(i.path);
-          continue;
-        }
-        if (i.type == SharedMediaType.image) {
-          if (userSetting.useSaunceNaoWebview) {
-            Leader.push(context, SauncenaoWebview(path: i.path));
-          } else {
-            Leader.push(context, SauceNaoPage(path: i.path));
-          }
-        }
-      }
+      if (value.isEmpty || !mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _handleSharedMedia(value);
+      });
     });
     initPlatform();
+  }
+
+  void _handleSharedMedia(List<SharedMediaFile> value) {
+    if (!mounted) return;
+    for (var i in value) {
+      if (i.type == SharedMediaType.text) {
+        _showChromeLink(i.path);
+        continue;
+      }
+      if (i.type == SharedMediaType.image) {
+        if (userSetting.useSaunceNaoWebview) {
+          Leader.push(context, SauncenaoWebview(path: i.path));
+        } else {
+          SauceNaoModal.show(context, initialPath: i.path);
+        }
+      }
+    }
   }
 
   _showChromeLink(String link) {

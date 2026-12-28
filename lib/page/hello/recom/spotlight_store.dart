@@ -24,18 +24,30 @@ part 'spotlight_store.g.dart';
 class SpotlightStore = _SpotlightStoreBase with _$SpotlightStore;
 
 abstract class _SpotlightStoreBase with Store {
-  final ApiClient client = apiClient;
+  final ApiClient client;
   ObservableList<SpotlightArticle> articles = ObservableList();
   String? nextUrl;
   final EasyRefreshController? _controller;
 
-  _SpotlightStoreBase(this._controller);
+  @observable
+  bool isLoading = false;
+
+  @observable
+  bool hasLoaded = false;
+
+  @observable
+  Object? error;
+
+  _SpotlightStoreBase(this._controller, {ApiClient? client})
+    : client = client ?? apiClient;
 
   bool _lock = false;
   @action
   Future<bool> fetch() async {
     if (_lock) return false;
     _lock = true;
+    isLoading = true;
+    error = null;
     nextUrl = null;
     try {
       Response response = await client.getSpotlightArticles("all");
@@ -43,12 +55,15 @@ abstract class _SpotlightStoreBase with Store {
       articles.clear();
       articles.addAll(result.spotlightArticles);
       nextUrl = result.nextUrl;
+      hasLoaded = true;
       _controller?.finishRefresh(IndicatorResult.success);
       return true;
     } catch (e) {
+      error = e;
       _controller?.finishRefresh(IndicatorResult.fail);
       return false;
     } finally {
+      isLoading = false;
       _lock = false;
     }
   }

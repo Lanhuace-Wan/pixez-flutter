@@ -16,9 +16,12 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/er/pixivision_uri.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/models/amwork.dart';
 import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -30,25 +33,52 @@ class SoupPage extends StatefulWidget {
   final String url;
   final SpotlightArticle? spotlight;
   final String? heroTag;
+  final SoupStore? store;
 
-  SoupPage({Key? key, required this.url, required this.spotlight, this.heroTag})
-      : super(key: key);
+  SoupPage({
+    Key? key,
+    required this.url,
+    required this.spotlight,
+    this.heroTag,
+    this.store,
+  }) : super(key: key);
 
   @override
   _SoupPageState createState() => _SoupPageState();
 }
 
 class _SoupPageState extends State<SoupPage> {
-  final SoupStore _soupStore = SoupStore();
+  late final SoupStore _soupStore;
 
   @override
   void initState() {
-    _soupStore.fetch(widget.url);
     super.initState();
+    _soupStore = widget.store ?? SoupStore();
+    _soupStore.fetch(widget.url);
+  }
+
+  int? _parseTrailingId(String? link) {
+    if (link == null || link.isEmpty) return null;
+    final segments = Uri.tryParse(link)?.pathSegments;
+    if (segments == null || segments.isEmpty) return null;
+    for (var i = segments.length - 1; i >= 0; i--) {
+      final parsed = int.tryParse(segments[i]);
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
+  Future<void> _openExternalArticle() async {
+    final target = widget.spotlight?.articleUrl ??
+        normalizePixivisionUrl(widget.url) ??
+        widget.url;
+    await launchUrlString(target);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = I18n.of(context);
     return Scaffold(
       body: Observer(builder: (context) {
         return NestedScrollView(
@@ -61,28 +91,68 @@ class _SoupPageState extends State<SoupPage> {
                   expandedHeight: 200.0,
                   flexibleSpace: FlexibleSpaceBar(
                     centerTitle: true,
-                    title: Text(widget.spotlight!.pureTitle),
-                    background: NullHero(
-                      tag: widget.heroTag,
-                      child: PixivImage(
-                        widget.spotlight!.thumbnail,
-                        fit: BoxFit.cover,
-                        height: 200,
-                      ),
+                    title: Text(
+                      widget.spotlight!.pureTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        NullHero(
+                          tag: widget.heroTag,
+                          child: PixivImage(
+                            widget.spotlight!.thumbnail,
+                            fit: BoxFit.cover,
+                            height: 200,
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              key: const Key('soup_header_scrim'),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: [
+                                    colorScheme.scrim.withValues(alpha: 0.72),
+                                    colorScheme.scrim.withValues(alpha: 0.28),
+                                    Colors.transparent,
+                                  ],
+                                  stops: const [0.0, 0.45, 1.0],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   actions: <Widget>[
                     IconButton(
-                      icon: Icon(Icons.share),
-                      onPressed: () async {
-                        var url = widget.spotlight!.articleUrl;
-                        await launchUrlString(url);
-                      },
-                    )
+                      icon: const Icon(Icons.open_in_new),
+                      tooltip: l10n.link,
+                      onPressed: _openExternalArticle,
+                    ),
                   ],
                 )
               else
-                SliverAppBar()
+                SliverAppBar(
+                  pinned: true,
+                  title: Text(
+                    l10n.spotlight,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: <Widget>[
+                    IconButton(
+                      icon: const Icon(Icons.open_in_new),
+                      tooltip: l10n.link,
+                      onPressed: _openExternalArticle,
+                    ),
+                  ],
+                ),
             ];
           },
         );
@@ -91,16 +161,31 @@ class _SoupPageState extends State<SoupPage> {
   }
 
   Widget buildBlocProvider() {
-    if (_soupStore.amWorks.isEmpty) return Container();
+    if (_soupStore.amWorks.isEmpty) {
+      if (_soupStore.isLoading) {
+        return const AppLoadingView();
+      }
+      if (_soupStore.error != null) {
+        return AppErrorView(
+          rawError: _soupStore.error,
+          onRetry: () => _soupStore.fetch(widget.url),
+        );
+      }
+      return AppEmptyView(
+        title: I18n.of(context).state_empty_title,
+        message: I18n.of(context).state_empty_message,
+        actionLabel: I18n.of(context).retry,
+        onAction: () => _soupStore.fetch(widget.url),
+      );
+    }
     return ListView.builder(
       itemBuilder: (BuildContext context, int index) {
         return Builder(builder: (context) {
           if (index == 0) {
             if (_soupStore.description == null ||
-                _soupStore.description!.isEmpty)
-              return Container(
-                height: 1,
-              );
+                _soupStore.description!.isEmpty) {
+              return const SizedBox(height: 1);
+            }
             return Card(
               child: Padding(
                 padding: const EdgeInsets.all(8.0),
@@ -109,32 +194,37 @@ class _SoupPageState extends State<SoupPage> {
             );
           }
           AmWork amWork = _soupStore.amWorks[index - 1];
-          return InkWell(
-            onTap: () {
-              int id = int.parse(Uri.parse(amWork.arworkLink!).pathSegments[
-                  Uri.parse(amWork.arworkLink!).pathSegments.length - 1]);
-              Navigator.of(context, rootNavigator: true)
-                  .push(MaterialPageRoute(builder: (BuildContext context) {
-                return IllustLightingPage(
-                  id: id,
-                  store: IllustStore(id, null),
-                );
-              }));
-            },
-            child: Card(
-              clipBehavior: Clip.antiAlias,
+          final userId = _parseTrailingId(amWork.userLink);
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                final id = _parseTrailingId(amWork.arworkLink);
+                if (id == null) return;
+                Navigator.of(context, rootNavigator: true)
+                    .push(MaterialPageRoute(builder: (BuildContext context) {
+                  return IllustLightingPage(
+                    id: id,
+                    store: IllustStore(id, null),
+                  );
+                }));
+              },
               child: Column(
                 children: <Widget>[
                   ListTile(
-                    leading: PainterAvatar(
-                      url: amWork.userImage!,
-                      id: int.parse(Uri.parse(amWork.userLink!).pathSegments[
-                          Uri.parse(amWork.userLink!).pathSegments.length - 1]),
-                    ),
-                    title: Text(amWork.title!),
-                    subtitle: Text(amWork.user!),
+                    leading: userId != null && amWork.userImage != null
+                        ? PainterAvatar(
+                            url: amWork.userImage!,
+                            id: userId,
+                            size: const Size(40, 40),
+                          )
+                        : const CircleAvatar(
+                            child: Icon(Icons.person_outline),
+                          ),
+                    title: Text(amWork.title ?? ''),
+                    subtitle: Text(amWork.user ?? ''),
                   ),
-                  PixivImage(amWork.showImage!),
+                  if (amWork.showImage != null) PixivImage(amWork.showImage!),
                 ],
               ),
             ),

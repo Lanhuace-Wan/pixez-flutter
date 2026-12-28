@@ -16,7 +16,6 @@
 
 import 'dart:io';
 
-import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:mobx/mobx.dart';
@@ -33,36 +32,65 @@ part 'soup_store.g.dart';
 class SoupStore = _SoupStoreBase with _$SoupStore;
 
 abstract class _SoupStoreBase with Store {
-  final dio = Dio(BaseOptions(headers: {
-    HttpHeaders.acceptLanguageHeader:
-        userSetting.languageNum < 5 ? ApiClient.Accept_Language : "en-US",
-    'user-agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/85.0.4183.26 Safari/537.36 Edg/85.0.564.13',
-    HttpHeaders.refererHeader: 'https://www.pixivision.net/zh/',
-  }));
+  final Dio dio;
+  final bool _useDefaultClient;
+
+  _SoupStoreBase({Dio? dio})
+    : _useDefaultClient = dio == null,
+      dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              headers: {
+                HttpHeaders.acceptLanguageHeader: userSetting.languageNum < 5
+                    ? ApiClient.Accept_Language
+                    : "en-US",
+                'user-agent':
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/85.0.4183.26 Safari/537.36 Edg/85.0.564.13',
+                HttpHeaders.refererHeader: 'https://www.pixivision.net/zh/',
+              },
+            ),
+          );
 
   ObservableList<AmWork> amWorks = ObservableList();
 
   @observable
   String? description;
 
+  @observable
+  bool isLoading = false;
+
+  @observable
+  Object? error;
+
   @action
-  fetch(String url) async {
+  Future<void> fetch(String url) async {
+    isLoading = true;
+    error = null;
     final normalizedUrl = normalizePixivisionUrl(url);
     if (normalizedUrl == null) {
+      amWorks.clear();
+      error = FormatException('Invalid Pixivision URL: $url');
+      isLoading = false;
       return;
     }
     try {
-      final compatibleClient = await r.RhttpCompatibleClient.create();
-      dio.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
+      if (_useDefaultClient) {
+        final compatibleClient = await r.RhttpCompatibleClient.create();
+        dio.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
+      }
       if (userSetting.languageNum == 0 || userSetting.languageNum >= 5) {
         await _fetchEn(normalizedUrl);
       } else {
         await _fetchCNTW(normalizedUrl);
       }
-    } on DioException {
-      Toaster.showText("404 NOT FOUND");
-    } catch (e) {}
+    } on DioException catch (e) {
+      error = e;
+    } catch (e) {
+      error = e;
+    } finally {
+      isLoading = false;
+    }
   }
 
   _fetchEn(url) async {
