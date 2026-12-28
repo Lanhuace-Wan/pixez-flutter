@@ -13,6 +13,8 @@
  * this program. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:json_annotation/json_annotation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -46,8 +48,82 @@ final String columnIsPremium = 'is_premium';
 final String columnXRestrict = 'x_restrict';
 final String columnIsMailAuthorized = 'is_mail_authorized';
 
+class AccountTokens {
+  final String accessToken;
+  final String refreshToken;
+  final String deviceToken;
+
+  const AccountTokens({
+    required this.accessToken,
+    required this.refreshToken,
+    required this.deviceToken,
+  });
+
+  Map<String, dynamic> toJson() => {
+        columnAccessToken: accessToken,
+        columnRefreshToken: refreshToken,
+        columnDeviceToken: deviceToken,
+      };
+
+  factory AccountTokens.fromJson(Map<String, dynamic> json) => AccountTokens(
+        accessToken: (json[columnAccessToken] as String?) ?? '',
+        refreshToken: (json[columnRefreshToken] as String?) ?? '',
+        deviceToken: (json[columnDeviceToken] as String?) ?? '',
+      );
+}
+
+abstract class AccountTokenStorage {
+  Future<AccountTokens?> read(int accountId);
+  Future<void> write(int accountId, AccountTokens tokens);
+  Future<void> delete(int accountId);
+}
+
+class FlutterSecureAccountTokenStorage implements AccountTokenStorage {
+  static const String _keyPrefix = 'pixez_account_oauth_tokens_';
+
+  final FlutterSecureStorage _storage;
+
+  const FlutterSecureAccountTokenStorage([FlutterSecureStorage? storage])
+      : _storage = storage ?? const FlutterSecureStorage();
+
+  String _keyFor(int accountId) => '$_keyPrefix$accountId';
+
+  @override
+  Future<AccountTokens?> read(int accountId) async {
+    final raw = await _storage.read(key: _keyFor(accountId));
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      return null;
+    }
+    return AccountTokens.fromJson(decoded);
+  }
+
+  @override
+  Future<void> write(int accountId, AccountTokens tokens) async {
+    await _storage.write(
+      key: _keyFor(accountId),
+      value: jsonEncode(tokens.toJson()),
+    );
+  }
+
+  @override
+  Future<void> delete(int accountId) async {
+    await _storage.delete(key: _keyFor(accountId));
+  }
+}
+
 class AccountProvider {
+  static AccountTokenStorage defaultTokenStorage =
+      const FlutterSecureAccountTokenStorage();
+
+  final AccountTokenStorage _tokenStorage;
   late Database db;
+
+  AccountProvider({AccountTokenStorage? tokenStorage})
+      : _tokenStorage = tokenStorage ?? defaultTokenStorage;
 
   Future open() async {
     String databasesPath = (await getDatabasesPath());
@@ -72,11 +148,119 @@ create table $tableAccount (
   )
 ''');
     });
+    await _migratePlaintextTokens();
+  }
+
+  Map<String, dynamic> _scrubbedRowMap(AccountPersist todo) {
+    final map = Map<String, dynamic>.from(todo.toJson());
+    map[columnAccessToken] = '';
+    map[columnRefreshToken] = '';
+    map[columnDeviceToken] = '';
+    return map;
+  }
+
+  Future<AccountPersist> _hydrateAccount(Map<String, dynamic> row) async {
+    final account = AccountPersist.fromJson(row);
+    final id = account.id;
+    if (id == null) {
+      return account;
+    }
+    try {
+      final tokens = await _tokenStorage.read(id);
+      if (tokens != null) {
+        account.accessToken = tokens.accessToken;
+        account.refreshToken = tokens.refreshToken;
+        account.deviceToken = tokens.deviceToken;
+      }
+    } catch (_) {
+      // Gracefully degrade if platform secure storage (Android Keystore /
+      // desktop keyring) is unavailable so app startup does not crash.
+    }
+    return account;
+  }
+
+  Future<void> _migratePlaintextTokens() async {
+    final rows = await db.query(
+      tableAccount,
+      columns: [
+        columnId,
+        columnAccessToken,
+        columnRefreshToken,
+        columnDeviceToken,
+      ],
+      where:
+          "$columnAccessToken != '' OR $columnRefreshToken != '' OR $columnDeviceToken != ''",
+    );
+    if (rows.isEmpty) {
+      return;
+    }
+    bool migratedAny = false;
+    for (final row in rows) {
+      final id = row[columnId] as int?;
+      if (id == null) continue;
+      final tokens = AccountTokens(
+        accessToken: (row[columnAccessToken] as String?) ?? '',
+        refreshToken: (row[columnRefreshToken] as String?) ?? '',
+        deviceToken: (row[columnDeviceToken] as String?) ?? '',
+      );
+      try {
+        await _tokenStorage.write(id, tokens);
+        await db.update(
+          tableAccount,
+          {
+            columnAccessToken: '',
+            columnRefreshToken: '',
+            columnDeviceToken: '',
+          },
+          where: '$columnId = ?',
+          whereArgs: [id],
+        );
+        migratedAny = true;
+      } catch (_) {
+        // Keep startup non-fatal and preserve unmigrated rows if secure
+        // storage is temporarily unavailable.
+      }
+    }
+    if (migratedAny) {
+      try {
+        await db.execute('VACUUM');
+      } catch (_) {
+        // Best-effort compaction to scrub freed SQLite pages.
+      }
+    }
+  }
+
+  Future<void> _deleteTokensSafely(int id) async {
+    try {
+      await _tokenStorage.delete(id);
+    } catch (_) {
+      // Best-effort secure storage cleanup.
+    }
   }
 
   Future<AccountPersist> insert(AccountPersist todo) async {
-    todo.id = await db.insert(tableAccount, todo.toJson(),
+    final tokens = AccountTokens(
+      accessToken: todo.accessToken,
+      refreshToken: todo.refreshToken,
+      deviceToken: todo.deviceToken,
+    );
+    final existingId = todo.id;
+    if (existingId != null) {
+      await _tokenStorage.write(existingId, tokens);
+      todo.id = await db.insert(tableAccount, _scrubbedRowMap(todo),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      return todo;
+    }
+
+    final insertedId = await db.insert(tableAccount, _scrubbedRowMap(todo),
         conflictAlgorithm: ConflictAlgorithm.replace);
+    try {
+      await _tokenStorage.write(insertedId, tokens);
+    } catch (_) {
+      await db.delete(tableAccount, where: '$columnId = ?', whereArgs: [insertedId]);
+      rethrow;
+    }
+    todo.id = insertedId;
     return todo;
   }
 
@@ -93,15 +277,14 @@ create table $tableAccount (
           columnPassWord,
           columnAccount,
           columnMailAddress,
-          columnMailAddress,
           columnIsPremium,
           columnXRestrict,
           columnIsMailAuthorized
         ],
         where: '$columnId = ?',
         whereArgs: [id]);
-    if (maps.length > 0) {
-      return AccountPersist.fromJson(maps.first);
+    if (maps.isNotEmpty) {
+      return await _hydrateAccount(maps.first);
     }
     return null;
   }
@@ -118,37 +301,65 @@ create table $tableAccount (
       columnName,
       columnAccount,
       columnMailAddress,
-      columnMailAddress,
       columnPassWord,
       columnIsPremium,
       columnXRestrict,
       columnIsMailAuthorized
     ]);
 
-    if (maps.length > 0) {
-      maps.forEach((f) {
-        result.add(AccountPersist.fromJson(f));
-      });
+    for (final row in maps) {
+      result.add(await _hydrateAccount(row));
     }
     return result;
   }
 
   Future<int> delete(int id) async {
+    await _deleteTokensSafely(id);
     return await db
         .delete(tableAccount, where: '$columnId = ?', whereArgs: [id]);
   }
 
   Future<int> deleteByUserId(String userId) async {
+    final rows = await db.query(
+      tableAccount,
+      columns: [columnId],
+      where: '$columnUserId = ?',
+      whereArgs: [userId],
+    );
+    for (final row in rows) {
+      final id = row[columnId] as int?;
+      if (id != null) {
+        await _deleteTokensSafely(id);
+      }
+    }
     return await db
         .delete(tableAccount, where: '$columnUserId = ?', whereArgs: [userId]);
   }
 
   Future<int> deleteAll() async {
+    final rows = await db.query(tableAccount, columns: [columnId]);
+    for (final row in rows) {
+      final id = row[columnId] as int?;
+      if (id != null) {
+        await _deleteTokensSafely(id);
+      }
+    }
     return await db.delete(tableAccount);
   }
 
   Future<int> update(AccountPersist todo) async {
-    return await db.update(tableAccount, todo.toJson(),
+    final id = todo.id;
+    if (id != null) {
+      await _tokenStorage.write(
+        id,
+        AccountTokens(
+          accessToken: todo.accessToken,
+          refreshToken: todo.refreshToken,
+          deviceToken: todo.deviceToken,
+        ),
+      );
+    }
+    return await db.update(tableAccount, _scrubbedRowMap(todo),
         where: '$columnId = ?', whereArgs: [todo.id]);
   }
 

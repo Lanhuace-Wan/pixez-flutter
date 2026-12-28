@@ -28,7 +28,6 @@ import android.net.Uri
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.FileProvider
 import coil3.DrawableImage
 import coil3.Image
 import coil3.asDrawable
