@@ -29,13 +29,17 @@ import 'package:pixez/store/save_store.dart';
 import 'package:pixez/utils/motion_util.dart';
 
 class JobPage extends StatefulWidget {
+  final TaskPersistProvider? taskPersistProvider;
+
+  const JobPage({super.key, this.taskPersistProvider});
+
   @override
   _JobPageState createState() => _JobPageState();
 }
 
 class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   List<TaskPersist> _list = [];
-  TaskPersistProvider taskPersistProvider = TaskPersistProvider();
+  late TaskPersistProvider taskPersistProvider;
   Timer? _timer;
   late AnimationController rotationController;
   ScrollController _scrollController = ScrollController();
@@ -45,6 +49,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
 
   @override
   void initState() {
+    taskPersistProvider = widget.taskPersistProvider ?? TaskPersistProvider();
     rotationController = AnimationController(
         duration: const Duration(milliseconds: 500), vsync: this);
     _scrollController.addListener(() async {
@@ -310,28 +315,14 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                     children: <Widget>[
                       ListTile(
                         title: Text(I18n.of(context).retry_failed_tasks),
-                        onTap: () async {
-                          final results =
-                              await taskPersistProvider.getAllAccount();
-                          results.forEach((element) {
-                            if (element.status == 3) {
-                              _retryJob(element);
-                            }
-                          });
-                          Navigator.of(sheetContext).pop();
+                        onTap: () {
+                          Navigator.of(sheetContext).pop('retry_failed');
                         },
                       ),
                       ListTile(
                         title: Text(I18n.of(context).retry_seed_task),
-                        onTap: () async {
-                          final results =
-                              await taskPersistProvider.getAllAccount();
-                          results.forEach((element) {
-                            if (element.status == 0) {
-                              _retryJob(element);
-                            }
-                          });
-                          Navigator.of(sheetContext).pop();
+                        onTap: () {
+                          Navigator.of(sheetContext).pop('retry_seed');
                         },
                       ),
                       ListTile(
@@ -344,23 +335,28 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                   ),
                 );
               });
-          if (action == 'clear_completed' && mounted) {
+          if (action == 'retry_failed' && mounted) {
+            await _retryTasksByStatus(3);
+            if (mounted) {
+              await _refresh();
+            }
+          } else if (action == 'retry_seed' && mounted) {
+            await _retryTasksByStatus(0);
+            if (mounted) {
+              await _refresh();
+            }
+          } else if (action == 'clear_completed' && mounted) {
             final confirmed = await showMd3DestructiveConfirmDialog(
               context: context,
               title: I18n.of(context).clear_completed_tasks,
               confirmLabel: I18n.of(context).clear,
             );
             if (confirmed) {
-              final results = await taskPersistProvider.getAllAccount();
-              for (final element in results) {
-                if (element.status == 2) {
-                  await _deleteJob(element);
-                }
+              await _clearCompletedTasks();
+              if (mounted) {
+                await _refresh();
               }
             }
-          }
-          if (mounted) {
-            initMethod();
           }
         });
   }
@@ -640,6 +636,32 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
             : element.url == persist.url);
       });
     }
+  }
+
+  Future<void> _retryTasksByStatus(int status) async {
+    if (status == 2) return;
+    final tasks = await taskPersistProvider.getTasksByStatus(status);
+    if (tasks.isEmpty) return;
+    final urls = tasks.map((e) => e.url).toSet();
+    for (final url in urls) {
+      fetcher.jobMaps.remove(url);
+    }
+    fetcher.queue.removeWhere((element) => urls.contains(element.url));
+    await taskPersistProvider.replaceBatch(tasks);
+    for (final task in tasks) {
+      await fetcher.save(task.url, task.toIllusts(), task.fileName);
+    }
+  }
+
+  Future<void> _clearCompletedTasks() async {
+    final tasks = await taskPersistProvider.getTasksByStatus(2);
+    if (tasks.isEmpty) return;
+    await taskPersistProvider.deleteByStatus(2);
+    final urls = tasks.map((e) => e.url).toSet();
+    for (final url in urls) {
+      fetcher.jobMaps.remove(url);
+    }
+    fetcher.queue.removeWhere((element) => urls.contains(element.url));
   }
 
   Future _retryJob(TaskPersist persist) async {

@@ -104,7 +104,6 @@ class Fetcher {
   start(String pictureSource) async {
     if (receivePort.isBroadcast) return;
     await taskPersistProvider.open();
-    await taskPersistProvider.getAllAccount();
     LPrinter.d("Fetcher start");
     receivePort.listen((message) {
       try {
@@ -237,9 +236,8 @@ class Fetcher {
     String fileName,
     Illusts illusts,
   ) async {
-    var taskPersist = await taskPersistProvider.getAccount(url);
-    if (taskPersist == null) return;
-    await taskPersistProvider.update(taskPersist..status = 2);
+    final updated = await taskPersistProvider.updateStatusByUrl(url, 2);
+    if (updated == 0) return;
     File file = File(savePath + Platform.pathSeparator + fileName);
     final uint8list = await file.readAsBytes();
     await saveStore.saveToGallery(uint8list, illusts, fileName);
@@ -256,9 +254,8 @@ class Fetcher {
   }
 
   Future<void> _errorD(String url) async {
-    var taskPersist = await taskPersistProvider.getAccount(url);
-    if (taskPersist == null) return;
-    await taskPersistProvider.update(taskPersist..status = 3);
+    final updated = await taskPersistProvider.updateStatusByUrl(url, 3);
+    if (updated == 0) return;
     HapticUtil.error();
     var job = jobMaps[url];
     if (job != null) {
@@ -270,6 +267,17 @@ class Fetcher {
         ..max = 1;
     }
   }
+
+  @visibleForTesting
+  Future<void> completeForTesting(
+    String url,
+    String savePath,
+    String fileName,
+    Illusts illusts,
+  ) => _complete(url, savePath, fileName, illusts);
+
+  @visibleForTesting
+  Future<void> errorForTesting(String url) => _errorD(url);
 }
 
 class SendMessage {
