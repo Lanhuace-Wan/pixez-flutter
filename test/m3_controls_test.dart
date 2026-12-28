@@ -440,10 +440,10 @@ void main() {
         );
         expect(chipVisualSize.height, equals(32.0));
 
-        // Long-pressing tag chip opens _longPressTag dialog.
+        // Long-pressing tag chip opens _longPressTag MD3 modal bottom sheet.
         await tester.longPress(chipFinder.first);
         await tester.pumpAndSettle();
-        expect(find.byType(SimpleDialog), findsOneWidget);
+        expect(find.byType(BottomSheet), findsOneWidget);
         expect(find.text('Mute'), findsOneWidget);
       },
     );

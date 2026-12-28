@@ -427,5 +427,6 @@
   "state_caption_error_message": "Couldn't load description.",
   "state_comment_post_failed": "Failed to post comment. Your draft was kept.",
   "state_show_details": "Show details",
-  "state_hide_details": "Hide details"
+  "state_hide_details": "Hide details",
+  "add": "Add"
 }
