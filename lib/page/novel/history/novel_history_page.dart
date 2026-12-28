@@ -14,6 +14,7 @@
  */
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -38,37 +39,24 @@ class _NovelHistoryState extends State<NovelHistory> {
       return Scaffold(
         appBar: AppBar(
           title: Text(I18n.of(context).history),
-        ),
-        floatingActionButton: FloatingActionButton(
-          child: Icon(Icons.delete_forever),
-          onPressed: () async {
-            HapticUtil.selectionClick();
-            final result = await showDialog(
-                context: context,
-                builder: (context) {
-                  return AlertDialog(
-                    title: Text(
-                        "${I18n.of(context).delete} ${I18n.of(context).all}?"),
-                    actions: <Widget>[
-                      TextButton(
-                        child: Text(I18n.of(context).cancel),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                      TextButton(
-                        child: Text(I18n.of(context).ok),
-                        onPressed: () {
-                          Navigator.of(context).pop("OK");
-                        },
-                      ),
-                    ],
-                  );
-                });
-            if (result == "OK") {
-              novelHistoryStore.deleteAll();
-            }
-          },
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: "${I18n.of(context).delete} ${I18n.of(context).all}",
+              onPressed: () async {
+                HapticUtil.selectionClick();
+                final confirmed = await showMd3DestructiveConfirmDialog(
+                  context: context,
+                  title:
+                      "${I18n.of(context).delete} ${I18n.of(context).all}?",
+                  confirmLabel: I18n.of(context).delete,
+                );
+                if (confirmed) {
+                  novelHistoryStore.deleteAll();
+                }
+              },
+            ),
+          ],
         ),
         body: novelHistoryStore.data.isNotEmpty
             ? NotificationListener<ScrollNotification>(
@@ -90,11 +78,22 @@ class _NovelHistoryState extends State<NovelHistory> {
                         Leader.push(context, NovelViewerPage(id: novel.novelId));
                       },
                       trailing: IconButton(
-                          icon: Icon(Icons.delete),
-                          onPressed: () {
-                            HapticUtil.selectionClick();
+                        icon: const Icon(Icons.delete),
+                        tooltip: I18n.of(context).delete,
+                        onPressed: () async {
+                          HapticUtil.selectionClick();
+                          final confirmed =
+                              await showMd3DestructiveConfirmDialog(
+                            context: context,
+                            title: "${I18n.of(context).delete}?",
+                            content: novel.title,
+                            confirmLabel: I18n.of(context).delete,
+                          );
+                          if (confirmed) {
                             novelHistoryStore.delete(novel.novelId);
-                          }),
+                          }
+                        },
+                      ),
                     );
                   },
                   itemCount: novelHistoryStore.data.length,

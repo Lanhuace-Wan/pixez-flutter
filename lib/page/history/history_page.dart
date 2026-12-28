@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/illust_persist.dart';
@@ -30,19 +31,6 @@ import 'package:pixez/utils/haptic_util.dart';
 
 class HistoryPage extends HookConsumerWidget {
   const HistoryPage({super.key});
-
-  Widget buildAppBarUI(context) => Container(
-        child: Padding(
-          child: Text(
-            I18n.of(context).history,
-            style: Theme.of(context)
-                .textTheme
-                .headlineMedium
-                ?.copyWith(fontWeight: FontWeight.bold),
-          ),
-          padding: EdgeInsets.only(left: 20.0, top: 30.0, bottom: 30.0),
-        ),
-      );
 
   Widget buildBody(
     List<IllustPersist> data,
@@ -78,28 +66,12 @@ class HistoryPage extends HookConsumerWidget {
                     },
                     onLongPress: () async {
                       HapticUtil.heavy();
-                      final result = await showDialog(
-                          context: context,
-                          builder: (context) {
-                            return AlertDialog(
-                              title: Text("${I18n.of(context).delete}?"),
-                              actions: <Widget>[
-                                TextButton(
-                                  child: Text(I18n.of(context).cancel),
-                                  onPressed: () {
-                                    Navigator.of(context).pop();
-                                  },
-                                ),
-                                TextButton(
-                                  child: Text(I18n.of(context).ok),
-                                  onPressed: () {
-                                    Navigator.of(context).pop("OK");
-                                  },
-                                ),
-                              ],
-                            );
-                          });
-                      if (result == "OK") {
+                      final confirmed = await showMd3DestructiveConfirmDialog(
+                        context: context,
+                        title: "${I18n.of(context).delete}?",
+                        confirmLabel: I18n.of(context).delete,
+                      );
+                      if (confirmed) {
                         ref
                             .read(historyProvider.notifier)
                             .delete(data[index].illustId);
@@ -139,8 +111,8 @@ class HistoryPage extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dataFuture = ref.watch(historyProvider);
-    final _textEditingController = useTextEditingController();
-    useValueListenable(_textEditingController);
+    final textEditingController = useTextEditingController();
+    useValueListenable(textEditingController);
     useEffect(() {
       Future.delayed(Duration.zero, () async {
         await ref.read(historyProvider.notifier).fetch();
@@ -149,41 +121,59 @@ class HistoryPage extends HookConsumerWidget {
     }, []);
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-            controller: _textEditingController,
-            onChanged: (word) {
-              if (word.trim().isNotEmpty) {
-                ref.read(historyProvider.notifier).search(word.trim());
-              } else {
-                ref.read(historyProvider.notifier).fetch();
-              }
-            },
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              hintText: I18n.of(context).search_word_hint,
-            )),
+        title: Text(I18n.of(context).history),
         actions: <Widget>[
           IconButton(
-            icon: Icon(Icons.close),
+            icon: const Icon(Icons.delete_outline),
+            tooltip: "${I18n.of(context).delete} ${I18n.of(context).all}",
             onPressed: () {
-              _textEditingController.clear();
-              ref.read(historyProvider.notifier).fetch();
+              _cleanAll(context, ref);
             },
-          )
+          ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        child: Icon(Icons.delete),
-        onPressed: () {
-          _cleanAll(context, ref);
-        },
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: textEditingController,
+              onChanged: (word) {
+                if (word.trim().isNotEmpty) {
+                  ref.read(historyProvider.notifier).search(word.trim());
+                } else {
+                  ref.read(historyProvider.notifier).fetch();
+                }
+              },
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: textEditingController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: I18n.of(context).cancel,
+                        onPressed: () {
+                          textEditingController.clear();
+                          ref.read(historyProvider.notifier).fetch();
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
+                filled: true,
+                isDense: true,
+                hintText: I18n.of(context).search_word_hint,
+              ),
+            ),
+          ),
+        ),
       ),
       body: buildBody(
         dataFuture.data,
         ref,
-        query: _textEditingController.text,
+        query: textEditingController.text,
         onClearSearch: () {
-          _textEditingController.clear();
+          textEditingController.clear();
           ref.read(historyProvider.notifier).fetch();
         },
       ),
@@ -191,28 +181,12 @@ class HistoryPage extends HookConsumerWidget {
   }
 
   Future<void> _cleanAll(BuildContext context, WidgetRef ref) async {
-    final result = await showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: Text("${I18n.of(context).delete} ${I18n.of(context).all}?"),
-            actions: <Widget>[
-              TextButton(
-                child: Text(I18n.of(context).cancel),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-              ),
-              TextButton(
-                child: Text(I18n.of(context).ok),
-                onPressed: () {
-                  Navigator.of(context).pop("OK");
-                },
-              ),
-            ],
-          );
-        });
-    if (result == "OK") {
+    final confirmed = await showMd3DestructiveConfirmDialog(
+      context: context,
+      title: "${I18n.of(context).delete} ${I18n.of(context).all}?",
+      confirmLabel: I18n.of(context).delete,
+    );
+    if (confirmed) {
       ref.read(historyProvider.notifier).deleteAll();
     }
   }
