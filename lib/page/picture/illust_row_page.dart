@@ -81,6 +81,7 @@ class _IllustRowPageState extends State<IllustRowPage>
   late IllustAboutStore _aboutStore;
   late ScrollController _scrollController;
   late EasyRefreshController _refreshController;
+  late final ValueNotifier<double> _dragOffsetNotifier;
   bool tempView = false;
   @override
   void initState() {
@@ -89,6 +90,7 @@ class _IllustRowPageState extends State<IllustRowPage>
       controlFinishRefresh: true,
     );
     _scrollController = ScrollController();
+    _dragOffsetNotifier = ValueNotifier<double>(userSetting.dragStartX);
     _illustStore = widget.store ?? IllustStore(widget.id, null);
     _illustStore.fetch();
     _aboutStore = IllustAboutStore(widget.id, _refreshController);
@@ -142,6 +144,7 @@ class _IllustRowPageState extends State<IllustRowPage>
     _illustStore.dispose();
     _scrollController.dispose();
     _refreshController.dispose();
+    _dragOffsetNotifier.dispose();
     super.dispose();
   }
 
@@ -317,23 +320,24 @@ class _IllustRowPageState extends State<IllustRowPage>
           ),
         ),
       );
-    final expectWidth = IllustRowPage.computeArtworkPaneWidth(
-      constraints.maxWidth,
-      userSetting.dragStartX,
-    );
     final radio = (data.height.toDouble() / data.width);
     final screenHeight = constraints.maxHeight;
-    final height = (radio * expectWidth);
-    final centerType = height <= screenHeight;
     if (userStore == null) userStore = UserStore(data.user.id, null, data.user);
-    final dividerWidth = 28.0;
+    const dividerWidth = 28.0;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () {
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: Observer(
-        builder: (context) {
+      child: ValueListenableBuilder<double>(
+        valueListenable: _dragOffsetNotifier,
+        builder: (context, dragOffset, child) {
+          final expectWidth = IllustRowPage.computeArtworkPaneWidth(
+            constraints.maxWidth,
+            dragOffset,
+          );
+          final height = (radio * expectWidth);
+          final centerType = height <= screenHeight;
           return Container(
             child: Stack(
               children: [
@@ -352,39 +356,7 @@ class _IllustRowPageState extends State<IllustRowPage>
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: Container(
-                        color:
-                            Theme.of(context).colorScheme.surfaceContainerLow,
-                        child: EasyRefresh(
-                          controller: _refreshController,
-                          onLoad: () {
-                            _aboutStore.next();
-                          },
-                          child: CustomScrollView(
-                            controller: _scrollController,
-                            slivers: [
-                              SliverToBoxAdapter(
-                                child: Container(
-                                  height: MediaQuery.of(context).padding.top,
-                                ),
-                              ),
-                              SliverToBoxAdapter(
-                                child: IllustDetailContent(
-                                  illusts: data,
-                                  userStore: userStore,
-                                  illustStore: _illustStore,
-                                  loadAbout: () {
-                                    _loadAbout();
-                                  },
-                                ),
-                              ),
-                              _buildRecom(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    Expanded(child: child!),
                   ],
                 ),
                 Row(
@@ -393,7 +365,19 @@ class _IllustRowPageState extends State<IllustRowPage>
                     GestureDetector(
                       onTap: () {},
                       onHorizontalDragUpdate: (details) {
-                        userSetting.setDragStartX(details.localPosition.dx);
+                        _dragOffsetNotifier.value = details.localPosition.dx;
+                      },
+                      onHorizontalDragEnd: (_) {
+                        if (_dragOffsetNotifier.value !=
+                            userSetting.dragStartX) {
+                          userSetting.setDragStartX(_dragOffsetNotifier.value);
+                        }
+                      },
+                      onHorizontalDragCancel: () {
+                        if (_dragOffsetNotifier.value !=
+                            userSetting.dragStartX) {
+                          userSetting.setDragStartX(_dragOffsetNotifier.value);
+                        }
                       },
                       behavior: HitTestBehavior.translucent,
                       child: Container(width: dividerWidth),
@@ -405,6 +389,34 @@ class _IllustRowPageState extends State<IllustRowPage>
             ),
           );
         },
+        child: Container(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: EasyRefresh(
+            controller: _refreshController,
+            onLoad: () {
+              _aboutStore.next();
+            },
+            child: CustomScrollView(
+              controller: _scrollController,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Container(height: MediaQuery.of(context).padding.top),
+                ),
+                SliverToBoxAdapter(
+                  child: IllustDetailContent(
+                    illusts: data,
+                    userStore: userStore,
+                    illustStore: _illustStore,
+                    loadAbout: () {
+                      _loadAbout();
+                    },
+                  ),
+                ),
+                Observer(builder: (_) => _buildRecom()),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -412,12 +424,15 @@ class _IllustRowPageState extends State<IllustRowPage>
   SliverGrid _buildRecom() {
     return SliverGrid(
       delegate: SliverChildBuilderDelegate((BuildContext context, int index) {
-        var list = _aboutStore.illusts
-            .map((element) => IllustStore(element.id, element))
-            .toList();
         return InkWell(
           onTap: () {
+            if (index >= _aboutStore.illusts.length) {
+              return;
+            }
             HapticUtil.selectionClick();
+            final list = _aboutStore.illusts
+                .map((element) => IllustStore(element.id, element))
+                .toList();
             Leader.push(
               context,
               PictureListPage(
@@ -428,6 +443,9 @@ class _IllustRowPageState extends State<IllustRowPage>
             );
           },
           onLongPress: () async {
+            if (index >= _aboutStore.illusts.length) {
+              return;
+            }
             HapticUtil.heavy();
             final illust = _aboutStore.illusts[index];
             saveStore.saveImage(illust);
