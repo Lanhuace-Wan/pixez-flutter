@@ -52,62 +52,30 @@ class _ColorPickPageState extends State<ColorPickPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: Text(I18n.of(context).pick_a_color),
         actions: <Widget>[
           IconButton(
-              icon: Icon(Icons.edit),
+              icon: const Icon(Icons.edit),
+              tooltip: I18n.of(context).hex_color,
               onPressed: () async {
-                final TextEditingController textEditingController =
-                    TextEditingController(
-                        text: pickerColor.toHexString(
-                            includeHashSign: true,
-                            enableAlpha: false,
-                            toUpperCase: false));
-
-                String result = await showDialog(
-                    context: context,
-                    builder: (context) {
-                      return AlertDialog(
-                        title: Text("16 radix RGB"),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                        ),
-                        content: TextField(
-                          controller: textEditingController,
-                          maxLength: 6,
-                          decoration: InputDecoration(
-                              prefix: Text("color(0xff"), suffix: Text(")")),
-                        ),
-                        actions: <Widget>[
-                          TextButton(
-                              onPressed: () {
-                                final result = textEditingController.text
-                                    .trim()
-                                    .toLowerCase();
-                                if (result.length != 6) {
-                                  return;
-                                }
-                                Navigator.of(context)
-                                    .pop("color(0xff${result})");
-                              },
-                              child: Text(I18n.of(context).ok)),
-                          TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                              },
-                              child: Text(I18n.of(context).cancel)),
-                        ],
-                      );
-                    });
-                Color color = _stringToColor(result); //迅速throw出来
-                setState(() {
-                  pickerColor = color;
-                });
+                final Color? result = await showDialog<Color>(
+                  context: context,
+                  builder: (context) => _HexColorDialog(
+                    initialColor: pickerColor,
+                  ),
+                );
+                if (result != null && mounted) {
+                  setState(() {
+                    pickerColor = result;
+                  });
+                }
               }),
           IconButton(
-              icon: Icon(Icons.save),
+              icon: const Icon(Icons.save),
+              tooltip: I18n.of(context).save,
               onPressed: () {
                 Navigator.of(context).pop(pickerColor);
               })
@@ -136,19 +104,53 @@ class _ColorPickPageState extends State<ColorPickPage> {
               crossAxisCount: rowCount,
               children: [
                 for (final color in ColorPickPage.skinList)
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        pickerColor = color;
-                      });
+                  Builder(
+                    builder: (context) {
+                      final isSelected =
+                          (pickerColor.toInt() & 0x00FFFFFF) ==
+                          (color.toInt() & 0x00FFFFFF);
+                      return Semantics(
+                        button: true,
+                        selected: isSelected,
+                        child: InkWell(
+                          onTap: () {
+                            setState(() {
+                              pickerColor = color;
+                            });
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              color: color,
+                              border: isSelected
+                                  ? Border.all(
+                                      color: colorScheme.outline,
+                                      width: 2.5,
+                                    )
+                                  : null,
+                            ),
+                            child: isSelected
+                                ? Center(
+                                    child: Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surface,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color: colorScheme.primary,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      );
                     },
-                    child: Container(
-                      margin: EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        color: color,
-                      ),
-                    ),
                   )
               ],
             )
@@ -157,13 +159,92 @@ class _ColorPickPageState extends State<ColorPickPage> {
       }),
     );
   }
+}
 
-  Color _stringToColor(String colorString) {
-    String valueString =
-        colorString.split('(0x')[1].split(')')[0]; // kind of hacky..
-    int value = int.parse(valueString, radix: 16);
-    Color otherColor = new Color(value);
-    return otherColor;
+class _HexColorDialog extends StatefulWidget {
+  final Color initialColor;
+
+  const _HexColorDialog({required this.initialColor});
+
+  @override
+  State<_HexColorDialog> createState() => _HexColorDialogState();
+}
+
+class _HexColorDialogState extends State<_HexColorDialog> {
+  static final RegExp _hexPattern = RegExp(r'^[0-9a-fA-F]{6}$');
+
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.initialColor.toHexString(
+        includeHashSign: false,
+        enableAlpha: false,
+        toUpperCase: false,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text.trim();
+    final normalized = raw.startsWith('#') ? raw.substring(1) : raw;
+    if (!_hexPattern.hasMatch(normalized)) {
+      setState(() {
+        _errorText = I18n.of(context).invalid_hex_color;
+      });
+      return;
+    }
+    final parsed = colorFromHex(normalized, enableAlpha: false);
+    if (parsed == null) {
+      setState(() {
+        _errorText = I18n.of(context).invalid_hex_color;
+      });
+      return;
+    }
+    Navigator.of(context).pop(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(I18n.of(context).hex_color),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 6,
+        decoration: InputDecoration(
+          prefixText: '#',
+          errorText: _errorText,
+        ),
+        onChanged: (_) {
+          if (_errorText != null) {
+            setState(() {
+              _errorText = null;
+            });
+          }
+        },
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(I18n.of(context).cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(I18n.of(context).apply),
+        ),
+      ],
+    );
   }
 }
 
@@ -226,6 +307,10 @@ class _ThemePageState extends State<ThemePage> {
             ),
             SliverToBoxAdapter(
               child: Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
                   child: SwitchListTile(
                 value: userSetting.isAMOLED,
                 onChanged: (v) {
@@ -237,6 +322,10 @@ class _ThemePageState extends State<ThemePage> {
             ),
             SliverToBoxAdapter(
               child: Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
                   child: SwitchListTile(
                 value: userSetting.useDynamicColor,
                 onChanged: (v) async {
@@ -250,6 +339,10 @@ class _ThemePageState extends State<ThemePage> {
             if (!userSetting.useDynamicColor)
               SliverToBoxAdapter(
                 child: Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
                   child: ListTile(
                     leading: SizedBox(
                       width: 30,

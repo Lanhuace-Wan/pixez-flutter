@@ -415,5 +415,16 @@
   "state_comment_post_failed": "发送评论失败，已保留你的输入内容。",
   "state_show_details": "显示详情",
   "state_hide_details": "隐藏详情",
-  "add": "添加"
+  "add": "添加",
+  "hex_color": "十六进制颜色",
+  "invalid_hex_color": "请输入 6 位十六进制颜色代码",
+  "email": "电子邮箱",
+  "invalid_email": "请输入有效的电子邮箱地址",
+  "password_required": "请输入密码",
+  "remove_account_confirm_title": "移除账号？",
+  "remove_account_confirm_message": "确定要从此设备的已保存账号中移除“{name}”吗？",
+  "no_saved_accounts": "暂无已保存的账号",
+  "no_saved_accounts_message": "登录以添加 Pixiv 账号。",
+  "pixiv_token_hint": "Pixiv 令牌",
+  "token_required": "请输入令牌"
 }

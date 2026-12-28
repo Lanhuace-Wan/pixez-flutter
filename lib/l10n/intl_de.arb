@@ -374,5 +374,16 @@
   "invalid_regex_pattern": "Invalid regular expression",
   "clear_reply_target": "Clear reply target",
   "select_subfolder_hint": "Please select a subfolder instead of the root storage directory",
-  "add": "Hinzufügen"
+  "add": "Hinzufügen",
+  "hex_color": "Hex-Farbe",
+  "invalid_hex_color": "Geben Sie einen 6-stelligen Hex-Farbcode ein",
+  "email": "E-Mail",
+  "invalid_email": "Bitte geben Sie eine gültige E-Mail-Adresse ein",
+  "password_required": "Bitte geben Sie Ihr Passwort ein",
+  "remove_account_confirm_title": "Konto entfernen?",
+  "remove_account_confirm_message": "„{name}“ aus den gespeicherten Konten auf diesem Gerät entfernen?",
+  "no_saved_accounts": "Keine gespeicherten Konten",
+  "no_saved_accounts_message": "Melden Sie sich an, um ein Pixiv-Konto hinzuzufügen.",
+  "pixiv_token_hint": "Pixiv-Token",
+  "token_required": "Bitte geben Sie ein Token ein"
 }

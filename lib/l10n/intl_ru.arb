@@ -372,5 +372,16 @@
   "invalid_regex_pattern": "Invalid regular expression",
   "clear_reply_target": "Clear reply target",
   "select_subfolder_hint": "Please select a subfolder instead of the root storage directory",
-  "add": "Добавить"
+  "add": "Добавить",
+  "hex_color": "HEX-цвет",
+  "invalid_hex_color": "Введите 6-значный HEX-код цвета",
+  "email": "Эл. почта",
+  "invalid_email": "Введите корректный адрес эл. почты",
+  "password_required": "Введите пароль",
+  "remove_account_confirm_title": "Удалить аккаунт?",
+  "remove_account_confirm_message": "Удалить «{name}» из сохранённых аккаунтов на этом устройстве?",
+  "no_saved_accounts": "Нет сохранённых аккаунтов",
+  "no_saved_accounts_message": "Войдите, чтобы добавить аккаунт Pixiv.",
+  "pixiv_token_hint": "Токен Pixiv",
+  "token_required": "Введите токен"
 }

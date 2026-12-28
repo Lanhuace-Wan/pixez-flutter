@@ -12,6 +12,8 @@ class TokenPage extends StatefulWidget {
 
 class _TokenPageState extends State<TokenPage> {
   String errorMessage = "";
+  String? _inputError;
+  bool _isSubmitting = false;
   TextEditingController userNameController = TextEditingController();
 
   @override
@@ -21,9 +23,20 @@ class _TokenPageState extends State<TokenPage> {
   }
 
   Future<void> _submit() async {
-    if (userNameController.text.isEmpty) return;
+    if (_isSubmitting) return;
+    final token = userNameController.text.trim();
+    if (token.isEmpty) {
+      setState(() {
+        _inputError = I18n.of(context).token_required;
+      });
+      return;
+    }
+    setState(() {
+      _isSubmitting = true;
+      _inputError = null;
+      errorMessage = "";
+    });
     try {
-      String token = userNameController.text.toString();
       var response1 = await oAuthClient.postRefreshAuthToken(
         refreshToken: token,
       );
@@ -31,7 +44,7 @@ class _TokenPageState extends State<TokenPage> {
         response1.data,
       ).response;
       final user = accountResponse.user;
-      AccountProvider accountProvider = new AccountProvider();
+      AccountProvider accountProvider = AccountProvider();
       await accountProvider.open();
       await accountProvider.deleteByUserId(user.id);
       var accountPersist = AccountPersist(
@@ -50,18 +63,26 @@ class _TokenPageState extends State<TokenPage> {
       );
       await accountProvider.insert(accountPersist);
       await accountStore.fetch();
+      if (!mounted) return;
       Leader.pushUntilHome(context);
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         errorMessage = e.toString();
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Token'),
+      title: Text(I18n.of(context).token),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,9 +90,19 @@ class _TokenPageState extends State<TokenPage> {
           TextFormField(
             maxLines: 1,
             autofocus: true,
-            decoration: const InputDecoration(hintText: 'Pixiv token'),
+            enabled: !_isSubmitting,
+            decoration: InputDecoration(
+              hintText: I18n.of(context).pixiv_token_hint,
+              errorText: _inputError,
+            ),
             controller: userNameController,
-            autofillHints: [AutofillHints.username],
+            onChanged: (_) {
+              if (_inputError != null) {
+                setState(() {
+                  _inputError = null;
+                });
+              }
+            },
             onFieldSubmitted: (_) => _submit(),
           ),
           Visibility(
@@ -82,10 +113,19 @@ class _TokenPageState extends State<TokenPage> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
           child: Text(I18n.of(context).cancel),
         ),
-        FilledButton(onPressed: _submit, child: Text(I18n.of(context).submit)),
+        FilledButton(
+          onPressed: _isSubmitting ? null : _submit,
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(I18n.of(context).submit),
+        ),
       ],
     );
   }
@@ -101,7 +141,7 @@ class _TokenPageState extends State<TokenPage> {
           child: Text(
             errorMessage,
             textAlign: TextAlign.start,
-            style: TextStyle(color: Colors.redAccent),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ),

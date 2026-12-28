@@ -373,5 +373,16 @@
   "invalid_regex_pattern": "Invalid regular expression",
   "clear_reply_target": "Clear reply target",
   "select_subfolder_hint": "Please select a subfolder instead of the root storage directory",
-  "add": "Ekle"
+  "add": "Ekle",
+  "hex_color": "Hex rengi",
+  "invalid_hex_color": "6 haneli bir hex renk kodu girin",
+  "email": "E-posta",
+  "invalid_email": "Lütfen geçerli bir e-posta adresi girin",
+  "password_required": "Lütfen şifrenizi girin",
+  "remove_account_confirm_title": "Hesap kaldırılsın mı?",
+  "remove_account_confirm_message": "\"{name}\" bu cihazdaki kayıtlı hesaplardan kaldırılsın mı?",
+  "no_saved_accounts": "Kayıtlı hesap yok",
+  "no_saved_accounts_message": "Pixiv hesabı eklemek için giriş yapın.",
+  "pixiv_token_hint": "Pixiv belirteci",
+  "token_required": "Lütfen bir belirteç girin"
 }

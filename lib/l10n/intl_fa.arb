@@ -341,5 +341,16 @@
   "invalid_regex_pattern": "Invalid regular expression",
   "clear_reply_target": "Clear reply target",
   "select_subfolder_hint": "Please select a subfolder instead of the root storage directory",
-  "add": "افزودن"
+  "add": "افزودن",
+  "hex_color": "رنگ هگز",
+  "invalid_hex_color": "یک کد رنگ هگز ۶ رقمی وارد کنید",
+  "email": "ایمیل",
+  "invalid_email": "لطفاً یک نشانی ایمیل معتبر وارد کنید",
+  "password_required": "لطفاً گذرواژه خود را وارد کنید",
+  "remove_account_confirm_title": "حذف حساب کاربری؟",
+  "remove_account_confirm_message": "آیا «{name}» از حساب‌های ذخیره‌شده در این دستگاه حذف شود؟",
+  "no_saved_accounts": "هیچ حساب ذخیره‌شده‌ای وجود ندارد",
+  "no_saved_accounts_message": "برای افزودن حساب Pixiv وارد شوید.",
+  "pixiv_token_hint": "توکن Pixiv",
+  "token_required": "لطفاً یک توکن وارد کنید"
 }

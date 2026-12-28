@@ -372,5 +372,16 @@
   "invalid_regex_pattern": "Invalid regular expression",
   "clear_reply_target": "Clear reply target",
   "select_subfolder_hint": "Please select a subfolder instead of the root storage directory",
-  "add": "Idagdag"
+  "add": "Idagdag",
+  "hex_color": "Hex na kulay",
+  "invalid_hex_color": "Maglagay ng 6-digit na hex color code",
+  "email": "Email",
+  "invalid_email": "Maglagay ng wastong email address",
+  "password_required": "Ilagay ang iyong password",
+  "remove_account_confirm_title": "Alisin ang account?",
+  "remove_account_confirm_message": "Alisin ang \"{name}\" sa mga naka-save na account sa device na ito?",
+  "no_saved_accounts": "Walang naka-save na account",
+  "no_saved_accounts_message": "Mag-sign in upang magdagdag ng Pixiv account.",
+  "pixiv_token_hint": "Pixiv token",
+  "token_required": "Maglagay ng token"
 }
