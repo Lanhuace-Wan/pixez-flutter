@@ -2,6 +2,7 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -25,9 +26,11 @@ class _State extends ConsumerState<NovelWatchList> {
     final controller = ref
         .watch(novelWatchListStoreProvider.notifier)
         .controller;
-    final series = ref.watch(
-      novelWatchListStoreProvider.select((e) => e.series),
-    );
+    final state = ref.watch(novelWatchListStoreProvider);
+    final series = state.series;
+    final isLoading = state.isLoading;
+    final errorMessage = state.errorMessage;
+    final model = state.model;
     useEffect(() {
       Future.delayed(Duration.zero, () {
         ref.read(novelWatchListStoreProvider.notifier).fetch();
@@ -39,21 +42,57 @@ class _State extends ConsumerState<NovelWatchList> {
       header: PixezDefault.header(context),
       footer: PixezDefault.footer(context),
       onRefresh: () async {
-        ref.read(novelWatchListStoreProvider.notifier).fetch();
+        await ref.read(novelWatchListStoreProvider.notifier).fetch();
       },
       onLoad: () async {
-        ref.read(novelWatchListStoreProvider.notifier).loadMore();
+        await ref.read(novelWatchListStoreProvider.notifier).loadMore();
       },
       childBuilder: (context, physics) {
+        final Widget contentSliver;
+        if (series.isEmpty) {
+          if (errorMessage != null) {
+            contentSliver = SliverFillRemaining(
+              hasScrollBody: false,
+              child: AppErrorView(
+                rawError: errorMessage,
+                onRetry: () {
+                  ref.read(novelWatchListStoreProvider.notifier).fetch();
+                },
+              ),
+            );
+          } else if (isLoading || model == null) {
+            contentSliver = const SliverFillRemaining(
+              hasScrollBody: false,
+              child: AppLoadingView(),
+            );
+          } else {
+            final l10n = I18n.of(context);
+            contentSliver = SliverFillRemaining(
+              hasScrollBody: false,
+              child: AppEmptyView(
+                icon: Icons.bookmarks_outlined,
+                title: l10n.state_empty_title,
+                message: l10n.state_empty_message,
+                actionLabel: l10n.refresh,
+                actionIcon: Icons.refresh_rounded,
+                useTonalAction: true,
+                onAction: () {
+                  ref.read(novelWatchListStoreProvider.notifier).fetch();
+                },
+              ),
+            );
+          }
+        } else {
+          contentSliver = SliverList(
+            delegate: SliverChildBuilderDelegate((context, index) {
+              return NovelSeriesItem(data: series[index]);
+            }, childCount: series.length),
+          );
+        }
+
         return CustomScrollView(
           physics: physics,
-          slivers: [
-            SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                return NovelSeriesItem(data: series[index]);
-              }, childCount: series.length),
-            ),
-          ],
+          slivers: [contentSliver],
         );
       },
     );

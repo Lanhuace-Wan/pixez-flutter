@@ -15,19 +15,18 @@
  */
 
 import 'package:easy_refresh/easy_refresh.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixez_default_header.dart';
-import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/sort_group.dart';
+import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
-import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/network/api_client.dart';
-import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
+import 'package:pixez/page/novel/component/novel_card.dart';
 import 'package:pixez/page/novel/component/novel_lighting_store.dart';
-import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/page/user/works/works_page.dart';
-import 'package:pixez/exts.dart';
 
 class NovelUserBookmarkPage extends StatefulWidget {
   final int id;
@@ -91,18 +90,36 @@ class _NovelUserBookmarkPageState extends State<NovelUserBookmarkPage> {
                           ),
                     if (userIsMe)
                       SliverPersistentHeader(
-                          delegate: SliverChipDelegate(Container(
+                        delegate: SliverChipDelegate(
+                          Container(
+                            color: Theme.of(context).colorScheme.surface,
                             child: Center(
-                              child: IconButton(
-                                  icon: Icon(Icons.list),
-                                  onPressed: () {
-                                    _buildShowModalBottomSheet(context);
-                                  }),
+                              child: SortGroup(
+                                children: [
+                                  I18n.of(context).public,
+                                  I18n.of(context).private,
+                                ],
+                                initIndex: restrict == 'private' ? 1 : 0,
+                                onChange: (index) {
+                                  final nextRestrict =
+                                      index == 0 ? 'public' : 'private';
+                                  setState(() {
+                                    restrict = nextRestrict;
+                                  });
+                                  _store.source = () =>
+                                      apiClient.getUserBookmarkNovel(
+                                          widget.id, nextRestrict);
+                                  _store.fetch();
+                                },
+                              ),
                             ),
-                          )),
-                          pinned: true),
+                          ),
+                          height: 52,
+                        ),
+                        pinned: true,
+                      ),
                     const HeaderLocator.sliver(),
-                    _buildListBody(),
+                    _buildListBody(context),
                     const FooterLocator.sliver(),
                   ],
                 );
@@ -112,154 +129,54 @@ class _NovelUserBookmarkPageState extends State<NovelUserBookmarkPage> {
     );
   }
 
-  _buildListBody() {
-    _store.novels.removeWhere((element) => element.novel?.hateByUser() == true);
-    return SliverList(
-        delegate: SliverChildBuilderDelegate((context, index) {
-      Novel novel = _store.novels[index].novel!;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-        child: InkWell(
-          onTap: () {
-            Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-                builder: (BuildContext context) => NovelViewerPage(
-                      id: novel.id,
-                      novelStore: _store.novels[index],
-                    )));
-          },
-          child: Card(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8.0),
-                        child: PixivImage(
-                          novel.imageUrls.medium,
-                          width: 80,
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding:
-                                  const EdgeInsets.only(top: 8.0, left: 8.0),
-                              child: Text(
-                                novel.title,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodyLarge,
-                                maxLines: 3,
-                              ),
-                            ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8.0),
-                              child: Text(
-                                novel.user.name,
-                                maxLines: 1,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall!
-                                    .copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .secondary),
-                              ),
-                            ),
-                            Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 8.0),
-                              child: Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 2,
-                                runSpacing: 0,
-                                children: [
-                                  for (var f in novel.tags)
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 1),
-                                      child: Text(
-                                        f.name,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    )
-                                ],
-                              ),
-                            ),
-                            Container(
-                              height: 8.0,
-                            )
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.max,
-                    children: [
-                      NovelBookmarkButton(novel: novel),
-                      Text('${novel.totalBookmarks}',
-                          style: Theme.of(context).textTheme.bodySmall)
-                    ],
-                  ),
-                )
-              ],
-            ),
+  Widget _buildListBody(BuildContext context) {
+    final visibleNovels = _store.novels
+        .where((element) =>
+            element.novel != null && element.novel!.hateByUser() != true)
+        .toList();
+
+    if (visibleNovels.isEmpty) {
+      if (_store.errorMessage != null) {
+        return SliverFillRemaining(
+          hasScrollBody: false,
+          child: AppErrorView(
+            rawError: _store.errorMessage,
+            onRetry: () => _store.fetch(),
           ),
+        );
+      }
+      if (_store.isLoading || !_store.hasLoaded) {
+        return const SliverFillRemaining(
+          hasScrollBody: false,
+          child: AppLoadingView(),
+        );
+      }
+      final l10n = I18n.of(context);
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: AppEmptyView(
+          icon: Icons.bookmarks_outlined,
+          title: l10n.state_empty_title,
+          message: l10n.state_empty_message,
+          actionLabel: l10n.refresh,
+          actionIcon: Icons.refresh_rounded,
+          useTonalAction: true,
+          onAction: () => _store.fetch(),
         ),
       );
-    }, childCount: _store.novels.length));
-  }
+    }
 
-  Future _buildShowModalBottomSheet(BuildContext context) {
-    return showModalBottomSheet(
-        context: context,
-        useSafeArea: true,
-        builder: (context) {
-          return SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ListTile(
-                  title: Text(I18n.of(context).public),
-                  onTap: () {
-                    setState(() {
-                      restrict = "public";
-                    });
-                    _store.source = () =>
-                        apiClient.getUserBookmarkNovel(widget.id, "public");
-                    _store.controller.callRefresh();
-                    Navigator.of(context).pop();
-                  },
-                ),
-                ListTile(
-                  title: Text(I18n.of(context).private),
-                  onTap: () {
-                    setState(() {
-                      restrict = "private";
-                    });
-                    _store.source = () =>
-                        apiClient.getUserBookmarkNovel(widget.id, "private");
-                    _store.controller.callRefresh();
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ],
-            ),
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final novelStore = visibleNovels[index];
+          return NovelCard(
+            novel: novelStore.novel!,
+            novelStore: novelStore,
           );
-        });
+        },
+        childCount: visibleNovels.length,
+      ),
+    );
   }
 }

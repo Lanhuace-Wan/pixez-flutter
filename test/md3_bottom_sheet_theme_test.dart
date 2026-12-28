@@ -215,8 +215,8 @@ void main() {
     );
   });
 
-  group('Static audit across all 19 showModalBottomSheet call sites', () {
-    test('all 19 call sites use global theme and useSafeArea: true', () {
+  group('Static audit across all 18 showModalBottomSheet call sites', () {
+    test('all 18 call sites use global theme and useSafeArea: true', () {
       final libDir = Directory('lib');
       final dartFiles = libDir
           .listSync(recursive: true)
@@ -260,7 +260,7 @@ void main() {
         }
       }
 
-      expect(totalCallSites, 19);
+      expect(totalCallSites, 18);
 
       // Verify AppTheme.buildTheme wires buildAppBottomSheetTheme for light,
       // dark, and AMOLED themes and main.dart delegates to AppTheme.buildTheme.
