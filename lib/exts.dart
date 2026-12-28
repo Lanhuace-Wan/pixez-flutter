@@ -18,6 +18,7 @@ import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/novel_recom_response.dart';
+import 'package:pixez/store/save_path_utils.dart';
 
 @visibleForTesting
 void Function()? debugOnHateByUserEvaluated;
@@ -53,17 +54,7 @@ extension TimeExts on String {
   }
 
   String toLegal() {
-    return this
-        .replaceAll("/", "")
-        .replaceAll("\\", "")
-        .replaceAll(":", "")
-        .replaceAll("*", "")
-        .replaceAll("?", "")
-        .replaceAll(">", "")
-        .replaceAll("|", "")
-        .replaceAll("<", "")
-        .replaceAll('"', "")
-        .replaceAll(RegExp(r'[\x00-\x1F\x7F]'), "");
+    return sanitizePathSegment(this);
   }
 }
 
