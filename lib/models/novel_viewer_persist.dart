@@ -41,21 +41,76 @@ final String cOffset = "offset";
 final String cBook = "book";
 
 class NovelViewerPersistProvider {
-  late Database db;
+  static const String novelIdIndexName = 'idx_novel_viewer_persist_novel_id';
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, 'NovelViewerPersist.db');
-    db = await openDatabase(path, version: 1,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Database? _db;
+  Future<void>? _opening;
+
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+
+  void _createTableV2(Batch batch) {
+    batch.execute('''
 create table $tableNovelViewerPersist ( 
   $cid integer primary key autoincrement, 
   $cNovel_id integer not null,
   $cOffset REAL NOT NULL
   )
 ''');
-    });
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS $novelIdIndexName
+ON $tableNovelViewerPersist($cNovel_id)
+''');
+  }
+
+  void _updateTableV1ToV2(Batch batch) {
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS $novelIdIndexName
+ON $tableNovelViewerPersist($cNovel_id)
+''');
+  }
+
+  Future<void> open({String? path}) async {
+    if (_db != null && _db!.isOpen) return;
+    if (_opening != null) {
+      await _opening;
+      if (_db != null && _db!.isOpen) return;
+    }
+    final openingFuture = _openInternal(path: path);
+    _opening = openingFuture;
+    try {
+      await openingFuture;
+    } finally {
+      if (identical(_opening, openingFuture)) {
+        _opening = null;
+      }
+    }
+  }
+
+  Future<void> _openInternal({String? path}) async {
+    final String dbPath;
+    if (path != null) {
+      dbPath = path;
+    } else {
+      String databasesPath = (await getDatabasesPath());
+      dbPath = join(databasesPath, 'NovelViewerPersist.db');
+    }
+    _db = await openDatabase(
+      dbPath,
+      version: 2,
+      onCreate: (Database db, int version) async {
+        final batch = db.batch();
+        _createTableV2(batch);
+        await batch.commit();
+      },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        final batch = db.batch();
+        if (oldVersion < 2) {
+          _updateTableV1ToV2(batch);
+        }
+        await batch.commit();
+      },
+    );
   }
 
   Future<NovelViewerPersist> insert(NovelViewerPersist todo) async {
@@ -108,7 +163,13 @@ create table $tableNovelViewerPersist (
         where: '$cid = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future<void> close() async {
+    final database = _db;
+    _db = null;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 
   Future deleteAll() async {
     return await db.delete(tableNovelViewerPersist);

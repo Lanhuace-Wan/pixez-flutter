@@ -14,6 +14,7 @@
  *
  */
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -34,9 +35,27 @@ part 'novel_store.g.dart';
 class NovelStore = _NovelStoreBase with _$NovelStore;
 
 abstract class _NovelStoreBase with Store {
-  final int id;
+  static final NovelViewerPersistProvider _sharedPersistProvider =
+      NovelViewerPersistProvider();
 
-  _NovelStoreBase(this.id, this.novel);
+  final int id;
+  final ApiClient _apiClient;
+  final NovelViewerPersistProvider _novelViewerPersistProvider;
+  final Future<void> Function(Novel)? _insertHistory;
+  final Future<List<NovelSpansData>> Function(NovelWebResponse)? _computeSpans;
+
+  _NovelStoreBase(
+    this.id,
+    this.novel, {
+    ApiClient? client,
+    NovelViewerPersistProvider? persistProvider,
+    Future<void> Function(Novel)? insertHistory,
+    Future<List<NovelSpansData>> Function(NovelWebResponse)? computeSpans,
+  })  : _apiClient = client ?? apiClient,
+        _novelViewerPersistProvider =
+            persistProvider ?? _sharedPersistProvider,
+        _insertHistory = insertHistory,
+        _computeSpans = computeSpans;
 
   @observable
   Novel? novel;
@@ -51,9 +70,6 @@ abstract class _NovelStoreBase with Store {
   double bookedOffset = 0.0;
   @observable
   List<NovelSpansData> spans = [];
-
-  NovelViewerPersistProvider _novelViewerPersistProvider =
-      NovelViewerPersistProvider();
 
   @action
   bookPosition(double offset) async {
@@ -73,24 +89,58 @@ abstract class _NovelStoreBase with Store {
     positionBooked = false;
   }
 
+  Future<({NovelWebResponse textResponse, List<NovelSpansData> spans})>
+      _fetchTextAndSpans() async {
+    final response = await _apiClient.webviewNovel(id);
+    final json = parseNovelJsonFromHtml(response.data);
+    if (json == null) {
+      throw FormatException('Unable to parse novel data from Pixiv HTML');
+    }
+    final parsedResponse = NovelWebResponse.fromJson(jsonDecode(json));
+    final computedSpans = _computeSpans != null
+        ? await _computeSpans(parsedResponse)
+        : await compute(buildSpans, parsedResponse);
+    return (textResponse: parsedResponse, spans: computedSpans);
+  }
+
+  Future<Novel> _fetchNovelDetail() async {
+    final Response response = await _apiClient.getNovelDetail(id);
+    return Novel.fromJson(response.data['novel']);
+  }
+
   @action
   Future<void> fetch() async {
     errorMessage = null;
     try {
       bookedOffset = 0.0;
-      final response = await apiClient.webviewNovel(id);
-      final json = parseNovelJsonFromHtml(response.data);
-      if (json == null) {
-        throw FormatException('Unable to parse novel data from Pixiv HTML');
+      final textFuture = _fetchTextAndSpans();
+      final detailFuture = novel == null ? _fetchNovelDetail() : null;
+      unawaited(Future<void>.sync(fetchOffset).catchError((_) {}));
+
+      late final ({
+        NovelWebResponse textResponse,
+        List<NovelSpansData> spans,
+      }) textResult;
+      late final Novel resolvedNovel;
+      if (detailFuture != null) {
+        final results = await Future.wait<Object>(
+          [textFuture, detailFuture],
+          eagerError: true,
+        );
+        textResult = results[0]
+            as ({NovelWebResponse textResponse, List<NovelSpansData> spans});
+        resolvedNovel = results[1] as Novel;
+      } else {
+        textResult = await textFuture;
+        resolvedNovel = novel!;
       }
-      novelTextResponse = NovelWebResponse.fromJson(jsonDecode(json));
-      spans = await compute(buildSpans, novelTextResponse!);
+
+      novelTextResponse = textResult.textResponse;
+      spans = textResult.spans;
       if (novel == null) {
-        Response response = await apiClient.getNovelDetail(id);
-        novel = Novel.fromJson(response.data['novel']);
+        novel = resolvedNovel;
       }
-      novelHistoryStore.insert(novel!);
-      fetchOffset();
+      (_insertHistory ?? novelHistoryStore.insert)(novel!);
     } catch (e) {
       print(e);
       errorMessage = e.toString();
