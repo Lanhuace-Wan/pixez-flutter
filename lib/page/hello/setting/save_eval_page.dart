@@ -19,6 +19,7 @@ class SaveEvalPage extends StatefulWidget {
 class _SaveEvalPageState extends State<SaveEvalPage> {
   late TextEditingController _textEditingController;
   String? _fileName;
+  String? _evalError;
   String? _clipboardNotice;
   bool _clipboardNoticeIsError = false;
   Illusts _illusts = Illusts(
@@ -86,96 +87,144 @@ function eval(illust, index, mime) {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text("Script"),
+        title: Text(I18n.of(context).script),
         actions: [
           IconButton(
-              onPressed: () async {
-                await userSetting.setFileNameEval(0);
-                Navigator.of(context).pop();
-              },
-              icon: Icon(Icons.cancel)),
-          IconButton(
-              onPressed: () async {
-                final text = _textEditingController.text.trim();
-                if (text.isEmpty) return;
+            tooltip: I18n.of(context).apply_script_tooltip,
+            onPressed: () async {
+              final text = _textEditingController.text.trim();
+              if (text.isEmpty) {
+                setState(() {
+                  _evalError = I18n.of(context).script_eval_empty_error;
+                });
+                return;
+              }
+              try {
                 final string =
                     await saveStore.testEvalName(text, _illusts, 1, "png");
+                if (!mounted) return;
                 if (string.isEmpty) {
-                  Toaster.showText("func eval error");
+                  setState(() {
+                    _fileName = null;
+                    _evalError = I18n.of(context).script_eval_empty_error;
+                  });
                   return;
                 }
+                setState(() {
+                  _fileName = string;
+                  _evalError = null;
+                });
                 await userSetting.setNameEval(text);
                 await userSetting.setFileNameEval(1);
+                if (!mounted) return;
                 Navigator.of(context).pop();
-              },
-              icon: Icon(Icons.check))
+              } catch (e) {
+                if (!mounted) return;
+                setState(() {
+                  _fileName = null;
+                  _evalError = I18n.of(context).script_eval_failed(e.toString());
+                });
+              }
+            },
+            icon: const Icon(Icons.check),
+          ),
         ],
       ),
       body: SingleChildScrollView(
         child: Column(
           children: [
-            Container(
-              height: 12,
-            ),
+            const SizedBox(height: 4),
             ListTile(
+              dense: true,
               title: Text(I18n.of(context).script_page_hint),
             ),
             ListTile(
-              title: Text("Example output file name:"),
-              subtitle: Text(_fileName ?? "undefined"),
+              dense: true,
+              title: Text(I18n.of(context).example_output_file_name),
+              subtitle: Text(_fileName ?? I18n.of(context).undefined),
             ),
+            if (_evalError != null)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                child: Material(
+                  color: colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8.0),
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(
+                      Icons.error_outline,
+                      color: colorScheme.onErrorContainer,
+                    ),
+                    title: Text(
+                      _evalError!,
+                      style: TextStyle(color: colorScheme.onErrorContainer),
+                    ),
+                  ),
+                ),
+              ),
             if (_clipboardNotice != null)
               Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
                 child: Material(
                   color: _clipboardNoticeIsError
-                      ? Theme.of(context).colorScheme.errorContainer
-                      : Theme.of(context).colorScheme.secondaryContainer,
+                      ? colorScheme.errorContainer
+                      : colorScheme.secondaryContainer,
                   borderRadius: BorderRadius.circular(8.0),
                   child: ListTile(
+                    dense: true,
                     leading: Icon(
                       _clipboardNoticeIsError
                           ? Icons.error_outline
                           : Icons.info_outline,
                       color: _clipboardNoticeIsError
-                          ? Theme.of(context).colorScheme.onErrorContainer
-                          : Theme.of(context).colorScheme.onSecondaryContainer,
+                          ? colorScheme.onErrorContainer
+                          : colorScheme.onSecondaryContainer,
                     ),
                     title: Text(
                       _clipboardNotice!,
                       style: TextStyle(
                         color: _clipboardNoticeIsError
-                            ? Theme.of(context).colorScheme.onErrorContainer
-                            : Theme.of(context)
-                                .colorScheme
-                                .onSecondaryContainer,
+                            ? colorScheme.onErrorContainer
+                            : colorScheme.onSecondaryContainer,
                       ),
                     ),
                   ),
                 ),
               ),
-            Container(
-              height: 200,
+            SizedBox(
+              height: 150,
               child: Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
                 child: TextField(
-                    expands: true,
-                    maxLines: null,
-                    keyboardType: TextInputType.multiline,
-                    controller: _textEditingController,
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(),
-                      hintText: 'Input Code here',
-                      labelText: 'Code',
-                    )),
+                  expands: true,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
+                  controller: _textEditingController,
+                  onChanged: (_) {
+                    if (_evalError != null) {
+                      setState(() {
+                        _evalError = null;
+                      });
+                    }
+                  },
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    hintText: I18n.of(context).script_code_hint,
+                    labelText: I18n.of(context).script_code_label,
+                  ),
+                ),
               ),
             ),
             ListTile(
-              leading: Icon(Icons.read_more),
-              title: Text("Read script from scheme"),
+              leading: const Icon(Icons.read_more),
+              title: Text(I18n.of(context).read_script_from_scheme),
               onTap: () async {
                 final value = await Clipboard.getData("text/plain");
                 if (!mounted) return;
@@ -190,6 +239,7 @@ function eval(illust, index, mime) {
                       _textEditingController.text = decoded.script!;
                       _clipboardNotice = notice;
                       _clipboardNoticeIsError = false;
+                      _evalError = null;
                     });
                     Toaster.showText(notice);
                     return;
@@ -206,41 +256,82 @@ function eval(illust, index, mime) {
               },
             ),
             ListTile(
-              leading: Icon(Icons.play_arrow),
-              title: Text("Run and test"),
+              leading: const Icon(Icons.play_arrow),
+              title: Text(I18n.of(context).run_and_test),
               onTap: () async {
                 final text = _textEditingController.text.trim();
-                if (text.isEmpty) return;
+                if (text.isEmpty) {
+                  setState(() {
+                    _fileName = null;
+                    _evalError = I18n.of(context).script_eval_empty_error;
+                  });
+                  return;
+                }
                 if (_clipboardNotice != null) {
                   setState(() {
                     _clipboardNotice = null;
                     _clipboardNoticeIsError = false;
                   });
                 }
-                run(text);
+                await run(text);
               },
             ),
+            Padding(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: colorScheme.error,
+                    side: BorderSide(color: colorScheme.error),
+                  ),
+                  onPressed: () async {
+                    await userSetting.setFileNameEval(0);
+                    if (!mounted) return;
+                    Navigator.of(context).pop();
+                  },
+                  icon: const Icon(Icons.block),
+                  label: Text(I18n.of(context).disable_script_mode),
+                ),
+              ),
+            ),
             ListTile(
-              title: Text("Example illust json:"),
+              title: Text(I18n.of(context).example_illust_json),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
               child: Text(_exampleJson),
-            )
+            ),
+            const SizedBox(height: 16),
           ],
         ),
       ),
     );
   }
 
-  void run(String text) async {
+  Future<void> run(String text) async {
     try {
       final string = await saveStore.testEvalName(text, _illusts, 1, "png");
+      if (!mounted) return;
+      if (string.isEmpty) {
+        setState(() {
+          _fileName = null;
+          _evalError = I18n.of(context).script_eval_empty_error;
+        });
+        return;
+      }
       setState(() {
         _fileName = string;
+        _evalError = null;
       });
     } catch (e) {
-      print(e);
+      if (!mounted) return;
+      setState(() {
+        _fileName = null;
+        _evalError = I18n.of(context).script_eval_failed(e.toString());
+      });
     }
   }
 }

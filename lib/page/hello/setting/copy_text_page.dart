@@ -27,6 +27,7 @@ class CopyTextPage extends StatefulWidget {
 
 class _CopyTextPageState extends State<CopyTextPage> {
   late TextEditingController _textEditingController;
+  final FocusNode _focusNode = FocusNode();
   final badText = ['/', '\\', ':', ' '];
 
   @override
@@ -38,36 +39,39 @@ class _CopyTextPageState extends State<CopyTextPage> {
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _textEditingController.dispose();
     super.dispose();
+  }
+
+  void _insertToken(String insertText) {
+    final currentText = _textEditingController.text;
+    final selection = _textEditingController.selection;
+    final hasValidSelection =
+        selection.isValid && selection.start >= 0 && selection.end >= 0;
+    final start = hasValidSelection ? selection.start : currentText.length;
+    final end = hasValidSelection ? selection.end : currentText.length;
+    final newText = currentText.replaceRange(start, end, insertText);
+    final newOffset = start + insertText.length;
+    _textEditingController.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: newOffset),
+    );
+    _focusNode.requestFocus();
   }
 
   _buildActionNormalText(String text) => ActionChip(
       label: Text("$text"),
       onPressed: () {
-        if (_textEditingController.selection.end == -1) return;
-        var insertText = text;
-        if (text == "_") insertText = "_";
-        final textSelection = _textEditingController.selection;
-        _textEditingController.text = _textEditingController.text
-            .replaceRange(textSelection.start, textSelection.end, insertText);
-        _textEditingController.selection = textSelection.copyWith(
-            baseOffset: textSelection.start + insertText.length,
-            extentOffset: textSelection.start + insertText.length);
+        final insertText = text == "_" ? "_" : text;
+        _insertToken(insertText);
       });
 
   _buildActionText(String text) => ActionChip(
       label: Text("$text"),
       onPressed: () {
-        if (_textEditingController.selection.end == -1) return;
-        var insertText = "{$text}";
-        if (text == "_") insertText = "_";
-        final textSelection = _textEditingController.selection;
-        _textEditingController.text = _textEditingController.text
-            .replaceRange(textSelection.start, textSelection.end, insertText);
-        _textEditingController.selection = textSelection.copyWith(
-            baseOffset: textSelection.start + insertText.length,
-            extentOffset: textSelection.start + insertText.length);
+        final insertText = text == "_" ? "_" : "{$text}";
+        _insertToken(insertText);
       });
 
   String intialFormat =
@@ -80,16 +84,24 @@ class _CopyTextPageState extends State<CopyTextPage> {
         title: Text(I18n.of(context).share_info_format),
         actions: <Widget>[
           IconButton(
-              icon: Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh),
+              tooltip: I18n.of(context).reset_to_default,
               onPressed: () async {
-                _textEditingController.text = intialFormat;
+                _textEditingController.value = TextEditingValue(
+                  text: intialFormat,
+                  selection: TextSelection.collapsed(
+                    offset: intialFormat.length,
+                  ),
+                );
                 await userSetting.setCopyInfoText(intialFormat);
               }),
           IconButton(
-              icon: Icon(Icons.save),
+              icon: const Icon(Icons.save),
+              tooltip: I18n.of(context).save,
               onPressed: () async {
                 final text = _textEditingController.text;
                 await userSetting.setCopyInfoText(text);
+                if (!mounted) return;
                 Navigator.of(context).pop();
               }),
         ],
@@ -97,12 +109,13 @@ class _CopyTextPageState extends State<CopyTextPage> {
       body: Container(
         child: ListView(children: [
           Padding(
-            padding: EdgeInsets.all(12),
+            padding: const EdgeInsets.all(12),
             child: TextField(
+                focusNode: _focusNode,
                 controller: _textEditingController,
                 maxLines: null,
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                   labelText: I18n.of(context).share_info_format,
                 )),
           ),

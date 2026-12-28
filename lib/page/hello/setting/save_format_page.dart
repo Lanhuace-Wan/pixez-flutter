@@ -14,7 +14,6 @@
  *
  */
 
-import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/i18n.dart';
@@ -28,46 +27,60 @@ class SaveFormatPage extends StatefulWidget {
 
 class _SaveFormatPageState extends State<SaveFormatPage> {
   late TextEditingController _textEditingController;
+  final FocusNode _focusNode = FocusNode();
   final badText = ['/', '\\', ':', ' '];
+  String? _errorText;
 
   @override
   void initState() {
     _textEditingController = TextEditingController(text: userSetting.format);
     super.initState();
-    _textEditingController.addListener(() {
-      bool needBack = false;
-      String beforeText = _textEditingController.text;
-      badText.forEach((element) {
-        if (_textEditingController.text.contains(element)) {
-          needBack = true;
-          beforeText = beforeText.replaceAll(element, "");
-        }
-      });
-      if (needBack) {
-        Toaster.showText("illegal text");
-        _textEditingController.text = beforeText;
-      }
-    });
   }
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _textEditingController.dispose();
     super.dispose();
+  }
+
+  String? _validateText(BuildContext context, String text) {
+    if (text.isEmpty) {
+      return I18n.of(context).save_format_empty_error;
+    }
+    if (badText.any((element) => text.contains(element))) {
+      return I18n.of(context).save_format_illegal_char_error;
+    }
+    if (!text.contains('{part}')) {
+      return I18n.of(context).save_format_lose_part_warning('{part}');
+    }
+    return null;
+  }
+
+  void _insertToken(String insertText) {
+    final currentText = _textEditingController.text;
+    final selection = _textEditingController.selection;
+    final hasValidSelection =
+        selection.isValid && selection.start >= 0 && selection.end >= 0;
+    final start = hasValidSelection ? selection.start : currentText.length;
+    final end = hasValidSelection ? selection.end : currentText.length;
+    final newText = currentText.replaceRange(start, end, insertText);
+    final newOffset = start + insertText.length;
+    _textEditingController.value = TextEditingValue(
+      text: newText,
+      selection: TextSelection.collapsed(offset: newOffset),
+    );
+    _focusNode.requestFocus();
+    setState(() {
+      _errorText = _validateText(context, newText);
+    });
   }
 
   _buildActionText(String text) => ActionChip(
       label: Text("$text"),
       onPressed: () {
-        if (_textEditingController.selection.end == -1) return;
-        var insertText = "{$text}";
-        if (text == "_") insertText = "_";
-        final textSelection = _textEditingController.selection;
-        _textEditingController.text = _textEditingController.text
-            .replaceRange(textSelection.start, textSelection.end, insertText);
-        _textEditingController.selection = textSelection.copyWith(
-            baseOffset: textSelection.start + insertText.length,
-            extentOffset: textSelection.start + insertText.length);
+        final insertText = text == "_" ? "_" : "{$text}";
+        _insertToken(insertText);
       });
   String intialFormat = "{illust_id}_p{part}";
 
@@ -78,27 +91,33 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
         title: Text(I18n.of(context).save_format),
         actions: <Widget>[
           IconButton(
-              icon: Icon(Icons.refresh),
+              icon: const Icon(Icons.refresh),
+              tooltip: I18n.of(context).reset_to_default,
               onPressed: () async {
-                _textEditingController.text = intialFormat;
+                _textEditingController.value = TextEditingValue(
+                  text: intialFormat,
+                  selection: TextSelection.collapsed(
+                    offset: intialFormat.length,
+                  ),
+                );
+                setState(() {
+                  _errorText = null;
+                });
                 await userSetting.setFormat(intialFormat);
               }),
           IconButton(
-              icon: Icon(Icons.save),
+              icon: const Icon(Icons.save),
+              tooltip: I18n.of(context).save,
               onPressed: () {
-                var needBack = false;
-                badText.forEach((element) {
-                  if (_textEditingController.text.contains(element)) {
-                    needBack = true;
-                  }
-                });
-                if (!_textEditingController.text.contains('{part}')) {
-                  Toaster.showText(I18n.of(context)
-                          .save_format_lose_part_warning('{part}'));
+                final text = _textEditingController.text;
+                final error = _validateText(context, text);
+                if (error != null) {
+                  setState(() {
+                    _errorText = error;
+                  });
                   return;
                 }
-                if (_textEditingController.text.isNotEmpty && !needBack)
-                  Navigator.of(context).pop(_textEditingController.text);
+                Navigator.of(context).pop(text);
               }),
         ],
       ),
@@ -114,11 +133,19 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: TextField(
+                focusNode: _focusNode,
                 controller: _textEditingController,
+                onChanged: (value) {
+                  setState(() {
+                    _errorText = _validateText(context, value);
+                  });
+                },
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Input File Name Format',
-                  labelText: 'File Name Format',
+                  border: const OutlineInputBorder(),
+                  hintText: I18n.of(context).input_file_name_format,
+                  labelText: I18n.of(context).file_name_format,
+                  errorText: _errorText,
+                  errorMaxLines: 3,
                 )),
           ),
           Padding(
@@ -148,8 +175,8 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
           }),
           DataTable(
             columns: <DataColumn>[
-              DataColumn(label: Text("Name")),
-              DataColumn(label: Text("Result")),
+              DataColumn(label: Text(I18n.of(context).format_table_name)),
+              DataColumn(label: Text(I18n.of(context).format_table_result)),
             ],
             rows: <DataRow>[
               DataRow(cells: [

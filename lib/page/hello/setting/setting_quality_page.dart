@@ -96,23 +96,45 @@ class _SettingQualityPageState extends State<SettingQualityPage>
     }
   }
 
+  Widget _buildSectionHeader(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Text(
+        title,
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text(I18n.of(context).quality_setting)),
       body: Observer(
         builder: (context) {
+          final portraitIndex = userSetting.crossAdapt
+              ? 3
+              : (userSetting.crossCount - 2).clamp(0, 2);
+          final landscapeIndex = userSetting.hCrossAdapt
+              ? 3
+              : (userSetting.hCrossCount - 2).clamp(0, 2);
+          final maxTaskIndex = (userSetting.maxRunningTask - 1).clamp(0, 9);
           return Container(
             child: ListView(
               children: [
+                _buildSectionHeader(context, I18n.of(context).section_general),
                 if (Platform.isAndroid)
                   ListTile(
-                    leading: Icon(Icons.android),
+                    leading: const Icon(Icons.android),
                     trailing: const Icon(Icons.arrow_right),
                     title: Text(I18n.of(context).platform_special_setting),
                     subtitle: Text(
-                      "For Android",
-                      style: TextStyle(color: Colors.green),
+                      I18n.of(context).for_android,
+                      style: TextStyle(color: colorScheme.primary),
                     ),
                     onTap: () {
                       Navigator.of(context).push(
@@ -135,170 +157,175 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                   trailing: const Icon(Icons.arrow_right),
                   onTap: () => Leader.push(context, CopyTextPage()),
                 ),
-                _buildLanguageSelect(),
-                Divider(),
-                ListTile(
+                _buildLanguageSelect(context),
+                _buildSectionHeader(
+                  context,
+                  I18n.of(context).section_display_and_layout,
+                ),
+                _SettingSelectTile(
                   leading: const Icon(Icons.feed),
                   title: Text(I18n.of(context).feed_preview_quality),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.feedPreviewQuality,
-                    items: [
-                      I18n.of(context).medium,
-                      I18n.of(context).large,
-                      I18n.of(context).source,
-                    ],
-                    onChange: (index) {
-                      userSetting.changeFeedPreviewQuality(index);
-                    },
-                  ),
+                  index: userSetting.feedPreviewQuality,
+                  items: [
+                    I18n.of(context).medium,
+                    I18n.of(context).large,
+                    I18n.of(context).source,
+                  ],
+                  onChange: (index) {
+                    userSetting.changeFeedPreviewQuality(index);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.photo),
                   title: Text(
                     I18n.of(context).illustration_detail_page_quality,
                   ),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.pictureQuality,
-                    items: [
-                      I18n.of(context).medium,
-                      I18n.of(context).large,
-                      I18n.of(context).source,
-                    ],
-                    onChange: (index) {
-                      userSetting.setPictureQuality(index);
-                    },
-                  ),
+                  index: userSetting.pictureQuality,
+                  items: [
+                    I18n.of(context).medium,
+                    I18n.of(context).large,
+                    I18n.of(context).source,
+                  ],
+                  onChange: (index) {
+                    userSetting.setPictureQuality(index);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.photo_album),
                   title: Text(I18n.of(context).manga_detail_page_quality),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.mangaQuality,
-                    items: [
-                      I18n.of(context).medium,
-                      I18n.of(context).large,
-                      I18n.of(context).source,
-                    ],
-                    onChange: (index) {
-                      userSetting.setMangaQuality(index);
-                    },
-                  ),
+                  index: userSetting.mangaQuality,
+                  items: [
+                    I18n.of(context).medium,
+                    I18n.of(context).large,
+                    I18n.of(context).source,
+                  ],
+                  onChange: (index) {
+                    userSetting.setMangaQuality(index);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.zoom_out_map),
                   title: Text(I18n.of(context).large_preview_zoom_quality),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.zoomQuality,
-                    items: [I18n.of(context).large, I18n.of(context).source],
-                    onChange: (index) {
-                      userSetting.change(index);
-                    },
-                  ),
+                  index: userSetting.zoomQuality,
+                  items: [I18n.of(context).large, I18n.of(context).source],
+                  onChange: (index) {
+                    userSetting.change(index);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.home),
                   title: Text(I18n.of(context).welcome_page),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.materialWelcomePageIndex,
-                    items: userSetting.materialWelcomePages
-                        .map((type) => _welcomePageLabel(context, type))
-                        .toList(),
-                    onChange: (index) {
-                      userSetting.setMaterialWelcomePageIndex(index);
-                    },
-                  ),
+                  index: userSetting.materialWelcomePageIndex,
+                  items: userSetting.materialWelcomePages
+                      .map((type) => _welcomePageLabel(context, type))
+                      .toList(),
+                  onChange: (index) {
+                    userSetting.setMaterialWelcomePageIndex(index);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.layers_outlined),
                   title: Text(I18n.of(context).layout_mode),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.padMode,
-                    items: [
-                      I18n.of(context).layout_mode_auto,
-                      I18n.of(context).layout_mode_single_pane,
-                      I18n.of(context).layout_mode_split_pane,
-                    ],
-                    onChange: (index) {
-                      userSetting.setPadMode(index);
-                    },
-                  ),
+                  index: userSetting.padMode,
+                  items: [
+                    I18n.of(context).layout_mode_auto,
+                    I18n.of(context).layout_mode_single_pane,
+                    I18n.of(context).layout_mode_split_pane,
+                  ],
+                  onChange: (index) {
+                    userSetting.setPadMode(index);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.stay_primary_portrait),
-                  title: Text(I18n.of(context).crosscount),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.crossAdapt
-                        ? 3
-                        : userSetting.crossCount - 2,
-                    items: ['2', '3', '4', "Adapt"],
-                    onChange: (index) async {
-                      if (index == 3) {
+                  title: Text(I18n.of(context).portrait_crosscount),
+                  index: portraitIndex,
+                  items: ['2', '3', '4', I18n.of(context).adapt],
+                  allowReselect: true,
+                  onChange: (index) async {
+                    if (index == 3) {
+                      if (!userSetting.crossAdapt) {
                         await userSetting.setCrossAdapt(true);
-                        Leader.push(context, SettingCrossAdpaterPage(h: false));
-                        return;
                       }
-                      await userSetting.setCrossAdapt(false);
-                      await userSetting.setCrossCount(index + 2);
-                      Toaster.showText(I18n.of(context).need_to_restart_app,
+                      if (!mounted) return;
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const SettingCrossAdpaterPage(h: false),
+                        ),
                       );
-                    },
-                  ),
+                      return;
+                    }
+                    final nextCount = index + 2;
+                    if (!userSetting.crossAdapt &&
+                        userSetting.crossCount == nextCount) {
+                      return;
+                    }
+                    await userSetting.setCrossAdapt(false);
+                    await userSetting.setCrossCount(nextCount);
+                    if (!mounted) return;
+                    Toaster.showText(I18n.of(context).need_to_restart_app);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.stay_primary_landscape),
-                  title: Text(I18n.of(context).crosscount),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.hCrossAdapt
-                        ? 3
-                        : userSetting.hCrossCount - 2,
-                    items: ['2', '3', '4', "Adapt"],
-                    onChange: (index) async {
-                      if (index == 3) {
+                  title: Text(I18n.of(context).landscape_crosscount),
+                  index: landscapeIndex,
+                  items: ['2', '3', '4', I18n.of(context).adapt],
+                  allowReselect: true,
+                  onChange: (index) async {
+                    if (index == 3) {
+                      if (!userSetting.hCrossAdapt) {
                         await userSetting.setHCrossAdapt(true);
-                        Leader.push(context, SettingCrossAdpaterPage(h: true));
-                        return;
                       }
-                      await userSetting.setHCrossAdapt(false);
-                      userSetting.setHCrossCount(index + 2);
-                      Toaster.showText(I18n.of(context).need_to_restart_app,
+                      if (!mounted) return;
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const SettingCrossAdpaterPage(h: true),
+                        ),
                       );
-                    },
-                  ),
+                      return;
+                    }
+                    final nextCount = index + 2;
+                    if (!userSetting.hCrossAdapt &&
+                        userSetting.hCrossCount == nextCount) {
+                      return;
+                    }
+                    await userSetting.setHCrossAdapt(false);
+                    await userSetting.setHCrossCount(nextCount);
+                    if (!mounted) return;
+                    Toaster.showText(I18n.of(context).need_to_restart_app);
+                  },
                 ),
-                ListTile(
+                _SettingSelectTile(
                   leading: const Icon(Icons.task),
                   title: Text(I18n.of(context).max_download_task_running_count),
-                  trailing: SettingSelectMenu(
-                    index: userSetting.maxRunningTask - 1,
-                    items: [
-                      ...List<String>.generate(10, (i) => "${i + 1}").toList(),
-                    ],
-                    onChange: (index) {
-                      userSetting.setMaxRunningTask(index + 1);
-                    },
-                  ),
+                  index: maxTaskIndex,
+                  items: List<String>.generate(10, (i) => "${i + 1}"),
+                  onChange: (index) {
+                    userSetting.setMaxRunningTask(index + 1);
+                  },
                 ),
                 if (_widgetTypeIndex != -1)
-                  ListTile(
+                  _SettingSelectTile(
                     leading: const Icon(Icons.widgets),
                     title: Text(I18n.of(context).appwidget_recommend_type),
-                    trailing: SettingSelectMenu(
-                      index: _widgetTypeIndex,
-                      items: [
-                        I18n.of(context).recommend,
-                        I18n.of(context).rank,
-                        I18n.of(context).news,
-                      ],
-                      onChange: (index) async {
-                        final type = _typeList[index];
-                        setState(() {
-                          _widgetTypeIndex = index;
-                        });
-                        await _saveWidgetIllustType(type);
-                      },
-                    ),
+                    index: _widgetTypeIndex,
+                    items: [
+                      I18n.of(context).recommend,
+                      I18n.of(context).rank,
+                      I18n.of(context).news,
+                    ],
+                    onChange: (index) async {
+                      final type = _typeList[index];
+                      setState(() {
+                        _widgetTypeIndex = index;
+                      });
+                      await _saveWidgetIllustType(type);
+                    },
                   ),
-                Divider(),
+                _buildSectionHeader(context, I18n.of(context).section_behavior),
                 SwitchListTile(
                   value: userSetting.isBangs,
                   title: Text(I18n.of(context).special_shaped_screen),
@@ -317,10 +344,12 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                 ),
                 SwitchListTile(
                   value: userSetting.hIsNotAllow,
-                  title: Text('H是不行的！'),
+                  title: Text(I18n.of(context).no_h),
                   onChanged: (value) async {
                     HapticUtil.light();
-                    if (!value) Toaster.showText('H是可以的！(ˉ﹃ˉ)');
+                    if (!value) {
+                      Toaster.showText(I18n.of(context).allow_h_toast);
+                    }
                     userSetting.setHIsNotAllow(value);
                   },
                 ),
@@ -410,7 +439,10 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                       }
                     },
                   ),
-                Divider(),
+                _buildSectionHeader(
+                  context,
+                  I18n.of(context).section_bookmarks_and_downloads,
+                ),
                 SwitchListTile(
                   value: userSetting.followAfterStar,
                   title: Text(I18n.of(context).follow_after_star),
@@ -457,7 +489,7 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                     userSetting.setAutoTagWhenStar(value);
                   },
                 ),
-                Divider(),
+                const SizedBox(height: 16),
               ],
             ),
           );
@@ -466,74 +498,117 @@ class _SettingQualityPageState extends State<SettingQualityPage>
     );
   }
 
-  Widget _buildLanguageSelect() {
-    return Container(
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.translate),
-            title: Text("Language"),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SettingSelectMenu(
-                  index: userSetting.languageNum,
-                  items: [...Languages.map((e) => e.language).toList()],
-                  onChange: (index) async {
-                    await userSetting.setLanguageNum(index);
-                  },
-                ),
-              ],
-            ),
-          ),
+  Widget _buildLanguageSelect(BuildContext context) {
+    final languageIndex = userSetting.languageNum.clamp(0, Languages.length - 1);
+    final langsponsors = Languages[languageIndex].sponsors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SettingSelectTile(
+          leading: const Icon(Icons.translate),
+          title: Text(I18n.of(context).language),
+          index: languageIndex,
+          items: Languages.map((e) => e.language).toList(),
+          onChange: (index) async {
+            await userSetting.setLanguageNum(index);
+          },
+        ),
+        if (langsponsors.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  Languages.map(
-                    (e) => e.language,
-                  ).toList()[userSetting.languageNum],
-                ),
-                _buildLanguageTranlators(),
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: _buildLanguageTranlators(langsponsors),
           ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _buildLanguageTranlators() {
-    final langsponsors = Languages[userSetting.languageNum].sponsors;
-    return Row(
+  Widget _buildLanguageTranlators(List<Sponsor> langsponsors) {
+    return Wrap(
+      spacing: 8.0,
+      runSpacing: 4.0,
       children: [
         for (final langsponsor in langsponsors)
           InkWell(
+            borderRadius: BorderRadius.circular(20),
             onTap: () {
               try {
-                if (Platform.isAndroid && !Constants.isGooglePlay)
+                if (Platform.isAndroid && !Constants.isGooglePlay) {
                   launchUrlString(langsponsor.uri);
+                }
               } catch (e) {}
             },
-            child: Row(
-              children: <Widget>[
-                SizedBox(
-                  child: CircleAvatar(
-                    backgroundImage: NetworkImage(langsponsor.avatar),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircleAvatar(
+                      backgroundImage: NetworkImage(langsponsor.avatar),
+                      onBackgroundImageError: (_, __) {},
+                    ),
                   ),
-                  width: 30,
-                  height: 30,
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(langsponsor.name),
-                ),
-              ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                    child: Text(langsponsor.name),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
+    );
+  }
+}
+
+class _SettingSelectTile extends StatefulWidget {
+  final Widget? leading;
+  final Widget title;
+  final int index;
+  final List<String> items;
+  final FutureOr<void> Function(int) onChange;
+  final bool allowReselect;
+
+  const _SettingSelectTile({
+    this.leading,
+    required this.title,
+    required this.index,
+    required this.items,
+    required this.onChange,
+    this.allowReselect = false,
+  });
+
+  @override
+  State<_SettingSelectTile> createState() => _SettingSelectTileState();
+}
+
+class _SettingSelectTileState extends State<_SettingSelectTile> {
+  final MenuController _menuController = MenuController();
+
+  void _toggleMenu() {
+    HapticUtil.selectionClick();
+    if (_menuController.isOpen) {
+      _menuController.close();
+    } else {
+      _menuController.open();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: widget.leading,
+      title: widget.title,
+      onTap: _toggleMenu,
+      trailing: SettingSelectMenu(
+        controller: _menuController,
+        index: widget.index,
+        items: widget.items,
+        allowReselect: widget.allowReselect,
+        onChange: widget.onChange,
+      ),
     );
   }
 }
@@ -542,11 +617,16 @@ class SettingSelectMenu extends StatefulWidget {
   final int index;
   final List<String> items;
   final FutureOr<void> Function(int) onChange;
+  final MenuController? controller;
+  final bool allowReselect;
+
   const SettingSelectMenu({
     super.key,
     required this.index,
     required this.items,
     required this.onChange,
+    this.controller,
+    this.allowReselect = false,
   });
 
   @override
@@ -556,11 +636,17 @@ class SettingSelectMenu extends StatefulWidget {
 class _SettingSelectMenuState extends State<SettingSelectMenu> {
   int _index = 0;
   late List<String> _items;
+  late MenuController _internalController;
+
+  MenuController get _effectiveController =>
+      widget.controller ?? _internalController;
+
   @override
   void initState() {
+    super.initState();
     _items = widget.items;
     _index = widget.index;
-    super.initState();
+    _internalController = MenuController();
   }
 
   @override
@@ -576,54 +662,77 @@ class _SettingSelectMenuState extends State<SettingSelectMenu> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0.0,
-      color: Theme.of(context).colorScheme.secondaryContainer,
-      child: InkWell(
-        onTap: () async {
-          HapticUtil.selectionClick();
-          final renderBox = context.findRenderObject() as RenderBox;
-          var local = renderBox.localToGlobal(Offset.zero);
-          var size = MediaQuery.of(context).size;
-          final selected = await showMenu<int>(
-            context: context,
-            position: RelativeRect.fromLTRB(
-              local.dx - 20,
-              local.dy,
-              local.dx + size.width - 20,
-              size.height + local.dy,
-            ),
-            items: <PopupMenuEntry<int>>[
-              for (int i = 0; i < _items.length; i++)
-                if (i != _index)
-                  PopupMenuItem(value: i, child: Text(_items[i])),
-            ],
-          );
-          if (selected == null || selected == _index) {
-            return;
-          }
-          setState(() {
-            _index = selected;
-          });
-          await widget.onChange(selected);
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 4.0),
-          child: Container(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [SizedBox(width: 8.0), Text("${_items[_index]}")],
-                ),
-                Icon(Icons.arrow_drop_down),
-              ],
-            ),
-            constraints: BoxConstraints(minWidth: 90),
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final safeIndex = _items.isEmpty ? 0 : _index.clamp(0, _items.length - 1);
+    final selectedLabel = _items.isEmpty ? '' : _items[safeIndex];
+
+    return MenuAnchor(
+      controller: _effectiveController,
+      menuChildren: [
+        for (int i = 0; i < _items.length; i++)
+          MenuItemButton(
+            leadingIcon: i == safeIndex
+                ? Icon(Icons.check, color: colorScheme.primary)
+                : const SizedBox(width: 24),
+            onPressed: () async {
+              HapticUtil.selectionClick();
+              if (i == safeIndex && !widget.allowReselect) {
+                return;
+              }
+              if (i != safeIndex) {
+                setState(() {
+                  _index = i;
+                });
+              }
+              await widget.onChange(i);
+            },
+            child: Text(_items[i]),
           ),
-        ),
-      ),
+      ],
+      builder: (context, controller, child) {
+        return Card(
+          elevation: 0.0,
+          margin: EdgeInsets.zero,
+          color: colorScheme.secondaryContainer,
+          child: InkWell(
+            onTap: () {
+              HapticUtil.selectionClick();
+              if (controller.isOpen) {
+                controller.close();
+              } else {
+                controller.open();
+              }
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 90, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8.0,
+                  horizontal: 12.0,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      selectedLabel,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 4.0),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
