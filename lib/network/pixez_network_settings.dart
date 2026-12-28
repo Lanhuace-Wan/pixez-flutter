@@ -103,7 +103,11 @@ class PixezNetworkSettings {
   static r.ClientSettings compatible({r.ProxySettings? proxySettings}) {
     return r.ClientSettings(
       proxySettings: proxySettings,
-      tlsSettings: r.TlsSettings(verifyCertificates: false, sni: false),
+      tlsSettings: r.TlsSettings(
+        verifyCertificates: true,
+        rootCertSource: r.RootCertSource.webpki,
+        sni: false,
+      ),
       dnsSettings: r.DnsSettings.dynamic(
         resolver: (host) async {
           final ip = _compatibleIp(host);
