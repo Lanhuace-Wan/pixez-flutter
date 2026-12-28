@@ -46,7 +46,139 @@ abstract class _MuteStoreBase with Store {
   @observable
   bool banAIIllust = false;
 
+  @observable
+  int revision = 0;
+
+  Set<String> _banUserIdSet = <String>{};
+  Set<int> _banIllustIdSet = <int>{};
+  Set<String> _banExactTagSet = <String>{};
+  List<RegExp> _banTagRegexes = const <RegExp>[];
+  bool _hasHashOrEmptyExactTag = false;
+
+  Set<String> get banUserIdSet => _banUserIdSet;
+  Set<int> get banIllustIdSet => _banIllustIdSet;
+  Set<String> get banExactTagSet => _banExactTagSet;
+  List<RegExp> get banTagRegexes => _banTagRegexes;
+
   _MuteStoreBase() {}
+
+  bool isUserMuted(int userId) => _banUserIdSet.contains(userId.toString());
+
+  bool isIllustMuted(int illustId) => _banIllustIdSet.contains(illustId);
+
+  bool matchesBannedTags(Iterable<String> tagNames) {
+    if (_banExactTagSet.isEmpty && _banTagRegexes.isEmpty) {
+      return false;
+    }
+    if (_banExactTagSet.isNotEmpty) {
+      for (final name in tagNames) {
+        if (_banExactTagSet.contains(name)) {
+          return true;
+        }
+      }
+    }
+    if (!_hasHashOrEmptyExactTag && _banTagRegexes.isEmpty) {
+      return false;
+    }
+    if (_banTagRegexes.isNotEmpty) {
+      for (final regex in _banTagRegexes) {
+        for (final name in tagNames) {
+          if (regex.hasMatch(name)) {
+            return true;
+          }
+        }
+      }
+    }
+    final buffer = StringBuffer();
+    for (final name in tagNames) {
+      buffer.write('#');
+      buffer.write(name);
+    }
+    final allText = buffer.toString();
+    if (_hasHashOrEmptyExactTag && _banExactTagSet.contains(allText)) {
+      return true;
+    }
+    for (final regex in _banTagRegexes) {
+      if (regex.hasMatch(allText)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _rebuildBanUserIdIndex() {
+    final next = <String>{};
+    for (final item in banUserIds) {
+      final userId = item.userId;
+      if (userId != null) {
+        next.add(userId);
+      }
+    }
+    _banUserIdSet = next;
+  }
+
+  void _rebuildBanTagIndex() {
+    final nextExact = <String>{};
+    final nextRegexes = <RegExp>[];
+    final activePatterns = <String>{};
+    var hasHashOrEmpty = false;
+
+    for (final item in banTags) {
+      final name = item.name;
+      nextExact.add(name);
+      if (name.isEmpty || name.startsWith('#')) {
+        hasHashOrEmpty = true;
+      }
+      final pattern = BanTagRegexCache.extractPattern(name);
+      if (pattern != null) {
+        activePatterns.add(pattern);
+        final regex = BanTagRegexCache.compile(pattern);
+        if (regex != null) {
+          nextRegexes.add(regex);
+        }
+      }
+    }
+
+    BanTagRegexCache.retainPatterns(activePatterns);
+    _banExactTagSet = nextExact;
+    _banTagRegexes = List<RegExp>.unmodifiable(nextRegexes);
+    _hasHashOrEmptyExactTag = hasHashOrEmpty;
+  }
+
+  void _rebuildBanIllustIndex() {
+    final next = <int>{};
+    for (final item in banillusts) {
+      final parsed = int.tryParse(item.illustId);
+      if (parsed != null) {
+        next.add(parsed);
+      }
+    }
+    _banIllustIdSet = next;
+  }
+
+  @action
+  void updateBanUserIds(List<BanUserIdPersist> userids) {
+    banUserIds.clear();
+    banUserIds.addAll(userids);
+    _rebuildBanUserIdIndex();
+    revision++;
+  }
+
+  @action
+  void updateBanTags(List<BanTagPersist> results) {
+    banTags.clear();
+    banTags.addAll(results);
+    _rebuildBanTagIndex();
+    revision++;
+  }
+
+  @action
+  void updateBanIllusts(List<BanIllustIdPersist> results) {
+    banillusts.clear();
+    banillusts.addAll(results);
+    _rebuildBanIllustIndex();
+    revision++;
+  }
 
   @action
   Future<void> init() async {
@@ -61,20 +193,21 @@ abstract class _MuteStoreBase with Store {
   Future<void> changeBanAI(bool value) async {
     await Prefer.setBool("ban_ai_illust", value);
     banAIIllust = value;
+    revision++;
   }
 
   @action
   Future<void> fetchBanAI() async {
     final result = Prefer.getBool("ban_ai_illust") ?? false;
     banAIIllust = result;
+    revision++;
   }
 
   @action
   Future<void> fetchBanUserIds() async {
     await banUserIdProvider.open();
     List<BanUserIdPersist> userids = await banUserIdProvider.getAllAccount();
-    banUserIds.clear();
-    banUserIds.addAll(userids);
+    updateBanUserIds(userids);
   }
 
   @action
@@ -106,8 +239,7 @@ abstract class _MuteStoreBase with Store {
   fetchBanTags() async {
     await banTagProvider.open();
     var results = await banTagProvider.getAllAccount();
-    banTags.clear();
-    banTags.addAll(results);
+    updateBanTags(results);
   }
 
   @action
@@ -137,8 +269,7 @@ abstract class _MuteStoreBase with Store {
   fetchBanIllusts() async {
     await banIllustIdProvider.open();
     var results = await banIllustIdProvider.getAllAccount();
-    banillusts.clear();
-    banillusts.addAll(results);
+    updateBanIllusts(results);
   }
 
   @action
