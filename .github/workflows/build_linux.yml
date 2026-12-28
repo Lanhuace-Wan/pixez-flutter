@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  APPIMAGETOOL_VERSION: '1.9.1'
+  APPIMAGETOOL_SHA256: 'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0'
+
 jobs:
   build:
     name: Build Linux
@@ -81,7 +85,8 @@ jobs:
           cp assets/images/icon.png AppDir/pixez.png
           cp assets/images/icon.png AppDir/.DirIcon
 
-          curl -fsSL --retry 3 https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -o appimagetool
+          curl -fsSL --retry 3 "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage" -o appimagetool
+          echo "${APPIMAGETOOL_SHA256}  appimagetool" | sha256sum -c -
           chmod +x appimagetool
           mkdir -p dist
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run AppDir dist/linux-x86_64-release.AppImage
