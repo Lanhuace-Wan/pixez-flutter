@@ -36,7 +36,7 @@ class _ZoomPageState extends State<ZoomPage> {
     return ScaffoldPage(
       content: Center(
         child: PinchZoomImage(
-          image: PixivImage(widget.url),
+          image: PixivImage(widget.url, disableResize: true),
           onZoomStart: () {
             print('Zoom started');
             setState(() {

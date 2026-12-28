@@ -14,6 +14,7 @@
  *
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -44,9 +45,13 @@ class PixivImage extends StatefulWidget {
   final double? height;
   final double? width;
   final String? host;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
+  final bool disableResize;
 
   PixivImage(
     this.url, {
+    super.key,
     this.placeWidget,
     this.fade = true,
     this.fit,
@@ -54,6 +59,9 @@ class PixivImage extends StatefulWidget {
     this.height,
     this.host,
     this.width,
+    this.memCacheWidth,
+    this.memCacheHeight,
+    this.disableResize = false,
   });
 
   @override
@@ -73,6 +81,52 @@ class _PixivImageState extends State<PixivImage> {
   bool fade = true;
   Widget? placeWidget;
 
+  ImageProvider? _trackedEvictProvider;
+  String? _trackedEvictUrl;
+  int? _trackedEvictWidth;
+  int? _trackedEvictHeight;
+
+  void _evictTrackedImage() {
+    final provider = _trackedEvictProvider;
+    _clearTrackedEvictKey();
+    if (provider != null) {
+      unawaited(provider.evict(cache: PaintingBinding.instance.imageCache));
+    }
+  }
+
+  void _clearTrackedEvictKey() {
+    _trackedEvictProvider = null;
+    _trackedEvictUrl = null;
+    _trackedEvictWidth = null;
+    _trackedEvictHeight = null;
+  }
+
+  void _trackEvictKey(
+    String targetUrl,
+    int? targetWidth,
+    int? targetHeight,
+  ) {
+    if (_trackedEvictUrl == targetUrl &&
+        _trackedEvictWidth == targetWidth &&
+        _trackedEvictHeight == targetHeight &&
+        _trackedEvictProvider != null) {
+      return;
+    }
+    _evictTrackedImage();
+    final baseProvider = CachedNetworkImageProvider(
+      targetUrl,
+      cacheManager: pixivCacheManager,
+    );
+    _trackedEvictProvider = ResizeImage.resizeIfNeeded(
+      targetWidth,
+      targetHeight,
+      baseProvider,
+    );
+    _trackedEvictUrl = targetUrl;
+    _trackedEvictWidth = targetWidth;
+    _trackedEvictHeight = targetHeight;
+  }
+
   @override
   void initState() {
     url = widget.url;
@@ -88,17 +142,42 @@ class _PixivImageState extends State<PixivImage> {
   @override
   void didUpdateWidget(covariant PixivImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
+    final urlChanged = oldWidget.url != widget.url;
+    if (urlChanged && !(enableMemoryCache ?? true)) {
+      _evictTrackedImage();
+    }
+    enableMemoryCache = widget.enableMemoryCache ?? true;
+    width = widget.width;
+    height = widget.height;
+    fit = widget.fit;
+    fade = widget.fade;
+    placeWidget = widget.placeWidget;
+    if (urlChanged) {
       setState(() {
         url = widget.url;
-        width = widget.width;
-        height = widget.height;
       });
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    if (!(enableMemoryCache ?? true)) {
+      _evictTrackedImage();
+    } else {
+      _clearTrackedEvictKey();
+    }
+    super.dispose();
+  }
+
+  Widget _buildCachedNetworkImage({
+    required int? memCacheWidth,
+    required int? memCacheHeight,
+  }) {
+    if (!(enableMemoryCache ?? true)) {
+      _trackEvictKey(url, memCacheWidth, memCacheHeight);
+    } else {
+      _clearTrackedEvictKey();
+    }
     final size = min(min(width ?? 60, height ?? 60), 60.0);
     return CachedNetworkImage(
       placeholder: widget.placeWidget == null
@@ -150,8 +229,8 @@ class _PixivImageState extends State<PixivImage> {
       fadeInDuration: widget.fade
           ? const Duration(milliseconds: 500)
           : Duration.zero,
-      // memCacheWidth: width?.toInt(),
-      // memCacheHeight: height?.toInt(),
+      memCacheWidth: memCacheWidth,
+      memCacheHeight: memCacheHeight,
       imageUrl: url,
       cacheManager: pixivCacheManager,
       height: height,
@@ -160,14 +239,89 @@ class _PixivImageState extends State<PixivImage> {
       httpHeaders: Hoster.header(url: url),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.disableResize) {
+      return _buildCachedNetworkImage(
+        memCacheWidth: null,
+        memCacheHeight: null,
+      );
+    }
+
+    final explicitMemCacheWidth = shared.sanitizeDecodeDimension(
+      widget.memCacheWidth,
+    );
+    final explicitMemCacheHeight = shared.sanitizeDecodeDimension(
+      widget.memCacheHeight,
+    );
+    if (explicitMemCacheWidth != null || explicitMemCacheHeight != null) {
+      return _buildCachedNetworkImage(
+        memCacheWidth: explicitMemCacheWidth,
+        memCacheHeight: explicitMemCacheHeight,
+      );
+    }
+
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final derivedWidth = shared.computePhysicalDecodeDimension(
+      width,
+      devicePixelRatio,
+    );
+    if (derivedWidth != null) {
+      return _buildCachedNetworkImage(
+        memCacheWidth: derivedWidth,
+        memCacheHeight: null,
+      );
+    }
+
+    final derivedHeight = shared.computePhysicalDecodeDimension(
+      height,
+      devicePixelRatio,
+    );
+    if (derivedHeight != null) {
+      return _buildCachedNetworkImage(
+        memCacheWidth: null,
+        memCacheHeight: derivedHeight,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final constraintWidth = shared.computePhysicalDecodeDimension(
+          constraints.maxWidth,
+          devicePixelRatio,
+        );
+        final constraintHeight = constraintWidth == null
+            ? shared.computePhysicalDecodeDimension(
+                constraints.maxHeight,
+                devicePixelRatio,
+              )
+            : null;
+        return _buildCachedNetworkImage(
+          memCacheWidth: constraintWidth,
+          memCacheHeight: constraintHeight,
+        );
+      },
+    );
+  }
 }
 
 class PixivProvider {
-  static ImageProvider url(String url, {String? preUrl}) {
-    return CachedNetworkImageProvider(
+  static ImageProvider url(
+    String url, {
+    String? preUrl,
+    int? maxWidth,
+    int? maxHeight,
+  }) {
+    final provider = CachedNetworkImageProvider(
       url,
       headers: Hoster.header(url: preUrl),
       cacheManager: pixivCacheManager,
+    );
+    return ResizeImage.resizeIfNeeded(
+      shared.sanitizeDecodeDimension(maxWidth),
+      shared.sanitizeDecodeDimension(maxHeight),
+      provider,
     );
   }
 }
