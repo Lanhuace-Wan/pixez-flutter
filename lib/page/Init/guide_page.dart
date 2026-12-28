@@ -35,6 +35,28 @@ class _GuidePageState extends State<GuidePage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    I18n.of(context).onboarding_step_progress(
+                      index + 1,
+                      _pageList.length,
+                    ),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8.0),
+                  LinearProgressIndicator(
+                    value: (index + 1) / _pageList.length,
+                    borderRadius: BorderRadius.circular(4.0),
+                  ),
+                ],
+              ),
+            ),
             Expanded(
               child: PageTransitionSwitcher(
                 duration: const Duration(milliseconds: 300),
@@ -82,7 +104,7 @@ class _GuidePageState extends State<GuidePage> {
                       ),
                     ),
                   ),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: () async {
                       int nextValue = index + 1;
                       if (nextValue == 1) {
@@ -102,6 +124,7 @@ class _GuidePageState extends State<GuidePage> {
                         });
                       } else if (nextValue == 2) {
                         await Prefer.setBool('guide_enable', false);
+                        if (!mounted) return;
                         Leader.pushUntilHome(context);
                       }
                     },

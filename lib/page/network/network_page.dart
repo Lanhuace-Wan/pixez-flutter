@@ -37,196 +37,242 @@ class _NetworkPageState extends State<NetworkPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: _automaticallyImplyLeading,
-      ),
-      body: Observer(
-        builder: (_) {
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  I18n.of(context).network,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(
-                  I18n.of(context).network_tip,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final content = Observer(
+      builder: (_) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              children: [
+                if (!_automaticallyImplyLeading)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
+                    child: Text(
+                      I18n.of(context).network,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12.0),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Text(
+                    I18n.of(context).network_tip,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
-              ),
-              const Padding(padding: EdgeInsets.symmetric(vertical: 5.0)),
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: _buildNetworkModeSetting(context),
-              ),
-              Visibility(
-                visible: userSetting.networkMode.allowsImageSource,
-                child: Padding(
+                const Padding(padding: EdgeInsets.symmetric(vertical: 5.0)),
+                Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Card(
-                    child: Column(
-                      children: [
-                        ListTile(
-                          title: Text(
-                            I18n.of(context).image_site,
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge!
-                                  .color,
+                  child: _buildNetworkModeSetting(context),
+                ),
+                Visibility(
+                  visible: userSetting.networkMode.allowsImageSource,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            title: Text(
+                              I18n.of(context).image_site,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge!
+                                    .color,
+                              ),
+                            ),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.refresh_outlined),
+                              onPressed: () async {
+                                await userSetting.setPictureSource(ImageHost);
+                                splashStore.setHost(ImageHost);
+                                splashStore.helloWord = "= w =";
+                                splashStore.maybeFetch();
+                                _textEditingController.text = ImageHost;
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      I18n.of(context).network_host_reset,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
-                          trailing: IconButton(
-                            icon: Icon(Icons.refresh_outlined),
-                            onPressed: () async {
-                              userSetting.setPictureSource(ImageHost);
-                              splashStore.setHost(ImageHost);
-                              splashStore.helloWord = "= w =";
-                              splashStore.maybeFetch();
-                            },
-                          ),
-                        ),
-                        Builder(
-                          builder: (context) {
-                            final colorScheme = Theme.of(context).colorScheme;
-                            final isDefaultSelected =
-                                userSetting.pictureSource == ImageHost;
-                            final isCatSelected =
-                                userSetting.pictureSource == ImageCatHost;
-                            final isCustomSelected =
-                                !isDefaultSelected && !isCatSelected;
-                            return Column(
-                              children: [
-                                ListTile(
-                                  title: Text(
-                                    I18n.of(context).default_title,
-                                    style: TextStyle(
-                                      color:
-                                          isDefaultSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
+                          Builder(
+                            builder: (context) {
+                              final colorScheme = Theme.of(context).colorScheme;
+                              final isDefaultSelected =
+                                  userSetting.pictureSource == ImageHost;
+                              final isCatSelected =
+                                  userSetting.pictureSource == ImageCatHost;
+                              final isCustomSelected =
+                                  !isDefaultSelected && !isCatSelected;
+                              return Column(
+                                children: [
+                                  ListTile(
+                                    title: Text(
+                                      I18n.of(context).default_title,
+                                      style: TextStyle(
+                                        color:
+                                            isDefaultSelected
+                                                ? colorScheme
+                                                    .onSecondaryContainer
+                                                : colorScheme.onSurface,
+                                      ),
                                     ),
+                                    selected: isDefaultSelected,
+                                    selectedTileColor:
+                                        colorScheme.secondaryContainer,
+                                    selectedColor:
+                                        colorScheme.onSecondaryContainer,
+                                    onTap: () async {
+                                      await userSetting.setPictureSource(
+                                        ImageHost,
+                                      );
+                                      splashStore.setHost(ImageHost);
+                                      splashStore.helloWord = "= w =";
+                                      splashStore.maybeFetch();
+                                    },
                                   ),
-                                  selected: isDefaultSelected,
-                                  selectedTileColor:
-                                      colorScheme.secondaryContainer,
-                                  selectedColor:
-                                      colorScheme.onSecondaryContainer,
-                                  onTap: () async {
-                                    userSetting.setPictureSource(ImageHost);
-                                    splashStore.setHost(ImageHost);
-                                    splashStore.helloWord = "= w =";
-                                    splashStore.maybeFetch();
-                                  },
-                                ),
-                                ListTile(
-                                  title: Text(
-                                    ImageCatHost,
-                                    style: TextStyle(
-                                      color:
-                                          isCatSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
+                                  ListTile(
+                                    title: Text(
+                                      ImageCatHost,
+                                      style: TextStyle(
+                                        color:
+                                            isCatSelected
+                                                ? colorScheme
+                                                    .onSecondaryContainer
+                                                : colorScheme.onSurface,
+                                      ),
                                     ),
+                                    selected: isCatSelected,
+                                    selectedTileColor:
+                                        colorScheme.secondaryContainer,
+                                    selectedColor:
+                                        colorScheme.onSecondaryContainer,
+                                    onTap: () async {
+                                      await userSetting.setPictureSource(
+                                        ImageCatHost,
+                                      );
+                                      splashStore.setHost(ImageCatHost);
+                                    },
                                   ),
-                                  selected: isCatSelected,
-                                  selectedTileColor:
-                                      colorScheme.secondaryContainer,
-                                  selectedColor:
-                                      colorScheme.onSecondaryContainer,
-                                  onTap: () async {
-                                    userSetting.setPictureSource(ImageCatHost);
-                                    splashStore.setHost(ImageCatHost);
-                                  },
-                                ),
-                                ListTile(
-                                  selected: isCustomSelected,
-                                  selectedTileColor:
-                                      colorScheme.secondaryContainer,
-                                  selectedColor:
-                                      colorScheme.onSecondaryContainer,
-                                  title: TextField(
-                                    maxLines: 1,
-                                    controller: _textEditingController,
-                                    style: TextStyle(
-                                      color:
-                                          isCustomSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: 'Host',
-                                      suffixIcon: IconButton(
-                                        onPressed: () async {
-                                          if (_textEditingController
-                                              .text
-                                              .isEmpty)
-                                            return;
-                                          if (_textEditingController.text
-                                              .trim()
-                                              .contains(" ")) {
+                                  ListTile(
+                                    selected: isCustomSelected,
+                                    selectedTileColor:
+                                        colorScheme.secondaryContainer,
+                                    selectedColor:
+                                        colorScheme.onSecondaryContainer,
+                                    title: TextField(
+                                      maxLines: 1,
+                                      controller: _textEditingController,
+                                      style: TextStyle(
+                                        color:
+                                            isCustomSelected
+                                                ? colorScheme
+                                                    .onSecondaryContainer
+                                                : colorScheme.onSurface,
+                                      ),
+                                      decoration: InputDecoration(
+                                        hintText: 'Host',
+                                        suffixIcon: IconButton(
+                                          onPressed: () async {
+                                            if (_textEditingController
+                                                .text
+                                                .isEmpty)
+                                              return;
+                                            if (_textEditingController.text
+                                                .trim()
+                                                .contains(" ")) {
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    I18n.of(context)
+                                                        .network_host_invalid,
+                                                    style: TextStyle(
+                                                      color:
+                                                          colorScheme.onError,
+                                                    ),
+                                                  ),
+                                                  backgroundColor:
+                                                      colorScheme.error,
+                                                ),
+                                              );
+                                              return;
+                                            }
+                                            final host =
+                                                _textEditingController.text
+                                                    .trim();
+                                            await userSetting.setPictureSource(
+                                              host,
+                                            );
+                                            if (!mounted) return;
+                                            FocusScope.of(
+                                              context,
+                                            ).requestFocus(FocusNode());
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  "illegal",
-                                                  style: TextStyle(
-                                                    color: colorScheme
-                                                        .onErrorContainer,
-                                                  ),
+                                                  I18n.of(context)
+                                                      .network_host_applied,
                                                 ),
-                                                backgroundColor:
-                                                    colorScheme.errorContainer,
                                               ),
                                             );
-                                            return;
-                                          }
-                                          final host =
-                                              _textEditingController.text
-                                                  .trim();
-                                          await userSetting.setPictureSource(
-                                            host,
-                                          );
-                                          FocusScope.of(
-                                            context,
-                                          ).requestFocus(FocusNode());
-                                        },
-                                        icon: Icon(
-                                          Icons.check,
-                                          color:
-                                              isCustomSelected
-                                                  ? colorScheme
-                                                      .onSecondaryContainer
-                                                  : colorScheme.onSurface,
+                                          },
+                                          icon: Icon(
+                                            Icons.check,
+                                            color:
+                                                isCustomSelected
+                                                    ? colorScheme
+                                                        .onSecondaryContainer
+                                                    : colorScheme.onSurface,
+                                          ),
                                         ),
+                                        labelText: I18n.of(context).custom_host,
                                       ),
-                                      labelText: I18n.of(context).custom_host,
                                     ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!_automaticallyImplyLeading) {
+      return Material(
+        type: MaterialType.transparency,
+        child: content,
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: true,
+        title: Text(I18n.of(context).network),
       ),
+      body: content,
     );
   }
 
@@ -452,11 +498,11 @@ class _NetworkPageState extends State<NetworkPage> {
   String _networkModeMessage(BuildContext context, NetworkMode mode) {
     switch (mode) {
       case NetworkMode.compat:
-        return 'bypass sni,doh';
+        return I18n.of(context).network_mode_compat_message;
       case NetworkMode.ech:
-        return 'ech';
+        return I18n.of(context).network_mode_ech_message;
       case NetworkMode.standard:
-        return 'standard';
+        return I18n.of(context).network_mode_standard_message;
     }
   }
 }
