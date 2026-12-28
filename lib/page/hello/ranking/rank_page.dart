@@ -101,54 +101,60 @@ class _RankPageState extends State<RankPage>
           int index = modeList.indexOf(rankStore.modeList[i]);
           titles.add(list[index]);
         }
+        final appBar = AppBar(
+          title: Text(I18n.of(context).rank),
+          bottom: TabBar(
+            onTap: (i) {
+              HapticUtil.selectionClick();
+              setState(() {
+                this.index = i;
+              });
+            },
+            tabAlignment: TabAlignment.start,
+            indicatorSize: TabBarIndicatorSize.label,
+            isScrollable: true,
+            tabs: <Widget>[
+              for (var i in titles)
+                Tab(
+                  text: i,
+                ),
+            ],
+          ),
+          actions: <Widget>[
+            if (Platform.isAndroid)
+              IconButton(
+                icon: Icon(Icons.fullscreen),
+                onPressed: () {
+                  fullScreenStore.toggle();
+                },
+              ),
+            Visibility(
+              visible: index < rankStore.modeList.length,
+              child: IconButton(
+                icon: Icon(Icons.date_range),
+                onPressed: () async {
+                  await _showTimePicker(context);
+                },
+              ),
+            ),
+            IconButton(
+              icon: Icon(Icons.undo),
+              onPressed: () {
+                rankStore.reset();
+              },
+            )
+          ],
+        );
         return DefaultTabController(
           length: rankStore.modeList.length,
           child: Column(
             children: <Widget>[
               CollapsibleChromeBar(
                 collapsed: fullScreenStore.fullscreen,
-                child: AppBar(
-                  title: TabBar(
-                    onTap: (i) {
-                      HapticUtil.selectionClick();
-                      setState(() {
-                        this.index = i;
-                      });
-                    },
-                    tabAlignment: TabAlignment.start,
-                    indicatorSize: TabBarIndicatorSize.label,
-                    isScrollable: true,
-                    tabs: <Widget>[
-                      for (var i in titles)
-                        Tab(
-                          text: i,
-                        ),
-                    ],
-                  ),
-                  actions: <Widget>[
-                    if (Platform.isAndroid)
-                      IconButton(
-                        icon: Icon(Icons.fullscreen),
-                        onPressed: () {
-                          fullScreenStore.toggle();
-                        },
-                      ),
-                    Visibility(
-                      visible: index < rankStore.modeList.length,
-                      child: IconButton(
-                        icon: Icon(Icons.date_range),
-                        onPressed: () async {
-                          await _showTimePicker(context);
-                        },
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.undo),
-                      onPressed: () {
-                        rankStore.reset();
-                      },
-                    )
-                  ],
+                child: SizedBox(
+                  height: appBar.preferredSize.height +
+                      MediaQuery.paddingOf(context).top,
+                  child: appBar,
                 ),
               ),
               Expanded(
@@ -175,7 +181,6 @@ class _RankPageState extends State<RankPage>
       child: Column(
         children: <Widget>[
           AppBar(
-            elevation: 0.0,
             title: Text(I18n.of(context).choice_you_like),
             actions: <Widget>[
               IconButton(

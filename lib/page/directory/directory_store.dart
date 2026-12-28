@@ -16,8 +16,8 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/foundation.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/er/prefer.dart';
@@ -51,12 +51,12 @@ abstract class _DirectoryStoreBase with Store {
     } on Exception catch (e) {
       if (requestId != _requestId) return;
       print('Exception details:\n $e');
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     } catch (e, s) {
       if (requestId != _requestId) return;
       print('Exception details:\n $e');
       print('Stack trace:\n $s');
-      BotToast.showText(text: s.toString());
+      Toaster.showText(s.toString());
     }
   }
 
@@ -95,12 +95,12 @@ abstract class _DirectoryStoreBase with Store {
     } on Exception catch (e) {
       if (requestId != null && requestId != _requestId) return;
       print('Exception details:\n $e');
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     } catch (e, s) {
       if (requestId != null && requestId != _requestId) return;
       print('Exception details:\n $e');
       print('Stack trace:\n $s');
-      BotToast.showText(text: s.toString());
+      Toaster.showText(s.toString());
     }
   }
 
@@ -130,12 +130,12 @@ abstract class _DirectoryStoreBase with Store {
     } on Exception catch (e) {
       if (requestId != _requestId) return;
       print('Exception details:\n $e');
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
     } catch (e, s) {
       if (requestId != _requestId) return;
       print('Exception details:\n $e');
       print('Stack trace:\n $s');
-      BotToast.showText(text: s.toString());
+      Toaster.showText(s.toString());
     }
   }
 }

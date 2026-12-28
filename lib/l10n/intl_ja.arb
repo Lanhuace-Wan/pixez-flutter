@@ -369,12 +369,18 @@
   "token": "トークン",
   "logout_all_accounts_warning": "ログアウトすると、この端末に保存されているすべてのアカウントが削除されます。",
   "exit_fullscreen": "全画面表示を終了",
+  "fullscreen": "全画面表示",
   "play": "再生",
   "pause": "一時停止",
   "stop": "停止",
   "pause_auto_refresh": "自動更新を一時停止",
   "resume_auto_refresh": "自動更新を再開",
   "manual_refresh": "手動更新",
+  "delete_muted_item_confirm": "ミュートリストから{type}「{name}」を削除しますか？",
+  "regex_example_hint": "正規表現の例: r'pattern'",
+  "invalid_regex_pattern": "無効な正規表現です",
+  "clear_reply_target": "返信先をクリア",
+  "select_subfolder_hint": "ルートディレクトリではなくサブフォルダを選択してください",
   "state_empty_title": "表示する項目がありません",
   "state_empty_message": "下に引っ張るか更新をタップして再確認してください。",
   "state_history_empty_title": "閲覧履歴はありません",
@@ -396,5 +402,6 @@
   "state_caption_error_message": "説明を読み込めませんでした。",
   "state_comment_post_failed": "コメントの投稿に失敗しました。入力内容は保持されています。",
   "state_show_details": "詳細を表示",
-  "state_hide_details": "詳細を隠す"
+  "state_hide_details": "詳細を隠す",
+  "add": "追加"
 }

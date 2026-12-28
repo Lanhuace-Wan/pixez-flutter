@@ -14,6 +14,7 @@
  *
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -34,6 +35,31 @@ import 'package:rhttp/rhttp.dart' as r;
 const ImageHost = "i.pximg.net";
 const ImageCatHost = "i.pixiv.re";
 const ImageSHost = "s.pximg.net";
+
+int? computePhysicalDecodeDimension(
+  double? logicalSize,
+  double devicePixelRatio,
+) {
+  if (logicalSize == null ||
+      !logicalSize.isFinite ||
+      logicalSize <= 0 ||
+      !devicePixelRatio.isFinite ||
+      devicePixelRatio <= 0) {
+    return null;
+  }
+  final scaled = logicalSize * devicePixelRatio;
+  if (!scaled.isFinite || scaled <= 0) {
+    return null;
+  }
+  return scaled.ceil();
+}
+
+int? sanitizeDecodeDimension(int? dimension) {
+  if (dimension == null || dimension <= 0) {
+    return null;
+  }
+  return dimension;
+}
 
 // 注意，stable的http_interceptor这里是无效的，因为实现send是todo
 // 实现CacheManager和混入ImageCacheManager缺一不可
@@ -59,9 +85,13 @@ class PixivImage extends StatefulWidget {
   final double? width;
   final String? host;
   final PixEzCacheHeaderData? cacheHeaderData;
+  final int? memCacheWidth;
+  final int? memCacheHeight;
+  final bool disableResize;
 
   PixivImage(
     this.url, {
+    super.key,
     this.placeWidget,
     this.fade = true,
     this.fit,
@@ -70,6 +100,9 @@ class PixivImage extends StatefulWidget {
     this.host,
     this.width,
     this.cacheHeaderData,
+    this.memCacheWidth,
+    this.memCacheHeight,
+    this.disableResize = false,
   });
 
   @override
@@ -178,6 +211,11 @@ class _PixivImageState extends State<PixivImage> {
 
   @override
   void dispose() {
+    if (!(enableMemoryCache ?? true)) {
+      _evictTrackedImage();
+    } else {
+      _clearTrackedEvictKey();
+    }
     PixivImage._networkRevision.removeListener(_networkChanged);
     super.dispose();
   }
@@ -190,6 +228,52 @@ class _PixivImageState extends State<PixivImage> {
   BoxFit? fit;
   bool fade = true;
   Widget? placeWidget;
+
+  ImageProvider? _trackedEvictProvider;
+  String? _trackedEvictUrl;
+  int? _trackedEvictWidth;
+  int? _trackedEvictHeight;
+
+  void _evictTrackedImage() {
+    final provider = _trackedEvictProvider;
+    _clearTrackedEvictKey();
+    if (provider != null) {
+      unawaited(provider.evict(cache: PaintingBinding.instance.imageCache));
+    }
+  }
+
+  void _clearTrackedEvictKey() {
+    _trackedEvictProvider = null;
+    _trackedEvictUrl = null;
+    _trackedEvictWidth = null;
+    _trackedEvictHeight = null;
+  }
+
+  void _trackEvictKey(
+    String targetUrl,
+    int? targetWidth,
+    int? targetHeight,
+  ) {
+    if (_trackedEvictUrl == targetUrl &&
+        _trackedEvictWidth == targetWidth &&
+        _trackedEvictHeight == targetHeight &&
+        _trackedEvictProvider != null) {
+      return;
+    }
+    _evictTrackedImage();
+    final baseProvider = CachedNetworkImageProvider(
+      targetUrl,
+      cacheManager: pixivCacheManager,
+    );
+    _trackedEvictProvider = ResizeImage.resizeIfNeeded(
+      targetWidth,
+      targetHeight,
+      baseProvider,
+    );
+    _trackedEvictUrl = targetUrl;
+    _trackedEvictWidth = targetWidth;
+    _trackedEvictHeight = targetHeight;
+  }
 
   @override
   void initState() {
@@ -208,19 +292,35 @@ class _PixivImageState extends State<PixivImage> {
   @override
   void didUpdateWidget(covariant PixivImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url) {
+    final urlChanged = oldWidget.url != widget.url;
+    if (urlChanged && !(enableMemoryCache ?? true)) {
+      _evictTrackedImage();
+    }
+    enableMemoryCache = widget.enableMemoryCache ?? true;
+    width = widget.width;
+    height = widget.height;
+    fit = widget.fit;
+    fade = widget.fade;
+    placeWidget = widget.placeWidget;
+    if (urlChanged) {
       setState(() {
         url = widget.url;
         _failed = false;
         _loadRevision = PixivImage._networkRevision.value;
-        width = widget.width;
-        height = widget.height;
       });
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildCachedNetworkImage({
+    required BuildContext context,
+    required int? memCacheWidth,
+    required int? memCacheHeight,
+  }) {
+    if (!(enableMemoryCache ?? true)) {
+      _trackEvictKey(url, memCacheWidth, memCacheHeight);
+    } else {
+      _clearTrackedEvictKey();
+    }
     final size = min(min(width ?? 60, height ?? 60), 60.0);
     return CachedNetworkImage(
       key: ValueKey('$url:$_attempt'),
@@ -265,8 +365,8 @@ class _PixivImageState extends State<PixivImage> {
       fadeInDuration: widget.fade
           ? const Duration(milliseconds: 500)
           : Duration.zero,
-      // memCacheWidth: width?.toInt(),
-      // memCacheHeight: height?.toInt(),
+      memCacheWidth: memCacheWidth,
+      memCacheHeight: memCacheHeight,
       imageUrl: url,
       cacheManager: pixivCacheManager,
       height: height,
@@ -275,14 +375,92 @@ class _PixivImageState extends State<PixivImage> {
       httpHeaders: {...Hoster.header(url: url)},
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.disableResize) {
+      return _buildCachedNetworkImage(
+        context: context,
+        memCacheWidth: null,
+        memCacheHeight: null,
+      );
+    }
+
+    final explicitMemCacheWidth = sanitizeDecodeDimension(widget.memCacheWidth);
+    final explicitMemCacheHeight = sanitizeDecodeDimension(
+      widget.memCacheHeight,
+    );
+    if (explicitMemCacheWidth != null || explicitMemCacheHeight != null) {
+      return _buildCachedNetworkImage(
+        context: context,
+        memCacheWidth: explicitMemCacheWidth,
+        memCacheHeight: explicitMemCacheHeight,
+      );
+    }
+
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final derivedWidth = computePhysicalDecodeDimension(
+      width,
+      devicePixelRatio,
+    );
+    if (derivedWidth != null) {
+      return _buildCachedNetworkImage(
+        context: context,
+        memCacheWidth: derivedWidth,
+        memCacheHeight: null,
+      );
+    }
+
+    final derivedHeight = computePhysicalDecodeDimension(
+      height,
+      devicePixelRatio,
+    );
+    if (derivedHeight != null) {
+      return _buildCachedNetworkImage(
+        context: context,
+        memCacheWidth: null,
+        memCacheHeight: derivedHeight,
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final constraintWidth = computePhysicalDecodeDimension(
+          constraints.maxWidth,
+          devicePixelRatio,
+        );
+        final constraintHeight = constraintWidth == null
+            ? computePhysicalDecodeDimension(
+                constraints.maxHeight,
+                devicePixelRatio,
+              )
+            : null;
+        return _buildCachedNetworkImage(
+          context: context,
+          memCacheWidth: constraintWidth,
+          memCacheHeight: constraintHeight,
+        );
+      },
+    );
+  }
 }
 
 class PixivProvider {
-  static ImageProvider url(String url, {String? preUrl}) {
-    return CachedNetworkImageProvider(
+  static ImageProvider url(
+    String url, {
+    String? preUrl,
+    int? maxWidth,
+    int? maxHeight,
+  }) {
+    final provider = CachedNetworkImageProvider(
       url,
       headers: Hoster.header(url: preUrl),
       cacheManager: pixivCacheManager,
+    );
+    return ResizeImage.resizeIfNeeded(
+      sanitizeDecodeDimension(maxWidth),
+      sanitizeDecodeDimension(maxHeight),
+      provider,
     );
   }
 }

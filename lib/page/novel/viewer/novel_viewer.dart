@@ -17,7 +17,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -496,9 +496,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Future<void> _showSettings(BuildContext context) async {
     await showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      useSafeArea: true,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setB) {
@@ -507,6 +505,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             );
             final roundedSize = currentFontSize.round();
             return SafeArea(
+              top: false,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16.0,
@@ -692,12 +691,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Future _showMessage(BuildContext context) {
     return showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-      ),
       builder: (context) {
         return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -839,14 +837,13 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       // final data = _novelStore.novelTextResponse!.text;
       // resultFile.writeAsStringSync(data);
       // File(fileInAllPath).writeAsStringSync(data);
-      // BotToast.showText(text: "export ${filePath}");
       final data = _novelStore.novelTextResponse!.text;
       final uri = await SAFPlugin.createFile(
         "${_novelStore.novel!.title.trim().toLegal()}.txt",
         "application/txt",
       );
       await SAFPlugin.writeUri(uri!, utf8.encode(data));
-      BotToast.showText(text: "export success");
+      Toaster.showText("export success");
     } else if (Platform.isIOS) {
       final path = await getApplicationDocumentsDirectory();
       final dirPath = Path.join(path.path, "novel_export");
@@ -877,7 +874,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       resultFile.writeAsStringSync(data);
       File(fileInAllPath).writeAsStringSync(data);
       LPrinter.d("path: $filePath");
-      BotToast.showText(text: "export ${filePath}");
+      Toaster.showText("export ${filePath}");
     }
   }
 }

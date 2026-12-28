@@ -103,9 +103,55 @@ final String ctime = "time";
 final String ctype = "type";
 
 class GlanceIllustPersistProvider {
-  late Database db;
+  static const int schemaVersion = 3;
+  static const int defaultMaxRowsPerType = 100;
+  static const String indexIllustType = 'idx_glanceillustpersist_illust_type';
+  static const String indexTypeTime = 'idx_glanceillustpersist_type_time';
 
-  void _createTableV2(Batch batch) {
+  static final Map<String, Database> _sharedDbs = <String, Database>{};
+  static final Map<String, Future<Database>> _sharedOpenings =
+      <String, Future<Database>>{};
+  static final Map<String, Future<void>> _sharedWriteQueues =
+      <String, Future<void>>{};
+
+  static const String _upsertSql = '''
+INSERT INTO glanceillustpersist (
+  illust_id, user_id, picture_url, original_url, large_url,
+  title, user_name, time, type
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(illust_id, type) DO UPDATE SET
+  user_id = excluded.user_id,
+  picture_url = excluded.picture_url,
+  original_url = excluded.original_url,
+  large_url = excluded.large_url,
+  title = excluded.title,
+  user_name = excluded.user_name,
+  time = excluded.time
+''';
+
+  static const String _pruneByTypeSql = '''
+DELETE FROM glanceillustpersist
+WHERE id IN (
+  SELECT id FROM glanceillustpersist
+  WHERE type = ?
+  ORDER BY time DESC, id DESC
+  LIMIT -1 OFFSET ?
+)
+''';
+
+  final int maxRowsPerType;
+  Database? _db;
+  String? _dbPath;
+
+  GlanceIllustPersistProvider({this.maxRowsPerType = defaultMaxRowsPerType});
+
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+
+  String get _writeQueueKey => _dbPath ?? '_instance_${identityHashCode(this)}';
+
+  void _createTableV3(Batch batch) {
     batch.execute('''
 create table $tableIllustPersist ( 
   $cid integer primary key autoincrement, 
@@ -119,6 +165,18 @@ create table $tableIllustPersist (
   $cuser_name text,
     $ctime integer not null
   )
+''');
+    _createIndexesV3(batch);
+  }
+
+  void _createIndexesV3(Batch batch) {
+    batch.execute('''
+CREATE UNIQUE INDEX IF NOT EXISTS $indexIllustType
+ON $tableIllustPersist($cillust_id, $ctype)
+''');
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS $indexTypeTime
+ON $tableIllustPersist($ctype, $ctime DESC)
 ''');
   }
 
@@ -140,25 +198,95 @@ create table $tableIllustPersist (
     return await getDatabasesPath();
   }
 
-  Future open() async {
-    String databasesPath = (await getPath());
-    String path = join(databasesPath, 'glanceillustpersist.db');
-    db = await openDatabase(
-      path,
-      version: 2,
+  Future<void> open({String? path}) async {
+    final String dbPath =
+        path ?? join(await getPath(), 'glanceillustpersist.db');
+    _dbPath = dbPath;
+
+    final existing = _sharedDbs[dbPath];
+    if (existing != null && existing.isOpen) {
+      _db = existing;
+      return;
+    }
+
+    final inFlight = _sharedOpenings[dbPath];
+    if (inFlight != null) {
+      final opened = await inFlight;
+      if (opened.isOpen) {
+        _db = opened;
+        return;
+      }
+    }
+
+    final openingFuture = _openInternal(dbPath);
+    _sharedOpenings[dbPath] = openingFuture;
+    try {
+      final opened = await openingFuture;
+      _sharedDbs[dbPath] = opened;
+      _db = opened;
+    } finally {
+      if (identical(_sharedOpenings[dbPath], openingFuture)) {
+        _sharedOpenings.remove(dbPath);
+      }
+    }
+  }
+
+  Future<Database> _openInternal(String dbPath) {
+    return openDatabase(
+      dbPath,
+      version: schemaVersion,
       onCreate: (Database db, int version) async {
         var batch = db.batch();
-        _createTableV2(batch);
-        await batch.commit();
+        _createTableV3(batch);
+        await batch.commit(noResult: true);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         var batch = db.batch();
         if (oldVersion < 2) {
           _updateTableV1ToV2(batch);
         }
-        await batch.commit();
+        if (oldVersion < 3) {
+          _updateTableV2ToV3(batch);
+        }
+        await batch.commit(noResult: true);
+        if (oldVersion < 3) {
+          await _pruneAllTypes(db);
+        }
       },
     );
+  }
+
+  Future<Database> _ensureOpen() async {
+    final current = _db;
+    if (current != null && current.isOpen) {
+      return current;
+    }
+    await open(path: _dbPath);
+    return _db!;
+  }
+
+  Future<T> _enqueueWrite<T>(Future<T> Function() action) async {
+    if (_dbPath == null && (_db == null || !_db!.isOpen)) {
+      await open();
+    }
+    final key = _writeQueueKey;
+    final previous = _sharedWriteQueues[key] ?? Future<void>.value();
+    final completer = Completer<T>();
+    final next = previous.catchError((_) {}).then((_) async {
+      try {
+        final result = await action();
+        completer.complete(result);
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    _sharedWriteQueues[key] = next;
+    next.whenComplete(() {
+      if (identical(_sharedWriteQueues[key], next)) {
+        _sharedWriteQueues.remove(key);
+      }
+    });
+    return completer.future;
   }
 
   void _updateTableV1ToV2(Batch batch) {
@@ -170,54 +298,131 @@ create table $tableIllustPersist (
     ''');
   }
 
-  Future<GlanceIllustPersist> insert(GlanceIllustPersist todo) async {
-    final result = await getAccount(todo.illustId);
-    if (result != null) {
-      todo.id = result.id;
-    }
-    todo.id = await db.insert(
-      tableIllustPersist,
-      todo.toJson(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
+  void _updateTableV2ToV3(Batch batch) {
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_glanceillustpersist_dedup
+ON $tableIllustPersist($cillust_id, $ctype, $ctime DESC, $cid DESC)
+''');
+    batch.execute('''
+DELETE FROM $tableIllustPersist
+WHERE EXISTS (
+  SELECT 1 FROM $tableIllustPersist b
+  WHERE b.$cillust_id = $tableIllustPersist.$cillust_id
+    AND b.$ctype = $tableIllustPersist.$ctype
+    AND (
+      b.$ctime > $tableIllustPersist.$ctime
+      OR (b.$ctime = $tableIllustPersist.$ctime AND b.$cid > $tableIllustPersist.$cid)
+    )
+)
+''');
+    batch.execute('DROP INDEX IF EXISTS idx_glanceillustpersist_dedup');
+    _createIndexesV3(batch);
+  }
+
+  Future<void> _pruneAllTypes(DatabaseExecutor executor) async {
+    final rows = await executor.rawQuery(
+      'SELECT DISTINCT $ctype FROM $tableIllustPersist',
     );
-    return todo;
+    if (rows.isEmpty) return;
+    final batch = executor.batch();
+    for (final row in rows) {
+      final type = row[ctype] as String?;
+      if (type == null) continue;
+      batch.rawDelete(_pruneByTypeSql, [type, maxRowsPerType]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  List<Object?> _upsertArgs(GlanceIllustPersist item) => <Object?>[
+    item.illustId,
+    item.userId,
+    item.pictureUrl,
+    item.originalUrl,
+    item.largeUrl,
+    item.title,
+    item.userName,
+    item.time,
+    item.type,
+  ];
+
+  Future<GlanceIllustPersist> insert(GlanceIllustPersist todo) async {
+    return _enqueueWrite(() async {
+      final database = await _ensureOpen();
+      await database.transaction((txn) async {
+        await txn.rawInsert(_upsertSql, _upsertArgs(todo));
+        await txn.rawDelete(_pruneByTypeSql, [todo.type, maxRowsPerType]);
+        final rows = await txn.query(
+          tableIllustPersist,
+          columns: [cid],
+          where: '$cillust_id = ? AND $ctype = ?',
+          whereArgs: [todo.illustId, todo.type],
+          limit: 1,
+        );
+        if (rows.isNotEmpty) {
+          todo.id = rows.first[cid] as int?;
+        }
+      });
+      return todo;
+    });
   }
 
   Future<int> insertAll(List<GlanceIllustPersist> todo) async {
-    final batch = db.batch();
-    for (var i in todo) {
-      batch.insert(
-        tableIllustPersist,
-        i.toJson(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit();
-    return 0;
+    if (todo.isEmpty) return 0;
+    return _enqueueWrite(() async {
+      final database = await _ensureOpen();
+      await database.transaction((txn) async {
+        final types = <String>{};
+        final batch = txn.batch();
+        for (final item in todo) {
+          types.add(item.type);
+          batch.rawInsert(_upsertSql, _upsertArgs(item));
+        }
+        for (final type in types) {
+          batch.rawDelete(_pruneByTypeSql, [type, maxRowsPerType]);
+        }
+        await batch.commit(noResult: true);
+      });
+      return 0;
+    });
   }
 
   Future<GlanceIllustPersist?> getAccount(int illust_id) async {
-    List<Map<String, dynamic>> maps = await db.query(
-      tableIllustPersist,
-      columns: [cid, cillust_id, cuser_id, cpicture_url, ctime, ctype],
-      where: '$cillust_id = ?',
-      whereArgs: [illust_id],
-    );
-    if (maps.length > 0) {
-      return GlanceIllustPersist.fromJson(maps.first);
-    }
-    return null;
-  }
-
-  Future<List<GlanceIllustPersist>> getLikeIllusts(String type) async {
-    List<GlanceIllustPersist> result = [];
-    List<Map<String, dynamic>> maps = await db.query(
+    final database = await _ensureOpen();
+    List<Map<String, dynamic>> maps = await database.query(
       tableIllustPersist,
       columns: [
         cid,
         cillust_id,
         cuser_id,
         cpicture_url,
+        clarge_url,
+        coriginal_url,
+        ctime,
+        ctype,
+        cuser_name,
+        ctitle,
+      ],
+      where: '$cillust_id = ?',
+      whereArgs: [illust_id],
+    );
+    if (maps.isNotEmpty) {
+      return GlanceIllustPersist.fromJson(maps.first);
+    }
+    return null;
+  }
+
+  Future<List<GlanceIllustPersist>> getLikeIllusts(String type) async {
+    final database = await _ensureOpen();
+    List<GlanceIllustPersist> result = [];
+    List<Map<String, dynamic>> maps = await database.query(
+      tableIllustPersist,
+      columns: [
+        cid,
+        cillust_id,
+        cuser_id,
+        cpicture_url,
+        clarge_url,
+        coriginal_url,
         ctime,
         ctype,
         cuser_name,
@@ -225,62 +430,88 @@ create table $tableIllustPersist (
       ],
       where: '$ctype = ?',
       whereArgs: ["${type}"],
-      orderBy: ctime,
+      orderBy: '$ctime DESC',
     );
 
-    if (maps.length > 0) {
-      maps.forEach((f) {
-        result.add(GlanceIllustPersist.fromJson(f));
-      });
+    for (final f in maps) {
+      result.add(GlanceIllustPersist.fromJson(f));
     }
     return result;
   }
 
   Future<List<GlanceIllustPersist>> getAllAccount() async {
+    final database = await _ensureOpen();
     List<GlanceIllustPersist> result = [];
-    List<Map<String, dynamic>> maps = await db.query(
+    List<Map<String, dynamic>> maps = await database.query(
       tableIllustPersist,
       columns: [
         cid,
         cillust_id,
         cuser_id,
         cpicture_url,
+        clarge_url,
+        coriginal_url,
         ctime,
         ctype,
         cuser_name,
         ctitle,
       ],
-      orderBy: ctime,
+      orderBy: '$ctime DESC',
     );
 
-    if (maps.length > 0) {
-      maps.forEach((f) {
-        result.add(GlanceIllustPersist.fromJson(f));
-      });
+    for (final f in maps) {
+      result.add(GlanceIllustPersist.fromJson(f));
     }
     return result;
   }
 
   Future<int> delete(int id) async {
-    return await db.delete(
-      tableIllustPersist,
-      where: '$cillust_id = ?',
-      whereArgs: [id],
-    );
+    return _enqueueWrite(() async {
+      final database = await _ensureOpen();
+      return database.delete(
+        tableIllustPersist,
+        where: '$cillust_id = ?',
+        whereArgs: [id],
+      );
+    });
   }
 
   Future<int> update(GlanceIllustPersist todo) async {
-    return await db.update(
-      tableIllustPersist,
-      todo.toJson(),
-      where: '$cid = ?',
-      whereArgs: [todo.id],
-    );
+    return _enqueueWrite(() async {
+      final database = await _ensureOpen();
+      return database.update(
+        tableIllustPersist,
+        todo.toJson(),
+        where: '$cid = ?',
+        whereArgs: [todo.id],
+      );
+    });
   }
 
-  Future close() async => db.close();
+  Future<void> close() async {
+    final path = _dbPath;
+    if (path == null) {
+      final localDb = _db;
+      _db = null;
+      if (localDb != null && localDb.isOpen) {
+        await localDb.close();
+      }
+      return;
+    }
+    await _enqueueWrite(() async {
+      final shared = _sharedDbs.remove(path);
+      final target = shared ?? _db;
+      _db = null;
+      if (target != null && target.isOpen) {
+        await target.close();
+      }
+    });
+  }
 
-  Future deleteAll() async {
-    return await db.delete(tableIllustPersist);
+  Future<int> deleteAll() async {
+    return _enqueueWrite(() async {
+      final database = await _ensureOpen();
+      return database.delete(tableIllustPersist);
+    });
   }
 }

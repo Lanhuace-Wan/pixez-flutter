@@ -21,7 +21,6 @@ import 'package:mobx/mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -86,6 +85,12 @@ class _LightingListState extends State<LightingList> {
   @override
   void didUpdateWidget(LightingList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.ai != widget.ai || oldWidget.filter != widget.filter) {
+      _ai = widget.ai ?? false;
+      _store.ai = _ai;
+      _store.itemFilter = widget.filter;
+      _store.invalidateMuteFilter();
+    }
     if (oldWidget.source != widget.source) {
       _store.source = widget.source;
       _fetch();
@@ -113,7 +118,9 @@ class _LightingListState extends State<LightingList> {
         controlFinishLoad: true, controlFinishRefresh: true);
     _store = LightingStore(
       widget.source,
-    );
+    )
+      ..ai = _ai
+      ..itemFilter = widget.filter;
     _store.easyRefreshController = _refreshController;
     super.initState();
     _store.fetch();
@@ -143,13 +150,7 @@ class _LightingListState extends State<LightingList> {
   late EasyRefreshController _refreshController;
 
   Widget _buildWithoutHeader(context) {
-    _store.iStores.removeWhere((element) {
-      if (element.illusts!.hateByUser(ai: _ai)) return true;
-      if (widget.filter != null && !widget.filter!(element.illusts!)) {
-        return true;
-      }
-      return false;
-    });
+    _store.pruneMutedIfNeeded();
     return NotificationListener<ScrollNotification>(
         onNotification: (ScrollNotification notification) {
           if (widget.isNested == true) {
@@ -368,13 +369,7 @@ class _LightingListState extends State<LightingList> {
 
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
       BuildContext context) {
-    _store.iStores.removeWhere((element) {
-      if (element.illusts!.hateByUser(ai: _ai)) return true;
-      if (widget.filter != null && !widget.filter!(element.illusts!)) {
-        return true;
-      }
-      return false;
-    });
+    _store.pruneMutedIfNeeded();
     return SliverChildBuilderDelegate((BuildContext context, int index) {
       return IllustCard(
         lightingStore: _store,

@@ -16,7 +16,7 @@
 
 import 'dart:async';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/prefer.dart';
@@ -409,9 +409,8 @@ class _ResultIllustListState extends State<ResultIllustList> {
     // showDialog(context: context, builder: (context) => resultIllustSortWidget);
     showModalBottomSheet(
         context: context,
+        useSafeArea: true,
         isScrollControlled: true,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(8.0))),
         builder: (context) {
           return resultIllustSortWidget;
         });
@@ -587,8 +586,9 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
       UgoiraFilter.noUgoira: I18n.of(context).ugoira_none,
     };
     return SafeArea(
-      child: Container(
-          width: MediaQuery.of(context).size.width,
+      top: false,
+      child: SizedBox(
+          width: double.infinity,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -710,7 +710,7 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
       onTap: () {
         if (accountStore.now != null && index == 2) {
           if (accountStore.now!.isPremium == 0) {
-            BotToast.showText(text: 'not premium');
+            Toaster.showText('not premium');
             widget.onPremium();
             Navigator.of(context).pop();
             return;

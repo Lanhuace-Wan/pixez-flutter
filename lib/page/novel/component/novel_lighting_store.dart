@@ -17,7 +17,9 @@
 import 'package:dio/dio.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:mobx/mobx.dart';
+import 'package:pixez/exts.dart';
 import 'package:pixez/lighting/lighting_store.dart';
+import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/viewer/novel_store.dart';
@@ -30,13 +32,32 @@ abstract class _NovelLightingStoreBase with Store {
   FutureGet source;
   final ApiClient _client = apiClient;
   final EasyRefreshController controller;
+  final Future<Response> Function(String url)? _nextPageFetcher;
+  int _lastMuteRevision = -1;
 
-  _NovelLightingStoreBase(this.source, this.controller);
+  _NovelLightingStoreBase(
+    this.source,
+    this.controller, {
+    Future<Response> Function(String url)? nextPageFetcher,
+  }) : _nextPageFetcher = nextPageFetcher;
 
   String? nextUrl;
   ObservableList<NovelStore> novels = ObservableList();
   @observable
   String? errorMessage;
+
+  bool _shouldKeepNovel(Novel? novel) {
+    return novel?.hateByUser() != true;
+  }
+
+  void pruneMutedIfNeeded() {
+    final currentRevision = muteStore.revision;
+    if (_lastMuteRevision == currentRevision) {
+      return;
+    }
+    novels.removeWhere((element) => !_shouldKeepNovel(element.novel));
+    _lastMuteRevision = currentRevision;
+  }
 
   @action
   Future<void> fetch() async {
@@ -47,11 +68,15 @@ abstract class _NovelLightingStoreBase with Store {
       NovelRecomResponse novelRecomResponse =
           NovelRecomResponse.fromJson(response.data);
       nextUrl = novelRecomResponse.nextUrl;
+      final currentRevision = muteStore.revision;
       final novel = novelRecomResponse.novels;
       this.novels.clear();
-      this
-          .novels
-          .addAll(novel.map((element) => NovelStore(element.id, element)));
+      this.novels.addAll(
+            novel
+                .where(_shouldKeepNovel)
+                .map((element) => NovelStore(element.id, element)),
+          );
+      _lastMuteRevision = currentRevision;
       controller.finishRefresh(IndicatorResult.success);
     } catch (e) {
       print(e);
@@ -64,12 +89,23 @@ abstract class _NovelLightingStoreBase with Store {
   Future<void> next() async {
     if (nextUrl != null && nextUrl!.isNotEmpty) {
       try {
-        Response response = await _client.getNext(nextUrl!);
+        Response response = await (_nextPageFetcher != null
+            ? _nextPageFetcher(nextUrl!)
+            : _client.getNext(nextUrl!));
         NovelRecomResponse novelRecomResponse =
             NovelRecomResponse.fromJson(response.data);
         nextUrl = novelRecomResponse.nextUrl;
+        final currentRevision = muteStore.revision;
+        if (_lastMuteRevision != currentRevision) {
+          novels.removeWhere((element) => !_shouldKeepNovel(element.novel));
+          _lastMuteRevision = currentRevision;
+        }
         final novel = novelRecomResponse.novels;
-        novels.addAll(novel.map((element) => NovelStore(element.id, element)));
+        novels.addAll(
+          novel
+              .where(_shouldKeepNovel)
+              .map((element) => NovelStore(element.id, element)),
+        );
         controller.finishLoad(IndicatorResult.success);
       } catch (e) {
         controller.finishLoad(IndicatorResult.fail);

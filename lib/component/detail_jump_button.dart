@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/utils/haptic_util.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 /// Top-bar button that jumps to the detail (author info) anchor of the
 /// illust detail page. Tracks whether the anchor sits below or above the
@@ -7,11 +9,13 @@ import 'package:pixez/utils/haptic_util.dart';
 class DetailJumpButton extends StatefulWidget {
   final GlobalKey anchorKey;
   final ScrollController scrollController;
+  final bool filledTonal;
 
   const DetailJumpButton({
     super.key,
     required this.anchorKey,
     required this.scrollController,
+    this.filledTonal = false,
   });
 
   @override
@@ -65,9 +69,13 @@ class _DetailJumpButtonState extends State<DetailJumpButton> {
     final anchorContext = widget.anchorKey.currentContext;
     final ro = anchorContext?.findRenderObject();
     if (anchorContext == null || ro is! RenderBox || !ro.attached) return;
+    final scrollDuration = MotionUtil.resolveDuration(
+      context,
+      const Duration(milliseconds: 300),
+    );
     await Scrollable.ensureVisible(
       anchorContext,
-      duration: const Duration(milliseconds: 300),
+      duration: scrollDuration,
       curve: Curves.easeInOut,
       alignment: 0.5,
     );
@@ -77,9 +85,13 @@ class _DetailJumpButtonState extends State<DetailJumpButton> {
     if (ro.localToGlobal(Offset.zero).dy > (_screenH ?? 800) - 24) {
       await Future.delayed(const Duration(milliseconds: 600));
       if (!mounted || !ro.attached) return;
+      final retryDuration = MotionUtil.resolveDuration(
+        context,
+        const Duration(milliseconds: 300),
+      );
       await Scrollable.ensureVisible(
         anchorContext,
-        duration: const Duration(milliseconds: 300),
+        duration: retryDuration,
         curve: Curves.easeInOut,
         alignment: 0.5,
       );
@@ -98,20 +110,45 @@ class _DetailJumpButtonState extends State<DetailJumpButton> {
     // anchor not laid out yet (below many pages in expanded view):
     // jump to the bottom to force layout of the tail, then fine-position
     final pos = widget.scrollController.position;
-    await widget.scrollController.animateTo(
-      pos.maxScrollExtent,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
+    final scrollDuration = MotionUtil.resolveDuration(
+      context,
+      const Duration(milliseconds: 300),
     );
+    if (scrollDuration == Duration.zero) {
+      widget.scrollController.jumpTo(pos.maxScrollExtent);
+    } else {
+      await widget.scrollController.animateTo(
+        pos.maxScrollExtent,
+        duration: scrollDuration,
+        curve: Curves.easeOut,
+      );
+    }
     await Future.delayed(const Duration(milliseconds: 100));
+    if (!mounted) return;
     await _reveal();
     _refreshAnchorState();
   }
 
   @override
   Widget build(BuildContext context) {
+    final icon = Icon(_anchorBelow ? Icons.expand_more : Icons.expand_less);
+    final tooltip = AppLocalizations.of(context)?.detail ?? 'Details';
+    final buttonStyle = IconButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+    );
+    if (widget.filledTonal) {
+      return IconButton.filledTonal(
+        style: buttonStyle,
+        icon: icon,
+        tooltip: tooltip,
+        onPressed: _jump,
+      );
+    }
     return IconButton(
-      icon: Icon(_anchorBelow ? Icons.expand_more : Icons.expand_less),
+      style: buttonStyle,
+      icon: icon,
+      tooltip: tooltip,
       onPressed: _jump,
     );
   }

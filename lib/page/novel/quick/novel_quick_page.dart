@@ -34,7 +34,8 @@ class _NovelQuickPageState extends State<NovelQuickPage> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: TabBar(
+          title: Text(I18n.of(context).quick_view),
+          bottom: TabBar(
             onTap: (i) {
               HapticUtil.selectionClick();
             },

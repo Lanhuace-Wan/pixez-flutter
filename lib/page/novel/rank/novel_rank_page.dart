@@ -49,11 +49,13 @@ class _NovelRankPageState extends State<NovelRankPage>
       length: modeList.length,
       child: Scaffold(
         appBar: AppBar(
-          title: TabBar(
+          title: Text(I18n.of(context).rank),
+          bottom: TabBar(
               onTap: (i) {
                 HapticUtil.selectionClick();
               },
               indicatorSize: TabBarIndicatorSize.label,
+              tabAlignment: TabAlignment.start,
               isScrollable: true,
               tabs: [
                 for (var i in w)

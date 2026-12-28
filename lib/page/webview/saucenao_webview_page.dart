@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/utils/webview.dart';
@@ -102,7 +102,7 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
       );
     } catch (e) {
       if (!mounted) return;
-      BotToast.showText(text: e.toString());
+      Toaster.showText(e.toString());
       print(e);
     }
   }
@@ -125,7 +125,7 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
               try {
                 CustomTabPlugin.launch(_url);
               } catch (e) {
-                BotToast.showText(text: e.toString());
+                Toaster.showText(e.toString());
               }
             },
           ),

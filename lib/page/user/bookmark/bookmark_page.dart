@@ -20,10 +20,10 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/bookmark_tag_filter_chip.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
@@ -152,8 +152,9 @@ class _BookmarkPageState extends State<BookmarkPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: GestureDetector(
-              onTap: () async {
+            child: BookmarkTagFilterChip(
+              currentTag: currentTag,
+              onPressed: () async {
                 final result = await Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
@@ -174,26 +175,6 @@ class _BookmarkPageState extends State<BookmarkPage> {
                   });
                 }
               },
-              behavior: HitTestBehavior.opaque,
-              child: Chip(
-                label: Row(
-                  children: [
-                    Icon(Icons.tag, size: 18),
-                    if (currentTag != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8.0),
-                        child: Text(
-                          currentTag!,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                  ],
-                ),
-                backgroundColor:
-                    Theme.of(context).colorScheme.surfaceContainerHigh,
-                elevation: 4.0,
-                padding: EdgeInsets.all(0.0),
-              ),
             ),
           ),
         ],
@@ -271,6 +252,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
             childBuilder: (context, phy) {
               return Observer(
                 builder: (_) {
+                  _store.pruneMutedIfNeeded();
                   final userIsMe =
                       accountStore.now != null &&
                       accountStore.now!.userId == widget.id.toString();
@@ -386,9 +368,7 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
   SliverChildBuilderDelegate _buildSliverChildBuilderDelegate(
     BuildContext context,
   ) {
-    _store.iStores.removeWhere(
-      (element) => element.illusts!.hateByUser(ai: false),
-    );
+    _store.pruneMutedIfNeeded();
     return SliverChildBuilderDelegate((BuildContext context, int index) {
       return IllustCard(
         lightingStore: _store,
@@ -431,10 +411,13 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: InkWell(
-              onTap: () async {
+            child: BookmarkTagFilterChip(
+              currentTag: currentTag,
+              onPressed: () async {
                 final result = await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => UserBookmarkTagPage()),
+                  MaterialPageRoute(
+                    builder: (_) => UserBookmarkTagPage(currentTag: currentTag),
+                  ),
                 );
                 if (result != null) {
                   String? tag = result['tag'];
@@ -452,18 +435,6 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
                   });
                 }
               },
-              child: Chip(
-                label: Row(
-                  children: [
-                    Icon(Icons.sort),
-                    Text(currentTag ?? I18n.of(context).all),
-                  ],
-                ),
-                backgroundColor:
-                    Theme.of(context).colorScheme.surfaceContainerHigh,
-                elevation: 4.0,
-                padding: EdgeInsets.all(0.0),
-              ),
             ),
           ),
         ],

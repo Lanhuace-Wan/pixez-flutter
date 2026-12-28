@@ -28,13 +28,17 @@ import 'package:pixez/store/save_store.dart';
 import 'package:pixez/utils/motion_util.dart';
 
 class JobPage extends StatefulWidget {
+  final TaskPersistProvider? taskPersistProvider;
+
+  const JobPage({super.key, this.taskPersistProvider});
+
   @override
   _JobPageState createState() => _JobPageState();
 }
 
 class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   List<TaskPersist> _list = [];
-  TaskPersistProvider taskPersistProvider = TaskPersistProvider();
+  late TaskPersistProvider taskPersistProvider;
   Timer? _timer;
   late AnimationController rotationController;
   ScrollController _scrollController = ScrollController();
@@ -44,6 +48,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
 
   @override
   void initState() {
+    taskPersistProvider = widget.taskPersistProvider ?? TaskPersistProvider();
     rotationController = AnimationController(
         duration: const Duration(milliseconds: 500), vsync: this);
     _scrollController.addListener(() async {
@@ -302,37 +307,28 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
             CommandBarButton(
               label: Text(I18n.of(context).retry_failed_tasks),
               onPressed: () async {
-                final results = await taskPersistProvider.getAllAccount();
-                results.forEach((element) {
-                  if (element.status == 3) {
-                    _retryJob(element);
-                  }
-                });
-                initMethod();
+                await _retryTasksByStatus(3);
+                if (mounted) {
+                  await _refresh();
+                }
               },
             ),
             CommandBarButton(
               label: Text(I18n.of(context).retry_seed_task),
               onPressed: () async {
-                final results = await taskPersistProvider.getAllAccount();
-                results.forEach((element) {
-                  if (element.status == 0) {
-                    _retryJob(element);
-                  }
-                });
-                initMethod();
+                await _retryTasksByStatus(0);
+                if (mounted) {
+                  await _refresh();
+                }
               },
             ),
             CommandBarButton(
               label: Text(I18n.of(context).clear_completed_tasks),
               onPressed: () async {
-                final results = await taskPersistProvider.getAllAccount();
-                results.forEach((element) {
-                  if (element.status == 2) {
-                    _deleteJob(element);
-                  }
-                });
-                initMethod();
+                await _clearCompletedTasks();
+                if (mounted) {
+                  await _refresh();
+                }
               },
             )
           ],
@@ -589,6 +585,32 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     setState(() {
       _list.removeWhere((element) => element.id == persist.id);
     });
+  }
+
+  Future<void> _retryTasksByStatus(int status) async {
+    if (status == 2) return;
+    final tasks = await taskPersistProvider.getTasksByStatus(status);
+    if (tasks.isEmpty) return;
+    final urls = tasks.map((e) => e.url).toSet();
+    for (final url in urls) {
+      fetcher.jobMaps.remove(url);
+    }
+    fetcher.queue.removeWhere((element) => urls.contains(element.url));
+    await taskPersistProvider.replaceBatch(tasks);
+    for (final task in tasks) {
+      await fetcher.save(task.url, task.toIllusts(), task.fileName);
+    }
+  }
+
+  Future<void> _clearCompletedTasks() async {
+    final tasks = await taskPersistProvider.getTasksByStatus(2);
+    if (tasks.isEmpty) return;
+    await taskPersistProvider.deleteByStatus(2);
+    final urls = tasks.map((e) => e.url).toSet();
+    for (final url in urls) {
+      fetcher.jobMaps.remove(url);
+    }
+    fetcher.queue.removeWhere((element) => urls.contains(element.url));
   }
 
   Future _retryJob(TaskPersist persist) async {

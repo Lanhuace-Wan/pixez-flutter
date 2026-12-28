@@ -1,6 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/er/toaster.dart';
+import 'package:pixez/theme/app_bottom_sheet_theme.dart';
 import 'package:pixez/utils/motion_util.dart';
 
 class AppTheme {
@@ -47,6 +49,21 @@ class AppTheme {
     );
   }
 
+  static const RoundedRectangleBorder cardShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12.0)),
+  );
+
+  /// Builds the shared Material Design 3 [TabBarThemeData] from [colorScheme].
+  static TabBarThemeData buildTabBarTheme(ColorScheme colorScheme) {
+    return TabBarThemeData(
+      indicatorSize: TabBarIndicatorSize.label,
+      indicatorColor: colorScheme.primary,
+      labelColor: colorScheme.primary,
+      unselectedLabelColor: colorScheme.onSurfaceVariant,
+      dividerColor: colorScheme.outlineVariant,
+    );
+  }
+
   /// Builds a unified Material Design 3 [ThemeData] for light, dark, and AMOLED
   /// modes with identical component theme configurations.
   static ThemeData buildTheme({
@@ -64,13 +81,28 @@ class AppTheme {
       colorScheme: effectiveScheme,
       scaffoldBackgroundColor: effectiveScheme.surface,
       pageTransitionsTheme: pageTransitionsTheme,
-      tabBarTheme: const TabBarThemeData(dividerColor: Colors.transparent),
+      cardTheme: CardThemeData(
+        clipBehavior: Clip.antiAlias,
+        elevation: 1.0,
+        shape: cardShape,
+        color: effectiveScheme.surfaceContainerLow,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: effectiveScheme.surface,
+        foregroundColor: effectiveScheme.onSurface,
+        elevation: 0.0,
+        scrolledUnderElevation: 3.0,
+        surfaceTintColor: effectiveScheme.surfaceTint,
+      ),
+      tabBarTheme: buildTabBarTheme(effectiveScheme),
       chipTheme: ChipThemeData(
         backgroundColor: effectiveScheme.surfaceContainerLow,
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: effectiveScheme.surfaceContainerHigh,
       ),
+      bottomSheetTheme: buildAppBottomSheetTheme(effectiveScheme),
+      snackBarTheme: buildMd3SnackBarTheme(effectiveScheme),
     );
   }
 }

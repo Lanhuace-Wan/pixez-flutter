@@ -17,7 +17,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
@@ -94,7 +94,7 @@ class _AboutPageState extends State<AboutPage> {
         if (purchaseDetails.status == PurchaseStatus.error) {
         } else if (purchaseDetails.status == PurchaseStatus.purchased ||
             purchaseDetails.status == PurchaseStatus.restored) {
-          BotToast.showText(text: "Thanks");
+          Toaster.showText("Thanks");
         }
         if (purchaseDetails.pendingCompletePurchase) {
           await InAppPurchase.instance.completePurchase(purchaseDetails);
@@ -135,25 +135,25 @@ class _AboutPageState extends State<AboutPage> {
               onTap: () {
                 showModalBottomSheet(
                   context: context,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(16),
-                    ),
-                  ),
+                  useSafeArea: true,
+                  showDragHandle: false,
                   builder: (BuildContext context) {
-                    return InkWell(
-                      onTap: () {
-                        if (Platform.isAndroid)
-                          launchUrlString(
-                            Constants.isGooglePlay
-                                ? "https://music.youtube.com/watch?v=qfDhiBUNzwA&feature=share"
-                                : "https://music.apple.com/cn/album/intrauterine-education-single/1515096587",
-                          );
-                      },
-                      child: Container(
-                        child: Image.asset(
-                          'assets/images/liz.png',
-                          fit: BoxFit.cover,
+                    return SafeArea(
+                      top: false,
+                      child: InkWell(
+                        onTap: () {
+                          if (Platform.isAndroid)
+                            launchUrlString(
+                              Constants.isGooglePlay
+                                  ? "https://music.youtube.com/watch?v=qfDhiBUNzwA&feature=share"
+                                  : "https://music.apple.com/cn/album/intrauterine-education-single/1515096587",
+                            );
+                        },
+                        child: Container(
+                          child: Image.asset(
+                            'assets/images/liz.png',
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     );
@@ -170,10 +170,14 @@ class _AboutPageState extends State<AboutPage> {
               onTap: () {
                 showModalBottomSheet(
                   context: context,
+                  useSafeArea: true,
                   builder: (BuildContext context) {
-                    return Container(
-                      height: 200.0,
-                      child: Center(child: Text("这里空空的，这个设计师显然没有什么话要说")),
+                    return SafeArea(
+                      top: false,
+                      child: Container(
+                        height: 200.0,
+                        child: Center(child: Text("这里空空的，这个设计师显然没有什么话要说")),
+                      ),
                     );
                   },
                 );
@@ -263,13 +267,10 @@ class _AboutPageState extends State<AboutPage> {
                   if (!Constants.isGooglePlay)
                     showModalBottomSheet(
                       context: context,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(16.0),
-                        ),
-                      ),
+                      useSafeArea: true,
                       builder: (_) {
                         return SafeArea(
+                          top: false,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
@@ -420,7 +421,7 @@ class _AboutPageState extends State<AboutPage> {
                   title: Text('支持开发者工作'),
                   trailing: Text('12￥'),
                   onTap: () async {
-                    BotToast.showText(text: 'try to Purchase');
+                    Toaster.showText('try to Purchase');
                     for (var p in products) {
                       if (p.id == "support") {
                         final PurchaseParam purchaseParam = PurchaseParam(
@@ -441,7 +442,7 @@ class _AboutPageState extends State<AboutPage> {
                   title: Text('支持开发者工作'),
                   trailing: Text('25￥'),
                   onTap: () async {
-                    BotToast.showText(text: 'try to Purchase');
+                    Toaster.showText('try to Purchase');
                     for (var p in products) {
                       if (p.id == "support1") {
                         final PurchaseParam purchaseParam = PurchaseParam(
@@ -469,7 +470,7 @@ class _AboutPageState extends State<AboutPage> {
                     title: Text(i.description),
                     subtitle: Text(i.price),
                     onTap: () {
-                      BotToast.showText(text: 'try to Purchase');
+                      Toaster.showText('try to Purchase');
                       final PurchaseParam purchaseParam = PurchaseParam(
                         productDetails: i,
                       );

@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -47,13 +48,22 @@ class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
       if (int.parse(accountStore.now!.userId) == id)
         return Column(
           children: <Widget>[
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                  icon: Icon(Icons.list),
-                  onPressed: () {
-                    _buildShowModalBottomSheet(context);
-                  }),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8.0),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SortGroup(
+                  children: [I18n.of(context).public, I18n.of(context).private],
+                  initIndex: restrict == 'private' ? 1 : 0,
+                  onChange: (index) {
+                    setState(() {
+                      restrict = index == 0 ? 'public' : 'private';
+                      futureGet =
+                          () => apiClient.getUserBookmarkNovel(id, restrict);
+                    });
+                  },
+                ),
+              ),
             ),
             Expanded(
               child: NovelLightingList(
@@ -68,41 +78,5 @@ class _NovelBookmarkPageState extends State<NovelBookmarkPage> {
         );
       }
     });
-  }
-
-  _buildShowModalBottomSheet(BuildContext context) {
-    showModalBottomSheet(
-        context: context,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(16.0))),
-        builder: (context) {
-          return SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ListTile(
-                  title: Text(I18n.of(context).public),
-                  onTap: () {
-                    setState(() {
-                      futureGet =
-                          () => apiClient.getUserBookmarkNovel(id, 'public');
-                    });
-                    Navigator.of(context).pop();
-                  },
-                ),
-                ListTile(
-                  title: Text(I18n.of(context).private),
-                  onTap: () {
-                    setState(() {
-                      futureGet =
-                          () => apiClient.getUserBookmarkNovel(id, 'private');
-                    });
-                    Navigator.of(context).pop();
-                  },
-                ),
-              ],
-            ),
-          );
-        });
   }
 }

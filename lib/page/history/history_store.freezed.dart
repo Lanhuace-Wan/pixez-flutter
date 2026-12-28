@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$HistoryState {
 
- List<IllustPersist> get data; String get word;
+ List<IllustPersist> get data; String get word; bool get hasMore; bool get isLoadingMore;
 /// Create a copy of HistoryState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $HistoryStateCopyWith<HistoryState> get copyWith => _$HistoryStateCopyWithImpl<H
 @override
 bool operator ==(Object other) {
   final _this = this as HistoryState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is HistoryState&&const DeepCollectionEquality().equals(other.data, _this.data)&&(identical(other.word, _this.word) || other.word == _this.word));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is HistoryState&&const DeepCollectionEquality().equals(other.data, _this.data)&&(identical(other.word, _this.word) || other.word == _this.word)&&(identical(other.hasMore, _this.hasMore) || other.hasMore == _this.hasMore)&&(identical(other.isLoadingMore, _this.isLoadingMore) || other.isLoadingMore == _this.isLoadingMore));
 }
 
 
 @override
 int get hashCode {
   final _this = this as HistoryState;
-  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.data),_this.word);
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.data),_this.word,_this.hasMore,_this.isLoadingMore);
 }
 
 @override
 String toString() {
   final _this = this as HistoryState;
-  return 'HistoryState(data: ${_this.data}, word: ${_this.word})';
+  return 'HistoryState(data: ${_this.data}, word: ${_this.word}, hasMore: ${_this.hasMore}, isLoadingMore: ${_this.isLoadingMore})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $HistoryStateCopyWith<$Res>  {
   factory $HistoryStateCopyWith(HistoryState value, $Res Function(HistoryState) _then) = _$HistoryStateCopyWithImpl;
 @useResult
 $Res call({
- List<IllustPersist> data, String word
+ List<IllustPersist> data, String word, bool hasMore, bool isLoadingMore
 });
 
 
@@ -68,11 +68,13 @@ class _$HistoryStateCopyWithImpl<$Res>
 
 /// Create a copy of HistoryState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? data = null,Object? word = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? data = null,Object? word = null,Object? hasMore = null,Object? isLoadingMore = null,}) {
   return _then(HistoryState(
 data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
 as List<IllustPersist>,word: null == word ? _self.word : word // ignore: cast_nullable_to_non_nullable
-as String,
+as String,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
+as bool,isLoadingMore: null == isLoadingMore ? _self.isLoadingMore : isLoadingMore // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -157,10 +159,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<IllustPersist> data,  String word)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<IllustPersist> data,  String word,  bool hasMore,  bool isLoadingMore)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _HistoryState() when $default != null:
-return $default(_that.data,_that.word);case _:
+return $default(_that.data,_that.word,_that.hasMore,_that.isLoadingMore);case _:
   return orElse();
 
 }
@@ -178,10 +180,10 @@ return $default(_that.data,_that.word);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<IllustPersist> data,  String word)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<IllustPersist> data,  String word,  bool hasMore,  bool isLoadingMore)  $default,) {final _that = this;
 switch (_that) {
 case _HistoryState():
-return $default(_that.data,_that.word);case _:
+return $default(_that.data,_that.word,_that.hasMore,_that.isLoadingMore);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -198,10 +200,10 @@ return $default(_that.data,_that.word);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<IllustPersist> data,  String word)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<IllustPersist> data,  String word,  bool hasMore,  bool isLoadingMore)?  $default,) {final _that = this;
 switch (_that) {
 case _HistoryState() when $default != null:
-return $default(_that.data,_that.word);case _:
+return $default(_that.data,_that.word,_that.hasMore,_that.isLoadingMore);case _:
   return null;
 
 }
@@ -213,7 +215,7 @@ return $default(_that.data,_that.word);case _:
 
 
 class _HistoryState implements HistoryState {
-  const _HistoryState({required  List<IllustPersist> data, required this.word}): _data = data;
+  const _HistoryState({required  List<IllustPersist> data, required this.word, this.hasMore = true, this.isLoadingMore = false}): _data = data;
   
 
  final  List<IllustPersist> _data;
@@ -224,6 +226,8 @@ class _HistoryState implements HistoryState {
 }
 
 @override final  String word;
+@override@JsonKey() final  bool hasMore;
+@override@JsonKey() final  bool isLoadingMore;
 
 /// Create a copy of HistoryState
 /// with the given fields replaced by the non-null parameter values.
@@ -235,18 +239,18 @@ _$HistoryStateCopyWith<_HistoryState> get copyWith => __$HistoryStateCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HistoryState&&const DeepCollectionEquality().equals(other.data, _data)&&(identical(other.word, word) || other.word == word));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _HistoryState&&const DeepCollectionEquality().equals(other.data, _data)&&(identical(other.word, word) || other.word == word)&&(identical(other.hasMore, hasMore) || other.hasMore == hasMore)&&(identical(other.isLoadingMore, isLoadingMore) || other.isLoadingMore == isLoadingMore));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_data),word);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_data),word,hasMore,isLoadingMore);
 }
 
 @override
 String toString() {
-    return 'HistoryState(data: $data, word: $word)';
+    return 'HistoryState(data: $data, word: $word, hasMore: $hasMore, isLoadingMore: $isLoadingMore)';
 }
 
 
@@ -257,7 +261,7 @@ abstract mixin class _$HistoryStateCopyWith<$Res> implements $HistoryStateCopyWi
   factory _$HistoryStateCopyWith(_HistoryState value, $Res Function(_HistoryState) _then) = __$HistoryStateCopyWithImpl;
 @override @useResult
 $Res call({
- List<IllustPersist> data, String word
+ List<IllustPersist> data, String word, bool hasMore, bool isLoadingMore
 });
 
 
@@ -274,11 +278,13 @@ class __$HistoryStateCopyWithImpl<$Res>
 
 /// Create a copy of HistoryState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? data = null,Object? word = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? data = null,Object? word = null,Object? hasMore = null,Object? isLoadingMore = null,}) {
   return _then(_HistoryState(
 data: null == data ? _self._data : data // ignore: cast_nullable_to_non_nullable
 as List<IllustPersist>,word: null == word ? _self.word : word // ignore: cast_nullable_to_non_nullable
-as String,
+as String,hasMore: null == hasMore ? _self.hasMore : hasMore // ignore: cast_nullable_to_non_nullable
+as bool,isLoadingMore: null == isLoadingMore ? _self.isLoadingMore : isLoadingMore // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

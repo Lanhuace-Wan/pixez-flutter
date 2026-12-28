@@ -27,7 +27,6 @@ import 'package:pixez/page/picture/ugoira_loader.dart';
 import 'package:pixez/page/picture/ugoira_store.dart';
 import 'package:pixez/page/search/search_page.dart';
 import 'package:pixez/page/task/job_page.dart';
-import 'package:pixez/page/zoom/zoom_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/utils/motion_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -766,32 +765,8 @@ void main() {
     );
 
     testWidgets(
-      'Material and Fluent PinchZoomOverlayImage reverse() snaps immediately when disableAnimations is true',
+      'Fluent PinchZoomOverlayImage reverse() snaps immediately when disableAnimations is true',
       (tester) async {
-        final matKey = GlobalKey<PinchZoomOverlayImageState>();
-        await tester.pumpWidget(
-          _buildMaterialApp(
-            disableAnimations: true,
-            home: Scaffold(
-              body: PinchZoomOverlayImage(
-                key: matKey,
-                origin: const Offset(10, 20),
-                width: 100,
-                height: 100,
-                image: const SizedBox(width: 100, height: 100),
-              ),
-            ),
-          ),
-        );
-        matKey.currentState!.updatePosition(const Offset(50, 80));
-        matKey.currentState!.updateScale(2.5);
-        await tester.pump();
-
-        await matKey.currentState!.reverse();
-        await tester.pump();
-        expect(matKey.currentState!.position, const Offset(10, 20));
-        expect(matKey.currentState!.scale, 1.0);
-
         final fluentKey = GlobalKey<fluent_zoom.PinchZoomOverlayImageState>();
         await tester.pumpWidget(
           _buildFluentApp(

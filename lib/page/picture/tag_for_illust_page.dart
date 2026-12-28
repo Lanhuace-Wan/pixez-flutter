@@ -1,13 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/bookmark_detail.dart';
 import 'package:pixez/page/picture/tag_for_illust_store.dart';
 
 class TagForIllustPage extends StatefulWidget {
   final int id;
+  final TagForIllustStore? store;
 
-  const TagForIllustPage({Key? key, required this.id}) : super(key: key);
+  const TagForIllustPage({Key? key, required this.id, this.store})
+      : super(key: key);
 
   @override
   _TagForIllustPageState createState() => _TagForIllustPageState();
@@ -19,7 +24,11 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
 
   @override
   void initState() {
-    _store = TagForIllustStore(widget.id)..fetch();
+    if (widget.store != null) {
+      _store = widget.store!;
+    } else {
+      _store = TagForIllustStore(widget.id)..fetch();
+    }
     super.initState();
   }
 
@@ -29,120 +38,143 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
     super.dispose();
   }
 
+  void _addTag() {
+    final value = textEditingController.value.text.trim();
+    if (value.isNotEmpty) {
+      _store.insert(TagsR(isRegistered: true, name: value));
+    }
+    textEditingController.clear();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isModalSheet = ModalRoute.of(context) is ModalBottomSheetRoute;
+    final viewInsetsBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = I18n.of(context);
+
     return Observer(builder: (_) {
-      return Container(
-        child: Column(
-          children: <Widget>[
-            AppBar(
-              title: Text((_store.restrict == "public"
-                      ? I18n.of(context).public
-                      : I18n.of(context).private) +
-                  I18n.of(context).bookmark),
-              actions: [
-                IconButton(
-                    icon: Icon(Icons.check_box),
-                    onPressed: () {
-                      _store.checkAll();
-                    }),
-                Switch(
-                  onChanged: (bool value) {
-                    _store.setRestrict(value);
-                  },
-                  value: _store.restrict == "public",
+      final isPublic = _store.restrict == "public";
+      final visibilityLabel = isPublic ? l10n.public : l10n.private;
+      final content = Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+            child: Row(
+              children: [
+                if (!isModalSheet) const BackButton(),
+                Expanded(
+                  child: Text(
+                    '$visibilityLabel ${l10n.bookmark}',
+                    style: theme.textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                // 确认图标
                 IconButton(
-                    icon: Icon(Icons.check),
-                    onPressed: () {
-                      confirm();
-                    })
-              ],
-            ),
-            Padding(
-              padding: EdgeInsets.all(8.0),
-              child: TextField(
-                controller: textEditingController,
-                decoration: InputDecoration(
-                    suffixIcon: IconButton(
-                  icon: Icon(Icons.add),
+                  icon: const Icon(Icons.check_box),
+                  tooltip: l10n.all,
                   onPressed: () {
-                    final value = textEditingController.value.text.trim();
-                    if (value.isNotEmpty)
-                      _store.insert(TagsR(isRegistered: true, name: value));
-                    textEditingController.clear();
+                    _store.checkAll();
                   },
-                )),
-              ),
-            ),
-            Expanded(
-              child: _store.errorMessage == null
-                  ? ListView.builder(
-                      padding: EdgeInsets.all(2.0).copyWith(
-                        bottom: (MediaQuery.maybeOf(context)?.padding.bottom ??
-                                0.0) +
-                            2.0,
-                      ),
-                      itemCount: _store.checkList.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        return Row(
-                          children: [
-                            Expanded(
-                              child: InkWell(
-                                onTap: () {
-                                  _store.check(index, !_store.checkList[index]);
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Text(_store.tags[index].name),
-                                ),
-                              ),
-                            ),
-                            Checkbox(
-                              onChanged: (bool? value) {
-                                _store.check(index, value!);
-                              },
-                              activeColor:
-                                  Theme.of(context).colorScheme.secondary,
-                              value: _store.checkList[index],
-                            )
-                          ],
-                        );
-                      },
-                    )
-                  : Container(
-                      child: Container(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.max,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Container(
-                              height: 50,
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Text(':(',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .headlineMedium),
-                            ),
-                            TextButton(
-                                onPressed: () {
-                                  _store.fetch();
-                                },
-                                child: Text(I18n.of(context).retry)),
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Text('${_store.errorMessage}'),
-                            )
-                          ],
+                ),
+                Semantics(
+                  label: visibilityLabel,
+                  toggled: isPublic,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        visibilityLabel,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
-            )
-          ],
+                      const SizedBox(width: 4),
+                      Switch(
+                        onChanged: (bool value) {
+                          _store.setRestrict(value);
+                        },
+                        value: isPublic,
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.check),
+                  tooltip: l10n.ok,
+                  onPressed: () {
+                    confirm();
+                  },
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            child: TextField(
+              controller: textEditingController,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _addTag(),
+              decoration: InputDecoration(
+                labelText: l10n.tag,
+                hintText: l10n.tag,
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: l10n.add,
+                  onPressed: _addTag,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _store.errorMessage == null
+                ? ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 4.0),
+                    itemCount: _store.checkList.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      return CheckboxListTile(
+                        value: _store.checkList[index],
+                        onChanged: (bool? value) {
+                          if (value != null) {
+                            _store.check(index, value);
+                          }
+                        },
+                        activeColor: colorScheme.primary,
+                        checkColor: colorScheme.onPrimary,
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        title: Text(_store.tags[index].name),
+                      );
+                    },
+                  )
+                : AppErrorView(
+                    rawError: _store.errorMessage,
+                    onRetry: () {
+                      _store.fetch();
+                    },
+                  ),
+          ),
+        ],
+      );
+
+      return Padding(
+        padding: EdgeInsets.only(bottom: viewInsetsBottom),
+        child: SafeArea(
+          top: !isModalSheet,
+          child: isModalSheet
+              ? LayoutBuilder(
+                  builder: (context, constraints) {
+                    final targetHeight = math.min(
+                      screenHeight * 0.618,
+                      constraints.maxHeight,
+                    );
+                    return SizedBox(height: targetHeight, child: content);
+                  },
+                )
+              : content,
         ),
       );
     });

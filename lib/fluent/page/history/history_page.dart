@@ -43,20 +43,28 @@ class HistoryPage extends HookConsumerWidget {
   );
 
   Widget buildBody(List<IllustPersist> data, WidgetRef ref) {
-    final reIllust = data.reversed.toList();
-    if (reIllust.isEmpty) {
+    if (data.isEmpty) {
       return Center(child: Container());
     }
     return LayoutBuilder(
       builder: (context, snapshot) {
         final rowCount = max(2, (snapshot.maxWidth / 200).floor());
-        return GridView.builder(
-          itemCount: reIllust.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: rowCount,
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification.metrics.pixels >=
+                notification.metrics.maxScrollExtent - 400) {
+              ref.read(historyProvider.notifier).loadMore();
+            }
+            return false;
+          },
+          child: GridView.builder(
+            itemCount: data.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: rowCount,
+            ),
+            itemBuilder: (context, index) =>
+                _HistoryItem(reIllust: data, index: index),
           ),
-          itemBuilder: (context, index) =>
-              _HistoryItem(reIllust: reIllust, index: index),
         );
       },
     );

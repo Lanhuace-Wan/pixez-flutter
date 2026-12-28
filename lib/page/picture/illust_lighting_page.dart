@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,10 +24,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
-import 'package:pixez/component/common_back_area.dart';
-import 'package:pixez/component/detail_jump_button.dart';
 import 'package:pixez/component/null_hero.dart';
-import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
@@ -36,26 +33,23 @@ import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
-import 'package:pixez/models/ban_illust_id.dart';
 import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/illust_about_store.dart';
 import 'package:pixez/page/picture/illust_detail_content.dart';
+import 'package:pixez/page/picture/illust_detail_top_bar.dart';
+import 'package:pixez/page/picture/illust_multi_choice_save_sheet.dart';
 import 'package:pixez/page/picture/illust_row_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/picture/picture_list_page.dart';
 import 'package:pixez/page/picture/tag_for_illust_page.dart';
 import 'package:pixez/page/picture/ugoira_loader.dart';
-import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/utils/illust_pane_layout.dart';
-import 'package:pixez/page/report/report_items_page.dart';
 import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/user/user_store.dart';
-import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
-import 'package:share_plus/share_plus.dart';
 
 class IllustLightingPage extends StatefulWidget {
   final int id;
@@ -214,43 +208,13 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
   }
 
   Widget _buildAppbar() {
-    return Column(
-      children: [
-        Container(height: MediaQuery.of(context).padding.top),
-        Container(
-          child: Row(
-            mainAxisSize: MainAxisSize.max,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              CommonBackArea(),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DetailJumpButton(
-                    anchorKey: _detailKey,
-                    scrollController: _scrollController,
-                  ),
-                  Builder(
-                    builder: (buttonContext) {
-                      return IconButton(
-                        icon: Icon(Icons.more_vert),
-                        onPressed: () {
-                          HapticUtil.selectionClick();
-                          buildShowModalBottomSheet(
-                            buttonContext,
-                            _illustStore.illusts!,
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+    return IllustDetailTopBar(
+      illustId: widget.id,
+      illusts: _illustStore.illusts,
+      illustStore: _illustStore,
+      userStore: userStore,
+      detailAnchorKey: _detailKey,
+      scrollController: _scrollController,
     );
   }
 
@@ -316,9 +280,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                         bool followSuccess = await _illustStore.followAfterStar();
                         if (followSuccess) {
                           userStore?.isFollow = true;
-                          BotToast.showText(
-                            text:
-                                "${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+                          Toaster.showText("${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
                           );
                         }
                       }
@@ -871,109 +833,6 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     );
   }
 
-  Widget _buildNameAvatar(BuildContext context, Illusts illust) {
-    if (userStore == null)
-      userStore = UserStore(illust.user.id, null, illust.user);
-    return Observer(
-      builder: (_) {
-        Future.delayed(Duration(seconds: 2), () {
-          _loadAbout();
-        });
-        return InkWell(
-          onTap: () async {
-            await _push2UserPage(context, illust);
-          },
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Padding(
-                child: Hero(
-                  tag:
-                      illust.user.profileImageUrls.medium +
-                      this.hashCode.toString(),
-                  child: PainterAvatar(
-                    url: illust.user.profileImageUrls.medium,
-                    id: illust.user.id,
-                    size: Size(32, 32),
-                    onTap: () async {
-                      await Leader.push(
-                        context,
-                        UsersPage(
-                          id: illust.user.id,
-                          userStore: userStore,
-                          heroTag: this.hashCode.toString(),
-                        ),
-                      );
-                      _illustStore.illusts!.user.isFollowed =
-                          userStore!.isFollow;
-                    },
-                  ),
-                ),
-                padding: EdgeInsets.only(left: 16.0),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.all(12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: <Widget>[
-                      Hero(
-                        tag: illust.user.name + this.hashCode.toString(),
-                        child: SelectionArea(
-                          child: Text(
-                            illust.user.name,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              UserFollowButton(
-                id: illust.user.id,
-                followed:
-                    userStore?.isFollow ?? illust.user.isFollowed ?? false,
-                onPressed: () async {
-                  await userStore?.follow();
-                  if (userStore?.isFollow != null) {
-                    _illustStore.illusts?.user.isFollowed = userStore?.isFollow;
-                  }
-                },
-                onConfirm: (follow, restrict) {
-                  userStore?.followWithRestrict(follow, restrict);
-                  if (userStore?.isFollow != null) {
-                    _illustStore.illusts?.user.isFollowed = userStore?.isFollow;
-                  }
-                },
-              ),
-              SizedBox(width: 12),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _push2UserPage(BuildContext context, Illusts illust) async {
-    await Leader.push(
-      context,
-      UsersPage(
-        id: illust.user.id,
-        userStore: userStore,
-        heroTag: this.hashCode.toString(),
-      ),
-    );
-    _illustStore.illusts!.user.isFollowed = userStore!.isFollow;
-  }
-
   Future<void> _pressSave(Illusts illust, int index) async {
     HapticUtil.heavy();
     if (userSetting.illustDetailSaveSkipLongPress) {
@@ -983,11 +842,10 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
     }
     showModalBottomSheet(
       context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      useSafeArea: true,
       builder: (c1) {
-        return Container(
+        return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -997,7 +855,11 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                       leading: Icon(Icons.save),
                       onTap: () async {
                         Navigator.of(context).pop();
-                        _showMutiChoiceDialog(illust, context);
+                        await showIllustMultiChoiceSaveSheet(
+                          context: context,
+                          illust: illust,
+                          illustStore: _illustStore,
+                        );
                       },
                     )
                   : Container(),
@@ -1019,313 +881,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                 onTap: () => Navigator.of(context).pop(),
                 title: Text(I18n.of(context).cancel),
               ),
-              Container(height: MediaQuery.of(c1).padding.bottom),
             ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future _showMutiChoiceDialog(Illusts illust, BuildContext context) async {
-    List<bool> indexs = [];
-    bool allOn = false;
-    for (int i = 0; i < illust.metaPages.length; i++) {
-      indexs.add(false);
-    }
-    final result = await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return SafeArea(
-              child: SizedBox(
-                height: MediaQuery.of(context).size.height * 0.8,
-                child: Column(
-                  children: [
-                    Container(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Text(illust.title),
-                      ),
-                    ),
-                    Expanded(
-                      child: GridView.builder(
-                        itemBuilder: (context, index) {
-                          final data = illust.metaPages[index];
-                          return Container(
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: InkWell(
-                                onTap: () {
-                                  setDialogState(() {
-                                    indexs[index] = !indexs[index];
-                                  });
-                                },
-                                onLongPress: () {
-                                  Leader.push(
-                                    context,
-                                    PhotoZoomPage(
-                                      index: index,
-                                      illusts: illust,
-                                      illustStore: _illustStore,
-                                    ),
-                                  );
-                                },
-                                child: Stack(
-                                  children: [
-                                    PixivImage(
-                                      data.imageUrls!.squareMedium,
-                                      placeWidget: Container(
-                                        child: Center(
-                                          child: Text(index.toString()),
-                                        ),
-                                      ),
-                                    ),
-                                    Align(
-                                      alignment: Alignment.bottomRight,
-                                      child: Visibility(
-                                        visible: indexs[index],
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(4.0),
-                                          child: Icon(
-                                            Icons.check_circle,
-                                            color: Colors.green,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                        itemCount: illust.metaPages.length,
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                        ),
-                      ),
-                    ),
-                    ListTile(
-                      leading: Icon(
-                        !allOn
-                            ? Icons.check_circle_outline
-                            : Icons.check_circle,
-                      ),
-                      title: Text(I18n.of(context).all),
-                      onTap: () {
-                        allOn = !allOn;
-                        for (var i = 0; i < indexs.length; i++) {
-                          indexs[i] = allOn;
-                        }
-                        setDialogState(() {});
-                      },
-                    ),
-                    ListTile(
-                      leading: Icon(Icons.save),
-                      title: Text(I18n.of(context).save),
-                      onTap: () async {
-                        Navigator.of(context).pop("OK");
-                        if (userSetting.starAfterSave &&
-                            (_illustStore.state == 0)) {
-                          bool success = await _illustStore.star(
-                            restrict: userSetting.defaultPrivateLike
-                                ? "private"
-                                : "public",
-                          );
-                          if (success && userSetting.followAfterStar) {
-                            await _illustStore.followAfterStar();
-                          }
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-    switch (result) {
-      case "OK":
-        {
-          saveStore.saveChoiceImage(illust, indexs);
-        }
-    }
-  }
-
-  Future buildShowModalBottomSheet(BuildContext context, Illusts illusts) {
-    final buttonBox = context.findRenderObject() as RenderBox?;
-    final shareOrigin = buttonBox != null
-        ? buttonBox.localToGlobal(Offset.zero) & buttonBox.size
-        : null;
-    return showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: 0.35),
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        final width =
-            (MediaQuery.sizeOf(dialogContext).width - 24).clamp(0.0, 320.0);
-        return SafeArea(
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4, right: 12, left: 12),
-              child: Material(
-                color: Theme.of(dialogContext).colorScheme.surface,
-                elevation: 8,
-                shadowColor: Colors.black26,
-                borderRadius: BorderRadius.circular(14),
-                clipBehavior: Clip.antiAlias,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: width,
-                    maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.75,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        SizedBox(height: 8),
-                        _buildNameAvatar(dialogContext, illusts),
-                        if (illusts.metaPages.isNotEmpty)
-                          ListTile(
-                            title: Text(I18n.of(dialogContext).muti_choice_save),
-                            leading: Icon(Icons.save),
-                            onTap: () async {
-                              Navigator.of(dialogContext).pop();
-                              _showMutiChoiceDialog(illusts, context);
-                            },
-                          ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).copymessage),
-                          leading: Icon(Icons.local_library),
-                          onTap: () async {
-                            final str =
-                                userSetting.illustToShareInfoText(illusts);
-                            await Clipboard.setData(ClipboardData(text: str));
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
-                            );
-                            Navigator.of(dialogContext).pop();
-                          },
-                        ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).share),
-                          leading: Icon(Icons.share),
-                          onTap: () {
-                            Navigator.of(dialogContext).pop();
-                            SharePlus.instance.share(
-                              ShareParams(
-                                text:
-                                    "https://www.pixiv.net/artworks/${widget.id}",
-                                sharePositionOrigin: shareOrigin,
-                              ),
-                            );
-                          },
-                        ),
-                        ListTile(
-                          leading: Icon(Icons.link),
-                          title: Text(I18n.of(dialogContext).link),
-                          onTap: () async {
-                            await Clipboard.setData(
-                              ClipboardData(
-                                text:
-                                    "https://www.pixiv.net/artworks/${widget.id}",
-                              ),
-                            );
-                            BotToast.showText(
-                              text: I18n.of(dialogContext).copied_to_clipboard,
-                            );
-                            Navigator.of(dialogContext).pop();
-                          },
-                        ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).ban),
-                          leading: Icon(Icons.brightness_auto),
-                          onTap: () {
-                            muteStore.insertBanIllusts(
-                              BanIllustIdPersist(
-                                illustId: widget.id.toString(),
-                                name: illusts.title,
-                              ),
-                            );
-                            Navigator.of(dialogContext).pop();
-                          },
-                        ),
-                        ListTile(
-                          title: Text(I18n.of(dialogContext).report),
-                          leading: Icon(Icons.report),
-                          onTap: () async {
-                            if (Platform.isAndroid) {
-                              Navigator.of(dialogContext).pop();
-                              await Reporter.show(
-                                context,
-                                () async => await muteStore.insertBanIllusts(
-                                  BanIllustIdPersist(
-                                    illustId: widget.id.toString(),
-                                    name: illusts.title,
-                                  ),
-                                ),
-                              );
-                            } else {
-                              await showDialog(
-                                context: dialogContext,
-                                builder: (context) {
-                                  return AlertDialog(
-                                    title: Text(I18n.of(context).report),
-                                    content:
-                                        Text(I18n.of(context).report_message),
-                                    actions: <Widget>[
-                                      TextButton(
-                                        child: Text(I18n.of(context).cancel),
-                                        onPressed: () {
-                                          Navigator.of(context).pop("CANCEL");
-                                        },
-                                      ),
-                                      TextButton(
-                                        child: Text(I18n.of(context).ok),
-                                        onPressed: () {
-                                          Navigator.of(context).pop("OK");
-                                        },
-                                      ),
-                                    ],
-                                  );
-                                },
-                              );
-                            }
-                          },
-                        ),
-                        SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
-            alignment: Alignment.topRight,
-            child: child,
           ),
         );
       },

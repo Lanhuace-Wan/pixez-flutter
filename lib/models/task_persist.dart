@@ -122,16 +122,44 @@ final String columnFileName = 'file_name';
 final String columnMedium = 'medium';
 final String columnSanityLevel = 'sanity_level';
 
+final String idxTaskUrl = 'idx_task_url';
+final String idxTaskStatusId = 'idx_task_status_id';
+
 class TaskPersistProvider {
+  static const int maxUrlQueryChunkSize = 500;
+
+  static final List<String> _allColumns = [
+    columnId,
+    columnUserId,
+    columnIllustId,
+    columnFileName,
+    columnTitle,
+    columnSanityLevel,
+    columnUserName,
+    columnUrl,
+    columnStatus,
+    columnMedium,
+  ];
+
   late Database db;
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path =
-        join(databasesPath, 'task1.db'); //某个版本出的bug，升级table无法定位问题，只能改了
-    db = await openDatabase(path, version: 2,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Future<void> _createIndexes(Database database) async {
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS $idxTaskUrl ON $tableAccount ($columnUrl)',
+    );
+    await database.execute(
+      'CREATE INDEX IF NOT EXISTS $idxTaskStatusId ON $tableAccount ($columnStatus, $columnId)',
+    );
+  }
+
+  Future open({String? path}) async {
+    String dbPath =
+        path ?? join(await getDatabasesPath(), 'task1.db'); //某个版本出的bug，升级table无法定位问题，只能改了
+    db = await openDatabase(
+      dbPath,
+      version: 3,
+      onCreate: (Database db, int version) async {
+        await db.execute('''
 create table $tableAccount ( 
   $columnId integer primary key autoincrement, 
   $columnTitle text not null,
@@ -145,14 +173,20 @@ create table $tableAccount (
   $columnMedium text
   )
 ''');
-    }, onUpgrade: (Database db, int oldVersion, int newVersion) async {
-      if (oldVersion == 1 && newVersion == 2) {
-        await db.execute('''
+        await _createIndexes(db);
+      },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('''
         ALTER TABLE $tableAccount
   ADD $columnMedium text;
         ''');
-      }
-    });
+        }
+        if (oldVersion < 3) {
+          await _createIndexes(db);
+        }
+      },
+    );
   }
 
   Future<TaskPersist> insert(TaskPersist todo) async {
@@ -161,26 +195,111 @@ create table $tableAccount (
     return todo;
   }
 
+  Future<List<TaskPersist>> insertBatch(List<TaskPersist> tasks) async {
+    if (tasks.isEmpty) return tasks;
+    final results = await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final task in tasks) {
+        batch.insert(
+          tableAccount,
+          task.toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      return await batch.commit(noResult: false);
+    });
+    for (var i = 0; i < tasks.length && i < results.length; i++) {
+      final id = results[i];
+      if (id is int) {
+        tasks[i].id = id;
+      }
+    }
+    return tasks;
+  }
+
+  Future<List<TaskPersist>> replaceBatch(List<TaskPersist> tasks) async {
+    if (tasks.isEmpty) return tasks;
+    final results = await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final task in tasks) {
+        batch.insert(
+          tableAccount,
+          task.toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      return await batch.commit(noResult: false);
+    });
+    for (var i = 0; i < tasks.length && i < results.length; i++) {
+      final id = results[i];
+      if (id is int) {
+        tasks[i].id = id;
+      }
+    }
+    return tasks;
+  }
+
   Future<TaskPersist?> getAccount(String id) async {
     List<Map<String, dynamic>> maps = await db.query(tableAccount,
-        columns: [
-          columnId,
-          columnUserId,
-          columnIllustId,
-          columnFileName,
-          columnTitle,
-          columnSanityLevel,
-          columnUserName,
-          columnUrl,
-          columnStatus,
-          columnMedium
-        ],
+        columns: _allColumns,
         where: '$columnUrl = ?',
         whereArgs: [id]);
     if (maps.length > 0) {
       return TaskPersist.fromJson(maps.first);
     }
     return null;
+  }
+
+  Future<Map<String, TaskPersist>> getAccountsByUrls(List<String> urls) async {
+    final result = <String, TaskPersist>{};
+    if (urls.isEmpty) return result;
+    final uniqueUrls = urls.toSet().toList();
+    for (var i = 0; i < uniqueUrls.length; i += maxUrlQueryChunkSize) {
+      final end = (i + maxUrlQueryChunkSize < uniqueUrls.length)
+          ? i + maxUrlQueryChunkSize
+          : uniqueUrls.length;
+      final chunk = uniqueUrls.sublist(i, end);
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final maps = await db.query(
+        tableAccount,
+        columns: _allColumns,
+        where: '$columnUrl IN ($placeholders)',
+        whereArgs: chunk,
+      );
+      for (final map in maps) {
+        final task = TaskPersist.fromJson(map);
+        result.putIfAbsent(task.url, () => task);
+      }
+    }
+    return result;
+  }
+
+  Future<int> updateStatusByUrl(String url, int status) async {
+    return await db.update(
+      tableAccount,
+      {columnStatus: status},
+      where: '$columnUrl = ?',
+      whereArgs: [url],
+    );
+  }
+
+  Future<List<TaskPersist>> getTasksByStatus(int status) async {
+    final maps = await db.query(
+      tableAccount,
+      columns: _allColumns,
+      where: '$columnStatus = ?',
+      whereArgs: [status],
+      orderBy: '$columnId ASC',
+    );
+    return maps.map((e) => TaskPersist.fromJson(e)).toList();
+  }
+
+  Future<int> deleteByStatus(int status) async {
+    return await db.delete(
+      tableAccount,
+      where: '$columnStatus = ?',
+      whereArgs: [status],
+    );
   }
 
   Future<int> remove(int id) async {
@@ -203,18 +322,7 @@ create table $tableAccount (
   Future<List<TaskPersist>> getAllAccount() async {
     List<Map<String, dynamic>> maps = await db.query(
       tableAccount,
-      columns: [
-        columnId,
-        columnUserId,
-        columnIllustId,
-        columnTitle,
-        columnUserName,
-        columnUrl,
-        columnFileName,
-        columnSanityLevel,
-        columnStatus,
-        columnMedium
-      ],
+      columns: _allColumns,
       orderBy: "${columnId} ASC",
     );
     var list = maps.map((e) => TaskPersist.fromJson(e)).toList();
@@ -226,18 +334,7 @@ create table $tableAccount (
     final LIMIT = 16;
     List<Map<String, dynamic>> maps = await db.query(
       tableAccount,
-      columns: [
-        columnId,
-        columnUserId,
-        columnIllustId,
-        columnTitle,
-        columnUserName,
-        columnUrl,
-        columnFileName,
-        columnSanityLevel,
-        columnStatus,
-        columnMedium
-      ],
+      columns: _allColumns,
       orderBy: "${columnId} ${asc ? "ASC" : "DESC"}",
       limit: LIMIT,
       offset: page * LIMIT,

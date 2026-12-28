@@ -373,12 +373,18 @@
   "token": "權杖",
   "logout_all_accounts_warning": "此操作將登出並移除此裝置上所有已儲存的帳號。",
   "exit_fullscreen": "退出全螢幕",
+  "fullscreen": "全螢幕",
   "play": "播放",
   "pause": "暫停",
   "stop": "停止",
   "pause_auto_refresh": "暫停自動重新整理",
   "resume_auto_refresh": "恢復自動重新整理",
   "manual_refresh": "手動重新整理",
+  "delete_muted_item_confirm": "確定要從屏蔽列表中移除{type}「{name}」嗎？",
+  "regex_example_hint": "正則範例：r'pattern'",
+  "invalid_regex_pattern": "正則表達式語法無效",
+  "clear_reply_target": "清除回覆對象",
+  "select_subfolder_hint": "請選擇子資料夾，而不是儲存根目錄",
   "state_empty_title": "目前沒有內容",
   "state_empty_message": "下拉重新整理或點擊下方按鈕再試一次。",
   "state_history_empty_title": "目前沒有瀏覽紀錄",
@@ -400,5 +406,6 @@
   "state_caption_error_message": "無法載入作品說明。",
   "state_comment_post_failed": "發送評論失敗，已保留你的草稿。",
   "state_show_details": "顯示詳細資訊",
-  "state_hide_details": "隱藏詳細資訊"
+  "state_hide_details": "隱藏詳細資訊",
+  "add": "新增"
 }

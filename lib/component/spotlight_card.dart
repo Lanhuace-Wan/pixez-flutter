@@ -68,9 +68,6 @@ class SpotlightCard extends StatelessWidget {
               Align(
                 alignment: Alignment.topCenter,
                 child: Card(
-                  elevation: 8.0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(16.0))),
                   child: Container(
                     child: CachedNetworkImage(
                       imageUrl: spotlight.thumbnail,
@@ -83,7 +80,6 @@ class SpotlightCard extends StatelessWidget {
                     height: 150.0,
                     width: 150.0,
                   ),
-                  clipBehavior: Clip.antiAlias,
                 ),
               )
             ],

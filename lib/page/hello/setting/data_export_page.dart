@@ -1,9 +1,10 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/glance_illust_persist.dart';
@@ -69,7 +70,7 @@ class DataExportPage extends HookConsumerWidget {
               await tagHistoryStore.importData();
             } catch (e) {
               print(e);
-              BotToast.showText(text: e.toString());
+              Toaster.showText(e.toString());
             }
           },
         ),
@@ -90,7 +91,7 @@ class DataExportPage extends HookConsumerWidget {
               await bookTagStore.importData();
             } catch (e) {
               print(e);
-              BotToast.showText(text: e.toString());
+              Toaster.showText(e.toString());
             }
           },
         ),
@@ -101,7 +102,6 @@ class DataExportPage extends HookConsumerWidget {
           Icons.photo_library_outlined,
           () async {
             try {
-              await ref.read(historyProvider.notifier).fetch();
               await ref.read(historyProvider.notifier).exportData(context);
             } catch (e) {
               print(e);
@@ -109,11 +109,10 @@ class DataExportPage extends HookConsumerWidget {
           },
           () async {
             try {
-              await ref.read(historyProvider.notifier).fetch();
               await ref.read(historyProvider.notifier).importData();
             } catch (e) {
               print(e);
-              BotToast.showText(text: e.toString());
+              Toaster.showText(e.toString());
             }
           },
         ),
@@ -124,7 +123,6 @@ class DataExportPage extends HookConsumerWidget {
           Icons.menu_book_outlined,
           () async {
             try {
-              await novelHistoryStore.fetch();
               await novelHistoryStore.exportData(context);
             } catch (e) {
               print(e);
@@ -132,11 +130,10 @@ class DataExportPage extends HookConsumerWidget {
           },
           () async {
             try {
-              await novelHistoryStore.fetch();
               await novelHistoryStore.importData();
             } catch (e) {
               print(e);
-              BotToast.showText(text: e.toString());
+              Toaster.showText(e.toString());
             }
           },
         ),
@@ -157,7 +154,7 @@ class DataExportPage extends HookConsumerWidget {
               await muteStore.importFile();
             } catch (e) {
               print(e);
-              BotToast.showText(text: e.toString());
+              Toaster.showText(e.toString());
             }
           },
         ),
@@ -166,38 +163,17 @@ class DataExportPage extends HookConsumerWidget {
   }
 
   Future _showClearCacheDialog(BuildContext context) async {
-    final result = await showDialog(
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: Text(I18n.of(context).clear_all_cache),
-          actions: <Widget>[
-            TextButton(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.of(context).pop("CANCEL");
-              },
-            ),
-            TextButton(
-              child: Text(I18n.of(context).ok),
-              onPressed: () {
-                Navigator.of(context).pop("OK");
-              },
-            ),
-          ],
-        );
-      },
+    final confirmed = await showMd3DestructiveConfirmDialog(
       context: context,
+      title: I18n.of(context).clear_all_cache,
+      confirmLabel: I18n.of(context).clear,
     );
-    switch (result) {
-      case "OK":
-        {
-          try {
-            Directory tempDir = await getTemporaryDirectory();
-            await tempDir.delete(recursive: true);
-            cleanGlanceData();
-          } catch (e) {}
-        }
-        break;
+    if (confirmed) {
+      try {
+        Directory tempDir = await getTemporaryDirectory();
+        await tempDir.delete(recursive: true);
+        cleanGlanceData();
+      } catch (e) {}
     }
   }
 

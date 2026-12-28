@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluentui;
 import 'package:material_ui/material_ui.dart' as material;
 import 'package:flutter/widgets.dart';
@@ -85,7 +85,7 @@ List<Contributor> contributors = [
     onPressed: (context) async {
       //☆:“都给我去看 FAQ！”
       String text = _safeMode ? "R！T！F！M！" : "Read The Fucking Manual!";
-      BotToast.showText(text: text);
+      Toaster.showText(text);
     },
   ),
   Contributor(
@@ -145,7 +145,7 @@ List<Contributor> contributors = [
           "别戳了,会怀孕的",
           "我有一个很好的想法,但这写不下",
         ];
-        BotToast.showText(text: RA_Tips[Random().nextInt(7)]);
+        Toaster.showText(RA_Tips[Random().nextInt(7)]);
       } else {
         _showBottomSheet(
           context: context,

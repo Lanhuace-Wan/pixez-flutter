@@ -18,6 +18,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -189,6 +190,7 @@ class _SearchPageState extends State<SearchPage>
 
   Widget _buildContent(BuildContext context, BoxConstraints snapshot) {
     final rowCount = max(3, (snapshot.maxWidth / 200).floor());
+    final visibleTags = _trendTagsStore.visibleTrendTags;
     return RefreshIndicator(
       onRefresh: () {
         return _trendTagsStore.fetch();
@@ -304,31 +306,16 @@ class _SearchPageState extends State<SearchPage>
                     )
                     .isNotEmpty)
                   return InkWell(
-                    onTap: () {
+                    onTap: () async {
                       HapticUtil.heavy();
-                      showDialog(
+                      final confirmed = await showMd3DestructiveConfirmDialog(
                         context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text(I18n.of(context).clean_history),
-                            actions: [
-                              TextButton(
-                                onPressed: () {
-                                  Navigator.of(context).pop();
-                                },
-                                child: Text(I18n.of(context).cancel),
-                              ),
-                              TextButton(
-                                onPressed: () {
-                                  tagHistoryStore.deleteAll();
-                                  Navigator.of(context).pop();
-                                },
-                                child: Text(I18n.of(context).ok),
-                              ),
-                            ],
-                          );
-                        },
+                        title: I18n.of(context).clean_history,
+                        confirmLabel: I18n.of(context).clear,
                       );
+                      if (confirmed) {
+                        tagHistoryStore.deleteAll();
+                      }
                     },
                     child: Center(
                       child: Padding(
@@ -373,18 +360,18 @@ class _SearchPageState extends State<SearchPage>
               ),
             ),
           ),
-          if (_trendTagsStore.visibleTrendTags.isNotEmpty)
+          if (visibleTags.isNotEmpty)
             SliverPadding(
               padding: EdgeInsets.all(8.0),
               sliver: SliverGrid(
                 delegate: SliverChildBuilderDelegate((context, index) {
-                  final tags = _trendTagsStore.visibleTrendTags;
+                  final tag = visibleTags[index];
                   return GestureDetector(
                     onTap: () {
                       Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute(
                           builder: (_) {
-                            return ResultPage(word: tags[index].tag);
+                            return ResultPage(word: tag.tag);
                           },
                         ),
                       );
@@ -394,21 +381,17 @@ class _SearchPageState extends State<SearchPage>
                         MaterialPageRoute(
                           builder: (_) {
                             return IllustLightingPage(
-                              id: tags[index].illust.id,
+                              id: tag.illust.id,
                             );
                           },
                         ),
                       );
                     },
                     child: Card(
-                      clipBehavior: Clip.antiAlias,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(8.0)),
-                      ),
                       child: Stack(
                         children: <Widget>[
                           PixivImage(
-                            tags[index].illust.imageUrls.squareMedium,
+                            tag.illust.imageUrls.squareMedium,
                             fit: BoxFit.cover,
                           ),
                           Opacity(
@@ -424,7 +407,7 @@ class _SearchPageState extends State<SearchPage>
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
                                   Text(
-                                    "#${tags[index].tag}",
+                                    "#${tag.tag}",
                                     textAlign: TextAlign.center,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -433,10 +416,10 @@ class _SearchPageState extends State<SearchPage>
                                         .labelMedium
                                         ?.copyWith(color: Colors.white),
                                   ),
-                                  if (tags[index].translatedName != null &&
-                                      tags[index].translatedName!.isNotEmpty)
+                                  if (tag.translatedName != null &&
+                                      tag.translatedName!.isNotEmpty)
                                     Text(
-                                      tags[index].translatedName!,
+                                      tag.translatedName!,
                                       textAlign: TextAlign.center,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -454,7 +437,7 @@ class _SearchPageState extends State<SearchPage>
                       ),
                     ),
                   );
-                }, childCount: _trendTagsStore.visibleTrendTags.length),
+                }, childCount: visibleTags.length),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: rowCount,
                 ),
@@ -472,31 +455,16 @@ class _SearchPageState extends State<SearchPage>
 
   Widget buildActionChip(TagsPersist f, BuildContext context) {
     return GestureDetector(
-      onLongPress: () {
+      onLongPress: () async {
         HapticUtil.heavy();
-        showDialog(
+        final confirmed = await showMd3DestructiveConfirmDialog(
           context: context,
-          builder: (context) {
-            return AlertDialog(
-              title: Text('${I18n.of(context).delete}?'),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    tagHistoryStore.delete(f.id!);
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(I18n.of(context).ok),
-                ),
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(I18n.of(context).cancel),
-                ),
-              ],
-            );
-          },
+          title: '${I18n.of(context).delete}?',
+          confirmLabel: I18n.of(context).delete,
         );
+        if (confirmed) {
+          tagHistoryStore.delete(f.id!);
+        }
       },
       child: InputChip(
         label: Text(f.name),

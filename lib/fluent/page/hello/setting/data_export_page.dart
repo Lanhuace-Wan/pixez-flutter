@@ -66,7 +66,6 @@ class DataExportPage extends HookConsumerWidget {
           FluentIcons.photo_collection,
           () async {
             try {
-              await ref.read(historyProvider.notifier).fetch();
               await ref.read(historyProvider.notifier).exportData(context);
             } catch (e) {
               print(e);
@@ -74,7 +73,6 @@ class DataExportPage extends HookConsumerWidget {
           },
           () async {
             try {
-              await ref.read(historyProvider.notifier).fetch();
               await ref.read(historyProvider.notifier).importData();
             } catch (e) {
               print(e);
@@ -88,7 +86,6 @@ class DataExportPage extends HookConsumerWidget {
           FluentIcons.book_answers,
           () async {
             try {
-              await novelHistoryStore.fetch();
               await novelHistoryStore.exportData(context);
             } catch (e) {
               print(e);
@@ -96,7 +93,6 @@ class DataExportPage extends HookConsumerWidget {
           },
           () async {
             try {
-              await novelHistoryStore.fetch();
               await novelHistoryStore.importData();
             } catch (e) {
               print(e);

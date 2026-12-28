@@ -23,7 +23,6 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -102,7 +101,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         NestedScrollView(
           headerSliverBuilder: (context, innerBoxIsScrolled) => [
             SliverAppBar(
-              elevation: 0.0,
               titleSpacing: 0.0,
               automaticallyImplyLeading: false,
               title: Text(""),
@@ -131,8 +129,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
   }
 
   Widget _buildWaterFall(BuildContext context, ScrollPhysics physics) {
-    _lightingStore.iStores
-        .removeWhere((element) => element.illusts!.hateByUser());
+    _lightingStore.pruneMutedIfNeeded();
     final bottomPadding = fullScreenStore.fullscreen
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;
@@ -248,10 +245,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               itemBuilder: (context, index) {
                 final spotlight = spotlightStore.articles[index];
                 return Card(
-                  clipBehavior: Clip.antiAlias,
                   margin: EdgeInsets.symmetric(horizontal: 8.0),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(8.0))),
                   child: Hero(
                     tag: "spotlight_image_${spotlight.hashCode}",
                     child: Material(
