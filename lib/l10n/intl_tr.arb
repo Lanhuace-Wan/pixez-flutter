@@ -384,5 +384,17 @@
   "no_saved_accounts": "Kayıtlı hesap yok",
   "no_saved_accounts_message": "Pixiv hesabı eklemek için giriş yapın.",
   "pixiv_token_hint": "Pixiv belirteci",
-  "token_required": "Lütfen bir belirteç girin"
+  "token_required": "Lütfen bir belirteç girin",
+  "not_premium": "Premium üye değil",
+  "pixivision_id": "Pixivision Kimliği",
+  "novel_id": "Roman Kimliği",
+  "series_id": "Seri Kimliği",
+  "author_id": "Yazar Kimliği",
+  "search_by_image": "Görselle ara",
+  "paste": "Yapıştır",
+  "show_more": "Daha fazla göster",
+  "show_less": "Daha az göster",
+  "search_target": "Eşleşme modu",
+  "sort_order": "Sıralama",
+  "ugoira": "Ugoira"
 }

@@ -374,5 +374,17 @@
   "no_saved_accounts": "No hay cuentas guardadas",
   "no_saved_accounts_message": "Inicia sesión para añadir una cuenta de Pixiv.",
   "pixiv_token_hint": "Token de Pixiv",
-  "token_required": "Introduce un token"
+  "token_required": "Introduce un token",
+  "not_premium": "No es miembro premium",
+  "pixivision_id": "ID de Pixivision",
+  "novel_id": "ID de novela",
+  "series_id": "ID de serie",
+  "author_id": "ID de autor",
+  "search_by_image": "Buscar por imagen",
+  "paste": "Pegar",
+  "show_more": "Mostrar más",
+  "show_less": "Mostrar menos",
+  "search_target": "Modo de coincidencia",
+  "sort_order": "Orden",
+  "ugoira": "Ugoira"
 }

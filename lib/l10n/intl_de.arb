@@ -385,5 +385,17 @@
   "no_saved_accounts": "Keine gespeicherten Konten",
   "no_saved_accounts_message": "Melden Sie sich an, um ein Pixiv-Konto hinzuzufügen.",
   "pixiv_token_hint": "Pixiv-Token",
-  "token_required": "Bitte geben Sie ein Token ein"
+  "token_required": "Bitte geben Sie ein Token ein",
+  "not_premium": "Kein Premium-Mitglied",
+  "pixivision_id": "Pixivision-ID",
+  "novel_id": "Roman-ID",
+  "series_id": "Serien-ID",
+  "author_id": "Autor-ID",
+  "search_by_image": "Bildersuche",
+  "paste": "Einfügen",
+  "show_more": "Mehr anzeigen",
+  "show_less": "Weniger anzeigen",
+  "search_target": "Suchmodus",
+  "sort_order": "Sortierreihenfolge",
+  "ugoira": "Ugoira"
 }

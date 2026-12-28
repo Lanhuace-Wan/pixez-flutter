@@ -434,5 +434,17 @@
   "no_saved_accounts": "No saved accounts",
   "no_saved_accounts_message": "Sign in to add a Pixiv account.",
   "pixiv_token_hint": "Pixiv token",
-  "token_required": "Please enter a token"
+  "token_required": "Please enter a token",
+  "not_premium": "Not a premium member",
+  "pixivision_id": "Pixivision Id",
+  "novel_id": "Novel Id",
+  "series_id": "Series Id",
+  "author_id": "Author Id",
+  "search_by_image": "Search by image",
+  "paste": "Paste",
+  "show_more": "Show more",
+  "show_less": "Show less",
+  "search_target": "Match mode",
+  "sort_order": "Sort order",
+  "ugoira": "Ugoira"
 }

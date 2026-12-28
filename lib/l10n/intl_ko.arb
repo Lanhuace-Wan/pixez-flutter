@@ -383,5 +383,17 @@
   "no_saved_accounts": "저장된 계정이 없습니다",
   "no_saved_accounts_message": "로그인하여 Pixiv 계정을 추가하세요.",
   "pixiv_token_hint": "Pixiv 토큰",
-  "token_required": "토큰을 입력하세요"
+  "token_required": "토큰을 입력하세요",
+  "not_premium": "프리미엄 회원이 아닙니다",
+  "pixivision_id": "Pixivision ID",
+  "novel_id": "소설 ID",
+  "series_id": "시리즈 ID",
+  "author_id": "작가 ID",
+  "search_by_image": "이미지로 검색",
+  "paste": "붙여넣기",
+  "show_more": "더 보기",
+  "show_less": "접기",
+  "search_target": "검색 대상",
+  "sort_order": "정렬 순서",
+  "ugoira": "움직이는 일러스트"
 }

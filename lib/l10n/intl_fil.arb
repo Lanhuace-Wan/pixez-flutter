@@ -383,5 +383,17 @@
   "no_saved_accounts": "Walang naka-save na account",
   "no_saved_accounts_message": "Mag-sign in upang magdagdag ng Pixiv account.",
   "pixiv_token_hint": "Pixiv token",
-  "token_required": "Maglagay ng token"
+  "token_required": "Maglagay ng token",
+  "not_premium": "Hindi miyembro ng premium",
+  "pixivision_id": "Pixivision ID",
+  "novel_id": "Novel ID",
+  "series_id": "Series ID",
+  "author_id": "Author ID",
+  "search_by_image": "Maghanap gamit ang larawan",
+  "paste": "I-paste",
+  "show_more": "Ipakita ang higit pa",
+  "show_less": "Ipakita ang mas kaunti",
+  "search_target": "Mode ng pagtutugma",
+  "sort_order": "Pagkakasunod-sunod",
+  "ugoira": "Ugoira"
 }

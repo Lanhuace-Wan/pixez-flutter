@@ -383,5 +383,17 @@
   "no_saved_accounts": "Chưa có tài khoản đã lưu",
   "no_saved_accounts_message": "Đăng nhập để thêm tài khoản Pixiv.",
   "pixiv_token_hint": "Mã thông báo Pixiv",
-  "token_required": "Vui lòng nhập mã thông báo"
+  "token_required": "Vui lòng nhập mã thông báo",
+  "not_premium": "Không phải thành viên premium",
+  "pixivision_id": "ID Pixivision",
+  "novel_id": "ID Tiểu thuyết",
+  "series_id": "ID Bộ truyện",
+  "author_id": "ID Tác giả",
+  "search_by_image": "Tìm bằng hình ảnh",
+  "paste": "Dán",
+  "show_more": "Hiển thị thêm",
+  "show_less": "Thu gọn",
+  "search_target": "Chế độ khớp",
+  "sort_order": "Thứ tự sắp xếp",
+  "ugoira": "Ugoira"
 }

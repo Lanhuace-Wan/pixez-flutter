@@ -352,5 +352,17 @@
   "no_saved_accounts": "هیچ حساب ذخیره‌شده‌ای وجود ندارد",
   "no_saved_accounts_message": "برای افزودن حساب Pixiv وارد شوید.",
   "pixiv_token_hint": "توکن Pixiv",
-  "token_required": "لطفاً یک توکن وارد کنید"
+  "token_required": "لطفاً یک توکن وارد کنید",
+  "not_premium": "عضو ویژه نیستید",
+  "pixivision_id": "شناسه Pixivision",
+  "novel_id": "شناسه رمان",
+  "series_id": "شناسه مجموعه",
+  "author_id": "شناسه نویسنده",
+  "search_by_image": "جستجو با تصویر",
+  "paste": "چسباندن",
+  "show_more": "نمایش بیشتر",
+  "show_less": "نمایش کمتر",
+  "search_target": "حالت تطبیق",
+  "sort_order": "ترتیب مرتب‌سازی",
+  "ugoira": "اوگویرا"
 }

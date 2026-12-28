@@ -24,6 +24,7 @@ import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/saucenao/sauce_store.dart';
+import 'package:pixez/page/search/component/numeric_id_shortcuts.dart';
 import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/search/suggest/suggestion_store.dart';
 import 'package:pixez/page/soup/soup_page.dart';
@@ -94,20 +95,64 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = I18n.of(context);
+    final numericId = int.tryParse(_filter.text);
+    final shortcutItems = <NumericIdShortcutItem>[
+      if (idV && numericId != null) ...[
+        NumericIdShortcutItem(
+          icon: Icons.image_outlined,
+          idText: _filter.text,
+          label: l10n.illust_id,
+          onTap: () {
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (context) => IllustLightingPage(
+                      id: numericId,
+                    )));
+          },
+        ),
+        NumericIdShortcutItem(
+          icon: Icons.person_outline,
+          idText: _filter.text,
+          label: l10n.painter_id,
+          onTap: () {
+            Navigator.of(context).push(MaterialPageRoute(
+                builder: (context) => UsersPage(
+                      id: numericId,
+                    )));
+          },
+        ),
+        if (_filter.text.length < 5)
+          NumericIdShortcutItem(
+            icon: Icons.auto_stories_outlined,
+            idText: _filter.text,
+            label: l10n.pixivision_id,
+            onTap: () {
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (context) => SoupPage(
+                        url:
+                            "https://www.pixivision.net/zh/a/${_filter.text.trim()}",
+                        spotlight: null,
+                      )));
+            },
+          ),
+      ],
+    ];
+
     return Scaffold(
       appBar: _buildAppBar(context),
       floatingActionButton: FloatingActionButton(
+        tooltip: l10n.search_by_image,
         onPressed: () async {
           _sauceStore.findImage(context: context);
         },
-        child: Icon(Icons.add_photo_alternate),
+        child: const Icon(Icons.add_photo_alternate),
       ),
-      body: Container(
-          child: Column(
+      body: Column(
         children: [
           Container(
             height: 1,
-            color: Theme.of(context).dividerColor,
+            color: colorScheme.outlineVariant,
           ),
           Expanded(
             child: CustomScrollView(
@@ -132,49 +177,8 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
                     ),
                   ),
                 ),
-                SliverVisibility(
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      if (index == 0)
-                        return ListTile(
-                          title: Text(_filter.text),
-                          subtitle: Text(I18n.of(context).illust_id),
-                          onTap: () {
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (context) => IllustLightingPage(
-                                      id: int.tryParse(_filter.text)!,
-                                    )));
-                          },
-                        );
-                      if (index == 1)
-                        return ListTile(
-                          title: Text(_filter.text),
-                          subtitle: Text(I18n.of(context).painter_id),
-                          onTap: () {
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (context) => UsersPage(
-                                      id: int.tryParse(_filter.text)!,
-                                    )));
-                          },
-                        );
-                      if (index == 2 && _filter.text.length < 5)
-                        return ListTile(
-                          title: Text(_filter.text),
-                          subtitle: Text("Pixivision Id"),
-                          onTap: () {
-                            Navigator.of(context).push(MaterialPageRoute(
-                                builder: (context) => SoupPage(
-                                      url:
-                                          "https://www.pixivision.net/zh/a/${_filter.text.trim()}",
-                                      spotlight: null,
-                                    )));
-                          },
-                        );
-                      return ListTile();
-                    }, childCount: 3),
-                  ),
-                  visible: idV,
-                ),
+                if (shortcutItems.isNotEmpty)
+                  SliverNumericIdShortcuts(items: shortcutItems),
                 Observer(
                   builder: (context) {
                     final tags = _suggestionStore.autoWords?.tags;
@@ -225,27 +229,32 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
             ),
           ),
         ],
-      )),
+      ),
     );
   }
 
-  AppBar _buildAppBar(context) {
+  AppBar _buildAppBar(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = I18n.of(context);
     return AppBar(
+      backgroundColor: colorScheme.surfaceContainerHigh,
+      foregroundColor: colorScheme.onSurface,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: colorScheme.onSurface),
       title: _textField(context, TextInputType.text, focusNode),
-      iconTheme:
-          IconThemeData(color: Theme.of(context).textTheme.bodyLarge!.color),
       actions: <Widget>[
+        if (_filter.text.isNotEmpty)
+          IconButton(
+            tooltip: l10n.clear,
+            icon: Icon(Icons.close, color: colorScheme.onSurface),
+            onPressed: () {
+              _filter.clear();
+              onChange('');
+            },
+          ),
         IconButton(
-          icon: Icon(Icons.close,
-              color: Theme.of(context).colorScheme.onSurface),
-          onPressed: () {
-            _filter.clear();
-            onChange('');
-          },
-        ),
-        IconButton(
-          icon: Icon(Icons.paste,
-              color: Theme.of(context).colorScheme.onSurface),
+          tooltip: l10n.paste,
+          icon: Icon(Icons.paste, color: colorScheme.onSurface),
           onPressed: () async {
             try {
               final data = await Clipboard.getData('text/plain');
@@ -302,16 +311,17 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
 
   TextField _textField(
       BuildContext context, TextInputType inputType, FocusNode node) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return TextField(
         controller: _filter,
         focusNode: node,
         keyboardType: inputType,
         autofocus: true,
-        cursorColor: Theme.of(context).iconTheme.color,
-        style: Theme.of(context)
-            .textTheme
-            .titleMedium!
-            .copyWith(color: Theme.of(context).iconTheme.color),
+        cursorColor: colorScheme.primary,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: colorScheme.onSurface,
+        ),
         onTap: () {
           FocusScope.of(context).requestFocus(node);
         },
@@ -330,6 +340,9 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
         decoration: InputDecoration(
           border: InputBorder.none,
           hintText: I18n.of(context).search_word_or_paste_link,
+          hintStyle: theme.textTheme.bodyLarge?.copyWith(
+            color: colorScheme.onSurfaceVariant,
+          ),
         ));
   }
 }

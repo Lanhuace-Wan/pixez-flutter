@@ -418,5 +418,17 @@
   "no_saved_accounts": "尚無已儲存的帳號",
   "no_saved_accounts_message": "登入以新增 Pixiv 帳號。",
   "pixiv_token_hint": "Pixiv 權杖",
-  "token_required": "請輸入權杖"
+  "token_required": "請輸入權杖",
+  "not_premium": "非高級會員",
+  "pixivision_id": "Pixivision ID",
+  "novel_id": "小說 ID",
+  "series_id": "系列 ID",
+  "author_id": "作者 ID",
+  "search_by_image": "以圖搜圖",
+  "paste": "貼上",
+  "show_more": "展開更多",
+  "show_less": "收合",
+  "search_target": "比對方式",
+  "sort_order": "排序方式",
+  "ugoira": "動圖"
 }

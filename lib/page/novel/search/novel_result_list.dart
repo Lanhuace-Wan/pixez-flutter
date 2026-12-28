@@ -7,17 +7,12 @@ import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/component/novel_lighting_list.dart';
 import 'package:pixez/page/novel/search/novel_search_page.dart';
+import 'package:pixez/page/search/component/search_filter_sheet.dart';
+import 'package:pixez/page/search/component/search_result_toolbar.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
-enum SearchDatePreset {
-  none,
-  day1,
-  week1,
-  month1,
-  month6,
-  year1,
-  custom,
-}
+export 'package:pixez/page/search/component/search_result_toolbar.dart'
+    show SearchDatePreset;
 
 class NovelResultList extends StatefulWidget {
   final String word;
@@ -36,48 +31,29 @@ class _NovelResultListState extends State<NovelResultList> {
     super.initState();
   }
 
+  bool get _hasActiveSheetFilters =>
+      searchTarget != search_target[0] || selectSort != "date_desc";
+
   @override
   Widget build(BuildContext context) {
     return Container(
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: <Widget>[
-              InkWell(
-                onTap: () {
-                  Leader.push(
-                      context, NovelSearchPage(initialQuery: widget.word));
+          SearchResultToolbar(
+            query: widget.word,
+            onQueryTap: () {
+              Leader.push(
+                  context, NovelSearchPage(initialQuery: widget.word));
+            },
+            actions: [
+              _buildDateRangeButton(),
+              _buildStar(),
+              SearchFilterIconButton(
+                isActive: _hasActiveSheetFilters,
+                onPressed: () {
+                  _buildShowBottomSheet(context);
                 },
-                child: Container(
-                  width: MediaQuery.of(context).size.width * 2 / 3,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(left: 16.0),
-                      child: Text(
-                        widget.word,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-                ),
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Row(
-                  children: [
-                    _buildDateRangeButton(),
-                    _buildStar(),
-                    IconButton(
-                        icon: Icon(Icons.filter_alt_outlined),
-                        onPressed: () {
-                          _buildShowBottomSheet(context);
-                          // _showMaterialBottom();
-                        }),
-                  ],
-                ),
-              )
             ],
           ),
           Expanded(
@@ -114,32 +90,9 @@ class _NovelResultListState extends State<NovelResultList> {
   String selectSort = "date_desc";
   int selectStarNum = 0;
 
-  String _getDatePresetLabel(BuildContext context, SearchDatePreset preset) {
-    return switch (preset) {
-      SearchDatePreset.none => I18n.of(context).date_preset_none,
-      SearchDatePreset.day1 => I18n.of(context).date_preset_1day,
-      SearchDatePreset.week1 => I18n.of(context).date_preset_1week,
-      SearchDatePreset.month1 => I18n.of(context).date_preset_1month,
-      SearchDatePreset.month6 => I18n.of(context).date_preset_6months,
-      SearchDatePreset.year1 => I18n.of(context).date_preset_1year,
-      SearchDatePreset.custom => I18n.of(context).date_preset_custom,
-    };
-  }
-
   Widget _buildDateRangeButton() {
-    return PopupMenuButton<SearchDatePreset>(
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Icon(
-          Icons.date_range,
-          color: _dateTimeRange != null
-              ? Theme.of(context).colorScheme.primary
-              : null,
-        ),
-      ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16.0)),
-      ),
+    return SearchDateRangeMenuButton(
+      isActive: _dateTimeRange != null,
       onSelected: (preset) {
         if (preset == SearchDatePreset.custom) {
           _buildShowDateRange(context);
@@ -173,14 +126,6 @@ class _NovelResultListState extends State<NovelResultList> {
           };
         });
         _changeQueryParams();
-      },
-      itemBuilder: (context) {
-        return SearchDatePreset.values.map((preset) {
-          return PopupMenuItem<SearchDatePreset>(
-            value: preset,
-            child: Text(_getDatePresetLabel(context, preset)),
-          );
-        }).toList();
       },
     );
   }
@@ -226,186 +171,143 @@ class _NovelResultListState extends State<NovelResultList> {
 
   void _buildShowBottomSheet(BuildContext context) {
     showModalBottomSheet(
-        context: context,
-        useSafeArea: true,
-        builder: (context) {
-          return StatefulBuilder(builder: (_, setS) {
-            return SafeArea(
-              top: false,
-              child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Padding(
-                            padding:
-                                const EdgeInsets.symmetric(horizontal: 16.0),
-                            child: Text(
-                              I18n.of(context).filter,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                          TextButton(
-                              onPressed: () {
-                                setState(() {
-                                  _changeQueryParams();
-                                });
-                                Navigator.of(context).pop();
-                              },
-                              child: Text(I18n.of(context).apply,
-                                  style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondary))),
-                        ],
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<int>(
-                            showSelectedIcon: false,
-                            segments: [
-                              ButtonSegment<int>(
-                                value: 0,
-                                label: Text(
-                                  I18n.of(context).partial_match_for_tag,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ButtonSegment<int>(
-                                value: 1,
-                                label: Text(
-                                  I18n.of(context).exact_match_for_tag,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ButtonSegment<int>(
-                                value: 2,
-                                label: Text(
-                                  I18n.of(context).text,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ButtonSegment<int>(
-                                value: 3,
-                                label: Text(
-                                  I18n.of(context).key_word,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                            selected: {search_target.indexOf(searchTarget)},
-                            onSelectionChanged: (Set<int> selection) {
-                              HapticUtil.selectionClick();
-                              setS(() {
-                                searchTarget = search_target[selection.first];
-                              });
-                            },
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (sheetContext, setS) {
+            final l10n = I18n.of(sheetContext);
+            return SearchFilterSheetFrame(
+              title: l10n.filter,
+              applyLabel: l10n.apply,
+              onApply: () {
+                setState(() {
+                  _changeQueryParams();
+                });
+                Navigator.of(sheetContext).pop();
+              },
+              children: <Widget>[
+                SearchFilterSectionHeader(title: l10n.search_target),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0, vertical: 8.0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<int>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment<int>(
+                          value: 0,
+                          label: Text(
+                            l10n.partial_match_for_tag,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<int>(
-                            segments: [
-                              ButtonSegment<int>(
-                                value: 0,
-                                label: Text(
-                                  I18n.of(context).date_desc,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ButtonSegment<int>(
-                                value: 1,
-                                label: Text(
-                                  I18n.of(context).date_asc,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              ButtonSegment<int>(
-                                value: 2,
-                                label: Text(
-                                  I18n.of(context).popular_desc,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                            selected: {sort.indexOf(selectSort)},
-                            onSelectionChanged: (Set<int> selection) {
-                              HapticUtil.selectionClick();
-                              final index = selection.first;
-                              if (accountStore.now != null && index == 2) {
-                                if (accountStore.now!.isPremium == 0) {
-                                  Toaster.showText('not premium');
-                                  Navigator.of(context).pop();
-                                  return;
-                                }
-                              }
-                              setS(() {
-                                selectSort = sort[index];
-                              });
-                            },
+                        ButtonSegment<int>(
+                          value: 1,
+                          label: Text(
+                            l10n.exact_match_for_tag,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ),
-                      Container(
-                        height: 16,
-                      )
-                    ],
-                  )),
+                        ButtonSegment<int>(
+                          value: 2,
+                          label: Text(
+                            l10n.text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ButtonSegment<int>(
+                          value: 3,
+                          label: Text(
+                            l10n.key_word,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                      selected: {search_target.indexOf(searchTarget)},
+                      onSelectionChanged: (Set<int> selection) {
+                        HapticUtil.selectionClick();
+                        setS(() {
+                          searchTarget = search_target[selection.first];
+                        });
+                      },
+                    ),
+                  ),
+                ),
+                SearchFilterSectionHeader(title: l10n.sort_order),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 16.0, vertical: 8.0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<int>(
+                      segments: [
+                        ButtonSegment<int>(
+                          value: 0,
+                          label: Text(
+                            l10n.date_desc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ButtonSegment<int>(
+                          value: 1,
+                          label: Text(
+                            l10n.date_asc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        ButtonSegment<int>(
+                          value: 2,
+                          label: Text(
+                            l10n.popular_desc,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                      selected: {sort.indexOf(selectSort)},
+                      onSelectionChanged: (Set<int> selection) {
+                        HapticUtil.selectionClick();
+                        final index = selection.first;
+                        if (accountStore.now != null && index == 2) {
+                          if (accountStore.now!.isPremium == 0) {
+                            Toaster.showText(l10n.not_premium);
+                            Navigator.of(sheetContext).pop();
+                            return;
+                          }
+                        }
+                        setS(() {
+                          selectSort = sort[index];
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              ],
             );
-          });
-        });
+          },
+        );
+      },
+    );
   }
 
   Widget _buildStar() {
-    return PopupMenuButton(
-      initialValue: _starValue,
-      child: Icon(
-        Icons.sort,
-      ),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16.0))),
-      itemBuilder: (context) {
-        return starNum.map((int value) {
-          if (value > 0) {
-            return PopupMenuItem(
-              value: value,
-              child: Text("${value} users入り"),
-              onTap: () {
-                setState(() {
-                  _starValue = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          } else {
-            return PopupMenuItem(
-              value: value,
-              child: Text("Default"),
-              onTap: () {
-                setState(() {
-                  _starValue = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          }
-        }).toList();
+    return SearchBookmarkThresholdMenuButton(
+      currentValue: _starValue,
+      options: starNum,
+      onSelected: (value) {
+        setState(() {
+          _starValue = value;
+          _changeQueryParams();
+        });
       },
     );
   }

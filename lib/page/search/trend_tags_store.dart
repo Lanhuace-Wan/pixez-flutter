@@ -33,6 +33,14 @@ abstract class _TrendTagsStoreBase with Store {
   @observable
   ObservableList<TrendTags> trendTags = ObservableList();
 
+  @observable
+  bool isLoading = false;
+
+  @observable
+  Object? error;
+
+  bool get hasError => error != null;
+
   _TrendTagsStoreBase();
 
   /// Trend tags without the ones muted by the user.
@@ -79,14 +87,19 @@ abstract class _TrendTagsStoreBase with Store {
   }
 
   @action
-  fetch() async {
+  Future<void> fetch() async {
+    isLoading = true;
+    error = null;
     try {
       Response response = await apiClient.getIllustTrendTags();
       TrendingTag trendingTag = TrendingTag.fromJson(response.data);
       trendTags.clear();
       trendTags.addAll(trendingTag.trend_tags);
     } catch (e) {
+      error = e;
       print(e);
+    } finally {
+      isLoading = false;
     }
   }
 }
