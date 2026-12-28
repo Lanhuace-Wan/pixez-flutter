@@ -395,5 +395,11 @@
   "show_less": "Свернуть",
   "search_target": "Режим совпадения",
   "sort_order": "Порядок сортировки",
-  "ugoira": "Угойра"
+  "ugoira": "Угойра",
+  "long_press_save_title": "Удерживайте для сохранения",
+  "long_press_save_hint": "Удерживайте карточку, чтобы сохранить иллюстрацию в альбом.",
+  "new_badge": "Новое",
+  "recommended_users": "Авторы",
+  "select_date": "Выбрать дату",
+  "customize_ranking_tabs": "Настроить вкладки"
 }

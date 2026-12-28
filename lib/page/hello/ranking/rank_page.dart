@@ -123,7 +123,8 @@ class _RankPageState extends State<RankPage>
           actions: <Widget>[
             if (Platform.isAndroid)
               IconButton(
-                icon: Icon(Icons.fullscreen),
+                icon: const Icon(Icons.fullscreen),
+                tooltip: I18n.of(context).fullscreen,
                 onPressed: () {
                   fullScreenStore.toggle();
                 },
@@ -131,16 +132,18 @@ class _RankPageState extends State<RankPage>
             Visibility(
               visible: index < rankStore.modeList.length,
               child: IconButton(
-                icon: Icon(Icons.date_range),
+                icon: const Icon(Icons.date_range),
+                tooltip: I18n.of(context).select_date,
                 onPressed: () async {
                   await _showTimePicker(context);
                 },
               ),
             ),
             IconButton(
-              icon: Icon(Icons.undo),
+              icon: const Icon(Icons.tune),
+              tooltip: I18n.of(context).customize_ranking_tabs,
               onPressed: () {
-                rankStore.reset();
+                _enterChoiceMode(rankListMean);
               },
             )
           ],
@@ -176,49 +179,80 @@ class _RankPageState extends State<RankPage>
     });
   }
 
+  void _enterChoiceMode(List<String> rankListMean) {
+    final selectedModes = rankStore.modeList.toSet();
+    final nextBoolList = <int, bool>{};
+    final nextFilters = <String>[];
+    for (int i = 0; i < modeList.length; i++) {
+      final isSelected = selectedModes.contains(modeList[i]);
+      nextBoolList[i] = isSelected;
+      if (isSelected && i < rankListMean.length) {
+        nextFilters.add(rankListMean[i]);
+      }
+    }
+    setState(() {
+      boolList = nextBoolList;
+      _rankFilters = nextFilters;
+    });
+    rankStore.setInChoice(true);
+  }
+
   Widget _buildChoicePage(BuildContext context, List<String> rankListMean) {
-    return Container(
-      child: Column(
-        children: <Widget>[
-          AppBar(
-            title: Text(I18n.of(context).choice_you_like),
-            actions: <Widget>[
-              IconButton(
-                icon: Icon(Icons.save),
-                onPressed: () async {
-                  await rankStore.saveChange(boolList);
-                  rankStore.inChoice = false;
+    return Scaffold(
+      appBar: AppBar(
+        leading: rankStore.modeList.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: I18n.of(context).cancel,
+                onPressed: () {
+                  rankStore.setInChoice(false);
                 },
               )
-            ],
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  for (var e in rankListMean)
-                    FilterChip(
-                        label: Text(e),
-                        selected: _rankFilters.contains(e),
-                        onSelected: (v) {
-                          boolList[rankListMean.indexOf(e)] = v;
-                          if (v) {
-                            setState(() {
-                              _rankFilters.add(e);
-                            });
-                          } else {
-                            setState(() {
-                              _rankFilters.remove(e);
-                            });
-                          }
-                        }),
-                ],
-              ),
-            ),
+            : null,
+        title: Text(I18n.of(context).choice_you_like),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.save),
+            tooltip: I18n.of(context).save,
+            onPressed: () async {
+              await rankStore.saveChange(boolList);
+              if (rankStore.modeList.isNotEmpty) {
+                if (index >= rankStore.modeList.length) {
+                  setState(() {
+                    index = 0;
+                  });
+                }
+                rankStore.setInChoice(false);
+              }
+            },
           )
         ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (int i = 0; i < rankListMean.length; i++)
+              FilterChip(
+                label: Text(rankListMean[i]),
+                selected: _rankFilters.contains(rankListMean[i]),
+                onSelected: (v) {
+                  setState(() {
+                    boolList[i] = v;
+                    if (v) {
+                      if (!_rankFilters.contains(rankListMean[i])) {
+                        _rankFilters.add(rankListMean[i]);
+                      }
+                    } else {
+                      _rankFilters.remove(rankListMean[i]);
+                    }
+                  });
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -364,5 +364,11 @@
   "show_less": "نمایش کمتر",
   "search_target": "حالت تطبیق",
   "sort_order": "ترتیب مرتب‌سازی",
-  "ugoira": "اوگویرا"
+  "ugoira": "اوگویرا",
+  "long_press_save_title": "برای ذخیره نگه دارید",
+  "long_press_save_hint": "برای ذخیره تصویر در آلبوم، کارت را نگه دارید.",
+  "new_badge": "جدید",
+  "recommended_users": "سازندگان",
+  "select_date": "انتخاب تاریخ",
+  "customize_ranking_tabs": "سفارشی‌سازی زبانه‌ها"
 }

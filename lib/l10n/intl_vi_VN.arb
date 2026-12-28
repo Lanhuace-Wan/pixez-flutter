@@ -395,5 +395,11 @@
   "show_less": "Thu gọn",
   "search_target": "Chế độ khớp",
   "sort_order": "Thứ tự sắp xếp",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Nhấn giữ để lưu",
+  "long_press_save_hint": "Nhấn giữ thẻ để lưu hình minh họa vào album của bạn.",
+  "new_badge": "Mới",
+  "recommended_users": "Tác giả",
+  "select_date": "Chọn ngày",
+  "customize_ranking_tabs": "Tùy chỉnh thẻ"
 }

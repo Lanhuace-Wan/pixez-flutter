@@ -396,5 +396,11 @@
   "show_less": "Daha az göster",
   "search_target": "Eşleşme modu",
   "sort_order": "Sıralama",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Kaydetmek için uzun basın",
+  "long_press_save_hint": "Çizimi albümünüze kaydetmek için bir karta uzun basın.",
+  "new_badge": "Yeni",
+  "recommended_users": "Sanatçılar",
+  "select_date": "Tarih seç",
+  "customize_ranking_tabs": "Sekmeleri özelleştir"
 }

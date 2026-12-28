@@ -397,5 +397,11 @@
   "show_less": "Weniger anzeigen",
   "search_target": "Suchmodus",
   "sort_order": "Sortierreihenfolge",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Zum Speichern gedrückt halten",
+  "long_press_save_hint": "Halten Sie eine Karte gedrückt, um die Illustration im Album zu speichern.",
+  "new_badge": "Neu",
+  "recommended_users": "Künstler",
+  "select_date": "Datum auswählen",
+  "customize_ranking_tabs": "Tabs anpassen"
 }

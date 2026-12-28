@@ -460,5 +460,11 @@
   "show_less": "Show less",
   "search_target": "Match mode",
   "sort_order": "Sort order",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Long press to save",
+  "long_press_save_hint": "Long press a card to save the illustration to your album.",
+  "new_badge": "New",
+  "recommended_users": "Creators",
+  "select_date": "Select date",
+  "customize_ranking_tabs": "Customize tabs"
 }

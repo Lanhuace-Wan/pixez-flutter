@@ -426,5 +426,11 @@
   "show_less": "折りたたむ",
   "search_target": "検索対象",
   "sort_order": "並び順",
-  "ugoira": "うごイラ"
+  "ugoira": "うごイラ",
+  "long_press_save_title": "長押しで保存",
+  "long_press_save_hint": "カードを長押しするとイラストをアルバムに保存します。",
+  "new_badge": "新着",
+  "recommended_users": "おすすめユーザー",
+  "select_date": "日付を選択",
+  "customize_ranking_tabs": "タブをカスタマイズ"
 }
