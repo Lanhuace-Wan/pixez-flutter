@@ -496,9 +496,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Future<void> _showSettings(BuildContext context) async {
     await showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      useSafeArea: true,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setB) {
@@ -507,6 +505,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             );
             final roundedSize = currentFontSize.round();
             return SafeArea(
+              top: false,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16.0,
@@ -692,12 +691,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Future _showMessage(BuildContext context) {
     return showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-      ),
       builder: (context) {
         return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

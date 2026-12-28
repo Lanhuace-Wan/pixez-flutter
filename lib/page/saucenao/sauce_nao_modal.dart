@@ -379,19 +379,11 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
         if (didPop) _cancelRequest();
       },
       child: SafeArea(
+        top: false,
         child: SizedBox(
           height: height,
           child: Column(
             children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
               ListTile(
                 title: Text("SauceNAO"),
                 trailing: IconButton(

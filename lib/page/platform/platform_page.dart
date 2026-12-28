@@ -109,7 +109,9 @@ class _PlatformPageState extends State<PlatformPage> {
           title: Text("Platform Setting"),
           subtitle: Text(
             "For Android",
-            style: TextStyle(color: Colors.greenAccent),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -204,11 +206,10 @@ class _PlatformPageState extends State<PlatformPage> {
                 onTap: () {
                   showModalBottomSheet(
                       context: context,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(8.0))),
+                      useSafeArea: true,
                       builder: (_) {
                         return SafeArea(
+                          top: false,
                           child: Container(
                               child: modes.isNotEmpty
                                   ? ListView.builder(
@@ -270,7 +271,9 @@ class _PlatformPageState extends State<PlatformPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     "More for Android 12",
-                    style: TextStyle(color: Colors.green),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                 ),
                 ListTile(

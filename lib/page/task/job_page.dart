@@ -301,12 +301,12 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
         onPressed: () async {
           final action = await showModalBottomSheet<String>(
               context: context,
-              shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(16.0))),
+              useSafeArea: true,
               builder: (sheetContext) {
                 return SafeArea(
+                  top: false,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       ListTile(
                         title: Text(I18n.of(context).retry_failed_tasks),
@@ -341,7 +341,6 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                         },
                       )
                     ],
-                    mainAxisSize: MainAxisSize.min,
                   ),
                 );
               });

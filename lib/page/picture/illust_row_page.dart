@@ -229,7 +229,6 @@ class _IllustRowPageState extends State<IllustRowPage>
               visible: _illustStore.errorMessage == null,
               child: FloatingActionButton(
                 heroTag: widget.id,
-                backgroundColor: Colors.white,
                 onPressed: () async {
                   if (userSetting.saveAfterStar && (_illustStore.state == 0)) {
                     saveStore.saveImage(_illustStore.illusts!);
@@ -774,7 +773,7 @@ class _IllustRowPageState extends State<IllustRowPage>
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: userStore!.isFollow
-                                  ? Colors.yellow
+                                  ? Theme.of(context).colorScheme.tertiary
                                   : Theme.of(context).colorScheme.secondary,
                             ),
                           ),
@@ -857,11 +856,10 @@ class _IllustRowPageState extends State<IllustRowPage>
     }
     showModalBottomSheet(
       context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      useSafeArea: true,
       builder: (c1) {
-        return Container(
+        return SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
@@ -894,7 +892,6 @@ class _IllustRowPageState extends State<IllustRowPage>
                 onTap: () => Navigator.of(context).pop(),
                 title: Text(I18n.of(context).cancel),
               ),
-              Container(height: MediaQuery.of(c1).padding.bottom),
             ],
           ),
         );
@@ -910,14 +907,13 @@ class _IllustRowPageState extends State<IllustRowPage>
     }
     final result = await showModalBottomSheet(
       context: context,
+      useSafeArea: true,
       isScrollControlled: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.0)),
-      ),
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return SafeArea(
+              top: false,
               child: SizedBox(
                 height: MediaQuery.of(context).size.height * 0.8,
                 child: Column(
@@ -969,7 +965,9 @@ class _IllustRowPageState extends State<IllustRowPage>
                                           padding: const EdgeInsets.all(4.0),
                                           child: Icon(
                                             Icons.check_circle,
-                                            color: Colors.green,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
                                           ),
                                         ),
                                       ),

@@ -417,15 +417,7 @@ class _IllustCardState extends State<IllustCard> {
                 HapticUtil.heavy();
                 final result = await showModalBottomSheet(
                   context: context,
-                  clipBehavior: Clip.hardEdge,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(16),
-                    ),
-                  ),
-                  constraints: BoxConstraints.expand(
-                    height: MediaQuery.of(context).size.height * .618,
-                  ),
+                  useSafeArea: true,
                   isScrollControlled: true,
                   builder: (_) => TagForIllustPage(id: store.illusts!.id),
                 );
