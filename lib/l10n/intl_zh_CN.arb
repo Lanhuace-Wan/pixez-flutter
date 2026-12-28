@@ -438,5 +438,11 @@
   "show_less": "收起",
   "search_target": "匹配方式",
   "sort_order": "排序方式",
-  "ugoira": "动图"
+  "ugoira": "动图",
+  "long_press_save_title": "长按保存",
+  "long_press_save_hint": "长按卡片将会保存插画到相册",
+  "new_badge": "新",
+  "recommended_users": "推荐画师",
+  "select_date": "选择日期",
+  "customize_ranking_tabs": "自定义标签"
 }

@@ -386,5 +386,11 @@
   "show_less": "Mostrar menos",
   "search_target": "Modo de coincidencia",
   "sort_order": "Orden",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Mantén pulsado para guardar",
+  "long_press_save_hint": "Mantén pulsada una tarjeta para guardar la ilustración en tu álbum.",
+  "new_badge": "Nuevo",
+  "recommended_users": "Creadores",
+  "select_date": "Seleccionar fecha",
+  "customize_ranking_tabs": "Personalizar pestañas"
 }

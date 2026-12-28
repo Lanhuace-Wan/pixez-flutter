@@ -395,5 +395,11 @@
   "show_less": "접기",
   "search_target": "검색 대상",
   "sort_order": "정렬 순서",
-  "ugoira": "움직이는 일러스트"
+  "ugoira": "움직이는 일러스트",
+  "long_press_save_title": "길게 눌러 저장",
+  "long_press_save_hint": "카드를 길게 누르면 일러스트가 앨범에 저장됩니다.",
+  "new_badge": "새 버전",
+  "recommended_users": "추천 작가",
+  "select_date": "날짜 선택",
+  "customize_ranking_tabs": "탭 사용자 지정"
 }

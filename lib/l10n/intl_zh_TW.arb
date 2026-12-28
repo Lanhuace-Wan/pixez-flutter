@@ -430,5 +430,11 @@
   "show_less": "收合",
   "search_target": "比對方式",
   "sort_order": "排序方式",
-  "ugoira": "動圖"
+  "ugoira": "動圖",
+  "long_press_save_title": "長按儲存",
+  "long_press_save_hint": "長按卡片將會儲存插畫到相簿",
+  "new_badge": "新",
+  "recommended_users": "推薦畫師",
+  "select_date": "選擇日期",
+  "customize_ranking_tabs": "自訂標籤"
 }

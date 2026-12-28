@@ -28,47 +28,58 @@ class SpotlightCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12.0),
+    );
     return Padding(
-      padding: EdgeInsets.all(4.0),
-      child: GestureDetector(
+      padding: const EdgeInsets.all(4.0),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12.0),
         onTap: () async {
           Navigator.of(context)
               .push(MaterialPageRoute(builder: (BuildContext context) {
             return SoupPage(url: spotlight.articleUrl, spotlight: spotlight);
           }));
         },
-        child: Container(
+        child: SizedBox(
           height: 230,
           child: Stack(
             children: <Widget>[
               Align(
                 alignment: Alignment.bottomCenter,
-                child: Container(
+                child: Ink(
                   width: 160.0,
                   height: 90.0,
                   decoration: BoxDecoration(
-                      color: Theme.of(context).splashColor,
-                      borderRadius: BorderRadius.all(Radius.circular(8.0))),
+                    color: colorScheme.surfaceContainerLow,
+                    borderRadius: const BorderRadius.all(Radius.circular(12.0)),
+                  ),
                   child: Align(
                     alignment: AlignmentDirectional.bottomCenter,
                     child: ListTile(
-                        title: Text(
-                          spotlight.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          spotlight.pureTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )),
+                      title: Text(
+                        spotlight.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        spotlight.pureTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
                 ),
               ),
               Align(
                 alignment: Alignment.topCenter,
                 child: Card(
-                  child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  shape: cardShape,
+                  child: SizedBox(
+                    height: 150.0,
+                    width: 150.0,
                     child: CachedNetworkImage(
                       imageUrl: spotlight.thumbnail,
                       httpHeaders: Hoster.header(url: spotlight.thumbnail),
@@ -77,11 +88,9 @@ class SpotlightCard extends StatelessWidget {
                       cacheManager: pixivCacheManager,
                       width: 150.0,
                     ),
-                    height: 150.0,
-                    width: 150.0,
                   ),
                 ),
-              )
+              ),
             ],
           ),
         ),

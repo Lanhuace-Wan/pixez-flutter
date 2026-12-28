@@ -61,19 +61,14 @@ class _NewIllustPageState extends State<NewIllustPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return Column(
       children: [
-        LightingList(
-          source: futureGet,
-          scrollController: _scrollController,
-          header: Container(
-            height: 45.0,
-          ),
-          portal: "new",
-        ),
-        Align(
-          alignment: Alignment.topCenter,
+        Material(
+          color: Theme.of(context).colorScheme.surface,
           child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+            alignment: Alignment.center,
             child: SortGroup(
               onChange: (index) {
                 if (index == 0)
@@ -105,7 +100,14 @@ class _NewIllustPageState extends State<NewIllustPage> {
               ],
             ),
           ),
-        )
+        ),
+        Expanded(
+          child: LightingList(
+            source: futureGet,
+            scrollController: _scrollController,
+            portal: "new",
+          ),
+        ),
       ],
     );
   }

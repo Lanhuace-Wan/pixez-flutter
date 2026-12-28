@@ -16,6 +16,7 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/painer_card.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
@@ -43,6 +44,12 @@ class _RecomUserPageState extends State<RecomUserPage> {
     if (widget.recomUserStore != null) {
       _recomUserStore.controller = _refreshController;
     }
+    if (!_recomUserStore.hasLoaded &&
+        _recomUserStore.users.isEmpty &&
+        !_recomUserStore.isLoading &&
+        _recomUserStore.error == null) {
+      _recomUserStore.fetch();
+    }
     super.initState();
   }
 
@@ -60,15 +67,40 @@ class _RecomUserPageState extends State<RecomUserPage> {
         appBar: AppBar(
           title: Text(I18n.of(context).recommend_for_you),
         ),
-        body: EasyRefresh(
-          controller: _refreshController,
-          onRefresh: () => _recomUserStore.fetch(),
-          onLoad: () => _recomUserStore.next(),
-          refreshOnStart: widget.recomUserStore == null,
-          child: _buildList(),
-        ),
+        body: _buildBody(context),
       );
     });
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_recomUserStore.users.isEmpty) {
+      if (_recomUserStore.isLoading) {
+        return const AppLoadingView();
+      }
+      if (_recomUserStore.error != null) {
+        return AppErrorView(
+          rawError: _recomUserStore.error,
+          onRetry: () => _recomUserStore.fetch(),
+        );
+      }
+      if (_recomUserStore.hasLoaded) {
+        return AppEmptyView(
+          title: I18n.of(context).state_empty_title,
+          message: I18n.of(context).state_empty_message,
+          actionLabel: I18n.of(context).refresh,
+          actionIcon: Icons.refresh_rounded,
+          useTonalAction: true,
+          onAction: () => _recomUserStore.fetch(),
+        );
+      }
+      return const AppLoadingView();
+    }
+    return EasyRefresh(
+      controller: _refreshController,
+      onRefresh: () => _recomUserStore.fetch(),
+      onLoad: () => _recomUserStore.next(),
+      child: _buildList(),
+    );
   }
 
   Widget _buildList() {

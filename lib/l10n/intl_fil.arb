@@ -395,5 +395,11 @@
   "show_less": "Ipakita ang mas kaunti",
   "search_target": "Mode ng pagtutugma",
   "sort_order": "Pagkakasunod-sunod",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Pindutin nang matagal upang i-save",
+  "long_press_save_hint": "Pindutin nang matagal ang card upang i-save ang ilustrasyon sa iyong album.",
+  "new_badge": "Bago",
+  "recommended_users": "Mga lumikha",
+  "select_date": "Pumili ng petsa",
+  "customize_ranking_tabs": "I-customize ang mga tab"
 }

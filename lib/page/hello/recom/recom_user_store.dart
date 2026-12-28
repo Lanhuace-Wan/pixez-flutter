@@ -26,10 +26,21 @@ abstract class _RecomUserStoreBase with Store {
   ObservableList<UserPreviews> users = ObservableList();
   EasyRefreshController? controller;
 
+  @observable
+  bool isLoading = false;
+
+  @observable
+  bool hasLoaded = false;
+
+  @observable
+  Object? error;
+
   _RecomUserStoreBase(this.controller);
 
   @action
-  fetch() async {
+  Future<void> fetch() async {
+    isLoading = true;
+    error = null;
     nextUrl = null;
     try {
       final result = await apiClient.getUserRecommended();
@@ -37,9 +48,13 @@ abstract class _RecomUserStoreBase with Store {
       nextUrl = response.next_url;
       users.clear();
       users.addAll(response.user_previews);
+      hasLoaded = true;
       controller?.finishRefresh(IndicatorResult.success);
     } catch (e) {
+      error = e;
       controller?.finishRefresh(IndicatorResult.fail);
+    } finally {
+      isLoading = false;
     }
   }
 

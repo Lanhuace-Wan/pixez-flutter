@@ -395,5 +395,11 @@
   "show_less": "Tampilkan lebih sedikit",
   "search_target": "Mode pencarian",
   "sort_order": "Urutan",
-  "ugoira": "Ugoira"
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Tekan lama untuk menyimpan",
+  "long_press_save_hint": "Tekan lama kartu untuk menyimpan ilustrasi ke album Anda.",
+  "new_badge": "Baru",
+  "recommended_users": "Kreator",
+  "select_date": "Pilih tanggal",
+  "customize_ranking_tabs": "Sesuaikan tab"
 }
