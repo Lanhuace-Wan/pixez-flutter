@@ -17,12 +17,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/fetcher.dart';
 import 'package:pixez/er/illust_cacher.dart';
@@ -66,6 +68,11 @@ final SplashStore splashStore = SplashStore();
 final Fetcher fetcher = new Fetcher();
 final FullScreenStore fullScreenStore = FullScreenStore();
 
+void configureEasyRefreshDefaults() {
+  EasyRefresh.defaultHeaderBuilder = PixezDefault.defaultHeader;
+  EasyRefresh.defaultFooterBuilder = PixezDefault.defaultFooter;
+}
+
 main(List<String> args) async {
   await Rhttp.init();
   await MmapCache.init();
@@ -88,6 +95,9 @@ main(List<String> args) async {
     SingleInstancePlugin.initialize();
   }
   await initFluent(args);
+  if (!Constants.isFluent) {
+    configureEasyRefreshDefaults();
+  }
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     await TrayManagerHelper.instance.init();
   }
@@ -143,6 +153,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     super.initState();
     if (!Constants.isFluent) {
+      configureEasyRefreshDefaults();
       SystemUiHelper.restoreEdgeToEdge();
     }
     if (Platform.isIOS) WidgetsBinding.instance.addObserver(this);

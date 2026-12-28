@@ -312,14 +312,7 @@ class _IllustRowPageState extends State<IllustRowPage>
     BoxConstraints constraints,
   ) {
     if (_illustStore.errorMessage != null) return _buildErrorContent(context);
-    if (data == null)
-      return Container(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
-        ),
-      );
+    if (data == null) return const AppLoadingView();
     final radio = (data.height.toDouble() / data.width);
     final screenHeight = constraints.maxHeight;
     if (userStore == null) userStore = UserStore(data.user.id, null, data.user);

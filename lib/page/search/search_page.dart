@@ -189,6 +189,7 @@ class _SearchPageState extends State<SearchPage>
     final isLoading = _trendTagsStore.isLoading;
     final error = _trendTagsStore.error;
     return RefreshIndicator(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
       onRefresh: () {
         return _trendTagsStore.fetch();
       },

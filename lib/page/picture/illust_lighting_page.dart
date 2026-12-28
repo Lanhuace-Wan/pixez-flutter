@@ -398,14 +398,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
 
   Widget _buildContent(BuildContext context, Illusts? data) {
     if (_illustStore.errorMessage != null) return _buildErrorContent(context);
-    if (data == null)
-      return Container(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
-        ),
-      );
+    if (data == null) return const AppLoadingView();
     if (userStore == null) userStore = UserStore(data.user.id, null, data.user);
     return EasyRefresh(
       controller: _refreshController,
