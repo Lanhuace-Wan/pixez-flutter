@@ -485,5 +485,142 @@ void main() {
         expect(slider.value, 16.0);
       },
     );
+
+    testWidgets(
+      'virtualizes a 50k-character novel and scopes font-size updates without rebuilding AppBar or header',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final buffer = StringBuffer();
+        for (var i = 0; i < 500; i++) {
+          if (i == 1) {
+            buffer.writeln();
+          }
+          buffer.writeln(
+            'Paragraph ${i.toString().padLeft(3, '0')}: '
+            'The lantern glowed steadily over the quiet wooden desk as rain '
+            'tapped gently against the tall library windows.',
+          );
+        }
+        buffer.write('FINAL_PARAGRAPH_MARKER: The dawn finally arrived.');
+        final longText = buffer.toString();
+        expect(longText.length, greaterThan(50000));
+
+        final novel = _sampleNovel();
+        final webResponse = _sampleWebResponse(text: longText);
+        final spans = NovelSpansGenerator().buildSpans(webResponse);
+        expect(spans.length, greaterThan(500));
+
+        final store = _StubNovelStore(
+          id: novel.id,
+          novelData: novel,
+          webResponse: webResponse,
+          initialSpans: spans,
+        );
+
+        await tester.pumpWidget(
+          _wrapWithApp(NovelViewerPage(id: novel.id, novelStore: store)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // 1. Virtualization: only visible items are mounted, not all 500+ spans.
+        final mountedSelectionAreas = tester
+            .widgetList<SelectionArea>(find.byType(SelectionArea))
+            .length;
+        expect(mountedSelectionAreas, greaterThan(1));
+        expect(mountedSelectionAreas, lessThan(40));
+
+        final firstParagraphFinder = find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.textSpan != null &&
+              w.textSpan!.toPlainText().contains('Paragraph 000:'),
+        );
+        final lastParagraphFinder = find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.textSpan != null &&
+              w.textSpan!.toPlainText().contains('FINAL_PARAGRAPH_MARKER'),
+        );
+        expect(firstParagraphFinder, findsOneWidget);
+        expect(lastParagraphFinder, findsNothing);
+
+        // 2. Normal prose chunks have zero extra vertical padding so consecutive
+        // lines keep original line spacing.
+        final normalPadding = tester.widget<Padding>(
+          find
+              .ancestor(
+                of: firstParagraphFinder,
+                matching: find.byType(Padding),
+              )
+              .first,
+        );
+        expect(
+          normalPadding.padding,
+          const EdgeInsets.symmetric(horizontal: 16.0),
+        );
+
+        // 3. Scoped font-size rebuilds: updating novelFontsize updates visible
+        // prose Text.rich without rebuilding AppBar or header widgets.
+        final appBarBefore = tester.widget<AppBar>(find.byType(AppBar));
+        final headerTitleBefore = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.text(novel.title),
+          ),
+        );
+        expect(tester.widget<Text>(firstParagraphFinder).style?.fontSize, 16.0);
+
+        await userSetting.setNovelFontsizeWithoutSave(24.0);
+        await tester.pump();
+
+        expect(tester.widget<Text>(firstParagraphFinder).style?.fontSize, 24.0);
+        final appBarAfter = tester.widget<AppBar>(find.byType(AppBar));
+        final headerTitleAfter = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.text(novel.title),
+          ),
+        );
+        expect(identical(appBarBefore, appBarAfter), isTrue);
+        expect(identical(headerTitleBefore, headerTitleAfter), isTrue);
+
+        // 4. Settings sheet slider reads/writes userSetting.novelFontsize
+        // directly and persists the updated value on dismiss.
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byIcon(Icons.settings));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final sliderFinder = find.byType(Slider);
+        expect(tester.widget<Slider>(sliderFinder).value, 24.0);
+        await tester.drag(sliderFinder, const Offset(-80, 0));
+        await tester.pump();
+        final updatedFontSize = tester.widget<Slider>(sliderFinder).value;
+        expect(updatedFontSize, isNot(24.0));
+        expect(userSetting.novelFontsize, updatedFontSize);
+        expect(
+          tester.widget<Text>(firstParagraphFinder).style?.fontSize,
+          updatedFontSize,
+        );
+        expect(
+          identical(appBarBefore, tester.widget<AppBar>(find.byType(AppBar))),
+          isTrue,
+        );
+
+        // Dismiss bottom sheet and confirm persistence to SharedPreferences.
+        Navigator.of(tester.element(sliderFinder)).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          userSetting.prefs.getDouble('novel_font_size'),
+          updatedFontSize,
+        );
+      },
+    );
   });
 }

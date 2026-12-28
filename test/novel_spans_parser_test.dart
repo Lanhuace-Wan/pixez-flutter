@@ -123,6 +123,40 @@ void _expectSpansEqual(
   }
 }
 
+void _expectChunkedSpansEquivalent(
+  List<NovelSpansData> actual,
+  List<NovelSpansData> legacy,
+) {
+  final actualBuffer = StringBuffer();
+  final legacyBuffer = StringBuffer();
+  final actualNonNormal = <NovelSpansData>[];
+  final legacyNonNormal = <NovelSpansData>[];
+
+  for (final span in actual) {
+    if (span.type == NovelSpansType.normal) {
+      expect(
+        span.text.length,
+        lessThanOrEqualTo(NovelSpansParser.maxParagraphChunkLength),
+        reason: 'Normal span exceeded maxParagraphChunkLength',
+      );
+      actualBuffer.write(span.text.replaceAll('\r', '').replaceAll('\n', ''));
+    } else {
+      actualNonNormal.add(span);
+    }
+  }
+
+  for (final span in legacy) {
+    if (span.type == NovelSpansType.normal) {
+      legacyBuffer.write(span.text.replaceAll('\r', '').replaceAll('\n', ''));
+    } else {
+      legacyNonNormal.add(span);
+    }
+  }
+
+  _expectSpansEqual(actualNonNormal, legacyNonNormal);
+  expect(actualBuffer.toString(), legacyBuffer.toString());
+}
+
 String _generateNovelText(int targetLength) {
   const paragraph =
       '吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。'
@@ -143,14 +177,88 @@ void main() {
   final parser = NovelSpansParser();
 
   group('NovelSpansParser.buildSpans', () {
-    test('handles empty text and plain text', () {
+    test('handles empty text and splits multi-line plain text by paragraph', () {
       expect(parser.buildSpans(_makeResponse('')), isEmpty);
 
       final plain = parser.buildSpans(_makeResponse('こんにちは、世界！\n二行目。'));
-      expect(plain.length, 1);
+      expect(plain.length, 2);
       expect(plain[0].type, NovelSpansType.normal);
-      expect(plain[0].text, 'こんにちは、世界！\n二行目。');
+      expect(plain[0].text, 'こんにちは、世界！');
+      expect(plain[1].type, NovelSpansType.normal);
+      expect(plain[1].text, '二行目。');
     });
+
+    test(
+      'splits paragraphs on LF and CRLF while preserving intentional blank lines',
+      () {
+        final lfSpans = parser.buildSpans(_makeResponse('一段落目\n\n二段落目'));
+        expect(lfSpans.map((s) => s.type).toList(), [
+          NovelSpansType.normal,
+          NovelSpansType.normal,
+          NovelSpansType.normal,
+        ]);
+        expect(lfSpans.map((s) => s.text).toList(), ['一段落目', '', '二段落目']);
+        expect(lfSpans.map((s) => s.text).join('\n'), '一段落目\n\n二段落目');
+
+        final crlfSpans = parser.buildSpans(
+          _makeResponse('第一行\r\n第二行\r\n\r\n第三行'),
+        );
+        expect(crlfSpans.map((s) => s.text).toList(), [
+          '第一行',
+          '第二行',
+          '',
+          '第三行',
+        ]);
+        expect(crlfSpans.any((s) => s.text.contains('\r')), isFalse);
+      },
+    );
+
+    test(
+      'sub-chunks long newline-free lines at punctuation or whitespace with round-trip equivalence',
+      () {
+        final jpSentence = '吾輩は猫である、名前はまだ無い。どこで生れたかとんと見当がつかぬ。';
+        final longJp = jpSentence * 90; // > 2700 chars, no newlines
+        final jpSpans = parser.buildSpans(_makeResponse(longJp));
+
+        expect(jpSpans.length, greaterThanOrEqualTo(3));
+        for (var i = 0; i < jpSpans.length; i++) {
+          expect(jpSpans[i].type, NovelSpansType.normal);
+          expect(
+            jpSpans[i].text.length,
+            lessThanOrEqualTo(NovelSpansParser.maxParagraphChunkLength),
+          );
+          if (i < jpSpans.length - 1) {
+            expect(
+              jpSpans[i].text.endsWith('。') || jpSpans[i].text.endsWith('、'),
+              isTrue,
+              reason: 'Chunk $i should prefer breaking at Japanese punctuation',
+            );
+          }
+        }
+        expect(jpSpans.map((s) => s.text).join(''), longJp);
+
+        final longEn = 'chapter prose word ' * 150; // 2850 chars, no newlines
+        final enSpans = parser.buildSpans(_makeResponse(longEn));
+        expect(enSpans.length, greaterThanOrEqualTo(3));
+        for (var i = 0; i < enSpans.length - 1; i++) {
+          expect(
+            enSpans[i].text.length,
+            lessThanOrEqualTo(NovelSpansParser.maxParagraphChunkLength),
+          );
+          expect(enSpans[i].text.endsWith(' '), isTrue);
+        }
+        expect(enSpans.map((s) => s.text).join(''), longEn);
+
+        // Unbroken text without whitespace/punctuation still splits within bound
+        // and does not split UTF-16 surrogate pairs.
+        final emojiBoundary = '${'あ' * 999}😀${'い' * 500}';
+        final emojiSpans = parser.buildSpans(_makeResponse(emojiBoundary));
+        expect(emojiSpans.length, 2);
+        expect(emojiSpans[0].text.length, 999);
+        expect(emojiSpans[1].text.startsWith('😀'), isTrue);
+        expect(emojiSpans.map((s) => s.text).join(''), emojiBoundary);
+      },
+    );
 
     test('parses [newpage] and [chapter:...]', () {
       final spans = parser.buildSpans(
@@ -290,6 +398,14 @@ void main() {
       expect(spans.length, 1);
       expect(spans[0].type, NovelSpansType.normal);
       expect(spans[0].text, source);
+
+      const multiLineSource = '一段落目\n[pixivimage:999-1]\n二段落目';
+      final fallbackChunked = parser.buildSpans(_makeResponse(multiLineSource));
+      expect(fallbackChunked.map((s) => s.text).toList(), [
+        '一段落目',
+        '[pixivimage:999-1]',
+        '二段落目',
+      ]);
     });
 
     test('works in background isolate via compute without delay', () async {
@@ -342,7 +458,7 @@ void main() {
           legacyWatch.stop();
           legacyUs[length] = legacyWatch.elapsedMicroseconds;
 
-          _expectSpansEqual(actual, expected);
+          _expectChunkedSpansEquivalent(actual, expected);
 
           // ignore: avoid_print
           print(
@@ -366,7 +482,12 @@ void main() {
           final expected = _legacyQuadraticTokenize(response, parser);
           legacyWatch.stop();
 
-          _expectSpansEqual(actual, expected);
+          _expectChunkedSpansEquivalent(actual, expected);
+          expect(
+            actual.length,
+            (length / NovelSpansParser.maxParagraphChunkLength).ceil(),
+          );
+          expect(actual.map((s) => s.text).join(''), plainText);
 
           // ignore: avoid_print
           print(

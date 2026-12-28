@@ -101,26 +101,16 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
   static const double _maxReadingWidth = 680.0;
   static const double _bodyLineHeight = 1.65;
-  TextStyle? _textStyle;
 
   @override
   Widget build(BuildContext context) {
     return Observer(
       builder: (context) {
-        _textStyle = Theme.of(context).textTheme.bodyLarge!.copyWith(
-          fontSize: clampNovelFontsize(userSetting.novelFontsize),
-          height: _bodyLineHeight,
-        );
         if (_novelStore.errorMessage != null) {
           return _buildErrorContent(context);
         }
         if (_novelStore.novelTextResponse != null &&
             _novelStore.novel != null) {
-          _textStyle =
-              _textStyle ??
-              Theme.of(
-                context,
-              ).textTheme.bodyLarge!.copyWith(height: _bodyLineHeight);
           if (_controller == null) {
             LPrinter.d("init Controller ${_novelStore.bookedOffset}");
             _controller = ScrollController(
@@ -268,6 +258,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     int index,
     List<NovelSpansData> spanDatas,
   ) {
+    final spanData = spanDatas[index];
+    final isNormalSpan = spanData.type == NovelSpansType.normal;
     return _wrapReadingColumn(
       SelectionArea(
         onSelectionChanged: (value) {
@@ -276,18 +268,25 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         contextMenuBuilder: (context, editableTextState) {
           return _buildSelectionMenu(editableTextState, context);
         },
-        child: Text.rich(
-          novelSpansGenerator.novelSpansDatatoInlineSpan(
-            context,
-            spanDatas[index],
-          ),
-          style: _textStyle,
-          textHeightBehavior: const TextHeightBehavior(
-            applyHeightToLastDescent: true,
-          ),
+        child: Observer(
+          builder: (context) {
+            final textStyle = Theme.of(context).textTheme.bodyLarge!.copyWith(
+              fontSize: clampNovelFontsize(userSetting.novelFontsize),
+              height: _bodyLineHeight,
+            );
+            return Text.rich(
+              novelSpansGenerator.novelSpansDatatoInlineSpan(context, spanData),
+              style: textStyle,
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToLastDescent: true,
+              ),
+            );
+          },
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      padding: isNormalSpan
+          ? const EdgeInsets.symmetric(horizontal: 16.0)
+          : const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
     );
   }
 
@@ -501,7 +500,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         return StatefulBuilder(
           builder: (context, setB) {
             final currentFontSize = clampNovelFontsize(
-              _textStyle?.fontSize ?? userSetting.novelFontsize,
+              userSetting.novelFontsize,
             );
             final roundedSize = currentFontSize.round();
             return SafeArea(
@@ -536,11 +535,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                             onChanged: (v) {
                               final clamped = clampNovelFontsize(v);
                               setB(() {
-                                _textStyle = _textStyle!.copyWith(
-                                  fontSize: clamped,
+                                userSetting.setNovelFontsizeWithoutSave(
+                                  clamped,
                                 );
                               });
-                              userSetting.setNovelFontsizeWithoutSave(clamped);
                             },
                           ),
                         ),
@@ -555,7 +553,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       },
     );
     await userSetting.setNovelFontsize(
-      clampNovelFontsize(_textStyle?.fontSize ?? userSetting.novelFontsize),
+      clampNovelFontsize(userSetting.novelFontsize),
     );
   }
 
