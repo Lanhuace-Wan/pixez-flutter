@@ -190,6 +190,7 @@ class _SearchPageState extends State<SearchPage>
 
   Widget _buildContent(BuildContext context, BoxConstraints snapshot) {
     final rowCount = max(3, (snapshot.maxWidth / 200).floor());
+    final visibleTags = _trendTagsStore.visibleTrendTags;
     return RefreshIndicator(
       onRefresh: () {
         return _trendTagsStore.fetch();
@@ -359,18 +360,18 @@ class _SearchPageState extends State<SearchPage>
               ),
             ),
           ),
-          if (_trendTagsStore.visibleTrendTags.isNotEmpty)
+          if (visibleTags.isNotEmpty)
             SliverPadding(
               padding: EdgeInsets.all(8.0),
               sliver: SliverGrid(
                 delegate: SliverChildBuilderDelegate((context, index) {
-                  final tags = _trendTagsStore.visibleTrendTags;
+                  final tag = visibleTags[index];
                   return GestureDetector(
                     onTap: () {
                       Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute(
                           builder: (_) {
-                            return ResultPage(word: tags[index].tag);
+                            return ResultPage(word: tag.tag);
                           },
                         ),
                       );
@@ -380,7 +381,7 @@ class _SearchPageState extends State<SearchPage>
                         MaterialPageRoute(
                           builder: (_) {
                             return IllustLightingPage(
-                              id: tags[index].illust.id,
+                              id: tag.illust.id,
                             );
                           },
                         ),
@@ -390,7 +391,7 @@ class _SearchPageState extends State<SearchPage>
                       child: Stack(
                         children: <Widget>[
                           PixivImage(
-                            tags[index].illust.imageUrls.squareMedium,
+                            tag.illust.imageUrls.squareMedium,
                             fit: BoxFit.cover,
                           ),
                           Opacity(
@@ -406,7 +407,7 @@ class _SearchPageState extends State<SearchPage>
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
                                   Text(
-                                    "#${tags[index].tag}",
+                                    "#${tag.tag}",
                                     textAlign: TextAlign.center,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -415,10 +416,10 @@ class _SearchPageState extends State<SearchPage>
                                         .labelMedium
                                         ?.copyWith(color: Colors.white),
                                   ),
-                                  if (tags[index].translatedName != null &&
-                                      tags[index].translatedName!.isNotEmpty)
+                                  if (tag.translatedName != null &&
+                                      tag.translatedName!.isNotEmpty)
                                     Text(
-                                      tags[index].translatedName!,
+                                      tag.translatedName!,
                                       textAlign: TextAlign.center,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -436,7 +437,7 @@ class _SearchPageState extends State<SearchPage>
                       ),
                     ),
                   );
-                }, childCount: _trendTagsStore.visibleTrendTags.length),
+                }, childCount: visibleTags.length),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: rowCount,
                 ),
