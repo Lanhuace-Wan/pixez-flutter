@@ -14,14 +14,12 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
-import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_illust_id.dart';
@@ -64,6 +62,8 @@ class ShieldPage extends StatefulWidget {
 }
 
 class _ShieldPageState extends State<ShieldPage> {
+  bool _isLoadingAISettings = false;
+
   @override
   void initState() {
     muteStore.fetchBanAI();
@@ -71,6 +71,41 @@ class _ShieldPageState extends State<ShieldPage> {
     muteStore.fetchBanUserIds();
     muteStore.fetchBanComments();
     super.initState();
+  }
+
+  Future<void> _openAISettings() async {
+    if (_isLoadingAISettings) return;
+    setState(() {
+      _isLoadingAISettings = true;
+    });
+    try {
+      final Response response = await apiClient.getUserAISettings();
+      final showAIResponse = ShowAIResponse.fromJson(response.data);
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => UserShowAISetting(showAI: showAIResponse.showAI),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        Toaster.showAction(
+          I18n.of(context).failed,
+          actionLabel: I18n.of(context).retry,
+          onAction: () {
+            if (mounted) {
+              _openAISettings();
+            }
+          },
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingAISettings = false;
+        });
+      }
+    }
   }
 
   @override
@@ -94,27 +129,16 @@ class _ShieldPageState extends State<ShieldPage> {
                       ListTile(
                         leading: Icon(Icons.smart_toy_outlined),
                         title: Text(I18n.of(context).ai_work_display_settings),
-                        trailing: Icon(Icons.chevron_right),
-                        onTap: () async {
-                          try {
-                            BotToast.showLoading();
-                            Response response = await apiClient
-                                .getUserAISettings();
-                            var showAIResponse = ShowAIResponse.fromJson(
-                              response.data,
-                            );
-                            Leader.push(
-                              context,
-                              UserShowAISetting(showAI: showAIResponse.showAI),
-                            );
-                          } catch (e) {
-                            if (mounted) {
-                              Toaster.showText(I18n.of(context).failed);
-                            }
-                          } finally {
-                            BotToast.closeAllLoading();
-                          }
-                        },
+                        trailing: _isLoadingAISettings
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(Icons.chevron_right),
+                        onTap: _isLoadingAISettings ? null : _openAISettings,
                       ),
                       SwitchListTile(
                         secondary: Icon(Icons.visibility_off_outlined),

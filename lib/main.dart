@@ -16,7 +16,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
@@ -160,7 +159,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Widget _buildMaterial(BuildContext context) {
-    final botToastBuilder = BotToastInit();
     final platformBrightness =
         MediaQuery.maybePlatformBrightnessOf(context) ??
         SchedulerBinding.instance.platformDispatcher.platformBrightness;
@@ -205,7 +203,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             }
             return MaterialApp(
               scaffoldMessengerKey: Toaster.messengerKey,
-              navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
+              navigatorObservers: [routeObserver],
               locale: userSetting.locale,
               home: Builder(
                 builder: (context) {
@@ -220,13 +218,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               title: 'PixEz',
               builder: (context, child) {
                 if (Platform.isIOS) child = _buildMaskBuilder(context, child);
-                child = botToastBuilder(context, child);
                 I18n.context = context;
                 return AnnotatedRegion<SystemUiOverlayStyle>(
                   value: SystemUiHelper.edgeToEdgeOverlayStyle(
                     Theme.of(context).brightness,
                   ),
-                  child: child,
+                  child: child ?? const SizedBox.shrink(),
                 );
               },
               themeMode: userSetting.themeMode,
