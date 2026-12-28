@@ -14,6 +14,7 @@
  *
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:fluent_ui/fluent_ui.dart';
@@ -30,6 +31,8 @@ import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 
 class HistoryPage extends HookConsumerWidget {
+  static const Duration searchDebounceDuration = Duration(milliseconds: 280);
+
   const HistoryPage({super.key});
 
   Widget buildAppBarUI(context) => Container(
@@ -74,11 +77,15 @@ class HistoryPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataFuture = ref.watch(historyProvider);
     final _textEditingController = useTextEditingController();
+    final debounceTimer = useRef<Timer?>(null);
     useEffect(() {
       Future.delayed(Duration.zero, () async {
         await ref.read(historyProvider.notifier).fetch();
       });
-      return null;
+      return () {
+        debounceTimer.value?.cancel();
+        debounceTimer.value = null;
+      };
     }, []);
     return ScaffoldPage(
       header: PageHeader(
@@ -86,11 +93,17 @@ class HistoryPage extends HookConsumerWidget {
         commandBar: TextBox(
           controller: _textEditingController,
           onChanged: (word) {
-            if (word.trim().isNotEmpty) {
-              ref.read(historyProvider.notifier).search(word.trim());
-            } else {
+            debounceTimer.value?.cancel();
+            debounceTimer.value = null;
+            final trimmed = word.trim();
+            if (trimmed.isEmpty) {
               ref.read(historyProvider.notifier).fetch();
+              return;
             }
+            debounceTimer.value = Timer(searchDebounceDuration, () {
+              debounceTimer.value = null;
+              ref.read(historyProvider.notifier).search(trimmed);
+            });
           },
           placeholder: I18n.of(context).search_word_hint,
           prefix: IconButton(
@@ -99,7 +112,12 @@ class HistoryPage extends HookConsumerWidget {
           ),
           suffix: IconButton(
             icon: Icon(FluentIcons.clear),
-            onPressed: () => _textEditingController.clear(),
+            onPressed: () {
+              debounceTimer.value?.cancel();
+              debounceTimer.value = null;
+              _textEditingController.clear();
+              ref.read(historyProvider.notifier).fetch();
+            },
           ),
         ),
       ),

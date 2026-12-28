@@ -14,6 +14,8 @@
  *
  */
 
+import 'dart:async';
+
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
@@ -28,6 +30,8 @@ import 'package:pixez/page/search/suggest/suggestion_store.dart';
 import 'package:pixez/page/webview/saucenao_webview_page.dart';
 
 class SearchSuggestionPage extends StatefulWidget {
+  static const Duration searchDebounceDuration = Duration(milliseconds: 280);
+
   final String? preword;
 
   const SearchSuggestionPage({Key? key, this.preword}) : super(key: key);
@@ -42,6 +46,7 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
   FocusNode focusNode = FocusNode();
   final tagGroup = [];
   bool idV = false;
+  Timer? _debounceTimer;
 
   @override
   void initState() {
@@ -56,8 +61,16 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
     super.initState();
   }
 
+  void _cancelPendingSearch({bool clearResults = false}) {
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _suggestionStore.cancel(clearResults: clearResults);
+  }
+
   @override
   void dispose() {
+    _cancelPendingSearch();
+    focusNode.dispose();
     _filter.dispose();
     super.dispose();
   }
@@ -77,102 +90,107 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Observer(builder: (context) {
-      return ScaffoldPage(
-        header: _buildAppBar(context),
-        content: Container(
-          child: Column(
-            children: [
-              Divider(),
-              Expanded(
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Wrap(
-                          spacing: 10,
-                          children: [
-                            for (String i in tagGroup)
-                              Button(
-                                child: Text(i),
-                                onPressed: () {
-                                  final start = _filter.text.indexOf(i);
-                                  if (start != -1)
-                                    _filter.selection =
-                                        TextSelection.fromPosition(
-                                      TextPosition(
-                                        offset: start + i.length,
-                                      ),
-                                    );
-                                },
-                              )
-                          ],
-                        ),
+    return ScaffoldPage(
+      header: _buildAppBar(context),
+      content: Container(
+        child: Column(
+          children: [
+            Divider(),
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Wrap(
+                        spacing: 10,
+                        children: [
+                          for (String i in tagGroup)
+                            Button(
+                              child: Text(i),
+                              onPressed: () {
+                                final start = _filter.text.indexOf(i);
+                                if (start != -1)
+                                  _filter.selection =
+                                      TextSelection.fromPosition(
+                                    TextPosition(
+                                      offset: start + i.length,
+                                    ),
+                                  );
+                              },
+                            )
+                        ],
                       ),
                     ),
-                    SliverVisibility(
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          if (index == 0)
-                            return ListTile(
-                              title: Text(_filter.text),
-                              subtitle: Text(I18n.of(context).illust_id),
-                              onPressed: () {
-                                Leader.push(
-                                  context,
-                                  IllustLightingPage(
-                                    id: int.tryParse(_filter.text)!,
-                                  ),
-                                  icon: const Icon(FluentIcons.picture),
-                                  title: Text(_filter.text),
-                                );
-                              },
-                            );
-                          if (index == 1)
-                            return ListTile(
-                              title: Text(_filter.text),
-                              subtitle: Text(I18n.of(context).painter_id),
-                              onPressed: () {
-                                Leader.push(
-                                  context,
-                                  UsersPage(
-                                    id: int.tryParse(_filter.text)!,
-                                  ),
-                                  icon: const Icon(FluentIcons.picture),
-                                  title: Text(_filter.text),
-                                );
-                              },
-                            );
-                          if (index == 2 && _filter.text.length < 5)
-                            return ListTile(
-                              title: Text(_filter.text),
-                              subtitle: Text("Pixivision Id"),
-                              onPressed: () {
-                                Leader.push(
-                                  context,
-                                  SoupPage(
-                                    url:
-                                        "https://www.pixivision.net/zh/a/${_filter.text.trim()}",
-                                    spotlight: null,
-                                  ),
-                                  icon: const Icon(FluentIcons.picture),
-                                  title: Text(_filter.text),
-                                );
-                              },
-                            );
-                          return ListTile();
-                        }, childCount: 3),
-                      ),
-                      visible: idV,
+                  ),
+                  SliverVisibility(
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        if (index == 0)
+                          return ListTile(
+                            title: Text(_filter.text),
+                            subtitle: Text(I18n.of(context).illust_id),
+                            onPressed: () {
+                              Leader.push(
+                                context,
+                                IllustLightingPage(
+                                  id: int.tryParse(_filter.text)!,
+                                ),
+                                icon: const Icon(FluentIcons.picture),
+                                title: Text(_filter.text),
+                              );
+                            },
+                          );
+                        if (index == 1)
+                          return ListTile(
+                            title: Text(_filter.text),
+                            subtitle: Text(I18n.of(context).painter_id),
+                            onPressed: () {
+                              Leader.push(
+                                context,
+                                UsersPage(
+                                  id: int.tryParse(_filter.text)!,
+                                ),
+                                icon: const Icon(FluentIcons.picture),
+                                title: Text(_filter.text),
+                              );
+                            },
+                          );
+                        if (index == 2 && _filter.text.length < 5)
+                          return ListTile(
+                            title: Text(_filter.text),
+                            subtitle: Text("Pixivision Id"),
+                            onPressed: () {
+                              Leader.push(
+                                context,
+                                SoupPage(
+                                  url:
+                                      "https://www.pixivision.net/zh/a/${_filter.text.trim()}",
+                                  spotlight: null,
+                                ),
+                                icon: const Icon(FluentIcons.picture),
+                                title: Text(_filter.text),
+                              );
+                            },
+                          );
+                        return ListTile();
+                      }, childCount: 3),
                     ),
-                    if (_suggestionStore.autoWords != null &&
-                        _suggestionStore.autoWords!.tags.isNotEmpty)
-                      SliverList(
+                    visible: idV,
+                  ),
+                  Observer(
+                    builder: (context) {
+                      final tags = _suggestionStore.autoWords?.tags;
+                      if (tags == null || tags.isEmpty) {
+                        return const SliverToBoxAdapter(
+                          child: SizedBox.shrink(),
+                        );
+                      }
+                      return SliverList(
                         delegate: SliverChildBuilderDelegate((context, index) {
-                          final tags = _suggestionStore.autoWords!.tags;
                           return ListTile(
                             onPressed: () {
+                              _cancelPendingSearch();
                               if (tagGroup.length > 1) {
                                 tagGroup.last = tags[index].name;
                                 var text = tagGroup.join(" ");
@@ -199,16 +217,17 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
                             title: Text(tags[index].name),
                             subtitle: Text(tags[index].translated_name ?? ""),
                           );
-                        }, childCount: _suggestionStore.autoWords!.tags.length),
-                      ),
-                  ],
-                ),
+                        }, childCount: tags.length),
+                      );
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
-    });
+      ),
+    );
   }
 
   PageHeader _buildAppBar(context) {
@@ -225,11 +244,52 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
                 color: FluentTheme.of(context).typography.body!.color),
             onPressed: () {
               _filter.clear();
+              _onQueryChanged('');
             },
           )
         ],
       ),
     );
+  }
+
+  void _onQueryChanged(String query) {
+    final tags = query
+        .split(" ")
+        .map((e) => e.trim())
+        .takeWhile((value) => value.isNotEmpty)
+        .toList();
+    final isNum = int.tryParse(query) != null;
+    setState(() {
+      tagGroup.clear();
+      if (tags.length > 1) tagGroup.addAll(tags);
+      idV = isNum;
+    });
+    if (query.startsWith('https://')) {
+      _cancelPendingSearch(clearResults: true);
+      Leader.pushWithUri(context, Uri.parse(query));
+      _filter.clear();
+      return;
+    }
+    final word = query.trim();
+    if (word.isEmpty) {
+      _cancelPendingSearch(clearResults: true);
+      return;
+    }
+    if (isNum && word.length > 5) {
+      _cancelPendingSearch();
+      return; //超过五个数字应该就不需要给建议了吧
+    }
+    if (tags.isEmpty || tags.last.isEmpty) {
+      _cancelPendingSearch();
+      return;
+    }
+    final targetWord = tags.last;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(SearchSuggestionPage.searchDebounceDuration, () {
+      _debounceTimer = null;
+      if (!mounted) return;
+      _suggestionStore.fetch(targetWord);
+    });
   }
 
   TextBox _textField(
@@ -247,31 +307,9 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
       onTap: () {
         FocusScope.of(context).requestFocus(node);
       },
-      onChanged: (query) {
-        tagGroup.clear();
-        var tags = query
-            .split(" ")
-            .map((e) => e.trim())
-            .takeWhile((value) => value.isNotEmpty);
-        if (tags.length > 1) tagGroup.addAll(tags);
-        setState(() {});
-        bool isNum = int.tryParse(query) != null;
-        setState(() {
-          idV = isNum;
-        });
-        if (query.startsWith('https://')) {
-          Leader.pushWithUri(context, Uri.parse(query));
-          _filter.clear();
-          return;
-        }
-        var word = query.trim();
-        if (word.isEmpty) return;
-        if (isNum && word.length > 5) return; //超过五个数字应该就不需要给建议了吧
-        word = tags.last;
-        if (word.isEmpty) return;
-        _suggestionStore.fetch(word);
-      },
+      onChanged: _onQueryChanged,
       onSubmitted: (s) {
+        _cancelPendingSearch();
         var word = s.trim();
         if (word.isEmpty) return;
         Leader.push(
