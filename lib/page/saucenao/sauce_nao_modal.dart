@@ -5,37 +5,40 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:html/parser.dart' show parse;
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
-import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
+import 'package:pixez/page/saucenao/photo_picker_preference_dialog.dart';
 import 'package:pixez/page/saucenao/sauce_nao_result.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 enum _SauceNaoPhase { idle, loading, done, error }
 
 class SauceNaoModal extends StatefulWidget {
-  const SauceNaoModal({super.key});
+  final String? initialPath;
+  @visibleForTesting
+  final Dio? dio;
 
-  static Future<void> show(BuildContext context) async {
+  const SauceNaoModal({super.key, this.initialPath, this.dio});
+
+  static Future<void> show(BuildContext context, {String? initialPath}) async {
     final result = await showModalBottomSheet<SauceNaoResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (context) => const SauceNaoModal(),
+      builder: (context) => SauceNaoModal(initialPath: initialPath),
     );
     if (result == null || !context.mounted) return;
     Leader.push(context, IllustLightingPage(id: result.illustId));
@@ -46,17 +49,33 @@ class SauceNaoModal extends StatefulWidget {
 }
 
 class _SauceNaoModalState extends State<SauceNaoModal> {
-  final Dio _dio = Dio(BaseOptions(baseUrl: "https://saucenao.com"));
+  late final Dio _dio;
+  late final bool _ownsDio;
   CancelToken? _cancelToken;
   _SauceNaoPhase _phase = _SauceNaoPhase.idle;
-  String? _errorMessage;
+  Object? _error;
   String? _pickedPath;
   final List<SauceNaoResult> _results = [];
 
   @override
+  void initState() {
+    super.initState();
+    _ownsDio = widget.dio == null;
+    _dio = widget.dio ?? Dio(BaseOptions(baseUrl: "https://saucenao.com"));
+    final initialPath = widget.initialPath;
+    if (initialPath != null && initialPath.isNotEmpty) {
+      _pickedPath = initialPath;
+      _phase = _SauceNaoPhase.loading;
+      _search(initialPath);
+    }
+  }
+
+  @override
   void dispose() {
     _cancelToken?.cancel("disposed");
-    _dio.close(force: true);
+    if (_ownsDio) {
+      _dio.close(force: true);
+    }
     super.dispose();
   }
 
@@ -66,7 +85,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     if (mounted && _phase == _SauceNaoPhase.loading) {
       setState(() {
         _phase = _SauceNaoPhase.idle;
-        _errorMessage = null;
+        _error = null;
       });
     }
   }
@@ -96,7 +115,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     setState(() {
       _pickedPath = path;
       _phase = _SauceNaoPhase.loading;
-      _errorMessage = null;
+      _error = null;
       _results.clear();
     });
     await _search(path);
@@ -111,7 +130,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     if (!mounted) return;
     setState(() {
       _phase = _SauceNaoPhase.loading;
-      _errorMessage = null;
+      _error = null;
       _results.clear();
     });
     await _search(path);
@@ -143,13 +162,13 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
       if (CancelToken.isCancel(e) || !mounted) return;
       setState(() {
         _phase = _SauceNaoPhase.error;
-        _errorMessage = e.message ?? e.toString();
+        _error = e;
       });
     } catch (e) {
       if (!mounted || cancelToken.isCancelled) return;
       setState(() {
         _phase = _SauceNaoPhase.error;
-        _errorMessage = e.toString();
+        _error = e;
       });
     } finally {
       if (identical(_cancelToken, cancelToken)) {
@@ -320,55 +339,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
   }
 
   Future<void> _ensurePhotoPickerPreference() async {
-    if (!Platform.isAndroid || !mounted) return;
-    final skipAlert = Prefer.getBool("photo_picker_type_selected") ?? false;
-    if (skipAlert) return;
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          contentPadding: EdgeInsets.only(top: 10.0, bottom: 10.0),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Observer(
-                builder: (context) {
-                  return SwitchListTile(
-                    secondary: Icon(Icons.photo_album),
-                    onChanged: (bool value) async {
-                      await userSetting.setImagePickerType(value ? 1 : 0);
-                    },
-                    title: InkWell(
-                      child: Text(I18n.of(context).photo_picker),
-                      onTap: () {
-                        launchUrlString(
-                          "https://developer.android.com/training/data-storage/shared/photopicker",
-                        );
-                      },
-                    ),
-                    subtitle: Text(I18n.of(context).photo_picker_subtitle),
-                    value: userSetting.imagePickerType == 1,
-                  );
-                },
-              ),
-              Divider(),
-              InkWell(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Text(I18n.of(context).ok),
-                  ),
-                ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-    await Prefer.setBool("photo_picker_type_selected", true);
+    await ensureAndroidPhotoPickerPreference(context);
   }
 
   @override
@@ -442,7 +413,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
 
   Widget _buildLoading(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -455,13 +426,13 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
                   width: 120,
                   height: 120,
                   fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
-            const SizedBox(height: 24),
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(I18n.of(context).uploading),
-            const SizedBox(height: 16),
+            AppLoadingView(
+              message: I18n.of(context).uploading,
+              padding: const EdgeInsets.symmetric(vertical: 20.0),
+            ),
             TextButton(
               onPressed: () {
                 _cancelRequest();
@@ -477,35 +448,10 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
 
   Widget _buildError(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 48,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.2,
-              ),
-              child: SingleChildScrollView(
-                child: Text(
-                  _errorMessage ?? "",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _retry,
-              child: Text(I18n.of(context).retry),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: AppErrorView(
+          rawError: _error,
+          onRetry: _retry,
         ),
       ),
     );
@@ -513,22 +459,13 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
 
   Widget _buildResults(BuildContext context) {
     if (_results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(I18n.of(context).no_result),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _pickAndSearch,
-                icon: Icon(Icons.add_photo_alternate),
-                label: Text(I18n.of(context).upload_picture),
-              ),
-            ],
-          ),
-        ),
+      return AppEmptyView(
+        icon: Icons.image_search,
+        title: I18n.of(context).no_result,
+        message: I18n.of(context).state_search_empty_message,
+        actionLabel: I18n.of(context).upload_picture,
+        actionIcon: Icons.add_photo_alternate,
+        onAction: _pickAndSearch,
       );
     }
 

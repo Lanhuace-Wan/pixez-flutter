@@ -18,10 +18,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:html/parser.dart' show parse;
 import 'package:image/image.dart';
 import 'package:image_picker/image_picker.dart';
@@ -30,10 +30,9 @@ import 'package:image_picker_platform_interface/image_picker_platform_interface.
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/er/lprinter.dart';
-import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
-import 'package:url_launcher/url_launcher_string.dart';
+import 'package:pixez/page/saucenao/photo_picker_preference_dialog.dart';
 
 part 'sauce_store.g.dart';
 
@@ -48,7 +47,13 @@ abstract class SauceStoreBase with Store {
   @observable
   bool notStart = true;
 
-  SauceStoreBase() {
+  @observable
+  Object? error;
+
+  SauceStoreBase({Dio? dio}) {
+    if (dio != null) {
+      this.dio = dio;
+    }
     _streamController = StreamController();
     observableStream =
         ObservableStream(_streamController.stream.asBroadcastStream());
@@ -58,59 +63,14 @@ abstract class SauceStoreBase with Store {
     await _streamController.close();
   }
 
+  @action
   Future findImage(
       {BuildContext? context, String? path, bool retry = false}) async {
-    if (Platform.isAndroid && context != null) {
-      final skipAlert = Prefer.getBool("photo_picker_type_selected") ?? false;
-      if (!skipAlert) {
-        await showDialog(
-            context: context,
-            builder: (context) {
-              return AlertDialog(
-                contentPadding: EdgeInsets.only(top: 10.0, bottom: 10.0),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Observer(
-                      builder: (context) {
-                        return SwitchListTile(
-                          secondary: Icon(Icons.photo_album),
-                          onChanged: (bool value) async {
-                            await userSetting.setImagePickerType(value ? 1 : 0);
-                          },
-                          title: InkWell(
-                            child: Text(I18n.of(context).photo_picker),
-                            onTap: () {
-                              launchUrlString(
-                                "https://developer.android.com/training/data-storage/shared/photopicker",
-                              );
-                            },
-                          ),
-                          subtitle:
-                              Text(I18n.of(context).photo_picker_subtitle),
-                          value: userSetting.imagePickerType == 1,
-                        );
-                      },
-                    ),
-                    Divider(),
-                    InkWell(
-                      child: Center(
-                          child: Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(I18n.of(context).ok),
-                      )),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                      },
-                    )
-                  ],
-                ),
-              );
-            });
-        await Prefer.setBool("photo_picker_type_selected", true);
-      }
+    if (context != null) {
+      await ensureAndroidPhotoPickerPreference(context);
     }
     notStart = false;
+    error = null;
     results.clear();
     final picker = ImagePicker();
     final ImagePickerPlatform imagePickerImplementation =
@@ -135,7 +95,10 @@ abstract class SauceStoreBase with Store {
       MapEntry("file", await MultipartFile.fromFile(path)),
     ]);
     try {
-      Toaster.showText(I18n.ofContext().uploading);
+      final uploadingText = context != null && context.mounted
+          ? I18n.of(context).uploading
+          : I18n.ofContext().uploading;
+      Toaster.showText(uploadingText);
 
       // if (userSetting.networkMode.usesCompatibleConnection) {
       //   final compatibleClient = await RhttpCompatibleClient.create(
@@ -153,7 +116,10 @@ abstract class SauceStoreBase with Store {
       //   dio.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
       // }
       Response response = await dio.post('/search.php', data: formData);
-      Toaster.showText(I18n.ofContext().parsing);
+      final parsingText = context != null && context.mounted
+          ? I18n.of(context).parsing
+          : I18n.ofContext().parsing;
+      Toaster.showText(parsingText);
       var document = parse(response.data);
       document.querySelectorAll('a').forEach((element) {
         var link = element.attributes['href'];
@@ -172,7 +138,11 @@ abstract class SauceStoreBase with Store {
       });
       _streamController.add(1);
     } catch (e) {
-      Toaster.showText("error${e}");
+      error = e;
+      final message = context != null && context.mounted
+          ? AppErrorFormatter.formatSummary(context, e)
+          : I18n.ofContext().state_error_generic_message;
+      Toaster.showText(message);
     }
   }
 

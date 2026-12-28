@@ -17,6 +17,7 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/spotlight_card.dart';
 import 'package:pixez/i18n.dart';
@@ -25,53 +26,115 @@ import 'package:pixez/page/hello/recom/spotlight_store.dart';
 import 'package:pixez/utils/adaptive_grid_helper.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
-class SpotLightPage extends StatelessWidget {
+class SpotLightPage extends StatefulWidget {
+  final SpotlightStore? store;
+
+  const SpotLightPage({super.key, this.store});
+
+  @override
+  State<SpotLightPage> createState() => _SpotLightPageState();
+}
+
+class _SpotLightPageState extends State<SpotLightPage> {
+  late final ScrollController _controller;
+  late final EasyRefreshController _refreshController;
+  late final SpotlightStore _spotlightStore;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ScrollController();
+    _refreshController = EasyRefreshController(
+      controlFinishLoad: true,
+      controlFinishRefresh: true,
+    );
+    _spotlightStore = widget.store ?? SpotlightStore(_refreshController);
+    if (!_spotlightStore.hasLoaded &&
+        _spotlightStore.articles.isEmpty &&
+        !_spotlightStore.isLoading) {
+      _spotlightStore.fetch();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _refreshController.dispose();
+    super.dispose();
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_spotlightStore.articles.isEmpty) {
+      if (_spotlightStore.isLoading) {
+        return const AppLoadingView();
+      }
+      if (_spotlightStore.error != null) {
+        return AppErrorView(
+          rawError: _spotlightStore.error,
+          onRetry: () => _spotlightStore.fetch(),
+        );
+      }
+      if (_spotlightStore.hasLoaded) {
+        return AppEmptyView(
+          title: I18n.of(context).state_empty_title,
+          message: I18n.of(context).state_empty_message,
+          actionLabel: I18n.of(context).refresh,
+          onAction: () => _spotlightStore.fetch(),
+        );
+      }
+      return const AppLoadingView();
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) => EasyRefresh(
+        onLoad: () => _spotlightStore.next(),
+        onRefresh: () => _spotlightStore.fetch(),
+        header: PixezDefault.header(context),
+        refreshOnStart: false,
+        controller: _refreshController,
+        child: WaterfallFlow.builder(
+          gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+            constraints.maxWidth,
+            crossCount: userSetting.crossCount,
+            hCrossCount: userSetting.hCrossCount,
+            crossAdapt: userSetting.crossAdapt,
+            hCrossAdapt: userSetting.hCrossAdapt,
+            crossAdapterWidth: userSetting.crossAdapterWidth,
+            hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
+          ),
+          controller: _controller,
+          itemBuilder: (BuildContext context, int index) {
+            return SpotlightCard(spotlight: _spotlightStore.articles[index]);
+          },
+          itemCount: _spotlightStore.articles.length,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ScrollController _controller = ScrollController();
-    final EasyRefreshController _refreshController = EasyRefreshController(
-        controlFinishLoad: true, controlFinishRefresh: true);
-    final SpotlightStore _spotlightStore = SpotlightStore(_refreshController);
     return Observer(builder: (_) {
       return Scaffold(
         appBar: AppBar(
           title: Text(I18n.of(context).spotlight),
           actions: <Widget>[
             IconButton(
-              icon: Icon(Icons.arrow_upward),
+              icon: const Icon(Icons.arrow_upward),
+              tooltip: I18n.of(context).view_latest,
               onPressed: () {
-                _controller.animateTo(0,
-                    duration: Duration(seconds: 1), curve: Curves.ease);
+                if (_controller.hasClients) {
+                  _controller.animateTo(
+                    0,
+                    duration: const Duration(seconds: 1),
+                    curve: Curves.ease,
+                  );
+                }
               },
-            )
+            ),
           ],
         ),
-        body: LayoutBuilder(
-          builder: (context, constraints) => EasyRefresh(
-            onLoad: () => _spotlightStore.next(),
-            onRefresh: () => _spotlightStore.fetch(),
-            header: PixezDefault.header(context),
-            refreshOnStart: true,
-            controller: _refreshController,
-            child: WaterfallFlow.builder(
-              gridDelegate: AdaptiveGridHelper.buildGridDelegate(
-                constraints.maxWidth,
-                crossCount: userSetting.crossCount,
-                hCrossCount: userSetting.hCrossCount,
-                crossAdapt: userSetting.crossAdapt,
-                hCrossAdapt: userSetting.hCrossAdapt,
-                crossAdapterWidth: userSetting.crossAdapterWidth,
-                hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
-              ),
-              controller: _controller,
-              itemBuilder: (BuildContext context, int index) {
-                return SpotlightCard(
-                    spotlight: _spotlightStore.articles[index]);
-              },
-              itemCount: _spotlightStore.articles.length,
-            ),
-          ),
-        ),
+        body: _buildBody(context),
       );
     });
   }
