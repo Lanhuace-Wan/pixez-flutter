@@ -401,5 +401,22 @@
   "new_badge": "Mới",
   "recommended_users": "Tác giả",
   "select_date": "Chọn ngày",
-  "customize_ranking_tabs": "Tùy chỉnh thẻ"
+  "customize_ranking_tabs": "Tùy chỉnh thẻ",
+  "script": "Script",
+  "sanity_single_folder": "Sanity single folder",
+  "more_for_android_12": "More for Android 12",
+  "display_mode_empty": "No display modes available on this device",
+  "photo_picker_docs_tooltip": "Photo picker documentation",
+  "help": "Help",
+  "close": "Close",
+  "onboarding_step_progress": "Step {current} of {total}",
+  "network_host_reset": "Image host reset to default",
+  "network_host_applied": "Custom image host applied",
+  "network_host_invalid": "Invalid host address",
+  "data_export_complete": "Export complete",
+  "data_export_failed": "Export failed",
+  "data_import_complete": "Import complete",
+  "data_import_failed": "Import failed",
+  "cache_cleared": "Cache cleared",
+  "cache_clear_failed": "Failed to clear cache"
 }

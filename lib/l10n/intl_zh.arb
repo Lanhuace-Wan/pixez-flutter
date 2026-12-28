@@ -443,5 +443,22 @@
   "new_badge": "新",
   "recommended_users": "推荐画师",
   "select_date": "选择日期",
-  "customize_ranking_tabs": "自定义标签"
+  "customize_ranking_tabs": "自定义标签",
+  "script": "脚本",
+  "sanity_single_folder": "限制级作品单独目录",
+  "more_for_android_12": "更多 Android 12 设置",
+  "display_mode_empty": "当前设备没有可用的显示模式",
+  "photo_picker_docs_tooltip": "照片选择器文档",
+  "help": "帮助",
+  "close": "关闭",
+  "onboarding_step_progress": "第 {current} / {total} 步",
+  "network_host_reset": "图片域名已重置为默认",
+  "network_host_applied": "自定义图片域名已应用",
+  "network_host_invalid": "域名格式无效",
+  "data_export_complete": "导出完成",
+  "data_export_failed": "导出失败",
+  "data_import_complete": "导入完成",
+  "data_import_failed": "导入失败",
+  "cache_cleared": "缓存已清除",
+  "cache_clear_failed": "清除缓存失败"
 }

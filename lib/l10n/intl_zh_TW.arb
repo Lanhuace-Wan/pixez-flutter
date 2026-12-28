@@ -436,5 +436,22 @@
   "new_badge": "新",
   "recommended_users": "推薦畫師",
   "select_date": "選擇日期",
-  "customize_ranking_tabs": "自訂標籤"
+  "customize_ranking_tabs": "自訂標籤",
+  "script": "腳本",
+  "sanity_single_folder": "限制級作品單獨資料夾",
+  "more_for_android_12": "更多 Android 12 設定",
+  "display_mode_empty": "目前裝置沒有可用的顯示模式",
+  "photo_picker_docs_tooltip": "相片選擇器文件",
+  "help": "說明",
+  "close": "關閉",
+  "onboarding_step_progress": "第 {current} / {total} 步",
+  "network_host_reset": "圖片網域已重設為預設值",
+  "network_host_applied": "已套用自訂圖片網域",
+  "network_host_invalid": "網域格式無效",
+  "data_export_complete": "匯出完成",
+  "data_export_failed": "匯出失敗",
+  "data_import_complete": "匯入完成",
+  "data_import_failed": "匯入失敗",
+  "cache_cleared": "快取已清除",
+  "cache_clear_failed": "清除快取失敗"
 }

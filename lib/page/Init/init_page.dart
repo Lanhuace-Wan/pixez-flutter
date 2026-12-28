@@ -31,82 +31,75 @@ class _InitPageState extends State<InitPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        child: Center(
-          child: Column(
-            children: <Widget>[
-              AppBar(
-                backgroundColor: Colors.transparent,
-                automaticallyImplyLeading: false,
-                elevation: 0.0,
-                surfaceTintColor: Colors.transparent,
+    return Material(
+      type: MaterialType.transparency,
+      child: Center(
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
+              child: Text(
+                I18n.of(context).select_language,
+                style: Theme.of(context).textTheme.headlineSmall,
+                textAlign: TextAlign.center,
               ),
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  I18n.of(context).select_language,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(24.0),
+              child: Center(
+                child: Text("Select Language\n语言选择\n語言選擇\n言語を選択してください"),
               ),
-              Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: Center(
-                  child: Text("Select Language\n语言选择\n語言選擇\n言語を選択してください"),
-                ),
-              ),
-              Expanded(
-                child: Observer(
-                  builder: (_) {
-                    final colorScheme = Theme.of(context).colorScheme;
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 480),
-                        child: ListView.builder(
-                          itemBuilder: (context, index) {
-                            final title = languageList[index];
-                            final isSelected = userSetting.languageNum == index;
-                            return ListTile(
-                              selected: isSelected,
-                              selectedTileColor: colorScheme.secondaryContainer,
-                              selectedColor: colorScheme.onSecondaryContainer,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              title: Text(
-                                title,
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      color:
-                                          isSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
-                                    ),
-                              ),
-                              onTap: () async {
-                                await userSetting.setLanguageNum(index);
-                                setState(() {});
-                              },
-                              trailing:
-                                  isSelected
-                                      ? Icon(
-                                        Icons.check,
-                                        color: colorScheme.onSecondaryContainer,
-                                      )
-                                      : null,
-                            );
-                          },
-                          itemCount: languageList.length,
-                        ),
+            ),
+            Expanded(
+              child: Observer(
+                builder: (_) {
+                  final colorScheme = Theme.of(context).colorScheme;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: ListView.builder(
+                        itemBuilder: (context, index) {
+                          final title = languageList[index];
+                          final isSelected = userSetting.languageNum == index;
+                          return ListTile(
+                            selected: isSelected,
+                            selectedTileColor: colorScheme.secondaryContainer,
+                            selectedColor: colorScheme.onSecondaryContainer,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            title: Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    color:
+                                        isSelected
+                                            ? colorScheme.onSecondaryContainer
+                                            : colorScheme.onSurface,
+                                  ),
+                            ),
+                            onTap: () async {
+                              await userSetting.setLanguageNum(index);
+                              setState(() {});
+                            },
+                            trailing:
+                                isSelected
+                                    ? Icon(
+                                      Icons.check,
+                                      color: colorScheme.onSecondaryContainer,
+                                    )
+                                    : null,
+                          );
+                        },
+                        itemCount: languageList.length,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

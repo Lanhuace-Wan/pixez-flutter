@@ -432,5 +432,22 @@
   "new_badge": "新着",
   "recommended_users": "おすすめユーザー",
   "select_date": "日付を選択",
-  "customize_ranking_tabs": "タブをカスタマイズ"
+  "customize_ranking_tabs": "タブをカスタマイズ",
+  "script": "スクリプト",
+  "sanity_single_folder": "制限付き作品の個別フォルダ",
+  "more_for_android_12": "Android 12 向け設定",
+  "display_mode_empty": "この端末で利用可能なディスプレイモードはありません",
+  "photo_picker_docs_tooltip": "フォトピッカーのドキュメント",
+  "help": "ヘルプ",
+  "close": "閉じる",
+  "onboarding_step_progress": "ステップ {current} / {total}",
+  "network_host_reset": "画像ホストをデフォルトにリセットしました",
+  "network_host_applied": "カスタム画像ホストを適用しました",
+  "network_host_invalid": "無効なホストアドレスです",
+  "data_export_complete": "エクスポートが完了しました",
+  "data_export_failed": "エクスポートに失敗しました",
+  "data_import_complete": "インポートが完了しました",
+  "data_import_failed": "インポートに失敗しました",
+  "cache_cleared": "キャッシュを消去しました",
+  "cache_clear_failed": "キャッシュの消去に失敗しました"
 }
