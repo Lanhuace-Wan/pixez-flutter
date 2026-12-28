@@ -406,5 +406,6 @@
   "state_caption_error_message": "無法載入作品說明。",
   "state_comment_post_failed": "發送評論失敗，已保留你的草稿。",
   "state_show_details": "顯示詳細資訊",
-  "state_hide_details": "隱藏詳細資訊"
+  "state_hide_details": "隱藏詳細資訊",
+  "add": "新增"
 }

@@ -142,90 +142,96 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
           SizedBox(
             height: 8.0,
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
+          Wrap(
+            spacing: 12.0,
+            runSpacing: 4.0,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              Icon(
-                Icons.remove_red_eye,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 12,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.remove_red_eye,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    size: 16.0,
+                  ),
+                  const SizedBox(width: 4.0),
+                  Text(
+                    data.totalView.toString(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(left: 2.0),
-                child: Text(
-                  data.totalView.toString(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.favorite,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    size: 16.0,
+                  ),
+                  const SizedBox(width: 4.0),
+                  Text(
+                    "${data.totalBookmarks}",
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
               ),
-              Container(
-                width: 4.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.timelapse_rounded,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    size: 16.0,
+                  ),
+                  const SizedBox(width: 4.0),
+                  Text(
+                    data.createDate.toShortTime(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
               ),
-              Icon(
-                Icons.favorite,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 12.0,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 2.0),
-                child: Text(
-                  "${data.totalBookmarks}",
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                ),
-              ),
-              Container(
-                width: 4.0,
-              ),
-              Icon(
-                Icons.timelapse_rounded,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 12.0,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 2.0),
-                child: Text(
-                  data.createDate.toShortTime(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                ),
-              )
             ],
           ),
-          SizedBox(
-            height: 8,
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.start,
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12.0,
+            runSpacing: 4.0,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              Container(
-                  child: Text(
-                I18n.of(context).illust_id,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              )),
-              Container(
-                width: 4.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    I18n.of(context).illust_id,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(width: 4.0),
+                  colorText(data.id.toString(), context),
+                ],
               ),
-              colorText(data.id.toString(), context),
-              Container(
-                width: 10.0,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    I18n.of(context).pixel,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                  const SizedBox(width: 4.0),
+                  colorText("${data.width}x${data.height}", context),
+                ],
               ),
-              Container(
-                  child: Text(
-                I18n.of(context).pixel,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              )),
-              Container(
-                width: 4.0,
-              ),
-              colorText("${data.width}x${data.height}", context)
             ],
           ),
           SizedBox(
@@ -355,33 +361,28 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
   }
 
   Widget _buildCommentTextArea(BuildContext context, Illusts data) {
+    final theme = Theme.of(context);
     return Center(
       child: Padding(
-        padding: EdgeInsets.only(left: 16.0, right: 16.0),
-        child: InkWell(
-          onTap: () {
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+        child: TextButton.icon(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+          ),
+          onPressed: () {
             Leader.push(context, CommentPage(id: data.id));
           },
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8.0, bottom: 8.0),
-              child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.comment,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    SizedBox(
-                      width: 4,
-                    ),
-                    Text(
-                      '${I18n.of(context).view_comment}${data.commentCountText}',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ]),
+          icon: Icon(
+            Icons.comment,
+            size: 18,
+            color: theme.colorScheme.primary,
+          ),
+          label: Text(
+            '${I18n.of(context).view_comment}${data.commentCountText}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.onSurface,
             ),
           ),
         ),
@@ -389,65 +390,106 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
     );
   }
 
-  Future _longPressTag(BuildContext context, Tags f) async {
-    switch (await showDialog(
-        context: context,
-        builder: (BuildContext context) {
-          return SimpleDialog(
-            title: RichText(
-              text: TextSpan(children: [
-                TextSpan(
-                    text: "${f.name}",
-                    style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        color: Theme.of(context).colorScheme.primary)),
-                if (f.translatedName != null)
-                  TextSpan(
-                      text: "\n${"${f.translatedName}"}",
-                      style: Theme.of(context).textTheme.bodyLarge!)
-              ]),
-            ),
+  Future<void> _longPressTag(BuildContext context, Tags f) async {
+    final action = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      builder: (BuildContext sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colorScheme = theme.colorScheme;
+        final l10n = I18n.of(sheetContext);
+        return SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 0);
-                },
-                child: Text(I18n.of(context).ban),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '#${f.name}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                    if (f.translatedName != null &&
+                        f.translatedName!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        f.translatedName!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 1);
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.block),
+                title: Text(l10n.ban),
+                onTap: () {
+                  Navigator.pop(sheetContext, 0);
                 },
-                child: Text(I18n.of(context).bookmark),
               ),
-              SimpleDialogOption(
-                onPressed: () {
-                  Navigator.pop(context, 2);
+              ListTile(
+                leading: const Icon(Icons.bookmark_add_outlined),
+                title: Text(l10n.bookmark),
+                onTap: () {
+                  Navigator.pop(sheetContext, 1);
                 },
-                child: Text(I18n.of(context).copy),
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: Text(l10n.copy),
+                onTap: () {
+                  Navigator.pop(sheetContext, 2);
+                },
               ),
             ],
-          );
-        })) {
+          ),
+        );
+      },
+    );
+    if (!context.mounted) return;
+    final l10n = I18n.of(context);
+    switch (action) {
       case 0:
-        {
-          muteStore.insertBanTag(BanTagPersist(
-              name: f.name, translateName: f.translatedName ?? ""));
-        }
+        muteStore.insertBanTag(
+          BanTagPersist(name: f.name, translateName: f.translatedName ?? ""),
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(l10n.shield_message(f.name)),
+          ),
+        );
         break;
       case 1:
-        {
-          bookTagStore.bookTag(f.name);
-        }
+        bookTagStore.bookTag(f.name);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text('${l10n.bookmarked}: ${f.name}'),
+          ),
+        );
         break;
       case 2:
-        {
-          HapticUtil.light();
-          await Clipboard.setData(ClipboardData(text: f.name));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            duration: Duration(seconds: 1),
-            content: Text(I18n.of(context).copied_to_clipboard),
-          ));
-        }
+        HapticUtil.light();
+        await Clipboard.setData(ClipboardData(text: f.name));
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 1),
+            content: Text(l10n.copied_to_clipboard),
+          ),
+        );
+        break;
     }
   }
 

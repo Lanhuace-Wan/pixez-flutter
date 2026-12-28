@@ -402,5 +402,6 @@
   "state_caption_error_message": "説明を読み込めませんでした。",
   "state_comment_post_failed": "コメントの投稿に失敗しました。入力内容は保持されています。",
   "state_show_details": "詳細を表示",
-  "state_hide_details": "詳細を隠す"
+  "state_hide_details": "詳細を隠す",
+  "add": "追加"
 }

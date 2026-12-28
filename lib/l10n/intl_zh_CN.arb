@@ -414,5 +414,6 @@
   "state_caption_error_message": "无法加载作品简介。",
   "state_comment_post_failed": "发送评论失败，已保留你的输入内容。",
   "state_show_details": "显示详情",
-  "state_hide_details": "隐藏详情"
+  "state_hide_details": "隐藏详情",
+  "add": "添加"
 }

@@ -17,10 +17,13 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class PictureListPage extends StatefulWidget {
   final IllustStore store;
@@ -126,8 +129,19 @@ class _PictureListPageState extends State<PictureListPage> {
         result++;
       else
         result--;
-      _pageController.animateToPage(result,
-          duration: Duration(milliseconds: 200), curve: Curves.easeInOut);
+      final duration = MotionUtil.resolveDuration(
+        context,
+        const Duration(milliseconds: 200),
+      );
+      if (duration == Duration.zero) {
+        _pageController.jumpToPage(result);
+      } else {
+        _pageController.animateToPage(
+          result,
+          duration: duration,
+          curve: Curves.easeInOut,
+        );
+      }
       if (result >= _iStores.length) result = _iStores.length - 1;
       if (result < 0) result = 0;
       setState(() {
@@ -174,32 +188,31 @@ class _PictureListNextPageState extends State<PictureListNextPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = I18n.of(context);
     if (_lightingStore.nextUrl == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: Text("No More")),
+        body: AppEmptyView(
+          icon: Icons.check_circle_outline_rounded,
+          title: l10n.no_more_data,
+        ),
       );
     }
     if (loadResult == false) {
       return Scaffold(
         appBar: AppBar(),
-        body: Container(
-            child: Center(
-          child: Column(children: [
-            Text("Load Failed"),
-            TextButton(
-                onPressed: () {
-                  _maybeFetch(false);
-                },
-                child: Text("Retry"))
-          ]),
-        )),
+        body: AppErrorView(
+          message: l10n.loading_failed_retry_message,
+          retryLabel: l10n.retry,
+          onRetry: () {
+            _maybeFetch(false);
+          },
+        ),
       );
     }
     return Scaffold(
-      body: Center(
-        child: CircularProgressIndicator(),
-      ),
+      appBar: AppBar(),
+      body: const AppLoadingView(),
     );
   }
 }
