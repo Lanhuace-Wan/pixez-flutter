@@ -178,8 +178,15 @@ class _NetworkPageState extends State<NetworkPage> {
                                               context,
                                             ).showSnackBar(
                                               SnackBar(
-                                                content: Text("illegal"),
-                                                backgroundColor: Colors.red,
+                                                content: Text(
+                                                  "illegal",
+                                                  style: TextStyle(
+                                                    color: colorScheme
+                                                        .onErrorContainer,
+                                                  ),
+                                                ),
+                                                backgroundColor:
+                                                    colorScheme.errorContainer,
                                               ),
                                             );
                                             return;
