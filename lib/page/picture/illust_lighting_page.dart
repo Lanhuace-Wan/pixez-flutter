@@ -435,69 +435,79 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
               },
             ),
           ),
-          SliverGrid(
-            delegate: SliverChildBuilderDelegate((
-              BuildContext context,
-              int index,
-            ) {
-              var list = _aboutStore.illusts
-                  .map((element) => IllustStore(element.id, element))
-                  .toList();
-              return InkWell(
-                onTap: () {
-                  HapticUtil.selectionClick();
-                  Leader.push(
-                    context,
-                    PictureListPage(
-                      iStores: list,
-                      lightingStore: null,
-                      store: list[index],
+          Observer(
+            builder: (_) {
+              return SliverGrid(
+                delegate: SliverChildBuilderDelegate((
+                  BuildContext context,
+                  int index,
+                ) {
+                  return InkWell(
+                    onTap: () {
+                      if (index >= _aboutStore.illusts.length) {
+                        return;
+                      }
+                      HapticUtil.selectionClick();
+                      final list = _aboutStore.illusts
+                          .map((element) => IllustStore(element.id, element))
+                          .toList();
+                      Leader.push(
+                        context,
+                        PictureListPage(
+                          iStores: list,
+                          lightingStore: null,
+                          store: list[index],
+                        ),
+                      );
+                    },
+                    onLongPress: () async {
+                      if (index >= _aboutStore.illusts.length) {
+                        return;
+                      }
+                      final illust = _aboutStore.illusts[index];
+                      HapticUtil.heavy();
+                      if (userSetting.longPressSaveConfirm) {
+                        final result = await showDialog<bool>(
+                          context: context,
+                          builder: (context) {
+                            return AlertDialog(
+                              title: Text(I18n.of(context).save),
+                              content: Text(illust.title),
+                              actions: <Widget>[
+                                TextButton(
+                                  child: Text(I18n.of(context).cancel),
+                                  onPressed: () {
+                                    Navigator.of(context).pop(false);
+                                  },
+                                ),
+                                TextButton(
+                                  child: Text(I18n.of(context).ok),
+                                  onPressed: () {
+                                    Navigator.of(context).pop(true);
+                                  },
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        if (result != true) {
+                          return;
+                        }
+                      }
+                      saveStore.saveImage(illust);
+                      await _autoBookmarkAfterSave(illust);
+                    },
+                    child: PixivImage(
+                      _aboutStore.illusts[index].imageUrls.squareMedium,
+                      enableMemoryCache: false,
                     ),
                   );
-                },
-                onLongPress: () async {
-                  HapticUtil.heavy();
-                  if (userSetting.longPressSaveConfirm) {
-                    final result = await showDialog(
-                      context: context,
-                      builder: (context) {
-                        return AlertDialog(
-                          title: Text(I18n.of(context).save),
-                          content: Text(list[index].illusts?.title ?? ""),
-                          actions: <Widget>[
-                            TextButton(
-                              child: Text(I18n.of(context).cancel),
-                              onPressed: () {
-                                Navigator.of(context).pop(false);
-                              },
-                            ),
-                            TextButton(
-                              child: Text(I18n.of(context).ok),
-                              onPressed: () {
-                                Navigator.of(context).pop(true);
-                              },
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                    if (!result) {
-                      return;
-                    }
-                  }
-                  final illust = _aboutStore.illusts[index];
-                  saveStore.saveImage(illust);
-                  await _autoBookmarkAfterSave(illust);
-                },
-                child: PixivImage(
-                  _aboutStore.illusts[index].imageUrls.squareMedium,
-                  enableMemoryCache: false,
+                }, childCount: _aboutStore.illusts.length),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
                 ),
               );
-            }, childCount: _aboutStore.illusts.length),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-            ),
+            },
           ),
         ],
       ),
