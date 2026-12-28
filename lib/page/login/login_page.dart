@@ -30,25 +30,72 @@ import 'package:pixez/page/webview/webview_page.dart';
 import 'package:pixez/weiss_plugin.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+enum _LoginLaunchAction { login, createAccount }
+
 class LoginPage extends StatefulWidget {
+  @visibleForTesting
+  final Future<void> Function(String url)? launchHandler;
+
+  @visibleForTesting
+  final Future<String> Function({bool create})? webviewUrlGenerator;
+
+  const LoginPage({
+    super.key,
+    this.launchHandler,
+    this.webviewUrlGenerator,
+  });
+
   @override
   _LoginPageState createState() => _LoginPageState();
 }
 
 class _LoginPageState extends State<LoginPage> {
-  TextEditingController userNameController = TextEditingController();
-  TextEditingController passWordController = TextEditingController();
+  _LoginLaunchAction? _launchingAction;
 
-  @override
-  void initState() {
-    super.initState();
+  bool get _isLaunching => _launchingAction != null;
+
+  Future<void> _startOAuth(_LoginLaunchAction action) async {
+    if (_isLaunching) return;
+    setState(() {
+      _launchingAction = action;
+    });
+    try {
+      final create = action == _LoginLaunchAction.createAccount;
+      final url = widget.webviewUrlGenerator != null
+          ? await widget.webviewUrlGenerator!(create: create)
+          : await OAuthClient.generateWebviewUrl(create: create);
+      if (!mounted) return;
+      if (widget.launchHandler != null) {
+        await widget.launchHandler!(url);
+      } else {
+        await _launch(url);
+      }
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _launchingAction = null;
+        });
+      }
+    }
   }
 
-  @override
-  void dispose() {
-    userNameController.dispose();
-    passWordController.dispose();
-    super.dispose();
+  Widget _buildButtonLabel(String text, bool isLoading) {
+    if (!isLoading) return Text(text);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const SizedBox(
+          width: 16,
+          height: 16,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        const SizedBox(width: 8),
+        Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+      ],
+    );
   }
 
   @override
@@ -91,61 +138,64 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildBody(BuildContext context) {
-    return Container(
-      child: Padding(
-        padding: EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(0),
-          child: Column(
-            children: <Widget>[
-              Container(height: 20),
-              Image.asset('assets/images/icon.png', height: 80, width: 80),
-              Padding(
-                padding: EdgeInsets.only(bottom: 20),
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
+    return Padding(
+      padding: EdgeInsets.only(
+        top: MediaQuery.of(context).padding.top + kToolbarHeight,
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: <Widget>[
+            const SizedBox(height: 20),
+            Image.asset('assets/images/icon.png', height: 80, width: 80),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        SizedBox(height: 10),
+                        const SizedBox(height: 10),
                         FilledButton(
-                          child: Text(I18n.of(context).login),
-                          onPressed: () async {
-                            try {
-                              String url =
-                                  await OAuthClient.generateWebviewUrl();
-                              await _launch(url);
-                            } catch (e) {
-                              _showError(e);
-                            }
-                          },
+                          onPressed: _isLaunching
+                              ? null
+                              : () => _startOAuth(_LoginLaunchAction.login),
+                          child: _buildButtonLabel(
+                            I18n.of(context).login,
+                            _launchingAction == _LoginLaunchAction.login,
+                          ),
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         FilledButton.tonal(
-                          onPressed: () async {
-                            try {
-                              String url = await OAuthClient.generateWebviewUrl(
-                                create: true,
-                              );
-                              await _launch(url);
-                            } catch (e) {
-                              _showError(e);
-                            }
-                          },
-                          child: Text(I18n.of(context).dont_have_account),
+                          onPressed: _isLaunching
+                              ? null
+                              : () => _startOAuth(
+                                    _LoginLaunchAction.createAccount,
+                                  ),
+                          child: _buildButtonLabel(
+                            I18n.of(context).dont_have_account,
+                            _launchingAction ==
+                                _LoginLaunchAction.createAccount,
+                          ),
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         OutlinedButton(
-                          onPressed: () async {
-                            await showDialog(
-                              context: context,
-                              builder: (context) => TokenPage(),
-                            );
-                          },
+                          onPressed: _isLaunching
+                              ? null
+                              : () async {
+                                  await showDialog(
+                                    context: context,
+                                    builder: (context) => TokenPage(),
+                                  );
+                                },
                           child: Text(I18n.of(context).token),
                         ),
-                        SizedBox(height: 12),
+                        const SizedBox(height: 12),
                         TextButton(
                           child: Text(I18n.of(context).terms),
                           onPressed: () async {
@@ -162,14 +212,12 @@ class _LoginPageState extends State<LoginPage> {
                           },
                         ),
                       ],
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -188,30 +236,30 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
-  _launch(url) async {
+  Future<void> _launch(String url) async {
     if (Platform.isIOS) {
       final result = await Leader.push(context, WebViewPage(url: url));
-      if (result == "OK") {
+      if (result == "OK" && mounted) {
         Leader.pushUntilHome(context);
       }
       return;
     }
     if (Platform.isMacOS) {
       try {
-        CustomTabPlugin.launch(url);
+        await CustomTabPlugin.launch(url);
       } catch (e) {
         Toaster.showText(e.toString());
       }
       return;
     }
     if (userSetting.oauthNetworkMode.usesCompatibleConnection) {
-      // await WeissServer.listener();
       await WeissPlugin.start();
       await WeissPlugin.proxy();
-      Leader.push(context, WebViewPage(url: url));
+      if (!mounted) return;
+      await Leader.push(context, WebViewPage(url: url));
     } else {
       try {
-        CustomTabPlugin.launch(url);
+        await CustomTabPlugin.launch(url);
       } catch (e) {
         Toaster.showText(e.toString());
       }

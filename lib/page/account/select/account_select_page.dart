@@ -16,11 +16,24 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/page/login/login_page.dart';
+
+@visibleForTesting
+String maskAccountEmail(String mailAddress) {
+  if (mailAddress.isEmpty) return '';
+  final atIndex = mailAddress.indexOf('@');
+  if (atIndex <= 0) {
+    return List.filled(mailAddress.length, '*').join();
+  }
+  final maskedLocal = List.filled(atIndex, '*').join();
+  return '$maskedLocal${mailAddress.substring(atIndex)}';
+}
 
 class AccountSelectPage extends StatefulWidget {
   @override
@@ -34,49 +47,85 @@ class _AccountSelectPageState extends State<AccountSelectPage> {
     super.initState();
   }
 
+  void _openLogin(BuildContext context) {
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => LoginPage()),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    AccountPersist accountPersist,
+  ) async {
+    final confirmed = await showMd3DestructiveConfirmDialog(
+      context: context,
+      title: I18n.of(context).remove_account_confirm_title,
+      content: I18n.of(context).remove_account_confirm_message(
+        accountPersist.name,
+      ),
+      confirmLabel: I18n.of(context).delete,
+    );
+    if (!confirmed || !mounted || accountPersist.id == null) return;
+    await accountStore.deleteSingle(accountPersist.id!);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Observer(builder: (context) {
       return Scaffold(
-        body: Container(
-          child: ListView.builder(
-            itemBuilder: (context, index) {
-              AccountPersist accountPersist = accountStore.accounts[index];
-              return ListTile(
-                leading: PainterAvatar(
-                  url: accountStore.accounts[index].userImage,
-                  id: int.parse(accountStore.accounts[index].userId),
-                ),
-                title: Text(accountPersist.name),
-                subtitle: Text(accountPersist.mailAddress),
-                trailing:
-                    accountStore.accounts.indexOf(accountStore.now) == index
-                        ? Icon(Icons.check)
+        body: accountStore.accounts.isEmpty
+            ? AppEmptyView(
+                icon: Icons.person_outline,
+                title: I18n.of(context).no_saved_accounts,
+                message: I18n.of(context).no_saved_accounts_message,
+                actionLabel: I18n.of(context).login,
+                actionIcon: Icons.add,
+                onAction: () => _openLogin(context),
+              )
+            : ListView.builder(
+                itemBuilder: (context, index) {
+                  AccountPersist accountPersist = accountStore.accounts[index];
+                  final maskedEmail = maskAccountEmail(
+                    accountPersist.mailAddress,
+                  );
+                  final isCurrent =
+                      accountStore.accounts.indexOf(accountStore.now) == index;
+                  return ListTile(
+                    leading: PainterAvatar(
+                      url: accountPersist.userImage,
+                      id: int.parse(accountPersist.userId),
+                      size: const Size(40, 40),
+                    ),
+                    title: Text(accountPersist.name),
+                    subtitle: maskedEmail.isNotEmpty ? Text(maskedEmail) : null,
+                    trailing: isCurrent
+                        ? Icon(Icons.check, color: colorScheme.primary)
                         : IconButton(
-                            icon: Icon(Icons.delete),
-                            onPressed: () {
-                              accountStore.deleteSingle(accountPersist.id!);
-                            },
+                            icon: const Icon(Icons.delete),
+                            tooltip: I18n.of(context).delete,
+                            onPressed: () => _confirmDelete(
+                              context,
+                              accountPersist,
+                            ),
                           ),
-                onTap: () async {
-                  if (accountStore.accounts.indexOf(accountStore.now) !=
-                      index) {
-                    await accountStore.select(index);
-                    setState(() {});
-                  }
+                    onTap: () async {
+                      if (!isCurrent) {
+                        await accountStore.select(index);
+                        setState(() {});
+                      }
+                    },
+                  );
                 },
-              );
-            },
-            itemCount: accountStore.accounts.length,
-          ),
-        ),
+                itemCount: accountStore.accounts.length,
+              ),
         appBar: AppBar(
           title: Text(I18n.of(context).account_change),
           actions: <Widget>[
             IconButton(
-              icon: Icon(Icons.add),
-              onPressed: () => Navigator.of(context, rootNavigator: true)
-                  .push(MaterialPageRoute(builder: (_) => LoginPage())),
+              icon: const Icon(Icons.add),
+              tooltip: I18n.of(context).add,
+              onPressed: () => _openLogin(context),
             )
           ],
         ),

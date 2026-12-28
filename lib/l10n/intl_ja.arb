@@ -403,5 +403,16 @@
   "state_comment_post_failed": "コメントの投稿に失敗しました。入力内容は保持されています。",
   "state_show_details": "詳細を表示",
   "state_hide_details": "詳細を隠す",
-  "add": "追加"
+  "add": "追加",
+  "hex_color": "16進カラーコード",
+  "invalid_hex_color": "6桁の16進カラーコードを入力してください",
+  "email": "メールアドレス",
+  "invalid_email": "有効なメールアドレスを入力してください",
+  "password_required": "パスワードを入力してください",
+  "remove_account_confirm_title": "アカウントを削除しますか？",
+  "remove_account_confirm_message": "この端末に保存されたアカウントから「{name}」を削除しますか？",
+  "no_saved_accounts": "保存されたアカウントはありません",
+  "no_saved_accounts_message": "ログインしてPixivアカウントを追加してください。",
+  "pixiv_token_hint": "Pixivトークン",
+  "token_required": "トークンを入力してください"
 }

@@ -428,5 +428,25 @@
   "state_comment_post_failed": "Failed to post comment. Your draft was kept.",
   "state_show_details": "Show details",
   "state_hide_details": "Hide details",
-  "add": "Add"
+  "add": "Add",
+  "hex_color": "Hex color",
+  "invalid_hex_color": "Enter a 6-digit hex color code",
+  "email": "Email",
+  "invalid_email": "Please enter a valid email address",
+  "password_required": "Please enter your password",
+  "remove_account_confirm_title": "Remove account?",
+  "remove_account_confirm_message": "Remove \"{name}\" from saved accounts on this device?",
+  "@remove_account_confirm_message": {
+    "description": "Confirmation dialog message when removing a saved account",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "no_saved_accounts": "No saved accounts",
+  "no_saved_accounts_message": "Sign in to add a Pixiv account.",
+  "pixiv_token_hint": "Pixiv token",
+  "token_required": "Please enter a token"
 }

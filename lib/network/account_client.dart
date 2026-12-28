@@ -76,24 +76,35 @@ class AccountClient {
     newPassword,
     newUserAccount,
   }) async {
-    AccountProvider accountProvider = new AccountProvider();
-    await accountProvider.open();
-    final allAccount = await accountProvider.getAllAccount();
-    AccountPersist accountPersist = allAccount[0];
-    currentPassword = accountPersist.passWord;
+    AccountPersist? accountPersist = accountStore.now;
+    if (accountPersist == null) {
+      AccountProvider accountProvider = AccountProvider();
+      await accountProvider.open();
+      final allAccount = await accountProvider.getAllAccount();
+      if (allAccount.isNotEmpty) {
+        accountPersist = allAccount.first;
+      }
+    }
+    if (accountPersist == null) {
+      throw StateError('No active account available');
+    }
+    final effectiveCurrentPassword =
+        (currentPassword != null && currentPassword.isNotEmpty)
+            ? currentPassword
+            : accountPersist.passWord;
     await checkDio();
     return httpClient.post(
       "/api/account/edit",
       data: {
         "new_mail_address": newMailAddress,
         "new_user_account": newUserAccount,
-        "current_password": currentPassword,
+        "current_password": effectiveCurrentPassword,
         "new_password": newPassword,
       }..removeWhere((f, n) => n == null),
       options: Options(
         contentType: Headers.formUrlEncodedContentType,
         headers: {
-          OAuthClient.AUTHORIZATION: "Bearer " + accountPersist.accessToken,
+          OAuthClient.AUTHORIZATION: "Bearer ${accountPersist.accessToken}",
         },
       ),
     );
@@ -155,5 +166,5 @@ class AccountClient {
     return dio;
   }
 
-  AccountClient() {}
+  AccountClient({Dio? httpClient}) : _httpClient = httpClient;
 }
