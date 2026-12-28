@@ -17,6 +17,7 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
@@ -342,27 +343,15 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
 
   Widget buildActionChip(TagsPersist f, BuildContext context) {
     return InkWell(
-      onLongPress: () {
-        showDialog(
-            context: context,
-            builder: (context) {
-              return AlertDialog(
-                title: Text('${I18n.of(context).delete}?'),
-                actions: [
-                  TextButton(
-                      onPressed: () {
-                        tagHistoryStore.delete(f.id!);
-                        Navigator.of(context).pop();
-                      },
-                      child: Text(I18n.of(context).ok)),
-                  TextButton(
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                      },
-                      child: Text(I18n.of(context).cancel)),
-                ],
-              );
-            });
+      onLongPress: () async {
+        final confirmed = await showMd3DestructiveConfirmDialog(
+          context: context,
+          title: '${I18n.of(context).delete}?',
+          confirmLabel: I18n.of(context).delete,
+        );
+        if (confirmed) {
+          tagHistoryStore.delete(f.id!);
+        }
       },
       onTap: () {
         Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(

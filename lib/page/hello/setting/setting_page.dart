@@ -18,6 +18,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/new_version_chip.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
@@ -320,37 +321,14 @@ class _SettingPageState extends State<SettingPage> {
   }
 
   Future _showLogoutDialog(BuildContext context) async {
-    final result = await showDialog(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: Text(I18n.of(context).logout),
-            content: Text(I18n.of(context).logout_all_accounts_warning),
-            actions: <Widget>[
-              TextButton(
-                child: Text(I18n.of(context).cancel),
-                onPressed: () {
-                  Navigator.of(context).pop("CANCEL");
-                },
-              ),
-              TextButton(
-                child: Text(I18n.of(context).ok),
-                onPressed: () {
-                  Navigator.of(context).pop("OK");
-                },
-              ),
-            ],
-          );
-        });
-    switch (result) {
-      case "OK":
-        {
-          accountStore.deleteAll();
-        }
-        break;
-      case "CANCEL":
-        {}
-        break;
+    final confirmed = await showMd3DestructiveConfirmDialog(
+      context: context,
+      title: I18n.of(context).logout,
+      content: I18n.of(context).logout_all_accounts_warning,
+      confirmLabel: I18n.of(context).logout,
+    );
+    if (confirmed) {
+      accountStore.deleteAll();
     }
   }
 

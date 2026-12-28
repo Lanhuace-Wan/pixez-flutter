@@ -20,7 +20,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/sort_group.dart';
-import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
@@ -130,9 +129,9 @@ class _NovelUserBookmarkPageState extends State<NovelUserBookmarkPage> {
   }
 
   Widget _buildListBody(BuildContext context) {
+    _store.pruneMutedIfNeeded();
     final visibleNovels = _store.novels
-        .where((element) =>
-            element.novel != null && element.novel!.hateByUser() != true)
+        .where((element) => element.novel != null)
         .toList();
 
     if (visibleNovels.isEmpty) {

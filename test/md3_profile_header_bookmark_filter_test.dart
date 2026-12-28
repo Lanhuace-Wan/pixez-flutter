@@ -316,7 +316,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AlertDialog), findsOneWidget);
-        expect(find.text('OK'), findsOneWidget);
+        expect(find.text('Mute'), findsOneWidget);
         expect(find.text('Cancel'), findsOneWidget);
         expect(find.text('CANCEL'), findsNothing);
       },
@@ -395,7 +395,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(AlertDialog), findsOneWidget);
-        expect(find.text('OK'), findsOneWidget);
+        expect(find.text('Mute'), findsOneWidget);
         expect(find.text('Cancel'), findsOneWidget);
         expect(find.text('CANCEL'), findsNothing);
       },

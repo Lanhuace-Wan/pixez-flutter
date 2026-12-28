@@ -366,5 +366,10 @@
   "back": "이전",
   "finish": "완료",
   "token": "토큰",
-  "logout_all_accounts_warning": "로그아웃하면 이 기기에 저장된 모든 계정이 삭제됩니다."
+  "logout_all_accounts_warning": "로그아웃하면 이 기기에 저장된 모든 계정이 삭제됩니다.",
+  "delete_muted_item_confirm": "Remove {type} \"{name}\" from mute list?",
+  "regex_example_hint": "Regex example: r'pattern'",
+  "invalid_regex_pattern": "Invalid regular expression",
+  "clear_reply_target": "Clear reply target",
+  "select_subfolder_hint": "Please select a subfolder instead of the root storage directory"
 }

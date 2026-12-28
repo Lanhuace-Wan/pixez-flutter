@@ -67,6 +67,10 @@ abstract class _LightingStoreBase with Store {
   EasyRefreshController? easyRefreshController;
   Function? onChange;
   String? portal;
+  bool ai = false;
+  bool Function(Illusts)? itemFilter;
+  final Future<Response> Function(String url)? _nextPageFetcher;
+  int _lastMuteRevision = -1;
   @observable
   ObservableList<IllustStore> iStores = ObservableList();
   @observable
@@ -88,7 +92,30 @@ abstract class _LightingStoreBase with Store {
   @observable
   String? errorMessage;
 
-  _LightingStoreBase(this.source);
+  _LightingStoreBase(
+    this.source, {
+    Future<Response> Function(String url)? nextPageFetcher,
+  }) : _nextPageFetcher = nextPageFetcher;
+
+  bool _shouldKeepIllust(Illusts? illust) {
+    if (illust == null) return false;
+    if (illust.hateByUser(ai: ai)) return false;
+    if (itemFilter != null && !itemFilter!(illust)) return false;
+    return true;
+  }
+
+  void invalidateMuteFilter() {
+    _lastMuteRevision = -1;
+  }
+
+  void pruneMutedIfNeeded() {
+    final currentRevision = muteStore.revision;
+    if (_lastMuteRevision == currentRevision) {
+      return;
+    }
+    iStores.removeWhere((element) => !_shouldKeepIllust(element.illusts));
+    _lastMuteRevision = currentRevision;
+  }
 
   bool okForUser(Illusts illust) {
     // if (userSetting.hIsNotAllow)
@@ -131,8 +158,14 @@ abstract class _LightingStoreBase with Store {
       Recommend recommend = Recommend.fromJson(result!.data);
       //https://app-api.pixiv.net/v1/user/illusts?filter=for_android&user_id=${user_id}&type=illust&offset=30
       nextUrl = recommend.nextUrl;
+      final currentRevision = muteStore.revision;
       iStores.clear();
-      iStores.addAll(recommend.illusts.map((e) => IllustStore(e.id, e)));
+      iStores.addAll(
+        recommend.illusts
+            .where(_shouldKeepIllust)
+            .map((e) => IllustStore(e.id, e)),
+      );
+      _lastMuteRevision = currentRevision;
       String? glanceKey = source.glanceKey;
       refreshing = false;
       if (glanceKey != null && glanceKey.isNotEmpty) {
@@ -171,15 +204,23 @@ abstract class _LightingStoreBase with Store {
     errorMessage = null;
     try {
       if (nextUrl != null && nextUrl!.isNotEmpty) {
-        Response result = await apiClient.getNext(nextUrl!);
+        Response result = await (_nextPageFetcher != null
+            ? _nextPageFetcher(nextUrl!)
+            : apiClient.getNext(nextUrl!));
         Recommend recommend = Recommend.fromJson(result.data);
         nextUrl = recommend.nextUrl;
-        var map = recommend.illusts.map((e) => IllustStore(e.id, e));
-        if (portal == "new") {
-          var iterable = iStores.map((element) => element.id);
-          map = map.where((element) => !iterable.contains(element.id));
+        final currentRevision = muteStore.revision;
+        if (_lastMuteRevision != currentRevision) {
+          iStores.removeWhere((element) => !_shouldKeepIllust(element.illusts));
+          _lastMuteRevision = currentRevision;
         }
-        iStores.addAll(map);
+        var filtered = recommend.illusts.where(_shouldKeepIllust);
+        if (portal == "new") {
+          final existingIds = iStores.map((element) => element.id).toSet();
+          filtered =
+              filtered.where((element) => !existingIds.contains(element.id));
+        }
+        iStores.addAll(filtered.map((e) => IllustStore(e.id, e)));
         easyRefreshController?.finishLoad(IndicatorResult.success);
       } else {
         easyRefreshController?.finishLoad(IndicatorResult.noMore);
