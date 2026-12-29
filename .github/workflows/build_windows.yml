@@ -5,6 +5,9 @@ on:
   pull_request: 
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build Windows
@@ -12,31 +15,30 @@ jobs:
     outputs:
       binary-artifact: ${{ steps.binary-artifact.outputs.artifact-url }}
       msix-conclusion: ${{ steps.msix-artifact.conclusion }}
-      installer-conclusion: ${{ steps.installer-artifact.conclusion }}
     steps:
       - name: 签出仓库
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: 初始化 GitVersion
-        uses: gittools/actions/gitversion/setup@v4
+        uses: gittools/actions/gitversion/setup@220647997b450f3e9364b6cf6a357197f17d924b # v4.7.2
         with:
           versionSpec: '6.7.x'
 
       - name: 计算版本 Version
         id: gitversion
-        uses: gittools/actions/gitversion/execute@v4
+        uses: gittools/actions/gitversion/execute@220647997b450f3e9364b6cf6a357197f17d924b # v4.7.2
         with:
           overrideConfig: |
             assembly-versioning-scheme=MajorMinorPatchTag
             assembly-file-versioning-format="{Major}.{Minor}.{Patch}.{BuildMetaData ?? 0}"
 
       - name: 初始化 mise
-        uses: jdx/mise-action@v5
+        uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
 
       - name: 初始化 Rust 工具链
-        uses: actions-rust-lang/setup-rust-toolchain@v1
+        uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1.17.0
 
       - name: 还原依赖
         run: flutter pub get --no-example --enforce-lockfile
@@ -59,7 +61,7 @@ jobs:
 
       - name: 上传产物
         id: binary-artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x86_64-release
           path: build/windows/x64/runner/Release/**/*
@@ -74,7 +76,9 @@ jobs:
           CERTIFICATE: ${{ secrets.CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
         run: |-
-          $certFile = (New-TemporaryFile).FullName + '.pfx'
+          $tempFile = (New-TemporaryFile).FullName
+          $certFile = "$tempFile.pfx"
+          Write-Output "CERTIFICATE_PATH=$certFile" >> "$env:GITHUB_OUTPUT"
           [System.IO.File]::WriteAllBytes($certFile, [System.Convert]::FromBase64String($env:CERTIFICATE))
           $Private:Password = ConvertTo-SecureString -String $env:CERTIFICATE_PASSWORD -AsPlainText
           $Private:Certificate = Get-PfxCertificate $certFile -Password $Private:Password
@@ -92,7 +96,6 @@ jobs:
           Write-Output "Days Left   : $daysLeft days"
           Write-Output "======================================"
 
-          Write-Output "CERTIFICATE_PATH=$certFile" >> "$env:GITHUB_OUTPUT"
           Write-Output "CERTIFICATE_SUBJECT=$($Private:Certificate.Subject)" >> "$env:GITHUB_OUTPUT"
 
       - name: 构建 MSIX
@@ -108,31 +111,29 @@ jobs:
           dart run create_msix.dart
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: 清理临时证书
+        id: cleanup-cert
+        if: always()
+        shell: pwsh
+        env:
+          CERTIFICATE_PATH: ${{ steps.restore-cert.outputs.CERTIFICATE_PATH }}
+        run: |-
+          if ($env:CERTIFICATE_PATH) {
+            $placeholderPath = $env:CERTIFICATE_PATH -replace '\.pfx$', ''
+            foreach ($path in @($env:CERTIFICATE_PATH, $placeholderPath)) {
+              if ($path -and (Test-Path -LiteralPath $path)) {
+                Remove-Item -LiteralPath $path -Force
+              }
+            }
+          }
+
       - name: 上传 MSIX
         id: msix-artifact
         if: steps.msix.conclusion == 'success'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x86_64-release.msix
           path: build/windows/x64/runner/Release/windows-x86_64-release.msix
-          if-no-files-found: error
-          compression-level: 9
-
-      - name: 生成 MSIX 安装器
-        id: installer
-        if: steps.msix.conclusion == 'success'
-        uses: frg2089/MsixInstaller@v2
-        with:
-          msix: build/windows/x64/runner/Release/windows-x86_64-release.msix
-          name: windows-x86_64-release.msix
-
-      - name: 上传 MSIX 安装器
-        id: installer-artifact
-        if: steps.installer.conclusion == 'success'
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-x86_64-release.msix.exe
-          path: ${{ steps.installer.outputs.path }}
           if-no-files-found: error
           compression-level: 9
 
@@ -156,30 +157,67 @@ jobs:
             Write-Output "|[msix](${{ steps.msix-artifact.outputs.artifact-url }})|${{ steps.msix-artifact.outputs.artifact-digest }}|" >> $env:GITHUB_STEP_SUMMARY  
           }
 
-          if ('${{ steps.installer-artifact.conclusion }}' -eq 'success') {
-            Write-Output "|[installer](${{ steps.installer-artifact.outputs.artifact-url }})|${{ steps.installer-artifact.outputs.artifact-digest }}|" >> $env:GITHUB_STEP_SUMMARY  
-          }
-
           if ('${{ steps.msix-artifact.conclusion }}' -eq 'success') {
             Write-Output '' >> $env:GITHUB_STEP_SUMMARY
             Write-Output '### MSIX 安装教程' >> $env:GITHUB_STEP_SUMMARY
             Write-Output '![image](https://github.com/Notsfsssf/pixez-flutter/assets/42184238/f1956682-f527-487d-997b-523319cd78d3)' >> $env:GITHUB_STEP_SUMMARY
           }
 
-  publish:
+  installer:
     needs: build
+    name: 生成 MSIX 安装器
+    if: needs.build.outputs.msix-conclusion == 'success'
+    permissions:
+      contents: read
+    runs-on: windows-2022
+    outputs:
+      installer-conclusion: ${{ steps.installer-artifact.conclusion }}
+    steps:
+      - name: 下载 MSIX
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x86_64-release.msix
+          path: msix
+
+      - name: 生成 MSIX 安装器
+        id: installer
+        uses: frg2089/MsixInstaller@fe3a5fed3fabf26daff37a1a7da0db2e435ba24c # v2.0.3
+        with:
+          msix: msix/windows-x86_64-release.msix
+          name: windows-x86_64-release.msix
+
+      - name: 上传 MSIX 安装器
+        id: installer-artifact
+        if: steps.installer.conclusion == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x86_64-release.msix.exe
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+          compression-level: 9
+
+      - name: 生成校验和
+        if: ${{ !cancelled() && steps.installer-artifact.conclusion == 'success' }}
+        shell: pwsh
+        run: |-
+          Write-Output '### Windows MSIX 安装器' >> $env:GITHUB_STEP_SUMMARY
+          Write-Output '|File|SHA256|' >> $env:GITHUB_STEP_SUMMARY
+          Write-Output '|:-|:-:|' >> $env:GITHUB_STEP_SUMMARY
+          Write-Output "|[installer](${{ steps.installer-artifact.outputs.artifact-url }})|${{ steps.installer-artifact.outputs.artifact-digest }}|" >> $env:GITHUB_STEP_SUMMARY
+
+  publish:
+    needs: [build, installer]
     name: 发布
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.outputs.binary-artifact != '' }}
     permissions:
       contents: write
-      discussions: write
     runs-on: ubuntu-latest
     steps:
       - name: 签出仓库
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download Loose Artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-x86_64-release
           path: artifacts
@@ -187,19 +225,19 @@ jobs:
           
       - name: Download a Msix Artifact
         if: needs.build.outputs.msix-conclusion == 'success'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-x86_64-release.msix
           path: artifacts
 
       - name: Download a Msix Installer Artifact
-        if: needs.build.outputs.installer-conclusion == 'success'
-        uses: actions/download-artifact@v8
+        if: needs.installer.outputs.installer-conclusion == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-x86_64-release.msix.exe
           path: artifacts
 
       - name: Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: artifacts/*
