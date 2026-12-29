@@ -23,6 +23,7 @@ import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:path/path.dart' as p;
 import 'package:pixez/network/pixiv_cache_manager.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -65,6 +66,7 @@ class TaskBean {
   Illusts? illusts;
   String? fileName;
   String? savePath;
+  String? validatedSavePath;
   String? source;
   String? host;
   NetworkMode? networkMode;
@@ -75,6 +77,7 @@ class TaskBean {
     required this.illusts,
     required this.fileName,
     required this.savePath,
+    this.validatedSavePath,
     this.networkMode,
     this.proxyUrl,
     this.host,
@@ -104,6 +107,7 @@ class Fetcher with ChangeNotifier {
   Isolate? isolate;
   TaskPersistProvider taskPersistProvider = TaskPersistProvider();
   LruMap<String, JobEntity> jobMaps = LruMap();
+  final Map<String, String> _canonicalBaseCache = {};
 
   FetcherChangeType _lastChangeType = FetcherChangeType.structural;
   Timer? _progressThrottleTimer;
@@ -212,6 +216,7 @@ class Fetcher with ChangeNotifier {
           taskBean.savePath!,
           taskBean.fileName!,
           taskBean.illusts!,
+          validatedSavePath: taskBean.validatedSavePath,
         );
         break;
       case IsoTaskState.ERROR:
@@ -328,13 +333,48 @@ class Fetcher with ChangeNotifier {
     );
   }
 
+  Future<String?> _getCanonicalBaseDir(String baseDir) async {
+    if (baseDir.isEmpty || baseDir.contains('\x00')) {
+      return null;
+    }
+    final cached = _canonicalBaseCache[baseDir];
+    if (cached != null) {
+      return cached;
+    }
+    final canonical = await canonicalizeBaseDirAsync(baseDir);
+    if (canonical != null) {
+      _canonicalBaseCache[baseDir] = canonical;
+    }
+    return canonical;
+  }
+
   Future<void> _complete(
     String url,
     String savePath,
     String fileName,
-    Illusts illusts,
-  ) async {
-    final safeFilePath = resolveSafeDestinationPath(savePath, fileName);
+    Illusts illusts, {
+    String? validatedSavePath,
+  }) async {
+    final canonicalBase = await _getCanonicalBaseDir(savePath);
+    String? safeFilePath;
+    if (validatedSavePath != null) {
+      if (canonicalBase != null &&
+          validatedSavePath.isNotEmpty &&
+          !validatedSavePath.contains('\x00') &&
+          p.isAbsolute(validatedSavePath)) {
+        final normalizedValidated = p.normalize(validatedSavePath);
+        if (normalizedValidated != canonicalBase &&
+            p.isWithin(canonicalBase, normalizedValidated)) {
+          safeFilePath = normalizedValidated;
+        }
+      }
+    } else if (canonicalBase != null) {
+      safeFilePath = await resolveSafeDestinationPathAsync(
+        savePath,
+        fileName,
+        canonicalBaseDir: canonicalBase,
+      );
+    }
     if (safeFilePath == null) {
       await _errorD(url);
       return;
@@ -382,8 +422,15 @@ class Fetcher with ChangeNotifier {
     String url,
     String savePath,
     String fileName,
-    Illusts illusts,
-  ) => _complete(url, savePath, fileName, illusts);
+    Illusts illusts, {
+    String? validatedSavePath,
+  }) => _complete(
+    url,
+    savePath,
+    fileName,
+    illusts,
+    validatedSavePath: validatedSavePath,
+  );
 
   @visibleForTesting
   Future<void> errorForTesting(String url) => _errorD(url);
@@ -434,6 +481,23 @@ entryPoint(SendMessage message) async {
   dio.httpClientAdapter = ConversionLayerAdapter(client);
   PixivCacheManager.initialize(dio);
   ReceivePort receivePort = ReceivePort();
+  final canonicalBaseCache = <String, String>{};
+
+  Future<String?> getCanonicalBaseDir(String baseDir) async {
+    if (baseDir.isEmpty || baseDir.contains('\x00')) {
+      return null;
+    }
+    final cached = canonicalBaseCache[baseDir];
+    if (cached != null) {
+      return cached;
+    }
+    final canonical = await canonicalizeBaseDirAsync(baseDir);
+    if (canonical != null) {
+      canonicalBaseCache[baseDir] = canonical;
+    }
+    return canonical;
+  }
+
   sendPort.send(
     IsoContactBean(state: IsoTaskState.INIT, data: receivePort.sendPort),
   );
@@ -468,7 +532,15 @@ entryPoint(SendMessage message) async {
             print("========taskBean.savePath: ${taskBean.savePath}");
             final baseDir = taskBean.savePath ?? '';
             final fileName = taskBean.fileName ?? '';
-            if (resolveSafeDestinationPath(baseDir, fileName) == null) {
+            final canonicalBase = await getCanonicalBaseDir(baseDir);
+            final validatedSavePath = canonicalBase == null
+                ? null
+                : await resolveSafeDestinationPathAsync(
+                    baseDir,
+                    fileName,
+                    canonicalBaseDir: canonicalBase,
+                  );
+            if (validatedSavePath == null) {
               throw FormatException(
                 'Refusing to save outside cache directory: "$fileName"',
               );
@@ -493,20 +565,10 @@ entryPoint(SendMessage message) async {
                   ),
                 );
               } else if (response is FileInfo) {
-                final validatedSavePath = resolveSafeDestinationPath(
-                  baseDir,
-                  fileName,
-                );
-                if (validatedSavePath == null) {
-                  throw FormatException(
-                    'Refusing to save outside cache directory: "$fileName"',
-                  );
-                }
                 File file = File(validatedSavePath);
-                if (!file.parent.existsSync()) {
-                  file.parent.createSync(recursive: true);
-                }
+                await file.parent.create(recursive: true);
                 await response.file.copy(file.path);
+                taskBean.validatedSavePath = validatedSavePath;
                 sendPort.send(
                   IsoContactBean(state: IsoTaskState.COMPLETE, data: taskBean),
                 );

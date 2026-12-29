@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
@@ -12,16 +13,24 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/page/task/job_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/store/save_path_utils.dart';
 import 'package:pixez/store/save_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _TestTaskPersistProvider extends TaskPersistProvider {
   final String dbPath;
+  final List<({String url, int status})> statusUpdates = [];
 
   _TestTaskPersistProvider(this.dbPath);
 
   @override
   Future open({String? path}) => super.open(path: path ?? dbPath);
+
+  @override
+  Future<int> updateStatusByUrl(String url, int status) {
+    statusUpdates.add((url: url, status: status));
+    return super.updateStatusByUrl(url, status);
+  }
 
   Future<void> close() async {
     await db.close();
@@ -169,19 +178,28 @@ void main() {
       await provider.close();
     });
 
-    test('urlPool is a Set<String> preserving insertion order with O(1) lookup', () {
-      expect(localFetcher.urlPool, isA<Set<String>>());
-      localFetcher.urlPool.add('https://example.com/a.jpg');
-      localFetcher.urlPool.add('https://example.com/b.jpg');
-      localFetcher.urlPool.add('https://example.com/a.jpg');
-      expect(localFetcher.urlPool.length, equals(2));
-      expect(
-        localFetcher.urlPool.toList(),
-        equals(['https://example.com/a.jpg', 'https://example.com/b.jpg']),
-      );
-      expect(localFetcher.urlPool.remove('https://example.com/a.jpg'), isTrue);
-      expect(localFetcher.urlPool.contains('https://example.com/a.jpg'), isFalse);
-    });
+    test(
+      'urlPool is a Set<String> preserving insertion order with O(1) lookup',
+      () {
+        expect(localFetcher.urlPool, isA<Set<String>>());
+        localFetcher.urlPool.add('https://example.com/a.jpg');
+        localFetcher.urlPool.add('https://example.com/b.jpg');
+        localFetcher.urlPool.add('https://example.com/a.jpg');
+        expect(localFetcher.urlPool.length, equals(2));
+        expect(
+          localFetcher.urlPool.toList(),
+          equals(['https://example.com/a.jpg', 'https://example.com/b.jpg']),
+        );
+        expect(
+          localFetcher.urlPool.remove('https://example.com/a.jpg'),
+          isTrue,
+        );
+        expect(
+          localFetcher.urlPool.contains('https://example.com/a.jpg'),
+          isFalse,
+        );
+      },
+    );
 
     test('save, nextJob, removeJob, and removeJobs emit immediate structural notifications', () async {
       final events = <FetcherChangeType>[];
@@ -198,7 +216,10 @@ void main() {
           '1.jpg',
         );
         expect(events, equals([FetcherChangeType.structural]));
-        expect(localFetcher.urlPool.contains('https://example.com/1.jpg'), isTrue);
+        expect(
+          localFetcher.urlPool.contains('https://example.com/1.jpg'),
+          isTrue,
+        );
 
         // Second save stays queued (maxRunningTask == 1), still notifies structurally.
         await localFetcher.save(
@@ -207,7 +228,10 @@ void main() {
           '2.jpg',
         );
         expect(events.length, equals(2));
-        expect(localFetcher.urlPool.contains('https://example.com/2.jpg'), isFalse);
+        expect(
+          localFetcher.urlPool.contains('https://example.com/2.jpg'),
+          isFalse,
+        );
 
         // Free slot by completing/removing first task from queue and urlPool, then call nextJob().
         localFetcher.queue.removeWhere(
@@ -217,14 +241,24 @@ void main() {
         localFetcher.nextJob();
         expect(events.length, equals(3));
         expect(events.last, equals(FetcherChangeType.structural));
-        expect(localFetcher.urlPool.contains('https://example.com/2.jpg'), isTrue);
+        expect(
+          localFetcher.urlPool.contains('https://example.com/2.jpg'),
+          isTrue,
+        );
 
         // removeJob removes from urlPool, jobMaps, and queue and notifies.
-        localFetcher.jobMaps['https://example.com/2.jpg'] = JobEntity()..status = 1;
+        localFetcher.jobMaps['https://example.com/2.jpg'] = JobEntity()
+          ..status = 1;
         localFetcher.removeJob('https://example.com/2.jpg');
         expect(events.length, equals(4));
-        expect(localFetcher.urlPool.contains('https://example.com/2.jpg'), isFalse);
-        expect(localFetcher.jobMaps.containsKey('https://example.com/2.jpg'), isFalse);
+        expect(
+          localFetcher.urlPool.contains('https://example.com/2.jpg'),
+          isFalse,
+        );
+        expect(
+          localFetcher.jobMaps.containsKey('https://example.com/2.jpg'),
+          isFalse,
+        );
         expect(
           localFetcher.queue.any((e) => e.url == 'https://example.com/2.jpg'),
           isFalse,
@@ -236,11 +270,15 @@ void main() {
           _sampleIllust(id: 3, title: 'Three'),
           '3.jpg',
         );
-        localFetcher.jobMaps['https://example.com/3.jpg'] = JobEntity()..status = 1;
+        localFetcher.jobMaps['https://example.com/3.jpg'] = JobEntity()
+          ..status = 1;
         localFetcher.removeJobs(['https://example.com/3.jpg']);
         expect(events.length, equals(6));
         expect(localFetcher.queue, isEmpty);
-        expect(localFetcher.jobMaps.containsKey('https://example.com/3.jpg'), isFalse);
+        expect(
+          localFetcher.jobMaps.containsKey('https://example.com/3.jpg'),
+          isFalse,
+        );
       } finally {
         userSetting.maxRunningTask = prevMax;
       }
@@ -325,7 +363,93 @@ void main() {
       // Wait for async _errorD() to update DB and emit its structural notification.
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(localFetcher.jobMaps[task.url]?.status, equals(3));
-      expect(events.where((e) => e == FetcherChangeType.structural).length, greaterThanOrEqualTo(2));
+      expect(
+        events.where((e) => e == FetcherChangeType.structural).length,
+        greaterThanOrEqualTo(2),
+      );
+    });
+
+    test('completeForTesting validates valid and rejected paths asynchronously and preserves error transitions', () async {
+      final events = <FetcherChangeType>[];
+      localFetcher.addListener(() {
+        events.add(localFetcher.lastChangeType);
+      });
+
+      final canonicalBase = await tempDir.resolveSymbolicLinks();
+      final illust = _sampleIllust(id: 60, title: 'Async Path Check');
+
+      // 1. Valid path without attached validatedSavePath (async fallback).
+      // Missing DB row causes early return after updateStatusByUrl(url, 2).
+      const validFallbackUrl = 'https://example.com/valid_fallback.jpg';
+      await localFetcher.completeForTesting(
+        validFallbackUrl,
+        tempDir.path,
+        'artist_60/valid_fallback.jpg',
+        illust,
+      );
+      expect(
+        provider.statusUpdates.last,
+        equals((url: validFallbackUrl, status: 2)),
+      );
+      expect(localFetcher.jobMaps.containsKey(validFallbackUrl), isFalse);
+
+      // 2. Valid path with attached validatedSavePath (in-memory root verification).
+      const validAttachedUrl = 'https://example.com/valid_attached.jpg';
+      await localFetcher.completeForTesting(
+        validAttachedUrl,
+        tempDir.path,
+        'artist_60/valid_attached.jpg',
+        illust,
+        validatedSavePath: p.join(
+          canonicalBase,
+          'artist_60',
+          'valid_attached.jpg',
+        ),
+      );
+      expect(
+        provider.statusUpdates.last,
+        equals((url: validAttachedUrl, status: 2)),
+      );
+      expect(localFetcher.jobMaps.containsKey(validAttachedUrl), isFalse);
+
+      // 3. Rejected traversal path transitions existing task to error status (3).
+      final traversalTask = _makeTask(61, status: 0);
+      await provider.insert(traversalTask);
+      await localFetcher.completeForTesting(
+        traversalTask.url,
+        tempDir.path,
+        '../escape.jpg',
+        illust,
+      );
+      expect(
+        provider.statusUpdates.last,
+        equals((url: traversalTask.url, status: 3)),
+      );
+      expect((await provider.getAccount(traversalTask.url))?.status, equals(3));
+      expect(localFetcher.jobMaps[traversalTask.url]?.status, equals(3));
+      expect(events.last, equals(FetcherChangeType.structural));
+
+      // 4. Rejected attached validatedSavePath outside root transitions to error status (3)
+      // without falling back to fileName.
+      final escapedTask = _makeTask(62, status: 0);
+      await provider.insert(escapedTask);
+      await localFetcher.completeForTesting(
+        escapedTask.url,
+        tempDir.path,
+        'safe_name.jpg',
+        illust,
+        validatedSavePath: p.join(p.dirname(canonicalBase), 'evil.jpg'),
+      );
+      expect(
+        provider.statusUpdates.last,
+        equals((url: escapedTask.url, status: 3)),
+      );
+      expect((await provider.getAccount(escapedTask.url))?.status, equals(3));
+      expect(localFetcher.jobMaps[escapedTask.url]?.status, equals(3));
+      expect(
+        events.where((e) => e == FetcherChangeType.structural).length,
+        equals(2),
+      );
     });
   });
 
@@ -471,7 +595,9 @@ void main() {
         expect(find.text('Paused Task'), findsOneWidget);
 
         // Verify ascending sort order using indexed reverse lookup.
-        final firstYBefore = tester.getTopLeft(find.text('Reactive Running Task')).dy;
+        final firstYBefore = tester
+            .getTopLeft(find.text('Reactive Running Task'))
+            .dy;
         final secondYBefore = tester.getTopLeft(find.text('Paused Task')).dy;
         expect(firstYBefore, lessThan(secondYBefore));
 
@@ -480,7 +606,9 @@ void main() {
         // Switch back to Running so _list stays the 2 active items while asc == true.
         await tester.tap(find.text('Running').first);
         await tester.pump();
-        final firstYAfter = tester.getTopLeft(find.text('Reactive Running Task')).dy;
+        final firstYAfter = tester
+            .getTopLeft(find.text('Reactive Running Task'))
+            .dy;
         final secondYAfter = tester.getTopLeft(find.text('Paused Task')).dy;
         expect(secondYAfter, lessThan(firstYAfter));
 
@@ -543,7 +671,8 @@ void main() {
         expect(
           jobPageRebuilds,
           equals(0),
-          reason: 'Fluent Complete tab must ignore Fetcher progress notifications',
+          reason:
+              'Fluent Complete tab must ignore Fetcher progress notifications',
         );
 
         // On Failed tab, PROGRESS notifications must trigger 0 rebuilds.
@@ -564,7 +693,8 @@ void main() {
         expect(
           jobPageRebuilds,
           equals(0),
-          reason: 'Fluent Failed tab must ignore Fetcher progress notifications',
+          reason:
+              'Fluent Failed tab must ignore Fetcher progress notifications',
         );
 
         // On Running tab, reactive updates, pause/resume, and ascending reverse indexing work.
@@ -605,7 +735,9 @@ void main() {
         expect(find.text('Fluent Active 2'), findsOneWidget);
 
         final firstYBefore = tester.getTopLeft(find.text('Fluent Active 1')).dy;
-        final secondYBefore = tester.getTopLeft(find.text('Fluent Active 2')).dy;
+        final secondYBefore = tester
+            .getTopLeft(find.text('Fluent Active 2'))
+            .dy;
         expect(firstYBefore, lessThan(secondYBefore));
 
         await tester.tap(find.byIcon(fluent.FluentIcons.sort_down));
@@ -696,19 +828,152 @@ void main() {
 
       // Print benchmark summary for PR verification.
       // ignore: avoid_print
-      print('=== Fetcher O(Q) Set urlPool Benchmark (Q=$queueSize, R=$activeCount, x$iterations) ===');
+      print(
+        '=== Fetcher O(Q) Set urlPool Benchmark (Q=$queueSize, R=$activeCount, x$iterations) ===',
+      );
       // ignore: avoid_print
       print('Baseline List<String> O(Q*R): ${listSw.elapsedMicroseconds}us');
       // ignore: avoid_print
       print('Optimized Set<String> O(Q):   ${setSw.elapsedMicroseconds}us');
       // ignore: avoid_print
-      print('Speedup: ${(listSw.elapsedMicroseconds / (setSw.elapsedMicroseconds == 0 ? 1 : setSw.elapsedMicroseconds)).toStringAsFixed(2)}x');
+      print(
+        'Speedup: ${(listSw.elapsedMicroseconds / (setSw.elapsedMicroseconds == 0 ? 1 : setSw.elapsedMicroseconds)).toStringAsFixed(2)}x',
+      );
 
       expect(setMatches, equals(listMatches));
-      expect(
-        setSw.elapsedMicroseconds,
-        lessThan(listSw.elapsedMicroseconds),
+      expect(setSw.elapsedMicroseconds, lessThan(listSw.elapsedMicroseconds));
+    });
+
+    test('multi-page nested-folder path validation: sync 3x vs async 1x cached event-loop block time', () async {
+      const pageCount = 60;
+      final benchRoot = await Directory.systemTemp.createTemp(
+        'pixez_path_bench_',
       );
+      addTearDown(() async {
+        if (await benchRoot.exists()) {
+          await benchRoot.delete(recursive: true);
+        }
+      });
+
+      final syncBase = await Directory(p.join(benchRoot.path, 'sync')).create();
+      final asyncBase = await Directory(p.join(benchRoot.path, 'async'))
+          .create();
+      final fileNames = List<String>.generate(
+        pageCount,
+        (i) => 'artist_${i % 6}/series_${i % 12}/work_1000_p$i.jpg',
+      );
+
+      // Baseline: 3x synchronous resolveSafeDestinationPath + existsSync/createSync
+      // per image (entryPoint x2 + Fetcher._complete x1).
+      final syncPaths = <String>[];
+      var syncCompleteTotalUs = 0;
+      final syncBlockSw = Stopwatch()..start();
+      for (final fileName in fileNames) {
+        final preCheck = resolveSafeDestinationPath(syncBase.path, fileName);
+        expect(preCheck, isNotNull);
+        final postCheck = resolveSafeDestinationPath(syncBase.path, fileName);
+        expect(postCheck, isNotNull);
+        final file = File(postCheck!);
+        if (!file.parent.existsSync()) {
+          file.parent.createSync(recursive: true);
+        }
+        final completeSw = Stopwatch()..start();
+        final completeCheck = resolveSafeDestinationPath(
+          syncBase.path,
+          fileName,
+        );
+        completeSw.stop();
+        syncCompleteTotalUs += completeSw.elapsedMicroseconds;
+        expect(completeCheck, isNotNull);
+        syncPaths.add(completeCheck!);
+      }
+      syncBlockSw.stop();
+
+      // Optimized: 1x cached canonicalBaseDir + 1x resolveSafeDestinationPathAsync
+      // + async parent.create + in-memory containment check on complete.
+      // Verify the event loop remains responsive by counting interleaved timer ticks.
+      final asyncPaths = <String>[];
+      var asyncCompleteTotalUs = 0;
+      var interleavedTimerTicks = 0;
+      final canonicalBaseCache = <String, String>{};
+      final ticker = Timer.periodic(
+        const Duration(milliseconds: 1),
+        (_) => interleavedTimerTicks++,
+      );
+      try {
+        for (final fileName in fileNames) {
+          var canonicalBase = canonicalBaseCache[asyncBase.path];
+          if (canonicalBase == null) {
+            canonicalBase = await canonicalizeBaseDirAsync(asyncBase.path);
+            if (canonicalBase != null) {
+              canonicalBaseCache[asyncBase.path] = canonicalBase;
+            }
+          }
+
+          final validated = await resolveSafeDestinationPathAsync(
+            asyncBase.path,
+            fileName,
+            canonicalBaseDir: canonicalBase,
+          );
+          expect(validated, isNotNull);
+          await File(validated!).parent.create(recursive: true);
+
+          // Main-isolate _complete in-memory check (zero filesystem syscalls).
+          final completeSw = Stopwatch()..start();
+          final normalized = p.normalize(validated);
+          final isSafe =
+              canonicalBase != null &&
+              normalized != canonicalBase &&
+              p.isWithin(canonicalBase, normalized);
+          completeSw.stop();
+          asyncCompleteTotalUs += completeSw.elapsedMicroseconds;
+          expect(isSafe, isTrue);
+          asyncPaths.add(normalized);
+        }
+      } finally {
+        ticker.cancel();
+      }
+
+      // Verify identical relative output paths and created directories.
+      final syncCanonicalBase = await syncBase.resolveSymbolicLinks();
+      final asyncCanonicalBase = await asyncBase.resolveSymbolicLinks();
+      expect(
+        asyncPaths.map((path) => p.relative(path, from: asyncCanonicalBase)),
+        equals(
+          syncPaths.map((path) => p.relative(path, from: syncCanonicalBase)),
+        ),
+      );
+      for (final path in asyncPaths) {
+        expect(await File(path).parent.exists(), isTrue);
+      }
+
+      final speedup =
+          syncCompleteTotalUs /
+          (asyncCompleteTotalUs == 0 ? 1 : asyncCompleteTotalUs);
+
+      // ignore: avoid_print
+      print(
+        '=== Download Path Validation Benchmark ($pageCount nested pages) ===',
+      );
+      // ignore: avoid_print
+      print(
+        'Baseline sync 3x continuous event-loop block: ${syncBlockSw.elapsedMicroseconds}us',
+      );
+      // ignore: avoid_print
+      print(
+        'Baseline main-isolate _complete (60x sync):   ${syncCompleteTotalUs}us',
+      );
+      // ignore: avoid_print
+      print(
+        'Optimized main-isolate _complete (in-memory): ${asyncCompleteTotalUs}us (${speedup.toStringAsFixed(1)}x faster)',
+      );
+      // ignore: avoid_print
+      print(
+        'Interleaved 1ms event-loop ticks during async batch: $interleavedTimerTicks',
+      );
+
+      expect(interleavedTimerTicks, greaterThan(0));
+      expect(asyncCompleteTotalUs, lessThan(syncCompleteTotalUs));
     });
   });
 }
