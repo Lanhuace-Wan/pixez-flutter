@@ -934,8 +934,10 @@ create table $tableBanIllustId (
       expect(store.isIllustMuted(55555), isFalse);
       expect(store.revision, equals(revBeforeIllust + 2));
 
-      // 5. Comments: load once, then insert in memory without incrementing revision
+      // 5. Comments: load once, then insert in memory, updating index and revision
+      final revBeforeFetchComment = store.revision;
       await store.fetchBanComments();
+      expect(store.revision, equals(revBeforeFetchComment + 1));
       commentProv.resetCounts();
       final revBeforeComment = store.revision;
       await store.insertComment(
@@ -951,7 +953,8 @@ create table $tableBanIllustId (
       expect(commentProv.getAllAccountCalls, equals(0));
       expect(store.banComments.length, equals(1));
       expect(store.banComments.first.commentId, equals('888'));
-      expect(store.revision, equals(revBeforeComment));
+      expect(store.isCommentMuted(888), isTrue);
+      expect(store.revision, equals(revBeforeComment + 1));
     });
 
     test('benchmark: 50 sequential single-row mute toggles (0 reopens, 0 full-table scans)', () async {

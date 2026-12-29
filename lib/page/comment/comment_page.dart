@@ -208,17 +208,7 @@ class _CommentPageState extends State<CommentPage> {
   }
 
   bool commentHateByUser(Comment comment) {
-    for (var i in muteStore.banComments) {
-      if (i.commentId == comment.id.toString()) {
-        return true;
-      }
-    }
-    for (var i in muteStore.banUserIds) {
-      if (i.userId == comment.user?.id?.toString()) {
-        return true;
-      }
-    }
-    return false;
+    return muteStore.isCommentMutedByUser(comment);
   }
 
   @override
@@ -252,6 +242,7 @@ class _CommentPageState extends State<CommentPage> {
                   onLoad: () => _store.next(),
                   child: Observer(
                     builder: (context) {
+                      muteStore.revision;
                       final l10n = I18n.of(context);
                       if (_store.errorMessage != null) {
                         return CustomScrollView(

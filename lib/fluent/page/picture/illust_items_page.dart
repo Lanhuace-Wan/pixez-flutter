@@ -105,11 +105,25 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     return ScaffoldPage(
       content: Observer(
         builder: (_) {
-          if (!tempView)
-            for (var i in muteStore.banillusts) {
-              if (i.illustId == widget.id.toString()) {
+          muteStore.revision;
+          if (!tempView) {
+            final bannedIllust = muteStore.findBannedIllust(widget.id);
+            if (bannedIllust != null) {
+              return BanPage(
+                name: "${I18n.of(context).illust}\n${bannedIllust.name}\n",
+                onPressed: () {
+                  setState(() {
+                    tempView = true;
+                  });
+                },
+              );
+            }
+            final illust = illustStore.illusts;
+            if (illust != null) {
+              final bannedUser = muteStore.findBannedUser(illust.user.id);
+              if (bannedUser != null) {
                 return BanPage(
-                  name: "${I18n.of(context).illust}\n${i.name}\n",
+                  name: "${I18n.of(context).painter}\n${bannedUser.name}\n",
                   onPressed: () {
                     setState(() {
                       tempView = true;
@@ -117,31 +131,19 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
                   },
                 );
               }
-            }
-          if (!tempView && illustStore.illusts != null) {
-            for (var j in muteStore.banUserIds) {
-              if (j.userId == illustStore.illusts!.user.id.toString()) {
+              final bannedTag = muteStore.findBannedTag(
+                illust.tags.map((e) => e.name),
+                includeRegex: false,
+              );
+              if (bannedTag != null) {
                 return BanPage(
-                  name: "${I18n.of(context).painter}\n${j.name}\n",
+                  name: "${I18n.of(context).tag}\n$bannedTag\n",
                   onPressed: () {
                     setState(() {
                       tempView = true;
                     });
                   },
                 );
-              }
-            }
-            for (var t in muteStore.banTags) {
-              for (var t1 in illustStore.illusts!.tags) {
-                if (t.name == t1.name)
-                  return BanPage(
-                    name: "${I18n.of(context).tag}\n${t.name}\n",
-                    onPressed: () {
-                      setState(() {
-                        tempView = true;
-                      });
-                    },
-                  );
               }
             }
           }
