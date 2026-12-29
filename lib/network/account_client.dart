@@ -19,13 +19,13 @@ import 'dart:core';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
+import 'package:pixez/network/android_device_info_cache.dart';
 import 'package:pixez/network/oauth_client.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:rhttp/rhttp.dart' as r;
@@ -90,13 +90,13 @@ class AccountClient {
     }
     final fallbackPassword =
         (accountPersist.passWord.isNotEmpty &&
-                accountPersist.passWord != 'no more')
-            ? accountPersist.passWord
-            : null;
+            accountPersist.passWord != 'no more')
+        ? accountPersist.passWord
+        : null;
     final effectiveCurrentPassword =
         (currentPassword != null && currentPassword.isNotEmpty)
-            ? currentPassword
-            : fallbackPassword;
+        ? currentPassword
+        : fallbackPassword;
     if (effectiveCurrentPassword == null || effectiveCurrentPassword.isEmpty) {
       throw ArgumentError('Current password is required to edit account');
     }
@@ -123,6 +123,10 @@ class AccountClient {
       await createDioClient();
     }
   }
+
+  @visibleForTesting
+  static Future<HttpClientAdapter> Function(r.ClientSettings? settings)?
+  createHttpClientAdapterForTest;
 
   Future<Dio> createDioClient() async {
     String time = getIsoDate();
@@ -151,26 +155,22 @@ class AccountClient {
         ),
       );
     }
-    final compatibleClient = await r.RhttpCompatibleClient.create(
-      settings: PixezNetworkSettings.forHost(
-        BASE_API_URL_HOST,
-        userSetting.oauthNetworkMode,
-        echLookupUrl: userSetting.echLookupUrl,
-        proxyUrl: userSetting.proxyUrl,
-      ),
+    final settings = PixezNetworkSettings.forHost(
+      BASE_API_URL_HOST,
+      userSetting.oauthNetworkMode,
+      echLookupUrl: userSetting.echLookupUrl,
+      proxyUrl: userSetting.proxyUrl,
     );
-    dio.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
+    final adapterFuture = createHttpClientAdapterForTest != null
+        ? createHttpClientAdapterForTest!(settings)
+        : r.RhttpCompatibleClient.create(settings: settings)
+              .then(ConversionLayerAdapter.new);
+    final androidInfoFuture = AndroidDeviceInfoCache.get();
+    final adapter = await adapterFuture;
+    final androidInfo = await androidInfoFuture;
+    dio.httpClientAdapter = adapter;
+    AndroidDeviceInfoCache.applyHeaders(dio.options.headers, androidInfo);
     _httpClient = dio;
-    if (Platform.isAndroid) {
-      try {
-        DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-        AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-        var headers = httpClient.options.headers;
-        headers['User-Agent'] =
-            "PixivAndroidApp/5.0.166 (Android ${androidInfo.version.release}; ${androidInfo.model})";
-        headers['App-OS-Version'] = "Android ${androidInfo.version.release}";
-      } catch (e) {}
-    }
     return dio;
   }
 
