@@ -88,6 +88,8 @@ class PixivImage extends StatefulWidget {
   final int? memCacheWidth;
   final int? memCacheHeight;
   final bool disableResize;
+  final String? semanticLabel;
+  final bool excludeFromSemantics;
 
   PixivImage(
     this.url, {
@@ -103,6 +105,8 @@ class PixivImage extends StatefulWidget {
     this.memCacheWidth,
     this.memCacheHeight,
     this.disableResize = false,
+    this.semanticLabel,
+    this.excludeFromSemantics = false,
   });
 
   @override
@@ -322,7 +326,7 @@ class _PixivImageState extends State<PixivImage> {
       _clearTrackedEvictKey();
     }
     final size = min(min(width ?? 60, height ?? 60), 60.0);
-    return CachedNetworkImage(
+    Widget image = CachedNetworkImage(
       key: ValueKey('$url:$_attempt'),
       errorListener: (error) {
         _failed = true;
@@ -374,6 +378,14 @@ class _PixivImageState extends State<PixivImage> {
       fit: fit ?? BoxFit.fitWidth,
       httpHeaders: {...Hoster.header(url: url)},
     );
+    if (widget.excludeFromSemantics) {
+      return ExcludeSemantics(child: image);
+    }
+    final label = widget.semanticLabel?.trim();
+    if (label != null && label.isNotEmpty) {
+      return Semantics(image: true, label: label, child: image);
+    }
+    return image;
   }
 
   @override

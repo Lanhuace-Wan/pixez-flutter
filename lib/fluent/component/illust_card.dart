@@ -137,18 +137,32 @@ class _IllustCardState extends State<IllustCard> {
     );
   }
 
+  String _shieldedCardLabel(BuildContext context) {
+    final title = store.illusts?.title.trim() ?? '';
+    final artist = store.illusts?.user.name.trim() ?? '';
+    final parts = <String>[
+      I18n.of(context).no_h,
+      if (title.isNotEmpty) title,
+      if (artist.isNotEmpty) artist,
+    ];
+    return parts.join(', ');
+  }
+
   Widget _build(BuildContext context) {
     if (userSetting.hIsNotAllow) {
       final iR18 = store.illusts?.tags.indexWhere(
         (I) => I.name.startsWith('R-18'),
       );
       if (iR18 != null && iR18 != -1) {
+        final shieldedLabel = _shieldedCardLabel(context);
         return PixEzButton(
-          semanticLabel: store.illusts?.title.isNotEmpty == true
-              ? store.illusts!.title
-              : I18n.of(context).illust,
+          semanticLabel: shieldedLabel,
+          toolTips: shieldedLabel,
           onPressed: () => _buildTap(context),
-          child: Image.asset(Constants.no_h),
+          child: Image.asset(
+            Constants.no_h,
+            excludeFromSemantics: true,
+          ),
         );
       }
     }
@@ -222,6 +236,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               store.illusts!.imageUrls.squareMedium,
               fit: BoxFit.fitWidth,
+              excludeFromSemantics: true,
             ),
           )
         : NullHero(
@@ -229,6 +244,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               store.illusts!.imageUrls.medium,
               fit: BoxFit.fitWidth,
+              excludeFromSemantics: true,
             ),
           );
   }

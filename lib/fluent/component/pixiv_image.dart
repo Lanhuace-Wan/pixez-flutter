@@ -18,9 +18,11 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:pixez/component/pixiv_image.dart' as shared;
+import 'package:pixez/i18n.dart';
 import 'package:pixez/network/pixiv_cache_manager.dart';
 import 'package:pixez/er/hoster.dart';
 
@@ -48,6 +50,8 @@ class PixivImage extends StatefulWidget {
   final int? memCacheWidth;
   final int? memCacheHeight;
   final bool disableResize;
+  final String? semanticLabel;
+  final bool excludeFromSemantics;
 
   PixivImage(
     this.url, {
@@ -62,6 +66,8 @@ class PixivImage extends StatefulWidget {
     this.memCacheWidth,
     this.memCacheHeight,
     this.disableResize = false,
+    this.semanticLabel,
+    this.excludeFromSemantics = false,
   });
 
   @override
@@ -72,6 +78,8 @@ class PixivImage extends StatefulWidget {
 }
 
 class _PixivImageState extends State<PixivImage> {
+  int _attempt = 0;
+  bool _retrying = false;
   late String url;
   bool already = false;
   bool? enableMemoryCache;
@@ -80,6 +88,27 @@ class _PixivImageState extends State<PixivImage> {
   BoxFit? fit;
   bool fade = true;
   Widget? placeWidget;
+
+  Future<void> _retry() async {
+    if (_retrying || !mounted) return;
+    _retrying = true;
+    final failedUrl = url;
+    try {
+      await CachedNetworkImage.evictFromCache(
+        failedUrl,
+        cacheManager: pixivCacheManager,
+      );
+    } catch (_) {
+      // Recreate the image stream even if removing a stale cache entry fails.
+    } finally {
+      _retrying = false;
+      if (mounted && url == failedUrl) {
+        setState(() {
+          _attempt++;
+        });
+      }
+    }
+  }
 
   ImageProvider? _trackedEvictProvider;
   String? _trackedEvictUrl;
@@ -179,7 +208,8 @@ class _PixivImageState extends State<PixivImage> {
       _clearTrackedEvictKey();
     }
     final size = min(min(width ?? 60, height ?? 60), 60.0);
-    return CachedNetworkImage(
+    Widget image = CachedNetworkImage(
+      key: ValueKey('$url:$_attempt'),
       placeholder: widget.placeWidget == null
           ? null
           : (context, url) =>
@@ -212,14 +242,28 @@ class _PixivImageState extends State<PixivImage> {
               ),
             )
           : null,
-      errorWidget: (context, url, _) => Container(
+      errorWidget: (context, url, error) => Container(
         height: height,
         child: Center(
-          child: HyperlinkButton(
-            onPressed: () {
-              setState(() {});
-            },
-            child: Text(":("),
+          child: Tooltip(
+            message:
+                '${I18n.of(context).load_image_failed_click_to_reload}${error is DioException && error.response?.statusCode != null ? ' (HTTP ${error.response!.statusCode})' : ''}',
+            child: HyperlinkButton(
+              onPressed: _retry,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(FluentIcons.refresh, size: 16),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      I18n.of(context).retry,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -238,6 +282,14 @@ class _PixivImageState extends State<PixivImage> {
       fit: fit ?? BoxFit.fitWidth,
       httpHeaders: Hoster.header(url: url),
     );
+    if (widget.excludeFromSemantics) {
+      return ExcludeSemantics(child: image);
+    }
+    final label = widget.semanticLabel?.trim();
+    if (label != null && label.isNotEmpty) {
+      return Semantics(image: true, label: label, child: image);
+    }
+    return image;
   }
 
   @override

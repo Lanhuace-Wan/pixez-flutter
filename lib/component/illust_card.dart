@@ -77,18 +77,37 @@ class _IllustCardState extends State<IllustCard> {
     _lightingStore = widget.lightingStore;
   }
 
+  String _shieldedCardLabel(BuildContext context) {
+    final title = store.illusts?.title.trim() ?? '';
+    final artist = store.illusts?.user.name.trim() ?? '';
+    final parts = <String>[
+      I18n.of(context).no_h,
+      if (title.isNotEmpty) title,
+      if (artist.isNotEmpty) artist,
+    ];
+    return parts.join(', ');
+  }
+
   @override
   Widget build(BuildContext context) {
     if (userSetting.hIsNotAllow)
       for (int i = 0; i < store.illusts!.tags.length; i++) {
         if (store.illusts!.tags[i].name.startsWith('R-18')) {
+          final shieldedLabel = _shieldedCardLabel(context);
           return Card(
             margin: const EdgeInsets.all(8.0),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _buildTap(context),
-              onLongPress: () => _onLongPressSave(),
-              child: Image.asset(Constants.no_h),
+            child: Semantics(
+              button: true,
+              label: shieldedLabel,
+              child: InkWell(
+                onTap: () => _buildTap(context),
+                onLongPress: () => _onLongPressSave(),
+                child: Image.asset(
+                  Constants.no_h,
+                  excludeFromSemantics: true,
+                ),
+              ),
             ),
           );
         }
@@ -180,6 +199,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               store.illusts!.imageUrls.squareMedium,
               fit: BoxFit.fitWidth,
+              excludeFromSemantics: true,
             ),
           )
         : NullHero(
@@ -188,6 +208,7 @@ class _IllustCardState extends State<IllustCard> {
               url,
               fit: BoxFit.fitWidth,
               cacheHeaderData: PixEzCacheHeaderData(key: tag, quality: quality),
+              excludeFromSemantics: true,
             ),
           );
   }
