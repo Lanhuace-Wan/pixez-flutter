@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/md3_badge.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -105,53 +106,41 @@ class NovelSeriesItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Leader.push(context, NovelSeriesPage(data.id));
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        children: [
-          SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(width: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  constraints: BoxConstraints(minHeight: 120),
-                  child: Stack(
-                    children: [
-                      PixivImage(
-                        data.url ?? '',
-                        width: 120,
-                        fit: BoxFit.fitWidth,
-                      ),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          margin: EdgeInsets.only(top: 4, right: 4),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 2,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.all(Radius.circular(12)),
-                          ),
-                          child: Text(
-                            '${data.publishedContentCount}',
-                            style: Theme.of(context).textTheme.bodySmall!
-                                .copyWith(color: Colors.white),
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () {
+          Leader.push(context, NovelSeriesPage(data.id));
+        },
+        child: Column(
+          children: [
+            SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: BoxConstraints(minHeight: 120),
+                    child: Stack(
+                      children: [
+                        PixivImage(
+                          data.url ?? '',
+                          width: 120,
+                          fit: BoxFit.fitWidth,
+                        ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: Md3Badge(
+                            label: '${data.publishedContentCount}',
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
               SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -205,8 +194,9 @@ class NovelSeriesItem extends StatelessWidget {
               ),
             ],
           ),
-          Divider(),
-        ],
+            Divider(),
+          ],
+        ),
       ),
     );
   }

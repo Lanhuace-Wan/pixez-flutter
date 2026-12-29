@@ -29,15 +29,21 @@ class WatchlistStore extends _$WatchlistStore {
   }
 
   Future<void> fetch() async {
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final response = await apiClient.watchListManga();
       final data = WatchlistMangaModel.fromJson(response.data);
       final nextUrl = data.nextUrl;
-      controller.finishRefresh(
-        nextUrl != null ? IndicatorResult.success : IndicatorResult.noMore,
+      controller.finishRefresh(IndicatorResult.success);
+      if (nextUrl != null) {
+        controller.resetFooter();
+      }
+      state = state.copyWith(
+        mangaSeries: data.series,
+        model: data,
+        isLoading: false,
+        errorMessage: null,
       );
-      state = state.copyWith(mangaSeries: data.series, isLoading: false);
     } catch (e) {
       controller.finishRefresh(IndicatorResult.fail);
       state = state.copyWith(errorMessage: e.toString(), isLoading: false);
