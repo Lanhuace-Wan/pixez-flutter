@@ -17,6 +17,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/common_back_area.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
@@ -488,8 +489,8 @@ class _CollapsedProfileTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final opacity = UserProfileHeaderSliver._titleOpacity(context);
-    return IgnorePointer(
-      ignoring: opacity < 0.5,
+    return ChromeVisibilityGate(
+      hidden: opacity < 0.5,
       child: Opacity(
         opacity: opacity,
         child: Text(

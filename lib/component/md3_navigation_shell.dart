@@ -190,8 +190,8 @@ class Md3NavigationShell extends StatelessWidget {
             ],
           ),
           bottomNavigationBar: isCompact
-              ? IgnorePointer(
-                  ignoring: isFullscreen,
+              ? ChromeVisibilityGate(
+                  hidden: isFullscreen,
                   child: AnimatedContainer(
                     duration: isFullscreen
                         ? FullscreenMotionTokens.exitDuration

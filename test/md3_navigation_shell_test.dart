@@ -1,8 +1,48 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/md3_navigation_shell.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+
+List<String> _collectSemanticsStrings(WidgetTester tester) {
+  final root = tester
+      .binding
+      .renderViews
+      .first
+      .owner!
+      .semanticsOwner!
+      .rootSemanticsNode!;
+  final labels = <String>[];
+  void visit(SemanticsNode node) {
+    if (node.label.isNotEmpty) labels.add(node.label);
+    if (node.tooltip.isNotEmpty) labels.add(node.tooltip);
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+  visit(root);
+  return labels;
+}
+
+List<FocusNode> _traversableDescendantsOf(Element ancestor) {
+  return FocusManager.instance.rootScope.traversalDescendants.where((node) {
+    final ctx = node.context;
+    if (ctx == null) return false;
+    var inside = identical(ctx, ancestor);
+    if (!inside) {
+      ctx.visitAncestorElements((el) {
+        if (identical(el, ancestor)) {
+          inside = true;
+          return false;
+        }
+        return true;
+      });
+    }
+    return inside;
+  }).toList();
+}
 
 Widget _wrapWithApp(
   Widget child, {
@@ -440,6 +480,100 @@ void main() {
       expect(expandedRail.extended, isTrue);
       expect(expandedRail.labelType, NavigationRailLabelType.none);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Compact NavigationBar excludes all five destinations from focus traversal and semantics in fullscreen and restores them on exit',
+    (WidgetTester tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.binding.setSurfaceSize(const Size(400, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        bool isFullscreen = false;
+        late StateSetter setHostState;
+        late AppLocalizations l10n;
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            StatefulBuilder(
+              builder: (context, setState) {
+                setHostState = setState;
+                l10n = AppLocalizations.of(context)!;
+                return Md3NavigationShell(
+                  destinations: Md3NavigationDestinations.illust(l10n),
+                  selectedIndex: 0,
+                  onDestinationSelected: (_) {},
+                  isFullscreen: isFullscreen,
+                  extendBody: true,
+                  body: const Center(child: Text('Body')),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final destinationLabels = [
+          l10n.home,
+          l10n.rank,
+          l10n.quick_view,
+          l10n.search,
+          l10n.more,
+        ];
+
+        // Visible: all 5 destinations appear in semantics and focus traversal.
+        final visibleSemantics = _collectSemanticsStrings(tester).join('\n');
+        for (final label in destinationLabels) {
+          expect(visibleSemantics, contains(label));
+        }
+
+        final navBarElement = tester.element(find.byType(NavigationBar));
+        final visibleFocusNodes = _traversableDescendantsOf(navBarElement);
+        expect(visibleFocusNodes.length, greaterThanOrEqualTo(5));
+
+        final firstFocusableNode = visibleFocusNodes.first;
+        firstFocusableNode.requestFocus();
+        await tester.pump();
+        expect(firstFocusableNode.hasPrimaryFocus, isTrue);
+
+        // Fullscreen: focus is cleared, destinations leave focus traversal, and semantics are excluded.
+        setHostState(() => isFullscreen = true);
+        await tester.pump();
+
+        expect(firstFocusableNode.hasPrimaryFocus, isFalse);
+        expect(_traversableDescendantsOf(navBarElement), isEmpty);
+        final hiddenSemantics = _collectSemanticsStrings(tester).join('\n');
+        for (final label in destinationLabels) {
+          expect(hiddenSemantics, isNot(contains(label)));
+        }
+        for (final node in visibleFocusNodes) {
+          node.requestFocus();
+        }
+        await tester.pump();
+        for (final node in visibleFocusNodes) {
+          expect(node.hasPrimaryFocus, isFalse);
+        }
+
+        // Exit fullscreen: all 5 destinations are restored in semantics and focusable again.
+        setHostState(() => isFullscreen = false);
+        await tester.pumpAndSettle();
+
+        final restoredSemantics = _collectSemanticsStrings(tester).join('\n');
+        for (final label in destinationLabels) {
+          expect(restoredSemantics, contains(label));
+        }
+        expect(
+          _traversableDescendantsOf(navBarElement).length,
+          greaterThanOrEqualTo(5),
+        );
+        firstFocusableNode.requestFocus();
+        await tester.pump();
+        expect(firstFocusableNode.hasPrimaryFocus, isTrue);
+      } finally {
+        semantics.dispose();
+      }
     },
   );
 }
