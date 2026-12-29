@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
@@ -64,7 +65,8 @@ class _NovelRankPageState extends State<NovelRankPage>
                   )
               ]),
           actions: [
-            IconButton(
+            PixEzIconButton(
+              semanticLabel: I18n.of(context).select_date,
               icon: Icon(Icons.date_range),
               onPressed: () async {
                 var nowdate = DateTime.now();

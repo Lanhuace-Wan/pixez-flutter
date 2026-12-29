@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:pixez/er/leader.dart';
@@ -87,8 +89,9 @@ javascript:(function() {
       appBar: AppBar(
         title: Text(""),
         actions: <Widget>[
-          IconButton(
-            icon: Icon(Icons.open_in_browser),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).open_in_browser,
+            icon: const Icon(Icons.open_in_browser),
             onPressed: () {
               try {
                 CustomTabPlugin.launch(widget.url);
@@ -97,8 +100,9 @@ javascript:(function() {
               }
             },
           ),
-          IconButton(
-            icon: Icon(Icons.refresh),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).refresh,
+            icon: const Icon(Icons.refresh),
             onPressed: () => _webViewController.reload(),
           ),
         ],

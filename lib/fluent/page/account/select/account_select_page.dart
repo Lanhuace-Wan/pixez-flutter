@@ -19,6 +19,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/fluent/page/login/login_page.dart';
@@ -55,7 +56,8 @@ class _AccountSelectPageState extends State<AccountSelectPage> {
               subtitle: Text(accountPersist.mailAddress),
               trailing: accountStore.accounts.indexOf(accountStore.now) == index
                   ? Icon(FluentIcons.check_mark)
-                  : IconButton(
+                  : PixEzFluentIconButton(
+                      semanticLabel: I18n.of(context).delete,
                       icon: Icon(FluentIcons.delete),
                       onPressed: () {
                         accountStore.deleteSingle(accountPersist.id!);

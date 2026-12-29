@@ -25,6 +25,7 @@ import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/updater.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/models/board_info.dart';
@@ -80,11 +81,11 @@ class _SettingPageState extends State<SettingPage> {
         automaticallyImplyLeading: false,
         title: Text(I18n.of(context).setting),
         actions: [
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(
               Icons.palette,
             ),
-            tooltip: I18n.of(context).theme,
+            semanticLabel: I18n.of(context).theme,
             onPressed: () {
               Navigator.of(context).push(MaterialPageRoute(
                   builder: (context) => ThemePage()));

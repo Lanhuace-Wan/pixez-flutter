@@ -38,6 +38,9 @@ class PainterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PixEzButton(
+      semanticLabel: user.user.name.isNotEmpty
+          ? user.user.name
+          : I18n.of(context).painter,
       child: CustomScrollView(
         physics: NeverScrollableScrollPhysics(),
         slivers: [

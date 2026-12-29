@@ -20,6 +20,7 @@ import 'package:pixez/constants.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -87,9 +88,9 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
         automaticallyImplyLeading: false,
         title: Text(I18n.of(context).save_path),
         actions: [
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(Icons.help_outline),
-            tooltip: I18n.of(context).help,
+            semanticLabel: I18n.of(context).help,
             onPressed: () {
               Constants.isGooglePlay ||
                       userSetting.networkMode == NetworkMode.standard
@@ -101,9 +102,9 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
                     );
             },
           ),
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(Icons.close),
-            tooltip: I18n.of(context).close,
+            semanticLabel: I18n.of(context).close,
             onPressed: () {
               Navigator.of(context).pop();
             },

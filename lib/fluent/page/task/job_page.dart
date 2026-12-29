@@ -429,6 +429,9 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
         );
     }
     return PixEzButton(
+      semanticLabel: taskPersist.title.isNotEmpty
+          ? taskPersist.title
+          : '${I18n.of(context).illust_id}: ${taskPersist.illustId}',
       onPressed: () {
         Leader.push(
           context,
@@ -501,6 +504,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                           ),
                           if (_itemSimple) ...[
                             PixEzButton(
+                                semanticLabel: I18n.of(context).retry,
                                 onPressed: () {
                                   _retryJob(taskPersist);
                                 },
@@ -508,6 +512,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                             Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: PixEzButton(
+                                  semanticLabel: I18n.of(context).delete,
                                   onPressed: () {
                                     _deleteJob(taskPersist);
                                   },
@@ -542,6 +547,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                 Row(
                                   children: [
                                     PixEzButton(
+                                        semanticLabel: I18n.of(context).retry,
                                         onPressed: () {
                                           _retryJob(taskPersist);
                                         },
@@ -549,6 +555,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                     Padding(
                                       padding: const EdgeInsets.all(8.0),
                                       child: PixEzButton(
+                                          semanticLabel:
+                                              I18n.of(context).delete,
                                           onPressed: () {
                                             _deleteJob(taskPersist);
                                           },

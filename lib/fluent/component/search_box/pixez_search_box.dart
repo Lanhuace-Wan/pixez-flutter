@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -94,7 +95,11 @@ class _PixEzSearchBoxState extends State<StatefulWidget> {
               height: 16,
               child: ProgressRing(strokeWidth: 3.0),
             ),
-          IconButton(icon: const Icon(FluentIcons.search), onPressed: _search),
+          PixEzFluentIconButton(
+            icon: const Icon(FluentIcons.search),
+            semanticLabel: I18n.of(context).search,
+            onPressed: _search,
+          ),
         ],
       ),
     );
@@ -118,12 +123,10 @@ class _PixEzSearchBoxState extends State<StatefulWidget> {
 
   Widget _buildLeading(BuildContext context) {
     if (_selectedTags.isEmpty)
-      return Tooltip(
-        message: '以图搜源',
-        child: IconButton(
-          icon: const Icon(FluentIcons.image_search),
-          onPressed: _openSauceNao,
-        ),
+      return PixEzFluentIconButton(
+        icon: const Icon(FluentIcons.image_search),
+        semanticLabel: I18n.of(context).search_by_image,
+        onPressed: _openSauceNao,
       );
 
     return Row(
@@ -186,16 +189,15 @@ class _PixEzSearchBoxState extends State<StatefulWidget> {
             leading: Icon(FluentIcons.history),
             title: Text.rich(text, overflow: TextOverflow.ellipsis),
             trailing: tagsPersistItem.data.id != null
-                ? Tooltip(
-                    message: 'Remove History',
-                    child: PixEzButton(
-                      child: Icon(FluentIcons.delete),
-                      noPadding: true,
-                      onPressed: () {
-                        tagHistoryStore.delete(tagsPersistItem.data.id!);
-                        _updateSuggestList(context);
-                      },
-                    ),
+                ? PixEzButton(
+                    semanticLabel: I18n.of(context).delete,
+                    toolTips: I18n.of(context).delete,
+                    child: Icon(FluentIcons.delete),
+                    noPadding: true,
+                    onPressed: () {
+                      tagHistoryStore.delete(tagsPersistItem.data.id!);
+                      _updateSuggestList(context);
+                    },
                   )
                 : null,
             onPressed: () => _onAutoSuggestBoxSelected(item),
@@ -225,6 +227,7 @@ class _PixEzSearchBoxState extends State<StatefulWidget> {
           child: ListTile(
             leading: PixEzButton(
               noPadding: true,
+              semanticLabel: title.isNotEmpty ? title : I18n.of(context).illust,
               toolTips: title,
               child: PixivImage(
                 trendTagsItemValue.data.illust.imageUrls.squareMedium,

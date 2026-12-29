@@ -4,6 +4,7 @@ import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/hello/setting/save_eval_clipboard.dart';
@@ -93,8 +94,8 @@ function eval(illust, index, mime) {
       appBar: AppBar(
         title: Text(I18n.of(context).script),
         actions: [
-          IconButton(
-            tooltip: I18n.of(context).apply_script_tooltip,
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).apply_script_tooltip,
             onPressed: () async {
               final text = _textEditingController.text.trim();
               if (text.isEmpty) {

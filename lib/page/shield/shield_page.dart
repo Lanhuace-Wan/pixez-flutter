@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_illust_id.dart';
@@ -233,7 +234,11 @@ class _ShieldPageState extends State<ShieldPage> {
             title: Text(title),
             trailing: onAdd == null
                 ? null
-                : IconButton(onPressed: onAdd, icon: Icon(Icons.add)),
+                : PixEzIconButton(
+                    semanticLabel: I18n.of(context).add,
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add),
+                  ),
           ),
           if (children.isNotEmpty)
             Padding(

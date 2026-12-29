@@ -21,6 +21,7 @@ import 'package:pixez/fluent/page/preview/preview_page.dart';
 import 'package:pixez/fluent/page/user/bookmark/bookmark_page.dart';
 import 'package:pixez/fluent/page/user/users_page.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 
@@ -156,7 +157,10 @@ class _FluentHelloPageState extends State<FluentHelloPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16.0),
       child: isLogin
-          ? IconButton(
+          ? PixEzFluentIconButton(
+              semanticLabel: accountStore.now!.name.isNotEmpty
+                  ? accountStore.now!.name
+                  : I18n.of(context).account_message,
               icon: Row(
                 children: [
                   PainterAvatar(
@@ -208,20 +212,19 @@ class _FluentHelloPageState extends State<FluentHelloPage> {
                 );
               },
             )
-          : Tooltip(
-              message: I18n.of(context).login,
-              child: IconButton(
-                icon: Row(
-                  children: [
-                    Image.asset(
-                      'assets/images/icon.png',
-                      height: 64,
-                      width: 64,
-                    ),
-                    Container(
-                      margin: const EdgeInsets.only(left: 8.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+          : PixEzFluentIconButton(
+              semanticLabel: I18n.of(context).login,
+              icon: Row(
+                children: [
+                  Image.asset(
+                    'assets/images/icon.png',
+                    height: 64,
+                    width: 64,
+                  ),
+                  Container(
+                    margin: const EdgeInsets.only(left: 8.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
@@ -246,7 +249,6 @@ class _FluentHelloPageState extends State<FluentHelloPage> {
                   );
                 },
               ),
-            ),
     );
   }
 }

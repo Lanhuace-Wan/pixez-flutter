@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
 import 'package:pixez/fluent/page/hello/ranking/ranking_mode/rank_mode_page.dart';
@@ -123,7 +124,8 @@ class _RankPageState extends State<RankPage>
           }
           return NavigationView(
             pane: NavigationPane(
-              header: IconButton(
+              header: PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).select_date,
                 icon: Icon(WindowsIcons.return_to_window),
                 onPressed: () {
                   rankStore.reset();

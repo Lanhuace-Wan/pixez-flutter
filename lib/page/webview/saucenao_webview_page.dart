@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/page/saucenao/sauce_nao_image_compressor.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:path_provider/path_provider.dart';
@@ -120,8 +122,9 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
       appBar: AppBar(
         title: Text(""),
         actions: <Widget>[
-          IconButton(
-            icon: Icon(Icons.open_in_browser),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).open_in_browser,
+            icon: const Icon(Icons.open_in_browser),
             onPressed: () {
               try {
                 CustomTabPlugin.launch(_url);
@@ -130,8 +133,9 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
               }
             },
           ),
-          IconButton(
-            icon: Icon(Icons.refresh),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).refresh,
+            icon: const Icon(Icons.refresh),
             onPressed: () => _webViewController.reload(),
           ),
         ],

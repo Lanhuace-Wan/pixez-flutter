@@ -32,6 +32,9 @@ class SpotlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PixEzButton(
+      semanticLabel: spotlight.title.isNotEmpty
+          ? spotlight.title
+          : I18n.of(context).spotlight,
       child: Container(
         height: 200,
         child: Card(

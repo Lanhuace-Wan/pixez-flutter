@@ -551,5 +551,26 @@
         "example": "SyntaxError"
       }
     }
-  }
+  },
+  "more_options": "More options",
+  "hd_quality": "HD quality",
+  "emoji_panel": "Emoji panel",
+  "reset_reply_target": "Reset reply target",
+  "send_reply": "Send reply",
+  "jump_to_details": "Jump to details",
+  "jump_to_details_down": "Jump down to details",
+  "jump_to_details_up": "Jump up to details",
+  "open_in_browser": "Open in browser",
+  "scroll_to_top": "Scroll to top",
+  "open_folder": "Open folder",
+  "edit": "Edit",
+  "remove": "Remove",
+  "forward": "Forward",
+  "previous": "Previous",
+  "menu": "Menu",
+  "sort": "Sort",
+  "swap": "Swap",
+  "info": "Info",
+  "download": "Download",
+  "copy_link": "Copy link"
 }

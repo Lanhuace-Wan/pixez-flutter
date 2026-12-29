@@ -7,6 +7,7 @@ import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_badge.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/er/leader.dart';
@@ -70,8 +71,8 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
         ),
         actions: [
           Builder(builder: (context) {
-            return IconButton(
-              tooltip: I18n.of(context).share,
+            return PixEzIconButton(
+              semanticLabel: I18n.of(context).share,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: () {
                 final userId = model?.illustSeriesDetail?.user?.id;

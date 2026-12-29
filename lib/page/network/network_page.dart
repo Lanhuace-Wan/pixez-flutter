@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
@@ -87,7 +88,8 @@ class _NetworkPageState extends State<NetworkPage> {
                                     .color,
                               ),
                             ),
-                            trailing: IconButton(
+                            trailing: PixEzIconButton(
+                              semanticLabel: I18n.of(context).reset_to_default,
                               icon: const Icon(Icons.refresh_outlined),
                               onPressed: () async {
                                 await userSetting.setPictureSource(ImageHost);
@@ -183,7 +185,8 @@ class _NetworkPageState extends State<NetworkPage> {
                                       ),
                                       decoration: InputDecoration(
                                         hintText: 'Host',
-                                        suffixIcon: IconButton(
+                                        suffixIcon: PixEzIconButton(
+                                          semanticLabel: I18n.of(context).save,
                                           onPressed: () async {
                                             if (_textEditingController
                                                 .text

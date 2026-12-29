@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/oauth_client.dart';
 import 'package:pixez/page/about/about_page.dart';
@@ -105,18 +106,18 @@ class _LoginPageState extends State<LoginPage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: <Widget>[
-            IconButton(
+            PixEzIconButton(
               icon: const Icon(Icons.settings),
-              tooltip: I18n.of(context).quality_setting,
+              semanticLabel: I18n.of(context).quality_setting,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(builder: (context) => SettingQualityPage()),
                 );
               },
             ),
-            IconButton(
+            PixEzIconButton(
               icon: const Icon(Icons.info_outline),
-              tooltip: I18n.of(context).about,
+              semanticLabel: I18n.of(context).about,
               onPressed: () {
                 Navigator.of(
                   context,

@@ -30,6 +30,7 @@ import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/novel_recom_response.dart';
@@ -209,8 +210,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return AppBar(
       scrolledUnderElevation: 3.0,
-      leading: IconButton(
-        tooltip: I18n.of(context).back,
+      leading: PixEzIconButton(
+        semanticLabel: I18n.of(context).back,
         icon: const Icon(Icons.arrow_back),
         onPressed: () {
           Navigator.of(context).pop();
@@ -223,10 +224,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       ),
       actions: <Widget>[
         NovelBookmarkButton(novel: _novelStore.novel!),
-        IconButton(
-          tooltip: _novelStore.positionBooked
+        PixEzIconButton(
+          semanticLabel: _novelStore.positionBooked
               ? I18n.of(context).saved
               : I18n.of(context).history,
+          toggled: _novelStore.positionBooked,
           onPressed: () {
             if (_novelStore.positionBooked)
               _novelStore.deleteBookPosition();
@@ -240,8 +242,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ),
         Builder(
           builder: (context) {
-            return IconButton(
-              tooltip: I18n.of(context).more,
+            return PixEzIconButton(
+              semanticLabel: I18n.of(context).more,
               icon: const Icon(Icons.more_vert),
               onPressed: () {
                 _showMessage(context);

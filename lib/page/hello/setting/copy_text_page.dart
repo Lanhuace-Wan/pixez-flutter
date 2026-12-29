@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 
 class CopyTextPage extends StatefulWidget {
@@ -83,9 +84,9 @@ class _CopyTextPageState extends State<CopyTextPage> {
       appBar: AppBar(
         title: Text(I18n.of(context).share_info_format),
         actions: <Widget>[
-          IconButton(
+          PixEzIconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: I18n.of(context).reset_to_default,
+              semanticLabel: I18n.of(context).reset_to_default,
               onPressed: () async {
                 _textEditingController.value = TextEditingValue(
                   text: intialFormat,
@@ -95,9 +96,9 @@ class _CopyTextPageState extends State<CopyTextPage> {
                 );
                 await userSetting.setCopyInfoText(intialFormat);
               }),
-          IconButton(
+          PixEzIconButton(
               icon: const Icon(Icons.save),
-              tooltip: I18n.of(context).save,
+              semanticLabel: I18n.of(context).save,
               onPressed: () async {
                 final text = _textEditingController.text;
                 await userSetting.setCopyInfoText(text);

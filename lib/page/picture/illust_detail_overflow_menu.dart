@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:pixez/i18n.dart';
@@ -273,19 +274,19 @@ class _IllustDetailOverflowMenuState extends State<IllustDetailOverflowMenu> {
           tapTargetSize: MaterialTapTargetSize.padded,
         );
         if (widget.filledTonal) {
-          return IconButton.filledTonal(
+          return PixEzIconButton.filledTonal(
             key: _anchorButtonKey,
             style: buttonStyle,
             icon: const Icon(Icons.more_vert),
-            tooltip: tooltip,
+            semanticLabel: tooltip,
             onPressed: onPressed,
           );
         }
-        return IconButton(
+        return PixEzIconButton(
           key: _anchorButtonKey,
           style: buttonStyle,
           icon: const Icon(Icons.more_vert),
-          tooltip: tooltip,
+          semanticLabel: tooltip,
           onPressed: onPressed,
         );
       },

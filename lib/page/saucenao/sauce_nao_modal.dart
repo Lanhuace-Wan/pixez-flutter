@@ -15,6 +15,7 @@ import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
@@ -398,7 +399,8 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
             children: [
               ListTile(
                 title: Text("SauceNAO"),
-                trailing: IconButton(
+                trailing: PixEzIconButton(
+                  semanticLabel: I18n.of(context).close,
                   icon: Icon(Icons.close),
                   onPressed: () {
                     _cancelRequest();

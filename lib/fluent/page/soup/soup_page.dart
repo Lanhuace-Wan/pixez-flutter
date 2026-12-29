@@ -110,6 +110,9 @@ class _SoupPageState extends State<SoupPage> {
                 }
                 AmWork amWork = _soupStore.amWorks[index - 1];
                 return PixEzButton(
+                  semanticLabel: amWork.title?.isNotEmpty == true
+                      ? amWork.title!
+                      : I18n.of(context).illust,
                   child: Card(
                     padding: EdgeInsets.zero,
                     child: Column(

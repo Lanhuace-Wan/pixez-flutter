@@ -21,6 +21,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/comment_emoji_text.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
@@ -98,7 +99,8 @@ class _CommentPageState extends State<CommentPage> {
           for (var i in emojisMap.keys)
             Padding(
               padding: const EdgeInsets.all(4.0),
-              child: IconButton(
+              child: PixEzFluentIconButton(
+                semanticLabel: i,
                 onPressed: () {
                   String key = i;
                   String text = _editController.text;
@@ -338,7 +340,8 @@ class _CommentPageState extends State<CommentPage> {
                     color: FluentTheme.of(context).scaffoldBackgroundColor,
                     child: Row(
                       children: <Widget>[
-                        IconButton(
+                        PixEzFluentIconButton(
+                          semanticLabel: I18n.of(context).reset_reply_target,
                           icon: Icon(FluentIcons.book_answers),
                           onPressed: () {
                             if (widget.isReplay) return;
@@ -348,7 +351,9 @@ class _CommentPageState extends State<CommentPage> {
                             });
                           },
                         ),
-                        IconButton(
+                        PixEzFluentIconButton(
+                          semanticLabel: I18n.of(context).emoji_panel,
+                          toggled: _emojiPanelShow,
                           icon: Icon(FluentIcons.emoji),
                           onPressed: () {
                             setState(() {
@@ -368,7 +373,9 @@ class _CommentPageState extends State<CommentPage> {
                                     "Reply to ${parentCommentName == null ? "illust" : parentCommentName}",
                                 child: TextBox(
                                     controller: _editController,
-                                    suffix: IconButton(
+                                    suffix: PixEzFluentIconButton(
+                                        semanticLabel:
+                                            I18n.of(context).send_reply,
                                         icon: Icon(
                                           FluentIcons.reply,
                                         ),
@@ -424,7 +431,8 @@ class _CommentPageState extends State<CommentPage> {
     FlyoutController controller = FlyoutController();
     return Row(
       children: [
-        IconButton(
+        PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).reply,
             onPressed: () {
               if (widget.isReplay) return;
               parentCommentId = comment.id;
@@ -441,7 +449,8 @@ class _CommentPageState extends State<CommentPage> {
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             child: FlyoutTarget(
               controller: controller,
-              child: IconButton(
+              child: PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).more_options,
                 onPressed: () => controller.showFlyout(
                   placementMode: FlyoutPlacementMode.bottomCenter,
                   builder: (context) => MenuFlyout(

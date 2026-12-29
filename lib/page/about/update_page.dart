@@ -18,6 +18,7 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/page/about/last_release.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -102,7 +103,8 @@ class _UpdatePageState extends State<UpdatePage> {
                 ),
               ],
             ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: PixEzFab(
+        semanticLabel: I18n.of(context).refresh,
         onPressed: () {
           setState(() {
             error = null;

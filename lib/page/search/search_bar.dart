@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 
 class PixezSearchBar extends StatefulWidget {
@@ -54,14 +55,14 @@ class _PixezSearchBarState extends State<PixezSearchBar> {
             color: colorScheme.onSurfaceVariant,
           ),
         ),
-        leading: IconButton(
-          tooltip: I18n.of(context).search,
+        leading: PixEzIconButton(
+          semanticLabel: I18n.of(context).search,
           icon: const Icon(Icons.search),
           onPressed: () => _openSearch(context),
         ),
         trailing: [
-          IconButton(
-            tooltip: I18n.of(context).search_by_image,
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).search_by_image,
             icon: const Icon(Icons.image_search),
             onPressed: () {
               widget.onSaucenao?.call();

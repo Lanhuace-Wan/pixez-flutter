@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/collapsible_chrome_bar.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
 import 'package:pixez/page/hello/ranking/ranking_mode/rank_mode_page.dart';
@@ -122,26 +123,26 @@ class _RankPageState extends State<RankPage>
           ),
           actions: <Widget>[
             if (Platform.isAndroid)
-              IconButton(
+              PixEzIconButton(
                 icon: const Icon(Icons.fullscreen),
-                tooltip: I18n.of(context).fullscreen,
+                semanticLabel: I18n.of(context).fullscreen,
                 onPressed: () {
                   fullScreenStore.toggle();
                 },
               ),
             Visibility(
               visible: index < rankStore.modeList.length,
-              child: IconButton(
+              child: PixEzIconButton(
                 icon: const Icon(Icons.date_range),
-                tooltip: I18n.of(context).select_date,
+                semanticLabel: I18n.of(context).select_date,
                 onPressed: () async {
                   await _showTimePicker(context);
                 },
               ),
             ),
-            IconButton(
+            PixEzIconButton(
               icon: const Icon(Icons.tune),
-              tooltip: I18n.of(context).customize_ranking_tabs,
+              semanticLabel: I18n.of(context).customize_ranking_tabs,
               onPressed: () {
                 _enterChoiceMode(rankListMean);
               },
@@ -201,9 +202,9 @@ class _RankPageState extends State<RankPage>
     return Scaffold(
       appBar: AppBar(
         leading: rankStore.modeList.isNotEmpty
-            ? IconButton(
+            ? PixEzIconButton(
                 icon: const Icon(Icons.close),
-                tooltip: I18n.of(context).cancel,
+                semanticLabel: I18n.of(context).cancel,
                 onPressed: () {
                   rankStore.setInChoice(false);
                 },
@@ -211,9 +212,9 @@ class _RankPageState extends State<RankPage>
             : null,
         title: Text(I18n.of(context).choice_you_like),
         actions: <Widget>[
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(Icons.save),
-            tooltip: I18n.of(context).save,
+            semanticLabel: I18n.of(context).save,
             onPressed: () async {
               await rankStore.saveChange(boolList);
               if (rankStore.modeList.isNotEmpty) {

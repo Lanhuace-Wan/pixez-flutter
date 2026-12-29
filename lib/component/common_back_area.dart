@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
@@ -16,7 +17,7 @@ class _CommonBackAreaState extends State<CommonBackArea> {
 
   @override
   Widget build(BuildContext context) {
-    final tooltip =
+    final semanticLabel =
         AppLocalizations.of(context)?.back ??
         MaterialLocalizations.of(context).backButtonTooltip;
     final icon = _isLongPress ? const Icon(Icons.home) : const BackButtonIcon();
@@ -30,7 +31,7 @@ class _CommonBackAreaState extends State<CommonBackArea> {
     );
 
     return Tooltip(
-      message: tooltip,
+      message: semanticLabel,
       triggerMode: TooltipTriggerMode.manual,
       child: GestureDetector(
         onLongPress: () {
@@ -40,14 +41,18 @@ class _CommonBackAreaState extends State<CommonBackArea> {
           Leader.popUtilHome(context);
         },
         child: widget.filledTonal
-            ? IconButton.filledTonal(
+            ? PixEzIconButton.filledTonal(
                 style: buttonStyle,
                 icon: icon,
+                semanticLabel: semanticLabel,
+                showTooltip: false,
                 onPressed: onPressed,
               )
-            : IconButton(
+            : PixEzIconButton(
                 style: buttonStyle,
                 icon: icon,
+                semanticLabel: semanticLabel,
+                showTooltip: false,
                 onPressed: onPressed,
               ),
       ),

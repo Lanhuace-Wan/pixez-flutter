@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
@@ -240,7 +241,8 @@ class _NetworkPageState extends State<NetworkPage> {
                       color: FluentTheme.of(context).accentColor,
                     ),
                   ),
-                  trailing: IconButton(
+                  trailing: PixEzFluentIconButton(
+                    semanticLabel: I18n.of(context).refresh,
                     icon: Icon(FluentIcons.refresh),
                     onPressed: () async {
                       userSetting.setPictureSource(ImageHost);
@@ -280,7 +282,8 @@ class _NetworkPageState extends State<NetworkPage> {
                     placeholder: 'Host',
                     controller: _textEditingController,
                   ),
-                  trailing: IconButton(
+                  trailing: PixEzFluentIconButton(
+                    semanticLabel: I18n.of(context).save,
                     onPressed: () async {
                       if (_textEditingController.text.isEmpty) return;
                       if (_textEditingController.text.trim().contains(" ")) {

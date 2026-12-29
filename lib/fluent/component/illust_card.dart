@@ -144,6 +144,9 @@ class _IllustCardState extends State<IllustCard> {
       );
       if (iR18 != null && iR18 != -1) {
         return PixEzButton(
+          semanticLabel: store.illusts?.title.isNotEmpty == true
+              ? store.illusts!.title
+              : I18n.of(context).illust,
           onPressed: () => _buildTap(context),
           child: Image.asset(Constants.no_h),
         );
@@ -281,6 +284,9 @@ class _IllustCardState extends State<IllustCard> {
 
   Widget _buildAnimationWraper(BuildContext context, Widget child) {
     return PixEzButton(
+      semanticLabel: store.illusts?.title.isNotEmpty == true
+          ? store.illusts!.title
+          : I18n.of(context).illust,
       child: child,
       onPressed: () {
         _buildInkTap(context, tag);

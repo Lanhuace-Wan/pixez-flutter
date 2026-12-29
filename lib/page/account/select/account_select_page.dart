@@ -20,6 +20,7 @@ import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/page/login/login_page.dart';
@@ -101,9 +102,9 @@ class _AccountSelectPageState extends State<AccountSelectPage> {
                     subtitle: maskedEmail.isNotEmpty ? Text(maskedEmail) : null,
                     trailing: isCurrent
                         ? Icon(Icons.check, color: colorScheme.primary)
-                        : IconButton(
+                        : PixEzIconButton(
                             icon: const Icon(Icons.delete),
-                            tooltip: I18n.of(context).delete,
+                            semanticLabel: I18n.of(context).delete,
                             onPressed: () => _confirmDelete(
                               context,
                               accountPersist,
@@ -122,9 +123,9 @@ class _AccountSelectPageState extends State<AccountSelectPage> {
         appBar: AppBar(
           title: Text(I18n.of(context).account_change),
           actions: <Widget>[
-            IconButton(
+            PixEzIconButton(
               icon: const Icon(Icons.add),
-              tooltip: I18n.of(context).add,
+              semanticLabel: I18n.of(context).add,
               onPressed: () => _openLogin(context),
             )
           ],
