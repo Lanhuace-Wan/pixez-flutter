@@ -710,5 +710,198 @@ void main() {
         expect(speedup, greaterThanOrEqualTo(3.0));
       },
     );
+
+    test(
+      'concurrent cold-start getToken() calls coalesce into a single AccountProvider load',
+      () async {
+        const concurrency = 8;
+        final provider = _CountingAccountProvider(
+          accounts: [
+            _makeAccount(accessToken: 'cold-start-token-0'),
+            _makeAccount(accessToken: 'cold-start-token-1'),
+          ],
+          loadDelay: const Duration(milliseconds: 30),
+        );
+        final dio = Dio(BaseOptions(baseUrl: 'https://app-api.pixiv.net'));
+        final interceptor = RefreshTokenInterceptor(
+          dio,
+          currentAccountProvider: () => null,
+          accountIndexProvider: () => 1,
+          accountProvider: provider,
+        );
+
+        final results = await Future.wait(
+          List.generate(concurrency, (_) => interceptor.getToken()),
+        );
+
+        expect(results, everyElement('Bearer cold-start-token-1'));
+        expect(provider.openCount, 1);
+        expect(provider.getAllAccountCount, 1);
+      },
+    );
+
+    test(
+      'getToken() preserves tokenLoader precedence and returns null when no accounts exist',
+      () async {
+        final emptyProvider = _CountingAccountProvider(accounts: const []);
+        final dio = Dio(BaseOptions(baseUrl: 'https://app-api.pixiv.net'));
+
+        final emptyInterceptor = RefreshTokenInterceptor(
+          dio,
+          currentAccountProvider: () => null,
+          accountProvider: emptyProvider,
+        );
+        expect(await emptyInterceptor.getToken(), isNull);
+        expect(emptyProvider.openCount, 1);
+        expect(emptyProvider.getAllAccountCount, 1);
+
+        final loaderProvider = _CountingAccountProvider(
+          accounts: [_makeAccount(accessToken: 'db-token')],
+        );
+        final loaderInterceptor = RefreshTokenInterceptor(
+          dio,
+          tokenLoader: () async => 'Bearer custom-loader-token',
+          currentAccountProvider: () => null,
+          accountProvider: loaderProvider,
+        );
+        expect(
+          await loaderInterceptor.getToken(),
+          'Bearer custom-loader-token',
+        );
+        expect(loaderProvider.openCount, 0);
+        expect(loaderProvider.getAllAccountCount, 0);
+      },
+    );
+
+    test(
+      'benchmark: concurrent cold-start getToken() requests coalesce load and avoid N*M serial keystore reads',
+      () async {
+        const concurrency = 8;
+        const accountCount = 4;
+        const keystoreReadDelay = Duration(milliseconds: 20);
+
+        // --- Baseline: each cold-start request opens DB and hydrates M accounts serially ---
+        int baselineOpens = 0;
+        int baselineTokenReads = 0;
+        Future<String?> baselineColdStartGetToken() async {
+          baselineOpens++;
+          String? token;
+          for (var i = 0; i < accountCount; i++) {
+            baselineTokenReads++;
+            await Future<void>.delayed(keystoreReadDelay);
+            if (i == 0) {
+              token = 'Bearer cold-token-0';
+            }
+          }
+          return token;
+        }
+
+        // Simulate serialized cold-start waterfall across concurrent requests
+        // where platform keystore channel processes reads sequentially.
+        var serialChain = Future<void>.value();
+        Future<String?> baselineQueuedGetToken() async {
+          final prev = serialChain;
+          final completer = Completer<void>();
+          serialChain = completer.future;
+          await prev;
+          try {
+            return await baselineColdStartGetToken();
+          } finally {
+            completer.complete();
+          }
+        }
+
+        final baselineSw = Stopwatch()..start();
+        final baselineTokens = await Future.wait(
+          List.generate(concurrency, (_) => baselineQueuedGetToken()),
+        );
+        baselineSw.stop();
+        expect(baselineTokens, everyElement('Bearer cold-token-0'));
+
+        // --- Post-fix: single-flight getToken() + shared AccountProvider + parallel hydration ---
+        int fixedTokenReads = 0;
+        final sharedProvider = _CountingAccountProvider(
+          accounts: List.generate(
+            accountCount,
+            (i) => _makeAccount(accessToken: 'cold-token-$i'),
+          ),
+          onGetAllAccount: (accounts) async {
+            await Future.wait(
+              accounts.map((account) async {
+                fixedTokenReads++;
+                await Future<void>.delayed(keystoreReadDelay);
+              }),
+            );
+            return accounts;
+          },
+        );
+        final dio = Dio(BaseOptions(baseUrl: 'https://app-api.pixiv.net'));
+        final interceptor = RefreshTokenInterceptor(
+          dio,
+          currentAccountProvider: () => null,
+          accountProvider: sharedProvider,
+        );
+
+        final fixedSw = Stopwatch()..start();
+        final fixedTokens = await Future.wait(
+          List.generate(concurrency, (_) => interceptor.getToken()),
+        );
+        fixedSw.stop();
+        expect(fixedTokens, everyElement('Bearer cold-token-0'));
+
+        final baselineMs = baselineSw.elapsedMilliseconds;
+        final fixedMs = fixedSw.elapsedMilliseconds;
+        final speedup = baselineMs / (fixedMs == 0 ? 1 : fixedMs);
+        // ignore: avoid_print
+        print(
+          'Benchmark ($concurrency concurrent cold-start getToken(), $accountCount accounts @ 20ms keystore read): '
+          'baseline=${baselineMs}ms (opens=$baselineOpens, reads=$baselineTokenReads), '
+          'post-fix=${fixedMs}ms (opens=${sharedProvider.openCount}, reads=$fixedTokenReads), '
+          'speedup=${speedup.toStringAsFixed(2)}x',
+        );
+
+        expect(baselineOpens, concurrency);
+        expect(baselineTokenReads, concurrency * accountCount);
+        expect(sharedProvider.openCount, 1);
+        expect(sharedProvider.getAllAccountCount, 1);
+        expect(fixedTokenReads, accountCount);
+        expect(fixedMs, lessThan(baselineMs ~/ 2));
+      },
+    );
   });
+}
+
+class _CountingAccountProvider extends AccountProvider {
+  _CountingAccountProvider({
+    required this.accounts,
+    this.loadDelay = Duration.zero,
+    this.onGetAllAccount,
+  });
+
+  final List<AccountPersist> accounts;
+  final Duration loadDelay;
+  final Future<List<AccountPersist>> Function(List<AccountPersist> accounts)?
+      onGetAllAccount;
+  int openCount = 0;
+  int getAllAccountCount = 0;
+
+  @override
+  Future<void> open() async {
+    openCount++;
+    if (loadDelay > Duration.zero) {
+      await Future<void>.delayed(loadDelay);
+    }
+  }
+
+  @override
+  Future<List<AccountPersist>> getAllAccount() async {
+    getAllAccountCount++;
+    if (onGetAllAccount != null) {
+      return onGetAllAccount!(accounts);
+    }
+    if (loadDelay > Duration.zero) {
+      await Future<void>.delayed(loadDelay);
+    }
+    return accounts;
+  }
 }

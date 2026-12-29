@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
@@ -13,23 +14,53 @@ import 'package:pixez/models/account.dart';
 import 'package:pixez/network/account_client.dart';
 import 'package:pixez/page/account/edit/account_edit_store.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/store/account_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _InMemoryAccountTokenStorage implements AccountTokenStorage {
   final Map<int, AccountTokens> store = {};
   bool failReads = false;
   bool failWrites = false;
+  Duration readDelay = Duration.zero;
+  Duration deleteDelay = Duration.zero;
+  int readCount = 0;
+  int writeCount = 0;
+  int deleteCount = 0;
+  int _activeReads = 0;
+  int _activeDeletes = 0;
+  int maxConcurrentReads = 0;
+  int maxConcurrentDeletes = 0;
+
+  void resetMetrics() {
+    readCount = 0;
+    writeCount = 0;
+    deleteCount = 0;
+    maxConcurrentReads = 0;
+    maxConcurrentDeletes = 0;
+  }
 
   @override
   Future<AccountTokens?> read(int accountId) async {
-    if (failReads) {
-      throw Exception('Simulated Keystore/keyring read failure');
+    readCount++;
+    _activeReads++;
+    maxConcurrentReads = math.max(maxConcurrentReads, _activeReads);
+    try {
+      if (readDelay > Duration.zero) {
+        await Future<void>.delayed(readDelay);
+      }
+      if (failReads) {
+        throw Exception('Simulated Keystore/keyring read failure');
+      }
+      return store[accountId];
+    } finally {
+      _activeReads--;
     }
-    return store[accountId];
   }
 
   @override
   Future<void> write(int accountId, AccountTokens tokens) async {
+    writeCount++;
     if (failWrites) {
       throw Exception('Simulated Keystore/keyring write failure');
     }
@@ -38,7 +69,17 @@ class _InMemoryAccountTokenStorage implements AccountTokenStorage {
 
   @override
   Future<void> delete(int accountId) async {
-    store.remove(accountId);
+    deleteCount++;
+    _activeDeletes++;
+    maxConcurrentDeletes = math.max(maxConcurrentDeletes, _activeDeletes);
+    try {
+      if (deleteDelay > Duration.zero) {
+        await Future<void>.delayed(deleteDelay);
+      }
+      store.remove(accountId);
+    } finally {
+      _activeDeletes--;
+    }
   }
 }
 
@@ -607,5 +648,315 @@ create table $tableAccount (
         File('android/app/src/main/res/xml/backup_rules.xml').readAsStringSync();
     expect(backupRules, contains('account.db'));
     expect(backupRules, contains('FlutterSecureStorage'));
+  });
+
+  test(
+      'repeated and concurrent open() calls cache db handle, run migration once, retry on failure, and reset on close()',
+      () async {
+    final dbPath = p.join(tempDir.path, 'account.db');
+    final legacyDb = await openDatabase(
+      dbPath,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+create table $tableAccount (
+  $columnId integer primary key autoincrement,
+  $columnAccessToken text not null,
+  $columnRefreshToken text not null,
+  $columnDeviceToken text not null,
+  $columnUserId text not null,
+  $columnUserImage text not null,
+  $columnName text not null,
+  $columnPassWord text not null,
+  $columnAccount text not null,
+  $columnMailAddress text not null,
+  $columnIsPremium integer not null,
+  $columnXRestrict integer not null,
+  $columnIsMailAuthorized integer not null
+)
+''');
+      },
+    );
+    await legacyDb.insert(tableAccount, _sampleAccount().toJson());
+    await legacyDb.close();
+
+    // First: fail secure-storage writes so migration stays incomplete and retries.
+    tokenStorage.failWrites = true;
+    final provider = AccountProvider(tokenStorage: tokenStorage);
+    await Future.wait([provider.open(), provider.open(), provider.open()]);
+    expect(tokenStorage.writeCount, 1);
+
+    // Re-enable writes: next open() reuses the open DB handle and completes migration.
+    final handleBeforeRetry = provider.db;
+    tokenStorage.failWrites = false;
+    await provider.open();
+    expect(identical(provider.db, handleBeforeRetry), isTrue);
+    expect(tokenStorage.writeCount, 2);
+
+    // Subsequent repeated and concurrent open() calls reuse handle and do not re-migrate.
+    await Future.wait([provider.open(), provider.open()]);
+    expect(identical(provider.db, handleBeforeRetry), isTrue);
+    expect(tokenStorage.writeCount, 2);
+
+    // close() clears cached handle and allows clean reopen.
+    await provider.close();
+    expect(() => provider.db, throwsStateError);
+
+    await provider.open();
+    expect(provider.db.isOpen, isTrue);
+    expect(identical(provider.db, handleBeforeRetry), isFalse);
+    await provider.close();
+  });
+
+  test('idx_account_user_id exists on fresh v2 database and after v1 upgrade',
+      () async {
+    Future<bool> hasUserIdIndex(Database database) async {
+      final indexes = await database.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ?",
+        [tableAccount],
+      );
+      return indexes.any((row) => row['name'] == 'idx_account_user_id');
+    }
+
+    Future<int> getUserVersion(Database database) async {
+      final result = await database.rawQuery('PRAGMA user_version');
+      return (result.first.values.first as int?) ?? 0;
+    }
+
+    // 1. Fresh v2 creation.
+    final freshProvider = AccountProvider(tokenStorage: tokenStorage);
+    await freshProvider.open();
+    expect(await getUserVersion(freshProvider.db), 2);
+    expect(await hasUserIdIndex(freshProvider.db), isTrue);
+    await freshProvider.close();
+
+    // 2. Legacy v1 upgrade.
+    final dbFile = File(p.join(tempDir.path, 'account.db'));
+    await dbFile.delete();
+    final legacyDb = await openDatabase(
+      dbFile.path,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+create table $tableAccount (
+  $columnId integer primary key autoincrement,
+  $columnAccessToken text not null,
+  $columnRefreshToken text not null,
+  $columnDeviceToken text not null,
+  $columnUserId text not null,
+  $columnUserImage text not null,
+  $columnName text not null,
+  $columnPassWord text not null,
+  $columnAccount text not null,
+  $columnMailAddress text not null,
+  $columnIsPremium integer not null,
+  $columnXRestrict integer not null,
+  $columnIsMailAuthorized integer not null
+)
+''');
+      },
+    );
+    expect(await hasUserIdIndex(legacyDb), isFalse);
+    await legacyDb.close();
+
+    final upgradedProvider = AccountProvider(tokenStorage: tokenStorage);
+    await upgradedProvider.open();
+    expect(await getUserVersion(upgradedProvider.db), 2);
+    expect(await hasUserIdIndex(upgradedProvider.db), isTrue);
+    await upgradedProvider.close();
+  });
+
+  test(
+      'getAllAccount(), deleteByUserId(), and deleteAll() issue concurrent token calls and preserve row order',
+      () async {
+    final provider = AccountProvider(tokenStorage: tokenStorage);
+    await provider.open();
+
+    for (var i = 1; i <= 5; i++) {
+      await provider.insert(
+        _sampleAccount(
+          userId: i <= 3 ? 'dup_user' : 'user_$i',
+          accessToken: 'ACCESS_$i',
+          refreshToken: 'REFRESH_$i',
+          deviceToken: 'DEVICE_$i',
+        ),
+      );
+    }
+
+    tokenStorage.resetMetrics();
+    tokenStorage.readDelay = const Duration(milliseconds: 30);
+    final all = await provider.getAllAccount();
+    expect(all.length, 5);
+    expect(all.map((a) => a.accessToken).toList(), [
+      'ACCESS_1',
+      'ACCESS_2',
+      'ACCESS_3',
+      'ACCESS_4',
+      'ACCESS_5',
+    ]);
+    expect(tokenStorage.readCount, 5);
+    expect(tokenStorage.maxConcurrentReads, greaterThan(1));
+
+    tokenStorage.resetMetrics();
+    tokenStorage.deleteDelay = const Duration(milliseconds: 30);
+    final deletedDup = await provider.deleteByUserId('dup_user');
+    expect(deletedDup, 3);
+    expect(tokenStorage.deleteCount, 3);
+    expect(tokenStorage.maxConcurrentDeletes, greaterThan(1));
+
+    tokenStorage.resetMetrics();
+    final deletedRest = await provider.deleteAll();
+    expect(deletedRest, 2);
+    expect(tokenStorage.deleteCount, 2);
+    expect(tokenStorage.maxConcurrentDeletes, greaterThan(1));
+
+    await provider.close();
+  });
+
+  test(
+      'AccountStore coalesces concurrent fetch() calls and updates/deletes in memory without full re-hydration',
+      () async {
+    SharedPreferences.setMockInitialValues({'account_select_num': 0});
+
+    final store = AccountStore();
+    store.accountProvider = AccountProvider(tokenStorage: tokenStorage);
+    await store.accountProvider.open();
+
+    final a1 = await store.accountProvider.insert(
+      _sampleAccount(userId: 'u1', accessToken: 'TOKEN_1'),
+    );
+    final a2 = await store.accountProvider.insert(
+      _sampleAccount(userId: 'u2', accessToken: 'TOKEN_2'),
+    );
+    final a3 = await store.accountProvider.insert(
+      _sampleAccount(userId: 'u3', accessToken: 'TOKEN_3'),
+    );
+
+    // Concurrent fetch() calls coalesce into a single getAllAccount() load.
+    tokenStorage.resetMetrics();
+    tokenStorage.readDelay = const Duration(milliseconds: 25);
+    await Future.wait([store.fetch(), store.fetch(), store.fetch()]);
+    expect(tokenStorage.readCount, 3);
+    expect(store.accounts.length, 3);
+    expect(store.index, 0);
+    expect(store.now?.id, a1.id);
+    expect(store.feching, isFalse);
+
+    // updateSingle() for active account updates in memory without re-hydrating.
+    tokenStorage.resetMetrics();
+    final updatedA1 = _sampleAccount(
+      id: a1.id,
+      userId: 'u1',
+      accessToken: 'TOKEN_1_REFRESHED',
+    );
+    await store.updateSingle(updatedA1);
+    expect(tokenStorage.writeCount, 1);
+    expect(tokenStorage.readCount, 0);
+    expect(store.now?.accessToken, 'TOKEN_1_REFRESHED');
+    expect(store.accounts[0].accessToken, 'TOKEN_1_REFRESHED');
+
+    // updateSingle() for non-active account updates accounts list without changing now.
+    tokenStorage.resetMetrics();
+    final updatedA2 = _sampleAccount(
+      id: a2.id,
+      userId: 'u2',
+      accessToken: 'TOKEN_2_REFRESHED',
+    );
+    await store.updateSingle(updatedA2);
+    expect(tokenStorage.writeCount, 1);
+    expect(tokenStorage.readCount, 0);
+    expect(store.accounts[1].accessToken, 'TOKEN_2_REFRESHED');
+    expect(store.now?.id, a1.id);
+
+    // deleteSingle() removes from memory and adjusts active index without re-hydrating.
+    store.index = 1;
+    store.now = store.accounts[1];
+    tokenStorage.resetMetrics();
+    await store.deleteSingle(a1.id!);
+    expect(tokenStorage.deleteCount, 1);
+    expect(tokenStorage.readCount, 0);
+    expect(store.accounts.length, 2);
+    expect(store.index, 0);
+    expect(store.now?.id, a2.id);
+
+    // Fallback to fetch() when account is missing from memory.
+    final coldStore = AccountStore();
+    coldStore.accountProvider = AccountProvider(tokenStorage: tokenStorage);
+    tokenStorage.resetMetrics();
+    tokenStorage.readDelay = Duration.zero;
+    await coldStore.updateSingle(
+      _sampleAccount(
+        id: a3.id,
+        userId: 'u3',
+        accessToken: 'TOKEN_3_UPDATED',
+      ),
+    );
+    expect(tokenStorage.readCount, 2);
+    expect(coldStore.accounts.length, 2);
+    expect(
+      coldStore.accounts.firstWhere((a) => a.id == a3.id).accessToken,
+      'TOKEN_3_UPDATED',
+    );
+
+    await coldStore.accountProvider.close();
+    await store.accountProvider.close();
+  });
+
+  test(
+      'benchmark: parallel getAllAccount() significantly outperforms serial keystore reads',
+      () async {
+    const accountCount = 6;
+    const keystoreDelay = Duration(milliseconds: 25);
+
+    final provider = AccountProvider(tokenStorage: tokenStorage);
+    await provider.open();
+    final insertedIds = <int>[];
+    for (var i = 0; i < accountCount; i++) {
+      final inserted = await provider.insert(
+        _sampleAccount(
+          userId: 'bench_$i',
+          accessToken: 'BENCH_TOKEN_$i',
+        ),
+      );
+      insertedIds.add(inserted.id!);
+    }
+
+    tokenStorage.readDelay = keystoreDelay;
+
+    // Baseline: serial hydration loop (pre-optimization).
+    tokenStorage.resetMetrics();
+    final serialSw = Stopwatch()..start();
+    for (final id in insertedIds) {
+      await tokenStorage.read(id);
+    }
+    serialSw.stop();
+    final serialReads = tokenStorage.readCount;
+
+    // Post-fix: parallel Future.wait hydration in getAllAccount().
+    tokenStorage.resetMetrics();
+    final parallelSw = Stopwatch()..start();
+    final accounts = await provider.getAllAccount();
+    parallelSw.stop();
+    final parallelReads = tokenStorage.readCount;
+
+    final serialMs = serialSw.elapsedMilliseconds;
+    final parallelMs = parallelSw.elapsedMilliseconds;
+    final speedup = serialMs / (parallelMs == 0 ? 1 : parallelMs);
+    // ignore: avoid_print
+    print(
+      'Benchmark (getAllAccount with $accountCount accounts @ 25ms keystore read): '
+      'serial=${serialMs}ms (reads=$serialReads), '
+      'parallel=${parallelMs}ms (reads=$parallelReads, maxConcurrency=${tokenStorage.maxConcurrentReads}), '
+      'speedup=${speedup.toStringAsFixed(2)}x',
+    );
+
+    expect(accounts.length, accountCount);
+    expect(parallelReads, accountCount);
+    expect(tokenStorage.maxConcurrentReads, accountCount);
+    expect(serialMs, greaterThanOrEqualTo(125));
+    expect(parallelMs, lessThan(100));
+    expect(speedup, greaterThanOrEqualTo(2.0));
+
+    await provider.close();
   });
 }

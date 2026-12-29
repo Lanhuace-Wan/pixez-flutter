@@ -78,7 +78,7 @@ class AccountClient {
   }) async {
     AccountPersist? accountPersist = accountStore.now;
     if (accountPersist == null) {
-      AccountProvider accountProvider = AccountProvider();
+      final accountProvider = accountStore.accountProvider;
       await accountProvider.open();
       final allAccount = await accountProvider.getAllAccount();
       if (allAccount.isNotEmpty) {

@@ -38,18 +38,21 @@ class RefreshTokenInterceptor extends Interceptor {
   final Future<String?> Function()? _tokenLoader;
   final AccountPersist? Function() _currentAccountProvider;
   final int Function() _accountIndexProvider;
+  AccountProvider? _accountProvider;
   final RefreshAuthTokenCallback? _refreshAuthToken;
   final Future<void> Function(AccountPersist account)? _persistAccount;
   final int Function() _nowMillis;
 
   int lastRefreshTime = 0;
   Future<String?>? _refreshFuture;
+  Future<String?>? _tokenLoadFuture;
 
   RefreshTokenInterceptor(
     Dio httpClient, {
     Future<String?> Function()? tokenLoader,
     AccountPersist? Function()? currentAccountProvider,
     int Function()? accountIndexProvider,
+    AccountProvider? accountProvider,
     RefreshAuthTokenCallback? refreshAuthToken,
     Future<void> Function(AccountPersist account)? persistAccount,
     int Function()? nowMillis,
@@ -59,6 +62,7 @@ class RefreshTokenInterceptor extends Interceptor {
         _tokenLoader = tokenLoader,
         _currentAccountProvider = currentAccountProvider ?? (() => null),
         _accountIndexProvider = accountIndexProvider ?? (() => 0),
+        _accountProvider = accountProvider,
         _refreshAuthToken = refreshAuthToken,
         _persistAccount = persistAccount,
         _nowMillis = nowMillis ?? (() => DateTime.now().millisecondsSinceEpoch);
@@ -67,18 +71,33 @@ class RefreshTokenInterceptor extends Interceptor {
     if (_tokenLoader != null) {
       return _tokenLoader();
     }
-    String? token = _currentAccountProvider()?.accessToken; //可能读的时候没有错的快，导致now为null
-    String result;
+    final token = _currentAccountProvider()?.accessToken; //可能读的时候没有错的快，导致now为null
     if (token != null) {
-      result = "Bearer " + token;
-    } else {
-      AccountProvider accountProvider = AccountProvider();
-      await accountProvider.open();
-      final all = await accountProvider.getAllAccount();
-      if (all.isEmpty) return null;
-      result = "Bearer " + all[_accountIndexProvider()].accessToken;
+      return "Bearer $token";
     }
-    return result;
+    final inFlight = _tokenLoadFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _loadFallbackToken();
+    _tokenLoadFuture = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_tokenLoadFuture, future)) {
+        _tokenLoadFuture = null;
+      }
+    }
+  }
+
+  Future<String?> _loadFallbackToken() async {
+    final accountProvider = _accountProvider ??= AccountProvider();
+    await accountProvider.open();
+    final all = await accountProvider.getAllAccount();
+    if (all.isEmpty) return null;
+    final idx = _accountIndexProvider();
+    final safeIndex = (idx >= 0 && idx < all.length) ? idx : 0;
+    return "Bearer ${all[safeIndex].accessToken}";
   }
 
   @override

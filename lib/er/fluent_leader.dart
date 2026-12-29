@@ -84,7 +84,7 @@ class FluentLeader {
           AccountResponse accountResponse =
               Account.fromJson(response.data).response;
           final user = accountResponse.user;
-          AccountProvider accountProvider = new AccountProvider();
+          final accountProvider = accountStore.accountProvider;
           await accountProvider.open();
           var accountPersist = AccountPersist(
               userId: user.id,

@@ -130,6 +130,7 @@ class ApiClient {
           httpClient,
           currentAccountProvider: () => accountStore.now,
           accountIndexProvider: () => accountStore.index,
+          accountProvider: accountStore.accountProvider,
           persistAccount: (account) async =>
               await accountStore.updateSingle(account),
           refreshAuthToken:

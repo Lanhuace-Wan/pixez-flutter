@@ -29,7 +29,7 @@ class _TokenPageState extends State<TokenPage> {
       AccountResponse accountResponse =
           Account.fromJson(response1.data).response;
       final user = accountResponse.user;
-      AccountProvider accountProvider = new AccountProvider();
+      final accountProvider = accountStore.accountProvider;
       await accountProvider.open();
       await accountProvider.deleteByUserId(user.id);
       var accountPersist = AccountPersist(
