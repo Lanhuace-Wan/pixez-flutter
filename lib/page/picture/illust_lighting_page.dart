@@ -20,6 +20,7 @@ import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
@@ -50,6 +51,10 @@ import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
+
+class _OpenTagMenuIntent extends Intent {
+  const _OpenTagMenuIntent();
+}
 
 class IllustLightingPage extends StatefulWidget {
   final int id;
@@ -781,56 +786,78 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
   }
 
   Widget buildRow(BuildContext context, Tags f) {
-    return GestureDetector(
-      onLongPress: () async {
-        HapticUtil.heavy();
-        await _longPressTag(context, f);
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSecondaryContainer,
+    );
+    Future<void> openTagMenu() async {
+      HapticUtil.heavy();
+      await _longPressTag(context, f);
+    }
+
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: I18n.of(context).more): () {
+          openTagMenu();
+        },
       },
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return ResultPage(
-                word: f.name,
-                translatedName: f.translatedName ?? "",
-              );
-            },
-          ),
-        );
-      },
-      child: Container(
-        height: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12.5)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RichText(
-              textAlign: TextAlign.start,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              text: TextSpan(
-                text: "#${f.name}",
-                children: [
-                  TextSpan(
-                    text: " ",
-                    style: Theme.of(context).textTheme.labelMedium,
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.f10, shift: true):
+              _OpenTagMenuIntent(),
+          SingleActivator(LogicalKeyboardKey.contextMenu):
+              _OpenTagMenuIntent(),
+        },
+        child: Actions(
+          actions: {
+            _OpenTagMenuIntent: CallbackAction<_OpenTagMenuIntent>(
+              onInvoke: (_) {
+                openTagMenu();
+                return null;
+              },
+            ),
+          },
+          child: GestureDetector(
+            onLongPress: openTagMenu,
+            child: ActionChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              visualDensity: VisualDensity.standard,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              side: BorderSide.none,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) {
+                      return ResultPage(
+                        word: f.name,
+                        translatedName: f.translatedName ?? "",
+                      );
+                    },
                   ),
-                  if (f.translatedName != null)
-                    TextSpan(
-                      text: "${f.translatedName}",
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                ],
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
+                );
+              },
+              label: Text.rich(
+                TextSpan(
+                  text: "#${f.name}",
+                  children: [
+                    if (f.translatedName != null &&
+                        f.translatedName!.isNotEmpty) ...[
+                      TextSpan(text: " ", style: labelStyle),
+                      TextSpan(text: "${f.translatedName}", style: labelStyle),
+                    ],
+                  ],
+                  style: labelStyle?.copyWith(color: theme.colorScheme.primary),
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

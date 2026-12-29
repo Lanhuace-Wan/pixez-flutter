@@ -14,21 +14,30 @@
  *
  */
 
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/page/user/users_page.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
 class PainterAvatar extends StatefulWidget {
   final String url;
   final int id;
   final GestureTapCallback? onTap;
   final Size? size;
+  final String? semanticLabel;
 
-  const PainterAvatar(
-      {Key? key, required this.url, required this.id, this.onTap, this.size})
-      : super(key: key);
+  const PainterAvatar({
+    Key? key,
+    required this.url,
+    required this.id,
+    this.onTap,
+    this.size,
+    this.semanticLabel,
+  }) : super(key: key);
 
   @override
   _PainterAvatarState createState() => _PainterAvatarState();
@@ -40,6 +49,14 @@ class _PainterAvatarState extends State<PainterAvatar> {
         .push(MaterialPageRoute(builder: (_) {
       return UsersPage(id: widget.id);
     }));
+  }
+
+  void _handleTap() {
+    if (widget.onTap == null) {
+      pushToUserPage();
+    } else {
+      widget.onTap!();
+    }
   }
 
   @override
@@ -55,76 +72,60 @@ class _PainterAvatarState extends State<PainterAvatar> {
       logicalHeight,
       devicePixelRatio,
     );
+    final resolvedLabel =
+        widget.semanticLabel ?? AppLocalizations.of(context)?.painter ?? 'User';
 
-    return GestureDetector(
-        onTap: () {
-          if (widget.onTap == null) {
-            pushToUserPage();
-          } else
-            widget.onTap!();
-        },
-        child: widget.size == null
-            ? CachedNetworkImage(
-                imageUrl: widget.url,
-                memCacheWidth: memCacheWidth,
-                memCacheHeight: memCacheHeight,
-                imageBuilder: (context, imageProvider) => Container(
-                  width: 60.0,
-                  height: 60.0,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    image: DecorationImage(
-                        image: ResizeImage.resizeIfNeeded(
-                          memCacheWidth,
-                          memCacheHeight,
-                          imageProvider,
-                        ),
-                        fit: BoxFit.cover),
+    return Semantics(
+      button: true,
+      label: resolvedLabel,
+      child: Material(
+        type: MaterialType.transparency,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkResponse(
+          onTap: _handleTap,
+          customBorder: const CircleBorder(),
+          containedInkWell: true,
+          highlightShape: BoxShape.circle,
+          radius: math.max(logicalWidth, logicalHeight) / 2,
+          child: SizedBox(
+            width: logicalWidth,
+            height: logicalHeight,
+            child: CachedNetworkImage(
+              imageUrl: widget.url,
+              width: logicalWidth,
+              height: logicalHeight,
+              memCacheWidth: memCacheWidth,
+              memCacheHeight: memCacheHeight,
+              imageBuilder: (context, imageProvider) => Ink(
+                width: logicalWidth,
+                height: logicalHeight,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  image: DecorationImage(
+                    image: ResizeImage.resizeIfNeeded(
+                      memCacheWidth,
+                      memCacheHeight,
+                      imageProvider,
+                    ),
+                    fit: BoxFit.cover,
                   ),
                 ),
-                httpHeaders: Hoster.header(url: widget.url),
-                cacheManager: pixivCacheManager,
-                errorWidget: (context, url, error) => Container(
-                  width: 60.0,
-                  height: 60.0,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest),
+              ),
+              httpHeaders: Hoster.header(url: widget.url),
+              cacheManager: pixivCacheManager,
+              errorWidget: (context, url, error) => Ink(
+                width: logicalWidth,
+                height: logicalHeight,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
-              )
-            : CachedNetworkImage(
-                imageUrl: widget.url,
-                memCacheWidth: memCacheWidth,
-                memCacheHeight: memCacheHeight,
-                cacheManager: pixivCacheManager,
-                errorWidget: (context, url, error) => Container(
-                  width: widget.size!.width,
-                  height: widget.size!.height,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest),
-                ),
-                imageBuilder: (context, imageProvider) => Container(
-                  width: widget.size!.width,
-                  height: widget.size!.height,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    image: DecorationImage(
-                        image: ResizeImage.resizeIfNeeded(
-                          memCacheWidth,
-                          memCacheHeight,
-                          imageProvider,
-                        ),
-                        fit: BoxFit.cover),
-                  ),
-                ),
-                width: widget.size!.width,
-                height: widget.size!.height,
-                httpHeaders: Hoster.header(url: widget.url),
-              ));
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

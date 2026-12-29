@@ -376,13 +376,14 @@ class _IllustCardState extends State<IllustCard> {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: GestureDetector(
-              child: Observer(
-                builder: (_) {
-                  return StarIcon(state: store.state);
-                },
-              ),
-              onTap: _onStar,
+            child: Observer(
+              builder: (_) {
+                return StarIcon(
+                  state: store.state,
+                  tooltip: I18n.of(context).bookmark,
+                  onTap: _onStar,
+                );
+              },
             ),
           ),
         ],
