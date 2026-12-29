@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:pixez/clipboard_plugin.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
@@ -215,8 +216,8 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         context,
         const Duration(milliseconds: 200),
       ),
-      child: IgnorePointer(
-        ignoring: _fullScreen,
+      child: ChromeVisibilityGate(
+        hidden: _fullScreen,
         child: Stack(
           children: [
             Positioned.fill(
@@ -294,8 +295,8 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
         context,
         const Duration(milliseconds: 200),
       ),
-      child: IgnorePointer(
-        ignoring: _fullScreen,
+      child: ChromeVisibilityGate(
+        hidden: _fullScreen,
         child: Stack(
           children: [
             Positioned.fill(
