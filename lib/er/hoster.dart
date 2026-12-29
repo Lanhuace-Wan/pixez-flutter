@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
+import 'package:flutter/foundation.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/models/onezero_response.dart';
@@ -26,33 +28,85 @@ class Hoster {
     'oauth.secure.pixiv.net',
   ];
 
-  static Dio httpClient = Dio(BaseOptions(baseUrl: 'https://1dot1dot1dot1.cloudflare-dns.com'));
+  static const List<String> _imageHosts = ['i.pximg.net', 's.pximg.net'];
 
-  static Future<Dio> createDioClient() async {
+  static Dio httpClient = Dio(
+    BaseOptions(baseUrl: 'https://1dot1dot1dot1.cloudflare-dns.com'),
+  );
+  static Future<Dio>? _dioClientFuture;
+
+  @visibleForTesting
+  static Future<HttpClientAdapter> Function() createAdapterForTest =
+      _createDefaultAdapter;
+
+  static Future<HttpClientAdapter> _createDefaultAdapter() async {
     final compatibleClient = await r.RhttpCompatibleClient.create(
       settings: r.ClientSettings(
         dnsSettings: r.DnsSettings.static(
           overrides: {
-            "1dot1dot1dot1.cloudflare-dns.com": ['104.16.248.249', '104.16.249.249'],
+            "1dot1dot1dot1.cloudflare-dns.com": [
+              '104.16.248.249',
+              '104.16.249.249',
+            ],
           },
         ),
         tlsSettings: r.TlsSettings(verifyCertificates: true, sni: false),
-      )
+      ),
     );
-    httpClient.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
+    return ConversionLayerAdapter(compatibleClient);
+  }
+
+  static Future<Dio> createDioClient() {
+    final cached = _dioClientFuture;
+    if (cached != null) {
+      return cached;
+    }
+    late final Future<Dio> inFlight;
+    inFlight = _initDioClient().catchError((
+      Object error,
+      StackTrace stackTrace,
+    ) {
+      if (identical(_dioClientFuture, inFlight)) {
+        _dioClientFuture = null;
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+    _dioClientFuture = inFlight;
+    return inFlight;
+  }
+
+  static Future<Dio> _initDioClient() async {
+    final adapter = await createAdapterForTest();
+    httpClient.httpClientAdapter = adapter;
     return httpClient;
   }
 
   static Future<void> dnsQueryAll() async {
-    for (var key in ['i.pximg.net', 's.pximg.net']) {
-      await dnsQuery(key);
-    }
+    await _dnsQueryHosts(_imageHosts);
   }
 
   static Future<void> dnsQueryFetcher() async {
-    for (var key in ['i.pximg.net', 's.pximg.net']) {
-      await dnsQuery(key);
+    await _dnsQueryHosts(_imageHosts);
+  }
+
+  static Future<void> _dnsQueryHosts(List<String> hosts) async {
+    try {
+      await createDioClient();
+    } catch (e) {
+      LPrinter.d(e);
+      return;
     }
+    await Future.wait(hosts.map(dnsQuery));
+  }
+
+  @visibleForTesting
+  static void resetForTest() {
+    _dioClientFuture = null;
+    _map = Map();
+    httpClient = Dio(
+      BaseOptions(baseUrl: 'https://1dot1dot1dot1.cloudflare-dns.com'),
+    );
+    createAdapterForTest = _createDefaultAdapter;
   }
 
   static Future<void> initMap() async {
@@ -87,7 +141,7 @@ class Hoster {
         bool allNum = num.every((element) => int.tryParse(element) != null);
         if (allNum) {
           _map[name] = host;
-          Prefer.setString('h_hoster_$name', host);
+          await Prefer.setString('h_hoster_$name', host);
         }
       }
       LPrinter.d(host);

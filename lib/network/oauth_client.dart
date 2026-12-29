@@ -17,8 +17,8 @@
 import 'dart:convert';
 import 'dart:core';
 import 'dart:io';
+
 import 'package:crypto/crypto.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
 import 'package:flutter/foundation.dart';
@@ -26,6 +26,7 @@ import 'package:intl/intl.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/crypto_plugin.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/network/android_device_info_cache.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:rhttp/rhttp.dart' as r;
 
@@ -53,26 +54,29 @@ class OAuthClient {
 
   static final String AUTHORIZATION = "Authorization";
 
+  @visibleForTesting
+  static Future<HttpClientAdapter> Function(r.ClientSettings? settings)?
+  createHttpClientAdapterForTest;
+
   Future<Dio> createDioClient() async {
-    final compatibleClient = await r.RhttpCompatibleClient.create(
-      settings: PixezNetworkSettings.forHost(
-        BASE_OAUTH_URL_HOST,
-        userSetting.oauthNetworkMode,
-        echLookupUrl: userSetting.echLookupUrl,
-        proxyUrl: userSetting.proxyUrl,
-      ),
+    final settings = PixezNetworkSettings.forHost(
+      BASE_OAUTH_URL_HOST,
+      userSetting.oauthNetworkMode,
+      echLookupUrl: userSetting.echLookupUrl,
+      proxyUrl: userSetting.proxyUrl,
     );
-    httpClient.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
-    if (Platform.isAndroid) {
-      try {
-        DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-        AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-        var headers = httpClient.options.headers;
-        headers['User-Agent'] =
-            "PixivAndroidApp/5.0.166 (Android ${androidInfo.version.release}; ${androidInfo.model})";
-        headers['App-OS-Version'] = "Android ${androidInfo.version.release}";
-      } catch (e) {}
-    }
+    final adapterFuture = createHttpClientAdapterForTest != null
+        ? createHttpClientAdapterForTest!(settings)
+        : r.RhttpCompatibleClient.create(settings: settings)
+              .then(ConversionLayerAdapter.new);
+    final androidInfoFuture = AndroidDeviceInfoCache.get();
+    final adapter = await adapterFuture;
+    final androidInfo = await androidInfoFuture;
+    httpClient.httpClientAdapter = adapter;
+    AndroidDeviceInfoCache.applyHeaders(
+      httpClient.options.headers,
+      androidInfo,
+    );
     return httpClient;
   }
 

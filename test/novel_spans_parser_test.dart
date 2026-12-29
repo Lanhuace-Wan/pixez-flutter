@@ -422,7 +422,10 @@ void main() {
     test('removes fixed Future.delayed while keeping compute isolate call', () {
       final storeSource =
           File('lib/page/novel/viewer/novel_store.dart').readAsStringSync();
-      expect(storeSource, contains('compute(buildSpans, parsedResponse)'));
+      expect(
+        storeSource,
+        contains('compute(parseNovelHtmlAndSpans, response.data as String)'),
+      );
       expect(storeSource, isNot(contains('Future.delayed')));
 
       final parserSource = File(
