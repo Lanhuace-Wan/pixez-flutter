@@ -20,6 +20,7 @@ import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/exts.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/models/user_preview.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
@@ -91,6 +92,7 @@ class _PainterCardState extends State<PainterCard> {
                                 child: PixivImage(
                                   _user.novels[i].imageUrls.squareMedium,
                                   fit: BoxFit.cover,
+                                  excludeFromSemantics: true,
                                 ),
                               ),
                               Positioned.fill(
@@ -144,11 +146,15 @@ class _PainterCardState extends State<PainterCard> {
                                 return Image.asset(
                                   Constants.no_h,
                                   fit: BoxFit.cover,
+                                  semanticLabel: I18n.of(context).no_h,
                                 );
                               }
                               return PixivImage(
                                 illust.imageUrls.squareMedium,
                                 fit: BoxFit.cover,
+                                semanticLabel: illust.title.trim().isNotEmpty
+                                    ? illust.title.trim()
+                                    : I18n.of(context).illust,
                               );
                             },
                           ),

@@ -14,10 +14,8 @@
  *
  */
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/pixiv_image.dart';
-import 'package:pixez/er/hoster.dart';
 import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 
@@ -80,13 +78,12 @@ class SpotlightCard extends StatelessWidget {
                   child: SizedBox(
                     height: 150.0,
                     width: 150.0,
-                    child: CachedNetworkImage(
-                      imageUrl: spotlight.thumbnail,
-                      httpHeaders: Hoster.header(url: spotlight.thumbnail),
+                    child: PixivImage(
+                      spotlight.thumbnail,
                       fit: BoxFit.cover,
                       height: 150.0,
-                      cacheManager: pixivCacheManager,
                       width: 150.0,
+                      excludeFromSemantics: true,
                     ),
                   ),
                 ),
