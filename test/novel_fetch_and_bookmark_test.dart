@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_viewer_persist.dart';
@@ -840,16 +841,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       // Error view is shown with retry button.
-      expect(find.text(':('), findsOneWidget);
-      expect(find.byType(TextButton), findsOneWidget);
+      expect(find.byType(AppErrorView), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
 
       // Retry succeeds and renders the novel with restored bookedOffset.
       shouldFail = false;
-      await tester.tap(find.byType(TextButton));
+      await tester.tap(find.text('Retry'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text(':('), findsNothing);
+      expect(find.byType(AppErrorView), findsNothing);
       expect(store.errorMessage, isNull);
       expect(store.novel?.id, 606);
       expect(store.novelTextResponse?.id, '606');

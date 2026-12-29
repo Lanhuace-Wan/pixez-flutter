@@ -572,5 +572,20 @@
   "swap": "Swap",
   "info": "Info",
   "download": "Download",
-  "copy_link": "Copy link"
+  "copy_link": "Copy link",
+  "external_link": "External link",
+  "open": "Open",
+  "series": "Series",
+  "save_image": "Save image",
+  "mute_tag_confirm": "Mute tag \"{name}\"?",
+  "@mute_tag_confirm": {
+    "description": "Confirmation message shown before muting a tag",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Fantasy"
+      }
+    }
+  },
+  "undo": "Undo"
 }

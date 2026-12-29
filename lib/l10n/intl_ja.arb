@@ -478,5 +478,11 @@
   "disable_script_mode": "スクリプトモードを無効にする",
   "apply_script_tooltip": "スクリプトを保存して有効化",
   "script_eval_empty_error": "スクリプトが空または無効なファイル名を返しました。",
-  "script_eval_failed": "スクリプトの実行に失敗しました: {error}"
+  "script_eval_failed": "スクリプトの実行に失敗しました: {error}",
+  "external_link": "外部リンク",
+  "open": "開く",
+  "series": "シリーズ",
+  "save_image": "画像を保存",
+  "mute_tag_confirm": "タグ「{name}」をミュートしますか？",
+  "undo": "元に戻す"
 }

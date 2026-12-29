@@ -482,5 +482,11 @@
   "disable_script_mode": "停用腳本模式",
   "apply_script_tooltip": "儲存並啟用腳本",
   "script_eval_empty_error": "腳本回傳了空檔名或無效檔名。",
-  "script_eval_failed": "腳本執行失敗：{error}"
+  "script_eval_failed": "腳本執行失敗：{error}",
+  "external_link": "外部連結",
+  "open": "開啟",
+  "series": "系列",
+  "save_image": "儲存圖片",
+  "mute_tag_confirm": "封鎖標籤「{name}」？",
+  "undo": "復原"
 }
