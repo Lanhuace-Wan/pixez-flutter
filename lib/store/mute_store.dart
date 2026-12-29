@@ -55,10 +55,25 @@ abstract class _MuteStoreBase with Store {
   List<RegExp> _banTagRegexes = const <RegExp>[];
   bool _hasHashOrEmptyExactTag = false;
 
+  bool _banUserIdsLoaded = false;
+  bool _banTagsLoaded = false;
+  bool _banIllustsLoaded = false;
+  bool _banCommentsLoaded = false;
+
+  Future<void>? _banUserIdsFetching;
+  Future<void>? _banTagsFetching;
+  Future<void>? _banIllustsFetching;
+  Future<void>? _banCommentsFetching;
+
   Set<String> get banUserIdSet => _banUserIdSet;
   Set<int> get banIllustIdSet => _banIllustIdSet;
   Set<String> get banExactTagSet => _banExactTagSet;
   List<RegExp> get banTagRegexes => _banTagRegexes;
+
+  bool get isBanUserIdsLoaded => _banUserIdsLoaded;
+  bool get isBanTagsLoaded => _banTagsLoaded;
+  bool get isBanIllustsLoaded => _banIllustsLoaded;
+  bool get isBanCommentsLoaded => _banCommentsLoaded;
 
   _MuteStoreBase() {}
 
@@ -184,9 +199,9 @@ abstract class _MuteStoreBase with Store {
   Future<void> init() async {
     await Prefer.init();
     fetchBanAI();
-    fetchBanUserIds();
-    fetchBanIllusts();
-    fetchBanTags();
+    fetchBanUserIds(force: true);
+    fetchBanIllusts(force: true);
+    fetchBanTags(force: true);
   }
 
   @action
@@ -204,95 +219,258 @@ abstract class _MuteStoreBase with Store {
   }
 
   @action
-  Future<void> fetchBanUserIds() async {
+  Future<void> fetchBanUserIds({bool force = false}) async {
+    if (!force && _banUserIdsLoaded) {
+      return;
+    }
+    if (!force && _banUserIdsFetching != null) {
+      await _banUserIdsFetching;
+      return;
+    }
+    final fetchFuture = _fetchBanUserIdsInternal();
+    _banUserIdsFetching = fetchFuture;
+    try {
+      await fetchFuture;
+    } finally {
+      if (identical(_banUserIdsFetching, fetchFuture)) {
+        _banUserIdsFetching = null;
+      }
+    }
+  }
+
+  Future<void> _fetchBanUserIdsInternal() async {
     await banUserIdProvider.open();
     List<BanUserIdPersist> userids = await banUserIdProvider.getAllAccount();
     updateBanUserIds(userids);
+    _banUserIdsLoaded = true;
   }
 
   @action
-  Future<void> fetchBanComments() async {
+  Future<void> fetchBanComments({bool force = false}) async {
+    if (!force && _banCommentsLoaded) {
+      return;
+    }
+    if (!force && _banCommentsFetching != null) {
+      await _banCommentsFetching;
+      return;
+    }
+    final fetchFuture = _fetchBanCommentsInternal();
+    _banCommentsFetching = fetchFuture;
+    try {
+      await fetchFuture;
+    } finally {
+      if (identical(_banCommentsFetching, fetchFuture)) {
+        _banCommentsFetching = null;
+      }
+    }
+  }
+
+  Future<void> _fetchBanCommentsInternal() async {
     await banCommentPersistProvider.open();
     List<BanCommentPersist> userids =
         await banCommentPersistProvider.getAllAccount();
     banComments.clear();
     banComments.addAll(userids);
+    _banCommentsLoaded = true;
   }
 
   @action
   Future<void> insertBanUserId(String id, String name) async {
     await banUserIdProvider.open();
-    await banUserIdProvider.insert(BanUserIdPersist()
+    final inserted = await banUserIdProvider.insert(BanUserIdPersist()
       ..userId = id
       ..name = name);
-    await fetchBanUserIds();
+    if (_banUserIdsLoaded) {
+      final existingIndex = inserted.id == null
+          ? -1
+          : banUserIds.indexWhere((element) => element.id == inserted.id);
+      if (existingIndex >= 0) {
+        banUserIds[existingIndex] = inserted;
+        _rebuildBanUserIdIndex();
+      } else {
+        banUserIds.add(inserted);
+        final userId = inserted.userId;
+        if (userId != null) {
+          _banUserIdSet.add(userId);
+        }
+      }
+      revision++;
+    } else {
+      await fetchBanUserIds(force: true);
+    }
   }
 
   @action
   Future<void> deleteBanUserId(int id) async {
     await banUserIdProvider.open();
     await banUserIdProvider.delete(id);
-    await fetchBanUserIds();
+    if (_banUserIdsLoaded) {
+      banUserIds.removeWhere((element) => element.id == id);
+      _rebuildBanUserIdIndex();
+      revision++;
+    } else {
+      await fetchBanUserIds(force: true);
+    }
   }
 
   @action
-  fetchBanTags() async {
+  Future<void> fetchBanTags({bool force = false}) async {
+    if (!force && _banTagsLoaded) {
+      return;
+    }
+    if (!force && _banTagsFetching != null) {
+      await _banTagsFetching;
+      return;
+    }
+    final fetchFuture = _fetchBanTagsInternal();
+    _banTagsFetching = fetchFuture;
+    try {
+      await fetchFuture;
+    } finally {
+      if (identical(_banTagsFetching, fetchFuture)) {
+        _banTagsFetching = null;
+      }
+    }
+  }
+
+  Future<void> _fetchBanTagsInternal() async {
     await banTagProvider.open();
     var results = await banTagProvider.getAllAccount();
     updateBanTags(results);
+    _banTagsLoaded = true;
   }
 
   @action
   insertBanTag(BanTagPersist banTagsPersist) async {
     await banTagProvider.open();
-    await banTagProvider.insert(banTagsPersist);
-    await fetchBanTags();
+    final inserted = await banTagProvider.insert(banTagsPersist);
+    if (_banTagsLoaded) {
+      final existingIndex = inserted.id == null
+          ? -1
+          : banTags.indexWhere((element) => element.id == inserted.id);
+      if (existingIndex >= 0) {
+        banTags[existingIndex] = inserted;
+      } else {
+        banTags.add(inserted);
+      }
+      _rebuildBanTagIndex();
+      revision++;
+    } else {
+      await fetchBanTags(force: true);
+    }
   }
 
   @action
   insertComment(Comment comment) async {
     await banCommentPersistProvider.open();
-    await banCommentPersistProvider.insert(BanCommentPersist(
+    final inserted = await banCommentPersistProvider.insert(BanCommentPersist(
         commentId: comment.id?.toString() ?? "",
         name: comment.user?.name ?? ""));
-    await fetchBanComments();
+    if (_banCommentsLoaded) {
+      final existingIndex = inserted.id == null
+          ? -1
+          : banComments.indexWhere((element) => element.id == inserted.id);
+      if (existingIndex >= 0) {
+        banComments[existingIndex] = inserted;
+      } else {
+        banComments.add(inserted);
+      }
+    } else {
+      await fetchBanComments(force: true);
+    }
   }
 
   @action
   deleteBanTag(int id) async {
     await banTagProvider.open();
     await banTagProvider.delete(id);
-    await fetchBanTags();
+    if (_banTagsLoaded) {
+      banTags.removeWhere((element) => element.id == id);
+      _rebuildBanTagIndex();
+      revision++;
+    } else {
+      await fetchBanTags(force: true);
+    }
   }
 
   @action
-  fetchBanIllusts() async {
+  Future<void> fetchBanIllusts({bool force = false}) async {
+    if (!force && _banIllustsLoaded) {
+      return;
+    }
+    if (!force && _banIllustsFetching != null) {
+      await _banIllustsFetching;
+      return;
+    }
+    final fetchFuture = _fetchBanIllustsInternal();
+    _banIllustsFetching = fetchFuture;
+    try {
+      await fetchFuture;
+    } finally {
+      if (identical(_banIllustsFetching, fetchFuture)) {
+        _banIllustsFetching = null;
+      }
+    }
+  }
+
+  Future<void> _fetchBanIllustsInternal() async {
     await banIllustIdProvider.open();
     var results = await banIllustIdProvider.getAllAccount();
     updateBanIllusts(results);
+    _banIllustsLoaded = true;
   }
 
   @action
   insertBanIllusts(BanIllustIdPersist banIllustIdPersist) async {
     await banIllustIdProvider.open();
-    await banIllustIdProvider.insert(banIllustIdPersist);
-    await fetchBanIllusts();
+    final inserted = await banIllustIdProvider.insert(banIllustIdPersist);
+    if (_banIllustsLoaded) {
+      final existingIndex = inserted.id == null
+          ? -1
+          : banillusts.indexWhere((element) => element.id == inserted.id);
+      if (existingIndex >= 0) {
+        banillusts[existingIndex] = inserted;
+        _rebuildBanIllustIndex();
+      } else {
+        banillusts.add(inserted);
+        final parsed = int.tryParse(inserted.illustId);
+        if (parsed != null) {
+          _banIllustIdSet.add(parsed);
+        }
+      }
+      revision++;
+    } else {
+      await fetchBanIllusts(force: true);
+    }
   }
 
   @action
   deleteBanIllusts(int id) async {
     await banIllustIdProvider.open();
     await banIllustIdProvider.delete(id);
-    await fetchBanIllusts();
+    if (_banIllustsLoaded) {
+      banillusts.removeWhere((element) => element.id == id);
+      _rebuildBanIllustIndex();
+      revision++;
+    } else {
+      await fetchBanIllusts(force: true);
+    }
   }
 
   export(BuildContext context) async {
-    await banUserIdProvider.open();
-    await banIllustIdProvider.open();
-    await banTagProvider.open();
-    final banIllust = await banIllustIdProvider.getAllAccount();
-    final banUser = await banUserIdProvider.getAllAccount();
-    final banTag = await banTagProvider.getAllAccount();
+    await Future.wait([
+      banUserIdProvider.open(),
+      banIllustIdProvider.open(),
+      banTagProvider.open(),
+    ]);
+    final results = await Future.wait([
+      banIllustIdProvider.getAllAccount(),
+      banUserIdProvider.getAllAccount(),
+      banTagProvider.getAllAccount(),
+    ]);
+    final banIllust = results[0] as List<BanIllustIdPersist>;
+    final banUser = results[1] as List<BanUserIdPersist>;
+    final banTag = results[2] as List<BanTagPersist>;
     var entity = {
       "banillustid": banIllust,
       "banuserid": banUser,
@@ -322,24 +500,32 @@ abstract class _MuteStoreBase with Store {
       final banIllust = entity["banillustid"];
       final banUser = entity["banuserid"];
       final banTag = entity["bantag"];
-      await banIllustIdProvider.open();
-      await banUserIdProvider.open();
-      await banTagProvider.open();
+      await Future.wait([
+        banIllustIdProvider.open(),
+        banUserIdProvider.open(),
+        banTagProvider.open(),
+      ]);
+      final insertFutures = <Future<dynamic>>[];
       if (banIllust is List) {
-        await banIllustIdProvider.insertAll(
-            banIllust.map((e) => BanIllustIdPersist.fromJson(e)).toList());
+        insertFutures.add(banIllustIdProvider.insertAll(
+            banIllust.map((e) => BanIllustIdPersist.fromJson(e)).toList()));
       }
       if (banUser is List) {
-        await banUserIdProvider.insertAll(
-            banUser.map((e) => BanUserIdPersist.fromJson(e)).toList());
+        insertFutures.add(banUserIdProvider.insertAll(
+            banUser.map((e) => BanUserIdPersist.fromJson(e)).toList()));
       }
       if (banTag is List) {
-        await banTagProvider
-            .insertAll(banTag.map((e) => BanTagPersist.fromJson(e)).toList());
+        insertFutures.add(banTagProvider
+            .insertAll(banTag.map((e) => BanTagPersist.fromJson(e)).toList()));
       }
-      await fetchBanIllusts();
-      await fetchBanUserIds();
-      await fetchBanTags();
+      if (insertFutures.isNotEmpty) {
+        await Future.wait(insertFutures);
+      }
+      await Future.wait([
+        fetchBanIllusts(force: true),
+        fetchBanUserIds(force: true),
+        fetchBanTags(force: true),
+      ]);
     }
   }
 }

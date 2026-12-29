@@ -7,6 +7,7 @@ final String columnId = 'id';
 final String columnCommentId= 'comment_id';
 final String columnName = 'name';
 final String tableBanComment = 'banComment';
+final String idxBanCommentId = 'idx_bancomment_comment_id';
 
 @JsonSerializable()
 class BanCommentPersist {
@@ -24,21 +25,61 @@ class BanCommentPersist {
 }
 
 class BanCommenProvider {
-  late Database db;
+  Database? _db;
+  Future<void>? _opening;
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, 'banncommentid.db');
-    db = await openDatabase(path, version: 1,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+  bool get isOpen => _db != null && _db!.isOpen;
+
+  Future<void> open({String? path}) async {
+    if (_db != null && _db!.isOpen) return;
+    if (_opening != null) {
+      await _opening;
+      if (_db != null && _db!.isOpen) return;
+    }
+    final openingFuture = _openInternal(path: path);
+    _opening = openingFuture;
+    try {
+      await openingFuture;
+    } finally {
+      if (identical(_opening, openingFuture)) {
+        _opening = null;
+      }
+    }
+  }
+
+  Future<void> _openInternal({String? path}) async {
+    final String dbPath;
+    if (path != null) {
+      dbPath = path;
+    } else {
+      String databasesPath = (await getDatabasesPath());
+      dbPath = join(databasesPath, 'banncommentid.db');
+    }
+    _db = await openDatabase(
+      dbPath,
+      version: 2,
+      onCreate: (Database db, int version) async {
+        await db.execute('''
 create table $tableBanComment ( 
   $columnId integer primary key autoincrement, 
   $columnCommentId text not null,
   $columnName text not null
   )
 ''');
-    });
+        await db.execute(
+          'CREATE INDEX IF NOT EXISTS $idxBanCommentId ON $tableBanComment($columnCommentId)',
+        );
+      },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'CREATE INDEX IF NOT EXISTS $idxBanCommentId ON $tableBanComment($columnCommentId)',
+          );
+        }
+      },
+    );
   }
 
   Future<BanCommentPersist> insert(BanCommentPersist todo) async {
@@ -85,5 +126,11 @@ create table $tableBanComment (
         where: '$columnId = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future<void> close() async {
+    final database = _db;
+    _db = null;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 }
