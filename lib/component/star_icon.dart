@@ -15,6 +15,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
 class StarIcon extends StatefulWidget {
   final int state;
@@ -55,29 +56,35 @@ class _StarIconState extends State<StarIcon> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget content = Material(
-      type: MaterialType.transparency,
-      child: InkResponse(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        customBorder: const CircleBorder(),
-        radius: 24,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: _buildData(state),
+    final resolvedTooltip =
+        widget.tooltip ?? AppLocalizations.of(context)?.bookmark ?? 'Bookmark';
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        toggled: state > 0,
+        label: resolvedTooltip,
+        child: Tooltip(
+          message: resolvedTooltip,
+          excludeFromSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkResponse(
+              onTap: widget.onTap,
+              onLongPress: widget.onLongPress,
+              customBorder: const CircleBorder(),
+              radius: 24,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: _buildData(state),
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
-    if (widget.tooltip != null) {
-      return Tooltip(
-        message: widget.tooltip!,
-        child: content,
-      );
-    }
-    return content;
   }
 
   Widget _buildData(int state) {

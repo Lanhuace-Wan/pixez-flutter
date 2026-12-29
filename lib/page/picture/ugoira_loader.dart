@@ -221,14 +221,23 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                   ),
                   Align(
                     alignment: Alignment.bottomCenter,
-                    child: GestureDetector(
-                      onTap: () {
-                        _store.downloadAndUnzip();
-                      },
-                      child: Container(
-                        height: 72.0,
-                        width: 72.0,
-                        child: Icon(Icons.play_arrow),
+                    child: SizedBox(
+                      height: 72.0,
+                      width: 72.0,
+                      child: Center(
+                        child: IconButton(
+                          tooltip: I18n.of(context).play,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                            minimumSize: const Size(48, 48),
+                          ),
+                          icon: const Icon(Icons.play_arrow),
+                          onPressed: _store.downloadAndUnzip,
+                        ),
                       ),
                     ),
                   ),

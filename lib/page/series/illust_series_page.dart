@@ -388,19 +388,18 @@ class _State extends ConsumerState<IllustSeriesItem> {
                     illust.title,
                     style: Theme.of(context).textTheme.bodyMedium,
                   )),
-                  GestureDetector(
-                    onTap: () async {
-                      illustStore.star(
-                          restrict: userSetting.defaultPrivateLike
-                              ? "private"
-                              : "public");
-                    },
-                    child: Observer(builder: (context) {
-                      return StarIcon(
-                        state: illustStore.state,
-                      );
-                    }),
-                  ),
+                  Observer(builder: (context) {
+                    return StarIcon(
+                      state: illustStore.state,
+                      tooltip: I18n.of(context).bookmark,
+                      onTap: () async {
+                        illustStore.star(
+                            restrict: userSetting.defaultPrivateLike
+                                ? "private"
+                                : "public");
+                      },
+                    );
+                  }),
                 ],
               ))
         ],
