@@ -17,12 +17,12 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/fluent/component/selectable_html.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/user_detail.dart';
 import 'package:pixez/fluent/page/follow/follow_list.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class UserDetailPage extends StatefulWidget {
   final UserDetail userDetail;
@@ -125,13 +125,15 @@ class _UserDetailPageState extends State<UserDetailPage> {
                     HyperlinkButton(
                         child: Text(profile.twitter_account ?? ""),
                         onPressed: () async {
-                          final url = profile.twitter_url;
-                          if (url == null) return;
+                          final uri = parseExternalUrl(profile.twitter_url);
+                          if (uri == null) return;
 
                           try {
-                            await launchUrl(Uri.parse(url));
+                            await launchExternalUri(uri);
                           } catch (e) {
-                            SharePlus.instance.share(ShareParams(text: url));
+                            SharePlus.instance.share(
+                              ShareParams(text: uri.toString()),
+                            );
                           }
                         }),
                   ]),
@@ -155,10 +157,10 @@ class _UserDetailPageState extends State<UserDetailPage> {
                         child: Text(public.pawoo ? 'Link' : 'none'),
                         onPressed: () async {
                           if (!public.pawoo) return;
-                          var url = detail.profile.pawoo_url;
+                          final url = detail.profile.pawoo_url;
                           if (url == null) return;
                           try {
-                            await launchUrl(Uri.parse(url));
+                            await launchExternalUrl(url);
                           } catch (e) {}
                         }),
                   ]),
