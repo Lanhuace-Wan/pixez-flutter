@@ -1,9 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:pixez/fluent/page/account/edit/account_edit_page.dart'
+    as fluent_edit;
+import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
+import 'package:pixez/network/account_client.dart';
+import 'package:pixez/page/account/edit/account_edit_store.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _InMemoryAccountTokenStorage implements AccountTokenStorage {
@@ -33,12 +42,60 @@ class _InMemoryAccountTokenStorage implements AccountTokenStorage {
   }
 }
 
+class _FakeAccountEditStore extends AccountEditStore {
+  int fetchCount = 0;
+  String? lastEmail;
+  String? lastNewPassword;
+  String? lastOldPassword;
+  bool nextResult = true;
+
+  @override
+  Future<bool> fetch(
+    String newMailAddress,
+    newPassword,
+    oldPassword,
+    newUserAccount,
+  ) async {
+    fetchCount++;
+    lastEmail = newMailAddress;
+    lastNewPassword = newPassword as String?;
+    lastOldPassword = oldPassword as String?;
+    return nextResult;
+  }
+}
+
+class _CapturingHttpAdapter implements HttpClientAdapter {
+  int requestCount = 0;
+  RequestOptions? lastRequest;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requestCount++;
+    lastRequest = options;
+    return ResponseBody.fromString(
+      '{"error":false}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 AccountPersist _sampleAccount({
   int? id,
   String userId = '10001',
   String accessToken = 'INERT_ACCESS_TOKEN_MARKER_12345',
   String refreshToken = 'INERT_REFRESH_TOKEN_MARKER_67890',
   String deviceToken = 'INERT_DEVICE_TOKEN_MARKER_ABCDE',
+  String passWord = 'no more',
 }) {
   return AccountPersist(
     id: id,
@@ -47,7 +104,7 @@ AccountPersist _sampleAccount({
     accessToken: accessToken,
     refreshToken: refreshToken,
     deviceToken: deviceToken,
-    passWord: 'no more',
+    passWord: passWord,
     name: 'Test User',
     account: 'test_user',
     mailAddress: 'user@example.invalid',
@@ -184,6 +241,297 @@ create table $tableAccount (
         isNot(contains('INERT_REFRESH_TOKEN_MARKER_67890')));
     expect(rawDbAfterMigration,
         isNot(contains('INERT_DEVICE_TOKEN_MARKER_ABCDE')));
+  });
+
+  test('insert and update do not leave plaintext passwords in account.db',
+      () async {
+    const insertMarker = 'INERT_INSERT_PASSWORD_MARKER_12345';
+    const updateMarker = 'INERT_UPDATE_PASSWORD_MARKER_67890';
+
+    final provider = AccountProvider(tokenStorage: tokenStorage);
+    await provider.open();
+
+    final inserted =
+        await provider.insert(_sampleAccount(passWord: insertMarker));
+    expect(inserted.id, isNotNull);
+
+    final rowsAfterInsert = await provider.db.query(
+      tableAccount,
+      columns: [columnPassWord, columnAccessToken],
+      where: '$columnId = ?',
+      whereArgs: [inserted.id],
+    );
+    expect(rowsAfterInsert.first[columnPassWord], '');
+    expect(rowsAfterInsert.first[columnAccessToken], '');
+
+    inserted.passWord = updateMarker;
+    await provider.update(inserted);
+
+    final rowsAfterUpdate = await provider.db.query(
+      tableAccount,
+      columns: [columnPassWord, columnAccessToken],
+      where: '$columnId = ?',
+      whereArgs: [inserted.id],
+    );
+    expect(rowsAfterUpdate.first[columnPassWord], '');
+    expect(rowsAfterUpdate.first[columnAccessToken], '');
+
+    await provider.close();
+
+    final rawDb = readRawAccountDbBytesAsLatin1();
+    expect(rawDb, isNot(contains(insertMarker)));
+    expect(rawDb, isNot(contains(updateMarker)));
+  });
+
+  test(
+      'open migrates and scrubs legacy plaintext passwords without clobbering migrated tokens',
+      () async {
+    const legacyMarker = 'INERT_LEGACY_PASSWORD_MARKER_54321';
+    final dbPath = p.join(tempDir.path, 'account.db');
+    final legacyDb = await openDatabase(
+      dbPath,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+create table $tableAccount (
+  $columnId integer primary key autoincrement,
+  $columnAccessToken text not null,
+  $columnRefreshToken text not null,
+  $columnDeviceToken text not null,
+  $columnUserId text not null,
+  $columnUserImage text not null,
+  $columnName text not null,
+  $columnPassWord text not null,
+  $columnAccount text not null,
+  $columnMailAddress text not null,
+  $columnIsPremium integer not null,
+  $columnXRestrict integer not null,
+  $columnIsMailAuthorized integer not null
+)
+''');
+      },
+    );
+    final legacyId1 = await legacyDb.insert(
+      tableAccount,
+      _sampleAccount(userId: 'u1', passWord: legacyMarker).toJson(),
+    );
+    final legacyId2 = await legacyDb.insert(
+      tableAccount,
+      _sampleAccount(
+        userId: 'u2',
+        accessToken: '',
+        refreshToken: '',
+        deviceToken: '',
+        passWord: 'no more',
+      ).toJson(),
+    );
+    await legacyDb.close();
+
+    // Pre-seed already-migrated OAuth tokens for account 2.
+    tokenStorage.store[legacyId2] = const AccountTokens(
+      accessToken: 'EXISTING_SECURE_ACCESS_TOKEN',
+      refreshToken: 'EXISTING_SECURE_REFRESH_TOKEN',
+      deviceToken: 'EXISTING_SECURE_DEVICE_TOKEN',
+    );
+
+    final rawBefore = readRawAccountDbBytesAsLatin1();
+    expect(rawBefore, contains(legacyMarker));
+    expect(rawBefore, contains('no more'));
+
+    final provider = AccountProvider(tokenStorage: tokenStorage);
+    await provider.open();
+
+    final rows = await provider.db.query(
+      tableAccount,
+      columns: [columnId, columnPassWord, columnAccessToken],
+      orderBy: '$columnId ASC',
+    );
+    expect(rows.length, 2);
+    expect(rows[0][columnPassWord], '');
+    expect(rows[0][columnAccessToken], '');
+    expect(rows[1][columnPassWord], '');
+
+    // Verify account 1 tokens migrated and account 2 tokens preserved.
+    expect(tokenStorage.store[legacyId1]?.accessToken,
+        'INERT_ACCESS_TOKEN_MARKER_12345');
+    expect(tokenStorage.store[legacyId2]?.accessToken,
+        'EXISTING_SECURE_ACCESS_TOKEN');
+
+    await provider.close();
+
+    final rawAfter = readRawAccountDbBytesAsLatin1();
+    expect(rawAfter, isNot(contains(legacyMarker)));
+    expect(rawAfter, isNot(contains('no more')));
+  });
+
+  test('open scrubs legacy password even when secure storage writes fail',
+      () async {
+    const legacyMarker = 'INERT_FAIL_WRITE_PASSWORD_MARKER_99999';
+    final dbPath = p.join(tempDir.path, 'account.db');
+    final legacyDb = await openDatabase(
+      dbPath,
+      version: 1,
+      onCreate: (db, version) async {
+        await db.execute('''
+create table $tableAccount (
+  $columnId integer primary key autoincrement,
+  $columnAccessToken text not null,
+  $columnRefreshToken text not null,
+  $columnDeviceToken text not null,
+  $columnUserId text not null,
+  $columnUserImage text not null,
+  $columnName text not null,
+  $columnPassWord text not null,
+  $columnAccount text not null,
+  $columnMailAddress text not null,
+  $columnIsPremium integer not null,
+  $columnXRestrict integer not null,
+  $columnIsMailAuthorized integer not null
+)
+''');
+      },
+    );
+    final legacyId = await legacyDb.insert(
+      tableAccount,
+      _sampleAccount(passWord: legacyMarker).toJson(),
+    );
+    await legacyDb.close();
+
+    tokenStorage.failWrites = true;
+    final provider = AccountProvider(tokenStorage: tokenStorage);
+    await provider.open();
+
+    final rows = await provider.db.query(
+      tableAccount,
+      columns: [columnPassWord, columnAccessToken],
+      where: '$columnId = ?',
+      whereArgs: [legacyId],
+    );
+    expect(rows.first[columnPassWord], '');
+    expect(rows.first[columnAccessToken], 'INERT_ACCESS_TOKEN_MARKER_12345');
+
+    await provider.close();
+
+    final rawAfter = readRawAccountDbBytesAsLatin1();
+    expect(rawAfter, isNot(contains(legacyMarker)));
+  });
+
+  test(
+      'AccountClient.accountEdit rejects empty or placeholder fallback password without sending request',
+      () async {
+    final adapter = _CapturingHttpAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'https://accounts.pixiv.net'));
+    dio.httpClientAdapter = adapter;
+    final client = AccountClient(httpClient: dio);
+
+    for (final storedPassword in ['', 'no more']) {
+      accountStore.now = _sampleAccount(passWord: storedPassword);
+      await expectLater(
+        () => client.accountEdit(newMailAddress: 'new@example.invalid'),
+        throwsArgumentError,
+      );
+      expect(adapter.requestCount, 0);
+    }
+  });
+
+  testWidgets(
+      'Fluent AccountEditPage prompts for current password on email save and does not persist new password',
+      (WidgetTester tester) async {
+    const secureStorageChannel =
+        MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+    final secureValues = <String, String>{};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorageChannel, (call) async {
+      final args = (call.arguments as Map?) ?? const {};
+      final key = args['key'] as String?;
+      switch (call.method) {
+        case 'write':
+          if (key != null) {
+            secureValues[key] = (args['value'] as String?) ?? '';
+          }
+          return null;
+        case 'read':
+          return key == null ? null : secureValues[key];
+        case 'delete':
+          if (key != null) {
+            secureValues.remove(key);
+          }
+          return null;
+        default:
+          return null;
+      }
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(secureStorageChannel, null);
+    });
+
+    await tester.runAsync(() async {
+      final provider = AccountProvider(tokenStorage: tokenStorage);
+      await provider.open();
+      accountStore.now = await provider.insert(_sampleAccount(passWord: ''));
+      await provider.close();
+    });
+    final store = _FakeAccountEditStore();
+
+    await tester.pumpWidget(
+      fluent.FluentApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const fluent.Locale('en'),
+        home: fluent_edit.AccountEditPage(accountEditStore: store),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Saving email without stored password prompts for current password.
+    await tester.tap(find.byIcon(fluent.FluentIcons.save));
+    await tester.pumpAndSettle();
+    expect(find.byType(fluent.ContentDialog), findsOneWidget);
+
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(fluent.ContentDialog),
+        matching: find.byType(fluent.PasswordBox),
+      ),
+      'typed_current_pw',
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(fluent.ContentDialog),
+        matching: find.byType(fluent.FilledButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+
+    expect(store.fetchCount, 1);
+    expect(store.lastOldPassword, 'typed_current_pw');
+    expect(accountStore.now!.passWord, '');
+
+    // Changing password does not persist the new password to accountStore.now.
+    await tester.tap(find.byIcon(fluent.FluentIcons.lock));
+    await tester.pumpAndSettle();
+
+    final passwordBoxes = find.descendant(
+      of: find.byType(fluent.ContentDialog),
+      matching: find.byType(fluent.PasswordBox),
+    );
+    await tester.enterText(passwordBoxes.at(1), 'new_secret_pw');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(fluent.ContentDialog),
+        matching: find.byType(fluent.FilledButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 150));
+
+    expect(store.fetchCount, 2);
+    expect(store.lastNewPassword, 'new_secret_pw');
+    expect(accountStore.now!.passWord, '');
   });
 
   test('delete, deleteByUserId, and deleteAll remove secure storage tokens',

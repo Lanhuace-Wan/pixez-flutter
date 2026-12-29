@@ -50,11 +50,6 @@ class _AccountEditPageState extends State<AccountEditPage> {
     _accountController = TextEditingController();
     _oldPasswordController = TextEditingController();
     if (accountStore.now != null) {
-      if (accountStore.now!.isMailAuthorized != 1 &&
-          accountStore.now!.passWord.isNotEmpty &&
-          accountStore.now!.passWord != 'no more') {
-        _oldPasswordController.text = accountStore.now!.passWord;
-      }
       _accountController.text = accountStore.now!.account;
       _emailController.text = accountStore.now!.mailAddress;
     }
@@ -414,10 +409,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       );
       if (!mounted) return;
       if (success) {
-        if (accountStore.now != null) {
-          accountStore.now!.passWord = widget.passwordController.text;
-          accountStore.updateSingle(accountStore.now!);
-        }
         widget.oldPasswordController.text = widget.passwordController.text;
         widget.passwordController.clear();
         Navigator.of(context).pop();

@@ -24,6 +24,10 @@ import 'package:pixez/main.dart';
 import 'package:pixez/page/account/edit/account_edit_store.dart';
 
 class AccountEditPage extends StatefulWidget {
+  final AccountEditStore? accountEditStore;
+
+  const AccountEditPage({super.key, this.accountEditStore});
+
   @override
   _AccountEditPageState createState() => _AccountEditPageState();
 }
@@ -33,18 +37,16 @@ class _AccountEditPageState extends State<AccountEditPage> {
       _oldPasswordController,
       _emailController,
       _accountController;
-  AccountEditStore _accountEditStore = AccountEditStore();
+  late final AccountEditStore _accountEditStore;
 
   @override
   void initState() {
+    _accountEditStore = widget.accountEditStore ?? AccountEditStore();
     _passwordController = TextEditingController();
     _emailController = TextEditingController();
     _accountController = TextEditingController();
     _oldPasswordController = TextEditingController();
     if (accountStore.now != null) {
-      if (accountStore.now!.isMailAuthorized != 1) {
-        _oldPasswordController.text = accountStore.now!.passWord;
-      }
       _accountController.text = accountStore.now!.account;
       _emailController.text = accountStore.now!.mailAddress;
     }
@@ -60,12 +62,20 @@ class _AccountEditPageState extends State<AccountEditPage> {
     super.dispose();
   }
 
+  Future<String?> _promptCurrentPassword() {
+    return showDialog<String>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => const _CurrentPasswordDialog(),
+    );
+  }
+
   Future<void> _save() async {
-    if (_oldPasswordController.text.isEmpty || _emailController.text.isEmpty) {
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
       return;
     }
-    if (_emailController.text.isNotEmpty &&
-        !_emailController.text.contains('@')) {
+    if (!email.contains('@')) {
       BotToast.showCustomText(
         toastBuilder: (_) => Align(
           alignment: Alignment(0, 0.8),
@@ -79,20 +89,29 @@ class _AccountEditPageState extends State<AccountEditPage> {
       );
       return;
     }
+    String currentPassword = _oldPasswordController.text;
+    final bool hadStoredPassword = currentPassword.isNotEmpty;
+    if (!hadStoredPassword) {
+      final entered = await _promptCurrentPassword();
+      if (entered == null || !mounted) return;
+      currentPassword = entered;
+    }
     bool success = await _accountEditStore.fetch(
-      _emailController.text,
+      email,
       null,
-      _oldPasswordController.text,
+      currentPassword,
       null,
     );
+    if (!mounted) return;
     if (success) {
+      if (!hadStoredPassword) {
+        _oldPasswordController.text = currentPassword;
+      }
       if (accountStore.now != null) {
-        if (_emailController.text.isNotEmpty) {
-          accountStore.now!.mailAddress = _emailController.text;
-        }
+        accountStore.now!.mailAddress = email;
         accountStore.updateSingle(accountStore.now!);
       }
-    } else if (mounted) {
+    } else {
       displayInfoBar(
         context,
         builder: (context, close) => InfoBar(
@@ -225,6 +244,81 @@ class _AccountEditPageState extends State<AccountEditPage> {
   }
 }
 
+class _CurrentPasswordDialog extends StatefulWidget {
+  const _CurrentPasswordDialog();
+
+  @override
+  State<_CurrentPasswordDialog> createState() => _CurrentPasswordDialogState();
+}
+
+class _CurrentPasswordDialogState extends State<_CurrentPasswordDialog> {
+  final TextEditingController _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text.isEmpty) {
+      setState(() {
+        _errorText = I18n.of(context).password_required;
+      });
+      return;
+    }
+    Navigator.of(context).pop(_controller.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ContentDialog(
+      title: Text(I18n.of(context).current_password),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InfoLabel(
+            label: I18n.of(context).current_password,
+            child: PasswordBox(
+              autofocus: true,
+              controller: _controller,
+              placeholder: I18n.of(context).current_password,
+              onChanged: (_) {
+                if (_errorText != null) {
+                  setState(() {
+                    _errorText = null;
+                  });
+                }
+              },
+              onEditingComplete: _submit,
+            ),
+          ),
+          if (_errorText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: Text(
+                _errorText!,
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        Button(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(I18n.of(context).cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(I18n.of(context).save),
+        ),
+      ],
+    );
+  }
+}
+
 class _ChangePasswordDialog extends StatefulWidget {
   final TextEditingController oldPasswordController;
   final TextEditingController passwordController;
@@ -261,10 +355,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     );
     if (!mounted) return;
     if (success) {
-      if (accountStore.now != null) {
-        accountStore.now!.passWord = widget.passwordController.text;
-        accountStore.updateSingle(accountStore.now!);
-      }
       widget.oldPasswordController.text = widget.passwordController.text;
       widget.passwordController.clear();
       Navigator.of(context).pop();

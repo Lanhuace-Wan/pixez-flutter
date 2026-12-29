@@ -88,10 +88,18 @@ class AccountClient {
     if (accountPersist == null) {
       throw StateError('No active account available');
     }
+    final fallbackPassword =
+        (accountPersist.passWord.isNotEmpty &&
+                accountPersist.passWord != 'no more')
+            ? accountPersist.passWord
+            : null;
     final effectiveCurrentPassword =
         (currentPassword != null && currentPassword.isNotEmpty)
             ? currentPassword
-            : accountPersist.passWord;
+            : fallbackPassword;
+    if (effectiveCurrentPassword == null || effectiveCurrentPassword.isEmpty) {
+      throw ArgumentError('Current password is required to edit account');
+    }
     await checkDio();
     return httpClient.post(
       "/api/account/edit",

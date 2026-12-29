@@ -156,6 +156,7 @@ create table $tableAccount (
     map[columnAccessToken] = '';
     map[columnRefreshToken] = '';
     map[columnDeviceToken] = '';
+    map[columnPassWord] = '';
     return map;
   }
 
@@ -187,9 +188,10 @@ create table $tableAccount (
         columnAccessToken,
         columnRefreshToken,
         columnDeviceToken,
+        columnPassWord,
       ],
       where:
-          "$columnAccessToken != '' OR $columnRefreshToken != '' OR $columnDeviceToken != ''",
+          "$columnAccessToken != '' OR $columnRefreshToken != '' OR $columnDeviceToken != '' OR $columnPassWord != ''",
     );
     if (rows.isEmpty) {
       return;
@@ -198,27 +200,43 @@ create table $tableAccount (
     for (final row in rows) {
       final id = row[columnId] as int?;
       if (id == null) continue;
-      final tokens = AccountTokens(
-        accessToken: (row[columnAccessToken] as String?) ?? '',
-        refreshToken: (row[columnRefreshToken] as String?) ?? '',
-        deviceToken: (row[columnDeviceToken] as String?) ?? '',
-      );
-      try {
-        await _tokenStorage.write(id, tokens);
+      final accessToken = (row[columnAccessToken] as String?) ?? '';
+      final refreshToken = (row[columnRefreshToken] as String?) ?? '';
+      final deviceToken = (row[columnDeviceToken] as String?) ?? '';
+      final password = (row[columnPassWord] as String?) ?? '';
+      final hasTokens = accessToken.isNotEmpty ||
+          refreshToken.isNotEmpty ||
+          deviceToken.isNotEmpty;
+      final hasPassword = password.isNotEmpty;
+
+      final updates = <String, Object?>{};
+      if (hasTokens) {
+        final tokens = AccountTokens(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          deviceToken: deviceToken,
+        );
+        try {
+          await _tokenStorage.write(id, tokens);
+          updates[columnAccessToken] = '';
+          updates[columnRefreshToken] = '';
+          updates[columnDeviceToken] = '';
+        } catch (_) {
+          // Keep startup non-fatal and preserve unmigrated rows if secure
+          // storage is temporarily unavailable.
+        }
+      }
+      if (hasPassword) {
+        updates[columnPassWord] = '';
+      }
+      if (updates.isNotEmpty) {
         await db.update(
           tableAccount,
-          {
-            columnAccessToken: '',
-            columnRefreshToken: '',
-            columnDeviceToken: '',
-          },
+          updates,
           where: '$columnId = ?',
           whereArgs: [id],
         );
         migratedAny = true;
-      } catch (_) {
-        // Keep startup non-fatal and preserve unmigrated rows if secure
-        // storage is temporarily unavailable.
       }
     }
     if (migratedAny) {
