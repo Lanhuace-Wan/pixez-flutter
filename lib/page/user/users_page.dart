@@ -122,44 +122,40 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Observer(
       builder: (_) {
-        if (muteStore.banUserIds.isNotEmpty) {
-          if (muteStore.banUserIds
-              .map((element) => int.parse(element.userId!))
-              .contains(widget.id)) {
-            return Scaffold(
-              appBar: AppBar(
-                backgroundColor: Colors.transparent,
-                elevation: 0.0,
-              ),
-              extendBodyBehindAppBar: true,
-              extendBody: true,
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text('X_X'),
-                    Text('${widget.id}'),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor:
-                            Theme.of(context).colorScheme.secondary,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onSecondary,
-                      ),
-                      child: Text(I18n.of(context).shielding_settings),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (BuildContext context) => ShieldPage(),
-                          ),
-                        );
-                      },
+        muteStore.revision;
+        if (muteStore.isUserMuted(widget.id)) {
+          return Scaffold(
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0.0,
+            ),
+            extendBodyBehindAppBar: true,
+            extendBody: true,
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Text('X_X'),
+                  Text('${widget.id}'),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.secondary,
+                      foregroundColor:
+                          Theme.of(context).colorScheme.onSecondary,
                     ),
-                  ],
-                ),
+                    child: Text(I18n.of(context).shielding_settings),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (BuildContext context) => ShieldPage(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
-            );
-          }
+            ),
+          );
         }
 
         if (userStore.errorMessage != null && userStore.user == null) {

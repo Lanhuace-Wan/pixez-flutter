@@ -31,6 +31,13 @@ import 'package:pixez_saf/pixez_saf.dart';
 
 part 'mute_store.g.dart';
 
+class _BanTagRegexEntry {
+  final String name;
+  final RegExp regex;
+
+  const _BanTagRegexEntry(this.name, this.regex);
+}
+
 class MuteStore = _MuteStoreBase with _$MuteStore;
 
 abstract class _MuteStoreBase with Store {
@@ -50,9 +57,13 @@ abstract class _MuteStoreBase with Store {
   int revision = 0;
 
   Set<String> _banUserIdSet = <String>{};
+  Map<String, BanUserIdPersist> _banUserIdMap = <String, BanUserIdPersist>{};
   Set<int> _banIllustIdSet = <int>{};
+  Map<int, BanIllustIdPersist> _banIllustIdMap = <int, BanIllustIdPersist>{};
+  Set<String> _banCommentIdSet = <String>{};
   Set<String> _banExactTagSet = <String>{};
   List<RegExp> _banTagRegexes = const <RegExp>[];
+  List<_BanTagRegexEntry> _banTagRegexEntries = const <_BanTagRegexEntry>[];
   bool _hasHashOrEmptyExactTag = false;
 
   bool _banUserIdsLoaded = false;
@@ -67,6 +78,7 @@ abstract class _MuteStoreBase with Store {
 
   Set<String> get banUserIdSet => _banUserIdSet;
   Set<int> get banIllustIdSet => _banIllustIdSet;
+  Set<String> get banCommentIdSet => _banCommentIdSet;
   Set<String> get banExactTagSet => _banExactTagSet;
   List<RegExp> get banTagRegexes => _banTagRegexes;
 
@@ -81,25 +93,59 @@ abstract class _MuteStoreBase with Store {
 
   bool isIllustMuted(int illustId) => _banIllustIdSet.contains(illustId);
 
-  bool matchesBannedTags(Iterable<String> tagNames) {
-    if (_banExactTagSet.isEmpty && _banTagRegexes.isEmpty) {
-      return false;
+  bool isCommentMuted(int? commentId) =>
+      commentId != null && _banCommentIdSet.contains(commentId.toString());
+
+  bool isCommentMutedByUser(Comment comment) {
+    if (isCommentMuted(comment.id)) {
+      return true;
+    }
+    final userId = comment.user?.id;
+    if (userId != null && isUserMuted(userId)) {
+      return true;
+    }
+    return false;
+  }
+
+  BanUserIdPersist? findBannedUser(int userId) =>
+      _banUserIdMap[userId.toString()];
+
+  BanIllustIdPersist? findBannedIllust(int illustId) =>
+      _banIllustIdMap[illustId];
+
+  String? findBannedTag(
+    Iterable<String> tagNames, {
+    bool includeRegex = true,
+  }) {
+    if (!includeRegex) {
+      if (_banExactTagSet.isEmpty) {
+        return null;
+      }
+      for (final name in tagNames) {
+        if (_banExactTagSet.contains(name)) {
+          return name;
+        }
+      }
+      return null;
+    }
+    if (_banExactTagSet.isEmpty && _banTagRegexEntries.isEmpty) {
+      return null;
     }
     if (_banExactTagSet.isNotEmpty) {
       for (final name in tagNames) {
         if (_banExactTagSet.contains(name)) {
-          return true;
+          return name;
         }
       }
     }
-    if (!_hasHashOrEmptyExactTag && _banTagRegexes.isEmpty) {
-      return false;
+    if (!_hasHashOrEmptyExactTag && _banTagRegexEntries.isEmpty) {
+      return null;
     }
-    if (_banTagRegexes.isNotEmpty) {
-      for (final regex in _banTagRegexes) {
+    if (_banTagRegexEntries.isNotEmpty) {
+      for (final entry in _banTagRegexEntries) {
         for (final name in tagNames) {
-          if (regex.hasMatch(name)) {
-            return true;
+          if (entry.regex.hasMatch(name)) {
+            return entry.name;
           }
         }
       }
@@ -111,30 +157,45 @@ abstract class _MuteStoreBase with Store {
     }
     final allText = buffer.toString();
     if (_hasHashOrEmptyExactTag && _banExactTagSet.contains(allText)) {
-      return true;
+      return allText;
     }
-    for (final regex in _banTagRegexes) {
-      if (regex.hasMatch(allText)) {
-        return true;
+    for (final entry in _banTagRegexEntries) {
+      if (entry.regex.hasMatch(allText)) {
+        return entry.name;
       }
     }
-    return false;
+    return null;
   }
 
+  bool matchesBannedTags(Iterable<String> tagNames) =>
+      findBannedTag(tagNames, includeRegex: true) != null;
+
   void _rebuildBanUserIdIndex() {
-    final next = <String>{};
+    final nextSet = <String>{};
+    final nextMap = <String, BanUserIdPersist>{};
     for (final item in banUserIds) {
       final userId = item.userId;
       if (userId != null) {
-        next.add(userId);
+        nextSet.add(userId);
+        nextMap.putIfAbsent(userId, () => item);
       }
     }
-    _banUserIdSet = next;
+    _banUserIdSet = nextSet;
+    _banUserIdMap = nextMap;
+  }
+
+  void _rebuildBanCommentIndex() {
+    final next = <String>{};
+    for (final item in banComments) {
+      next.add(item.commentId);
+    }
+    _banCommentIdSet = next;
   }
 
   void _rebuildBanTagIndex() {
     final nextExact = <String>{};
     final nextRegexes = <RegExp>[];
+    final nextRegexEntries = <_BanTagRegexEntry>[];
     final activePatterns = <String>{};
     var hasHashOrEmpty = false;
 
@@ -150,6 +211,7 @@ abstract class _MuteStoreBase with Store {
         final regex = BanTagRegexCache.compile(pattern);
         if (regex != null) {
           nextRegexes.add(regex);
+          nextRegexEntries.add(_BanTagRegexEntry(name, regex));
         }
       }
     }
@@ -157,18 +219,23 @@ abstract class _MuteStoreBase with Store {
     BanTagRegexCache.retainPatterns(activePatterns);
     _banExactTagSet = nextExact;
     _banTagRegexes = List<RegExp>.unmodifiable(nextRegexes);
+    _banTagRegexEntries =
+        List<_BanTagRegexEntry>.unmodifiable(nextRegexEntries);
     _hasHashOrEmptyExactTag = hasHashOrEmpty;
   }
 
   void _rebuildBanIllustIndex() {
-    final next = <int>{};
+    final nextSet = <int>{};
+    final nextMap = <int, BanIllustIdPersist>{};
     for (final item in banillusts) {
       final parsed = int.tryParse(item.illustId);
       if (parsed != null) {
-        next.add(parsed);
+        nextSet.add(parsed);
+        nextMap.putIfAbsent(parsed, () => item);
       }
     }
-    _banIllustIdSet = next;
+    _banIllustIdSet = nextSet;
+    _banIllustIdMap = nextMap;
   }
 
   @action
@@ -192,6 +259,14 @@ abstract class _MuteStoreBase with Store {
     banillusts.clear();
     banillusts.addAll(results);
     _rebuildBanIllustIndex();
+    revision++;
+  }
+
+  @action
+  void updateBanComments(List<BanCommentPersist> results) {
+    banComments.clear();
+    banComments.addAll(results);
+    _rebuildBanCommentIndex();
     revision++;
   }
 
@@ -269,8 +344,7 @@ abstract class _MuteStoreBase with Store {
     await banCommentPersistProvider.open();
     List<BanCommentPersist> userids =
         await banCommentPersistProvider.getAllAccount();
-    banComments.clear();
-    banComments.addAll(userids);
+    updateBanComments(userids);
     _banCommentsLoaded = true;
   }
 
@@ -292,6 +366,7 @@ abstract class _MuteStoreBase with Store {
         final userId = inserted.userId;
         if (userId != null) {
           _banUserIdSet.add(userId);
+          _banUserIdMap.putIfAbsent(userId, () => inserted);
         }
       }
       revision++;
@@ -372,9 +447,12 @@ abstract class _MuteStoreBase with Store {
           : banComments.indexWhere((element) => element.id == inserted.id);
       if (existingIndex >= 0) {
         banComments[existingIndex] = inserted;
+        _rebuildBanCommentIndex();
       } else {
         banComments.add(inserted);
+        _banCommentIdSet.add(inserted.commentId);
       }
+      revision++;
     } else {
       await fetchBanComments(force: true);
     }
@@ -436,6 +514,7 @@ abstract class _MuteStoreBase with Store {
         final parsed = int.tryParse(inserted.illustId);
         if (parsed != null) {
           _banIllustIdSet.add(parsed);
+          _banIllustIdMap.putIfAbsent(parsed, () => inserted);
         }
       }
       revision++;

@@ -309,6 +309,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
           ),
           body: Observer(
             builder: (_) {
+              muteStore.revision;
               final banWidget = banLogic(context);
               if (banWidget != null) {
                 return banWidget;
@@ -330,10 +331,23 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
 
   Widget? banLogic(BuildContext context) {
     if (tempView) return null;
-    for (var i in muteStore.banillusts) {
-      if (i.illustId == widget.id.toString()) {
+    final bannedIllust = muteStore.findBannedIllust(widget.id);
+    if (bannedIllust != null) {
+      return BanPage(
+        name: "${I18n.of(context).illust}\n${bannedIllust.name}\n",
+        onPressed: () {
+          setState(() {
+            tempView = true;
+          });
+        },
+      );
+    }
+    final illust = _illustStore.illusts;
+    if (illust != null) {
+      final bannedUser = muteStore.findBannedUser(illust.user.id);
+      if (bannedUser != null) {
         return BanPage(
-          name: "${I18n.of(context).illust}\n${i.name}\n",
+          name: "${I18n.of(context).painter}\n${bannedUser.name}\n",
           onPressed: () {
             setState(() {
               tempView = true;
@@ -341,45 +355,19 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
           },
         );
       }
-    }
-    if (_illustStore.illusts != null) {
-      for (var j in muteStore.banUserIds) {
-        if (j.userId == _illustStore.illusts!.user.id.toString()) {
-          return BanPage(
-            name: "${I18n.of(context).painter}\n${j.name}\n",
-            onPressed: () {
-              setState(() {
-                tempView = true;
-              });
-            },
-          );
-        }
-      }
-      for (var t in muteStore.banTags) {
-        final tags = _illustStore.illusts!.tags;
-        for (var t1 in tags) {
-          if (t.isRegexMatch(t1.name)) {
-            return BanPage(
-              name: "${I18n.of(context).tag}\n${t.name}\n",
-              onPressed: () {
-                setState(() {
-                  tempView = true;
-                });
-              },
-            );
-          }
-        }
-        final allText = tags.map((e) => '#${e.name}').join('');
-        if (t.isRegexMatch(allText)) {
-          return BanPage(
-            name: "${I18n.of(context).tag}\n${t.name}\n",
-            onPressed: () {
-              setState(() {
-                tempView = true;
-              });
-            },
-          );
-        }
+      final bannedTag = muteStore.findBannedTag(
+        illust.tags.map((e) => e.name),
+        includeRegex: true,
+      );
+      if (bannedTag != null) {
+        return BanPage(
+          name: "${I18n.of(context).tag}\n$bannedTag\n",
+          onPressed: () {
+            setState(() {
+              tempView = true;
+            });
+          },
+        );
       }
     }
     return null;

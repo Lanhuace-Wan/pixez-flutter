@@ -105,33 +105,30 @@ class _UsersPageState extends State<UsersPage>
     super.build(context);
     return Observer(
       builder: (_) {
-        if (muteStore.banUserIds.isNotEmpty) {
-          if (muteStore.banUserIds
-              .map((element) => int.parse(element.userId!))
-              .contains(widget.id)) {
-            return ScaffoldPage(
-              content: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text('X_X'),
-                    Text('${widget.id}'),
-                    FilledButton(
-                      child: Text(I18n.of(context).shielding_settings),
-                      onPressed: () {
-                        Leader.push(
-                          context,
-                          ShieldPage(),
-                          icon: Icon(FluentIcons.settings),
-                          title: Text(I18n.of(context).shielding_settings),
-                        );
-                      },
-                    ),
-                  ],
-                ),
+        muteStore.revision;
+        if (muteStore.isUserMuted(widget.id)) {
+          return ScaffoldPage(
+            content: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Text('X_X'),
+                  Text('${widget.id}'),
+                  FilledButton(
+                    child: Text(I18n.of(context).shielding_settings),
+                    onPressed: () {
+                      Leader.push(
+                        context,
+                        ShieldPage(),
+                        icon: Icon(FluentIcons.settings),
+                        title: Text(I18n.of(context).shielding_settings),
+                      );
+                    },
+                  ),
+                ],
               ),
-            );
-          }
+            ),
+          );
         }
 
         if (userStore.errorMessage != null) {
