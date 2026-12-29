@@ -32,6 +32,7 @@ abstract class _AccountStoreBase with Store {
   bool feching = false;
 
   ObservableList<AccountPersist> accounts = ObservableList();
+  Future<void>? _fetchFuture;
 
   @action
   select(int index) async {
@@ -44,25 +45,84 @@ abstract class _AccountStoreBase with Store {
   deleteAll() async {
     await accountProvider.open();
     await accountProvider.deleteAll();
+    accounts.clear();
+    index = 0;
     now = null;
+  }
+
+  int _findAccountIndex(AccountPersist accountPersist) {
+    if (accountPersist.id != null) {
+      final byId = accounts.indexWhere((a) => a.id == accountPersist.id);
+      if (byId != -1) {
+        return byId;
+      }
+    }
+    return accounts.indexWhere((a) => a.userId == accountPersist.userId);
   }
 
   @action
   updateSingle(AccountPersist accountPersist) async {
     await accountProvider.open();
     await accountProvider.update(accountPersist);
-    await fetch();
+    final existingIndex = _findAccountIndex(accountPersist);
+    if (existingIndex != -1) {
+      accounts[existingIndex] = accountPersist;
+      if (now?.id == accountPersist.id ||
+          (accountPersist.id == null && now?.userId == accountPersist.userId) ||
+          index == existingIndex) {
+        now = accountPersist;
+      }
+    } else {
+      await fetch();
+    }
   }
 
   @action
   deleteSingle(int id) async {
     await accountProvider.open();
     await accountProvider.delete(id);
-    await fetch();
+    final existingIndex = accounts.indexWhere((a) => a.id == id);
+    if (existingIndex == -1) {
+      await fetch();
+      return;
+    }
+    accounts.removeAt(existingIndex);
+    if (accounts.isEmpty) {
+      index = 0;
+      now = null;
+      return;
+    }
+    int nextIndex = index;
+    if (existingIndex < nextIndex) {
+      nextIndex -= 1;
+    }
+    if (nextIndex >= accounts.length) {
+      nextIndex = accounts.length - 1;
+    } else if (nextIndex < 0) {
+      nextIndex = 0;
+    }
+    index = nextIndex;
+    now = accounts[nextIndex];
   }
 
   @action
   Future<void> fetch() async {
+    final inFlight = _fetchFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _fetchInternal();
+    _fetchFuture = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_fetchFuture, future)) {
+        _fetchFuture = null;
+      }
+    }
+  }
+
+  Future<void> _fetchInternal() async {
     feching = true;
     try {
       await accountProvider.open();
@@ -72,10 +132,16 @@ abstract class _AccountStoreBase with Store {
       await Prefer.init();
       var i = Prefer.getInt('account_select_num');
       if (list.isNotEmpty) {
-        index = i ?? 0;
-        now = list[i ?? 0];
+        final selectedIndex = (i != null && i >= 0 && i < list.length) ? i : 0;
+        index = selectedIndex;
+        now = list[selectedIndex];
+      } else {
+        index = 0;
+        now = null;
       }
-    } catch (e) {}
-    feching = false;
+    } catch (e) {
+    } finally {
+      feching = false;
+    }
   }
 }
