@@ -202,17 +202,22 @@ class _IllustRowPageState extends State<IllustRowPage>
         },
         child: Observer(
           builder: (context) {
-            final isBookmarked = _illustStore.state != 0;
+            final isPending = _illustStore.state == 1;
+            final isBookmarked = _illustStore.state == 2;
             return Visibility(
               visible: _illustStore.errorMessage == null,
               child: PixEzFab(
                 heroTag: widget.id,
-                semanticLabel: isBookmarked
-                    ? I18n.of(context).bookmarked
-                    : I18n.of(context).bookmark,
+                semanticLabel: isPending
+                    ? I18n.of(context).bookmarking
+                    : (isBookmarked
+                        ? I18n.of(context).bookmarked
+                        : I18n.of(context).bookmark),
                 toggled: isBookmarked,
                 showTooltip: false,
-                onPressed: () async {
+                onPressed: isPending
+                    ? null
+                    : () async {
                   if (userSetting.saveAfterStar && (_illustStore.state == 0)) {
                     saveStore.saveImage(_illustStore.illusts!);
                   }

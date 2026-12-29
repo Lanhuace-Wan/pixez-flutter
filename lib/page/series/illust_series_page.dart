@@ -471,7 +471,6 @@ class _State extends ConsumerState<IllustSeriesItem> {
                     builder: (context) {
                       return StarIcon(
                         state: illustStore.state,
-                        tooltip: I18n.of(context).bookmark,
                         onTap: () async {
                           illustStore.star(
                             restrict: userSetting.defaultPrivateLike

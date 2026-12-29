@@ -537,5 +537,13 @@
         "example": "SyntaxError"
       }
     }
-  }
+  },
+  "bookmarking": "Bookmarking...",
+  "theme_color_cyan": "Cyan",
+  "theme_color_pink": "Pink",
+  "theme_color_green": "Green",
+  "theme_color_brown": "Brown",
+  "theme_color_purple": "Purple",
+  "theme_color_blue": "Blue",
+  "theme_color_sakura_pink": "Sakura Pink"
 }

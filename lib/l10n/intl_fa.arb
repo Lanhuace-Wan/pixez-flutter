@@ -416,5 +416,13 @@
   "disable_script_mode": "Disable script mode",
   "apply_script_tooltip": "Save and enable script",
   "script_eval_empty_error": "Script returned an empty or invalid filename.",
-  "script_eval_failed": "Script evaluation failed: {error}"
+  "script_eval_failed": "Script evaluation failed: {error}",
+  "bookmarking": "در حال نشانک‌گذاری...",
+  "theme_color_cyan": "فیروزه‌ای",
+  "theme_color_pink": "صورتی",
+  "theme_color_green": "سبز",
+  "theme_color_brown": "قهوه‌ای",
+  "theme_color_purple": "بنفش",
+  "theme_color_blue": "آبی",
+  "theme_color_sakura_pink": "صورتی ساکورا"
 }

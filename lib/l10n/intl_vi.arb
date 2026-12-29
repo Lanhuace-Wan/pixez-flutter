@@ -447,5 +447,13 @@
   "disable_script_mode": "Disable script mode",
   "apply_script_tooltip": "Save and enable script",
   "script_eval_empty_error": "Script returned an empty or invalid filename.",
-  "script_eval_failed": "Script evaluation failed: {error}"
+  "script_eval_failed": "Script evaluation failed: {error}",
+  "bookmarking": "Đang đánh dấu...",
+  "theme_color_cyan": "Xanh lơ",
+  "theme_color_pink": "Hồng",
+  "theme_color_green": "Xanh lục",
+  "theme_color_brown": "Nâu",
+  "theme_color_purple": "Tím",
+  "theme_color_blue": "Xanh lam",
+  "theme_color_sakura_pink": "Hồng anh đào"
 }

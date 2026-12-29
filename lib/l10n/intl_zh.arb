@@ -489,5 +489,13 @@
   "disable_script_mode": "禁用脚本模式",
   "apply_script_tooltip": "保存并启用脚本",
   "script_eval_empty_error": "脚本返回了空文件名或无效文件名。",
-  "script_eval_failed": "脚本执行失败：{error}"
+  "script_eval_failed": "脚本执行失败：{error}",
+  "bookmarking": "收藏中…",
+  "theme_color_cyan": "青色",
+  "theme_color_pink": "粉色",
+  "theme_color_green": "绿色",
+  "theme_color_brown": "棕色",
+  "theme_color_purple": "紫色",
+  "theme_color_blue": "蓝色",
+  "theme_color_sakura_pink": "樱花粉"
 }
