@@ -66,11 +66,13 @@ abstract class _MuteStoreBase with Store {
   List<_BanTagRegexEntry> _banTagRegexEntries = const <_BanTagRegexEntry>[];
   bool _hasHashOrEmptyExactTag = false;
 
+  bool _banAILoaded = false;
   bool _banUserIdsLoaded = false;
   bool _banTagsLoaded = false;
   bool _banIllustsLoaded = false;
   bool _banCommentsLoaded = false;
 
+  Future<void>? _banAIFetching;
   Future<void>? _banUserIdsFetching;
   Future<void>? _banTagsFetching;
   Future<void>? _banIllustsFetching;
@@ -82,6 +84,7 @@ abstract class _MuteStoreBase with Store {
   Set<String> get banExactTagSet => _banExactTagSet;
   List<RegExp> get banTagRegexes => _banTagRegexes;
 
+  bool get isBanAILoaded => _banAILoaded;
   bool get isBanUserIdsLoaded => _banUserIdsLoaded;
   bool get isBanTagsLoaded => _banTagsLoaded;
   bool get isBanIllustsLoaded => _banIllustsLoaded;
@@ -238,36 +241,144 @@ abstract class _MuteStoreBase with Store {
     _banIllustIdMap = nextMap;
   }
 
+  bool _setEquals<T>(Set<T> a, Set<T> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (final value in a) {
+      if (!b.contains(value)) return false;
+    }
+    return true;
+  }
+
+  bool _stringListEquals(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  bool _banUserIdRowsEqual(
+    List<BanUserIdPersist> a,
+    List<BanUserIdPersist> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].userId != b[i].userId ||
+          a[i].name != b[i].name) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _banTagRowsEqual(List<BanTagPersist> a, List<BanTagPersist> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].name != b[i].name ||
+          a[i].translateName != b[i].translateName) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _banIllustRowsEqual(
+    List<BanIllustIdPersist> a,
+    List<BanIllustIdPersist> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].illustId != b[i].illustId ||
+          a[i].name != b[i].name) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool _banCommentRowsEqual(
+    List<BanCommentPersist> a,
+    List<BanCommentPersist> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].commentId != b[i].commentId ||
+          a[i].name != b[i].name) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   @action
   void updateBanUserIds(List<BanUserIdPersist> userids) {
+    if (_banUserIdRowsEqual(banUserIds, userids)) {
+      return;
+    }
+    final prevSet = _banUserIdSet;
     banUserIds.clear();
     banUserIds.addAll(userids);
     _rebuildBanUserIdIndex();
-    revision++;
+    if (!_setEquals(prevSet, _banUserIdSet)) {
+      revision++;
+    }
   }
 
   @action
   void updateBanTags(List<BanTagPersist> results) {
+    if (_banTagRowsEqual(banTags, results)) {
+      return;
+    }
+    final prevExact = _banExactTagSet;
+    final prevRegexPatterns =
+        _banTagRegexes.map((r) => r.pattern).toList(growable: false);
     banTags.clear();
     banTags.addAll(results);
     _rebuildBanTagIndex();
-    revision++;
+    final nextRegexPatterns =
+        _banTagRegexes.map((r) => r.pattern).toList(growable: false);
+    if (!_setEquals(prevExact, _banExactTagSet) ||
+        !_stringListEquals(prevRegexPatterns, nextRegexPatterns)) {
+      revision++;
+    }
   }
 
   @action
   void updateBanIllusts(List<BanIllustIdPersist> results) {
+    if (_banIllustRowsEqual(banillusts, results)) {
+      return;
+    }
+    final prevSet = _banIllustIdSet;
     banillusts.clear();
     banillusts.addAll(results);
     _rebuildBanIllustIndex();
-    revision++;
+    if (!_setEquals(prevSet, _banIllustIdSet)) {
+      revision++;
+    }
   }
 
   @action
   void updateBanComments(List<BanCommentPersist> results) {
+    if (_banCommentRowsEqual(banComments, results)) {
+      return;
+    }
+    final prevSet = _banCommentIdSet;
     banComments.clear();
     banComments.addAll(results);
     _rebuildBanCommentIndex();
-    revision++;
+    if (!_setEquals(prevSet, _banCommentIdSet)) {
+      revision++;
+    }
   }
 
   @action
@@ -280,17 +391,55 @@ abstract class _MuteStoreBase with Store {
   }
 
   @action
+  Future<void> ensureBanAILoaded() async {
+    if (_banAILoaded) {
+      return;
+    }
+    if (_banAIFetching != null) {
+      await _banAIFetching;
+      return;
+    }
+    final fetchFuture = fetchBanAI();
+    _banAIFetching = fetchFuture;
+    try {
+      await fetchFuture;
+    } finally {
+      if (identical(_banAIFetching, fetchFuture)) {
+        _banAIFetching = null;
+      }
+    }
+  }
+
+  @action
+  Future<void> ensureBanUserIdsLoaded() => fetchBanUserIds(force: false);
+
+  @action
+  Future<void> ensureBanIllustsLoaded() => fetchBanIllusts(force: false);
+
+  @action
+  Future<void> ensureBanTagsLoaded() => fetchBanTags(force: false);
+
+  @action
+  Future<void> ensureBanCommentsLoaded() => fetchBanComments(force: false);
+
+  @action
   Future<void> changeBanAI(bool value) async {
     await Prefer.setBool("ban_ai_illust", value);
-    banAIIllust = value;
-    revision++;
+    _banAILoaded = true;
+    if (banAIIllust != value) {
+      banAIIllust = value;
+      revision++;
+    }
   }
 
   @action
   Future<void> fetchBanAI() async {
     final result = Prefer.getBool("ban_ai_illust") ?? false;
-    banAIIllust = result;
-    revision++;
+    _banAILoaded = true;
+    if (banAIIllust != result) {
+      banAIIllust = result;
+      revision++;
+    }
   }
 
   @action

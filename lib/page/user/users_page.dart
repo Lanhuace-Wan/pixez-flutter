@@ -108,7 +108,7 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     });
     super.initState();
     userStore.firstFetch();
-    muteStore.fetchBanUserIds();
+    muteStore.ensureBanUserIdsLoaded();
   }
 
   @override
