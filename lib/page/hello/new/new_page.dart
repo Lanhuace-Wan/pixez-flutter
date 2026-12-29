@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/hello/new/illust/new_illust_page.dart';
@@ -101,8 +102,8 @@ class _NewPageState extends State<NewPage>
                   ),
                 ]),
             actions: <Widget>[
-              IconButton(
-                tooltip: I18n.of(context).account,
+              PixEzIconButton(
+                semanticLabel: I18n.of(context).account,
                 constraints: const BoxConstraints(
                   minWidth: 48.0,
                   minHeight: 48.0,

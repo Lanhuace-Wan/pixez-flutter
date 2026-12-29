@@ -24,6 +24,7 @@ import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/models/illust_persist.dart';
 import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -137,9 +138,9 @@ class HistoryPage extends HookConsumerWidget {
       appBar: AppBar(
         title: Text(I18n.of(context).history),
         actions: <Widget>[
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: "${I18n.of(context).delete} ${I18n.of(context).all}",
+            semanticLabel: "${I18n.of(context).delete} ${I18n.of(context).all}",
             onPressed: () {
               _cleanAll(context, ref);
             },
@@ -172,9 +173,9 @@ class HistoryPage extends HookConsumerWidget {
                     if (value.text.isEmpty) {
                       return const SizedBox.shrink();
                     }
-                    return IconButton(
+                    return PixEzIconButton(
                       icon: const Icon(Icons.close),
-                      tooltip: I18n.of(context).cancel,
+                      semanticLabel: I18n.of(context).cancel,
                       onPressed: clearSearch,
                     );
                   },

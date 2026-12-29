@@ -6,6 +6,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/er/leader.dart';
@@ -67,7 +68,8 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
       appBar: AppBar(
         actions: [
           Builder(builder: (context) {
-            return IconButton(
+            return PixEzIconButton(
+              semanticLabel: I18n.of(context).share,
               onPressed: () {
                 final userId = model?.illustSeriesDetail?.user?.id;
                 final seriesId = model?.illustSeriesDetail?.id;
@@ -81,7 +83,7 @@ class _IllustSeriesPageState extends ConsumerState<IllustSeriesPage> {
                   SharePlus.instance.share(ShareParams(text: link, sharePositionOrigin: pos));
                 }
               },
-              icon: Icon(Icons.share),
+              icon: const Icon(Icons.share),
             );
           })
         ],

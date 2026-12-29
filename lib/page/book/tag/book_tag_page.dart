@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -52,7 +53,8 @@ class _BookTagPageState extends State<BookTagPage>
         builder: (context) {
           return Scaffold(
             appBar: AppBar(
-              leading: IconButton(
+              leading: PixEzIconButton(
+                semanticLabel: I18n.of(context).close,
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   setState(() {
@@ -62,7 +64,8 @@ class _BookTagPageState extends State<BookTagPage>
               ),
               title: Text(I18n.of(context).favorited_tag),
               actions: [
-                IconButton(
+                PixEzIconButton(
+                  semanticLabel: I18n.of(context).save,
                   icon: const Icon(Icons.save),
                   onPressed: () {
                     setState(() {
@@ -126,7 +129,8 @@ class _BookTagPageState extends State<BookTagPage>
             ],
           ),
           actions: [
-            IconButton(
+            PixEzIconButton(
+              semanticLabel: I18n.of(context).edit,
               icon: const Icon(Icons.edit),
               onPressed: () {
                 setState(() {

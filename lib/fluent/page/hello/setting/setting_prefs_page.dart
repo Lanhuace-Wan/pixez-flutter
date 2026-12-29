@@ -2,6 +2,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 
 class SettingPrefsPage extends StatefulWidget {
@@ -91,7 +92,8 @@ class _SettingPrefsPageState extends State<SettingPrefsPage> {
 
   Widget _buildRow(String title,
       {String? subtitle, GestureTapCallback? onTap}) {
-    return IconButton(
+    return PixEzFluentIconButton(
+      semanticLabel: title.isNotEmpty ? title : I18n.of(context).setting,
       onPressed: () {
         onTap?.call();
       },
@@ -196,7 +198,9 @@ class SettingSelectRow extends StatefulWidget {
 class _SettingSelectRowState extends State<SettingSelectRow> {
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return PixEzFluentIconButton(
+      semanticLabel:
+          widget.title.isNotEmpty ? widget.title : I18n.of(context).setting,
       onPressed: () {
         widget.onTap?.call();
       },
@@ -235,7 +239,9 @@ class SettingRow extends StatefulWidget {
 class _SettingRowState extends State<SettingRow> {
   @override
   Widget build(BuildContext context) {
-    return IconButton(
+    return PixEzFluentIconButton(
+      semanticLabel:
+          widget.title.isNotEmpty ? widget.title : I18n.of(context).setting,
       onPressed: () {
         widget.onTap?.call();
       },

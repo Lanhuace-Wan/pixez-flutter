@@ -23,6 +23,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez_open_settings/pixez_open_settings.dart';
 import 'package:pixez/page/directory/save_mode_choice_page.dart';
@@ -327,9 +328,9 @@ class _PlatformPageState extends State<PlatformPage> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
+                      PixEzIconButton(
                         icon: const Icon(Icons.help_outline),
-                        tooltip: I18n.of(context).photo_picker_docs_tooltip,
+                        semanticLabel: I18n.of(context).photo_picker_docs_tooltip,
                         onPressed: () {
                           launchUrlString(
                             "https://developer.android.com/training/data-storage/shared/photopicker",

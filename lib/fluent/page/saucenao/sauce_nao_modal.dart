@@ -13,6 +13,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/saucenao/sauce_nao_image_compressor.dart';
@@ -376,7 +377,8 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
       title: Row(
         children: [
           const Expanded(child: Text('SauceNAO')),
-          IconButton(
+          PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).close,
             icon: const Icon(FluentIcons.chrome_close),
             onPressed: _close,
           ),

@@ -23,6 +23,7 @@ import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/user/user_store.dart';
@@ -106,7 +107,8 @@ class UserProfileHeaderSliver extends StatelessWidget {
           _AdaptiveTopBarIconTheme(
             child: Builder(
               builder: (context) {
-                return IconButton(
+                return PixEzIconButton(
+                  semanticLabel: I18n.of(context).share,
                   icon: const Icon(Icons.share),
                   onPressed: () {
                     final box = context.findRenderObject() as RenderBox?;

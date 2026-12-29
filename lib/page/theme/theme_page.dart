@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/picker/colorpicker.dart';
 import 'package:pixez/component/picker/utils.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -57,9 +58,9 @@ class _ColorPickPageState extends State<ColorPickPage> {
       appBar: AppBar(
         title: Text(I18n.of(context).pick_a_color),
         actions: <Widget>[
-          IconButton(
+          PixEzIconButton(
               icon: const Icon(Icons.edit),
-              tooltip: I18n.of(context).hex_color,
+              semanticLabel: I18n.of(context).hex_color,
               onPressed: () async {
                 final Color? result = await showDialog<Color>(
                   context: context,
@@ -73,9 +74,9 @@ class _ColorPickPageState extends State<ColorPickPage> {
                   });
                 }
               }),
-          IconButton(
+          PixEzIconButton(
               icon: const Icon(Icons.save),
-              tooltip: I18n.of(context).save,
+              semanticLabel: I18n.of(context).save,
               onPressed: () {
                 Navigator.of(context).pop(pickerColor);
               })

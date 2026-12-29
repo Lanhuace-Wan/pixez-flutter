@@ -20,6 +20,7 @@ import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/account/edit/account_edit_store.dart';
 import 'package:pixez/page/webview/account_deletion_webview_page.dart';
@@ -175,7 +176,7 @@ class _AccountEditPageState extends State<AccountEditPage> {
       appBar: AppBar(
         title: Text(I18n.of(context).account_message),
         actions: <Widget>[
-          IconButton(
+          PixEzIconButton(
             icon: _isSaving
                 ? const SizedBox(
                     width: 20,
@@ -183,7 +184,7 @@ class _AccountEditPageState extends State<AccountEditPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.save),
-            tooltip: I18n.of(context).save,
+            semanticLabel: I18n.of(context).save,
             onPressed: _isSaving ? null : _save,
           ),
         ],
@@ -317,7 +318,9 @@ class _CurrentPasswordDialogState extends State<_CurrentPasswordDialog> {
           hintText: I18n.of(context).current_password,
           labelText: I18n.of(context).current_password,
           errorText: _errorText,
-          suffixIcon: IconButton(
+          suffixIcon: PixEzIconButton(
+            semanticLabel: I18n.of(context).current_password,
+            toggled: !_obscureText,
             icon: Icon(
               _obscureText ? Icons.visibility : Icons.visibility_off,
             ),
@@ -443,7 +446,9 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
               hintText: I18n.of(context).current_password,
               labelText: I18n.of(context).current_password,
               errorText: _oldPasswordError,
-              suffixIcon: IconButton(
+              suffixIcon: PixEzIconButton(
+                semanticLabel: I18n.of(context).current_password,
+                toggled: !_obscureText,
                 icon: Icon(
                   _obscureText ? Icons.visibility : Icons.visibility_off,
                 ),

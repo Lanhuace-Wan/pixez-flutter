@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' show CircleAvatar;
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/page/hello/recom/recom_user_page.dart';
 import 'package:pixez/page/hello/recom/recom_user_store.dart';
 
@@ -36,7 +37,8 @@ class _RecomUserRoadState extends State<RecomUserRoad> {
             padding: WidgetStateProperty.all(EdgeInsets.zero),
           ),
         ),
-        child: IconButton(
+        child: PixEzFluentIconButton(
+          semanticLabel: I18n.of(context).recommend_for_you,
           onPressed: () {
             Leader.push(
               context,

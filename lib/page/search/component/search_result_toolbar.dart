@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 
 enum SearchDatePreset {
   none,
@@ -251,8 +252,9 @@ class SearchFilterIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: I18n.of(context).filter,
+    return PixEzIconButton(
+      semanticLabel: I18n.of(context).filter,
+      toggled: isActive,
       icon: Badge(
         isLabelVisible: isActive,
         child: Icon(

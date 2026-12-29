@@ -18,6 +18,7 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/user/bookmark/tag/bookmark_tag_store.dart';
@@ -134,17 +135,19 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
                         ),
 
                         if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
-                          IconButton(
+                          PixEzIconButton(
+                            semanticLabel: I18n.of(context).clear,
                             onPressed: () {
                               setState(() {
                                 _suggestedTag = null;
                                 _tagController.clear();
                               });
                             },
-                            icon: Icon(Icons.clear),
+                            icon: const Icon(Icons.clear),
                           ),
-                        IconButton(
-                          icon: Icon(Icons.check),
+                        PixEzIconButton(
+                          semanticLabel: I18n.of(context).ok,
+                          icon: const Icon(Icons.check),
                           onPressed: () {
                             final text = _tagController.text.trim();
                             if (text.isEmpty) {

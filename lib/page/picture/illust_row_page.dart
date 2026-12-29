@@ -23,6 +23,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/null_hero.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/er/leader.dart';
@@ -201,10 +202,16 @@ class _IllustRowPageState extends State<IllustRowPage>
         },
         child: Observer(
           builder: (context) {
+            final isBookmarked = _illustStore.state != 0;
             return Visibility(
               visible: _illustStore.errorMessage == null,
-              child: FloatingActionButton(
+              child: PixEzFab(
                 heroTag: widget.id,
+                semanticLabel: isBookmarked
+                    ? I18n.of(context).bookmarked
+                    : I18n.of(context).bookmark,
+                toggled: isBookmarked,
+                showTooltip: false,
                 onPressed: () async {
                   if (userSetting.saveAfterStar && (_illustStore.state == 0)) {
                     saveStore.saveImage(_illustStore.illusts!);

@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/network/api_client.dart';
@@ -55,10 +56,11 @@ class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
           } catch (e) {}
         }
       },
-      child: IconButton(
-        tooltip: isBookmarked
+      child: PixEzIconButton(
+        semanticLabel: isBookmarked
             ? I18n.of(context).bookmarked
             : I18n.of(context).bookmark,
+        toggled: isBookmarked,
         icon: isBookmarked
             ? Icon(Icons.bookmark, color: colorScheme.primary)
             : Icon(Icons.bookmark_border, color: colorScheme.onSurfaceVariant),

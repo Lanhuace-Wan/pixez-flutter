@@ -253,6 +253,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                               ),
                             ),
                             child: PixEzButton(
+                              semanticLabel: spotlight.title.isNotEmpty
+                                  ? spotlight.title
+                                  : "${I18n.of(context).spotlight}: ${spotlight.id}",
                               onPressed: () {
                                 Leader.push(
                                   context,

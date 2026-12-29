@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/spotlight_card.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -119,9 +120,9 @@ class _SpotLightPageState extends State<SpotLightPage> {
         appBar: AppBar(
           title: Text(I18n.of(context).spotlight),
           actions: <Widget>[
-            IconButton(
+            PixEzIconButton(
               icon: const Icon(Icons.arrow_upward),
-              tooltip: I18n.of(context).view_latest,
+              semanticLabel: I18n.of(context).view_latest,
               onPressed: () {
                 if (_controller.hasClients) {
                   _controller.animateTo(

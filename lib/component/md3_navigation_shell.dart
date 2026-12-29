@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/utils/window_size_class.dart';
 
@@ -130,9 +131,9 @@ class Md3NovelModeSwitchFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveTooltip =
-        tooltip ?? AppLocalizations.of(context)?.illust_page;
-    return FloatingActionButton(
-      tooltip: effectiveTooltip,
+        tooltip ?? AppLocalizations.of(context)?.illust_page ?? 'Illust page';
+    return PixEzFab(
+      semanticLabel: effectiveTooltip,
       onPressed: onPressed,
       child: const Icon(Icons.picture_in_picture),
     );

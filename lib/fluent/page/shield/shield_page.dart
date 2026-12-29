@@ -22,6 +22,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/fluent/page/shield/user_show_ai_setting.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_illust_id.dart';
 import 'package:pixez/models/ban_tag.dart';
@@ -94,7 +95,8 @@ class _ShieldPageState extends State<ShieldPage> {
             ListTile(
               leading: Icon(FluentIcons.tag),
               title: Text(I18n.of(context).tag),
-              trailing: IconButton(
+              trailing: PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).add,
                 onPressed: () => _showBanTagAddDialog(context),
                 icon: Icon(FluentIcons.add),
               ),

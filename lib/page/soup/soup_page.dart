@@ -19,6 +19,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/pixivision_uri.dart';
@@ -129,9 +130,9 @@ class _SoupPageState extends State<SoupPage> {
                     ),
                   ),
                   actions: <Widget>[
-                    IconButton(
+                    PixEzIconButton(
                       icon: const Icon(Icons.open_in_new),
-                      tooltip: l10n.link,
+                      semanticLabel: l10n.link,
                       onPressed: _openExternalArticle,
                     ),
                   ],
@@ -145,9 +146,9 @@ class _SoupPageState extends State<SoupPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   actions: <Widget>[
-                    IconButton(
+                    PixEzIconButton(
                       icon: const Icon(Icons.open_in_new),
-                      tooltip: l10n.link,
+                      semanticLabel: l10n.link,
                       onPressed: _openExternalArticle,
                     ),
                   ],

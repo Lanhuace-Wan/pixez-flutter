@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/models/bookmark_detail.dart';
 import 'package:pixez/page/picture/tag_for_illust_store.dart';
 
@@ -73,9 +74,9 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                IconButton(
+                PixEzIconButton(
                   icon: const Icon(Icons.check_box),
-                  tooltip: l10n.all,
+                  semanticLabel: l10n.all,
                   onPressed: () {
                     _store.checkAll();
                   },
@@ -102,9 +103,9 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
                     ],
                   ),
                 ),
-                IconButton(
+                PixEzIconButton(
                   icon: const Icon(Icons.check),
-                  tooltip: l10n.ok,
+                  semanticLabel: l10n.ok,
                   onPressed: () {
                     confirm();
                   },
@@ -122,9 +123,9 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
                 labelText: l10n.tag,
                 hintText: l10n.tag,
                 border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
+                suffixIcon: PixEzIconButton(
                   icon: const Icon(Icons.add),
-                  tooltip: l10n.add,
+                  semanticLabel: l10n.add,
                   onPressed: _addTag,
                 ),
               ),

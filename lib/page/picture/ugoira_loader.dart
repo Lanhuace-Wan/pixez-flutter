@@ -19,6 +19,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/ugoira_painter.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/ugoira_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -144,30 +145,28 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           MergeSemantics(
-                            child: Semantics(
+                            child: PixEzIconButton(
+                              semanticLabel: playPauseLabel,
                               toggled: isPaused,
-                              child: IconButton(
-                                tooltip: playPauseLabel,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onInverseSurface,
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                style: IconButton.styleFrom(
-                                  tapTargetSize: MaterialTapTargetSize.padded,
-                                  minimumSize: const Size(48, 48),
-                                ),
-                                icon: Icon(
-                                  isPaused ? Icons.play_arrow : Icons.pause,
-                                ),
-                                onPressed: _store.togglePause,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onInverseSurface,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
                               ),
+                              style: IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                                minimumSize: const Size(48, 48),
+                              ),
+                              icon: Icon(
+                                isPaused ? Icons.play_arrow : Icons.pause,
+                              ),
+                              onPressed: _store.togglePause,
                             ),
                           ),
-                          IconButton(
-                            tooltip: stopLabel,
+                          PixEzIconButton(
+                            semanticLabel: stopLabel,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onInverseSurface,
@@ -225,8 +224,8 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                       height: 72.0,
                       width: 72.0,
                       child: Center(
-                        child: IconButton(
-                          tooltip: I18n.of(context).play,
+                        child: PixEzIconButton(
+                          semanticLabel: I18n.of(context).play,
                           constraints: const BoxConstraints(
                             minWidth: 48,
                             minHeight: 48,

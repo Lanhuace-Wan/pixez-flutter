@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:pixez/clipboard_plugin.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/main.dart';
@@ -302,12 +303,14 @@ void main() {
         greaterThan(750.0),
       );
 
-      // Every IconButton has a non-empty localized tooltip.
-      final iconButtons = tester.widgetList<IconButton>(find.byType(IconButton));
+      // Every PixEzIconButton has a non-empty localized semanticLabel, and
+      // buttons with visual tooltips enabled expose non-empty tooltips.
+      final iconButtons = tester.widgetList<PixEzIconButton>(
+        find.byType(PixEzIconButton),
+      );
       expect(iconButtons.length, greaterThanOrEqualTo(5));
       for (final button in iconButtons) {
-        expect(button.tooltip, isNotNull);
-        expect(button.tooltip!.trim(), isNotEmpty);
+        expect(button.semanticLabel.trim(), isNotEmpty);
       }
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(find.byTooltip('Save'), findsOneWidget);

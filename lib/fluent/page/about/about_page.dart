@@ -28,6 +28,7 @@ import 'package:pixez/fluent/component/new_version_chip.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/page/about/contributors.dart';
 import 'package:pixez/fluent/page/about/thanks_list.dart';
 import 'package:pixez/fluent/page/about/update_page.dart';
@@ -128,7 +129,8 @@ class _AboutPageState extends State<AboutPage> {
                 barrierDismissible: true,
                 builder: (context) => Padding(
                   padding: EdgeInsets.all(128),
-                  child: IconButton(
+                  child: PixEzFluentIconButton(
+                    semanticLabel: I18n.of(context).about,
                     onPressed: () async {
                       if (Platform.isAndroid)
                         await launchUrl(Uri.parse(Constants.isGooglePlay
@@ -180,7 +182,8 @@ class _AboutPageState extends State<AboutPage> {
                 final data = contributors[index];
                 return Container(
                   margin: EdgeInsets.only(left: 4.0, top: 4.0, bottom: 4.0),
-                  child: IconButton(
+                  child: PixEzFluentIconButton(
+                    semanticLabel: data.name,
                     onPressed: () async {
                       try {
                         if (data.onPressed == null) return;
@@ -268,7 +271,9 @@ class _AboutPageState extends State<AboutPage> {
                                         'https://github.com/Notsfsssf/pixez-flutter'));
                                   } catch (e) {}
                                 },
-                                trailing: IconButton(
+                                trailing: PixEzFluentIconButton(
+                                    semanticLabel:
+                                        I18n.of(context).go_to_project_address,
                                     icon: Icon(FluentIcons.link),
                                     onPressed: () async {
                                       try {

@@ -514,6 +514,7 @@ class _SettingQualityPageState extends State<SettingQualityPage>
       children: [
         for (final langsponsor in langsponsors)
           PixEzButton(
+            semanticLabel: langsponsor.name,
             onPressed: () {
               try {
                 launchUrl(Uri.parse(langsponsor.uri));

@@ -23,6 +23,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/fluent/component/context_menu.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/i18n.dart';
@@ -106,11 +107,13 @@ class HistoryPage extends HookConsumerWidget {
             });
           },
           placeholder: I18n.of(context).search_word_hint,
-          prefix: IconButton(
+          prefix: PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).clear,
             icon: Icon(FluentIcons.delete),
             onPressed: () async => await _cleanAll(context, ref),
           ),
-          suffix: IconButton(
+          suffix: PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).clear,
             icon: Icon(FluentIcons.clear),
             onPressed: () {
               debounceTimer.value?.cancel();
@@ -158,8 +161,13 @@ class _HistoryItem extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final title = reIllust[index].title;
+    final label = (title != null && title.isNotEmpty)
+        ? title
+        : I18n.of(context).illust;
     return ContextMenu(
       child: PixEzButton(
+        semanticLabel: label,
         child: PixivImage(reIllust[index].pictureUrl),
         onPressed: () => _navigateTo(context),
       ),

@@ -16,6 +16,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/md3_progress.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/er/fetcher.dart';
@@ -243,55 +244,61 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
         title: Text(I18n.of(context).task_progress),
         actions: [
           MergeSemantics(
-            child: Semantics(
+            child: PixEzIconButton(
+              semanticLabel: _autoRefreshPaused
+                  ? I18n.of(context).resume_auto_refresh
+                  : I18n.of(context).pause_auto_refresh,
               toggled: _autoRefreshPaused,
-              child: IconButton(
-                tooltip: _autoRefreshPaused
-                    ? I18n.of(context).resume_auto_refresh
-                    : I18n.of(context).pause_auto_refresh,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: _toggleAutoRefresh,
-                icon: Icon(
-                  _autoRefreshPaused ? Icons.play_arrow : Icons.pause,
-                ),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _toggleAutoRefresh,
+              icon: Icon(
+                _autoRefreshPaused ? Icons.play_arrow : Icons.pause,
               ),
             ),
           ),
-          IconButton(
-            tooltip: I18n.of(context).manual_refresh,
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).manual_refresh,
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: _manualRefresh,
             icon: const Icon(Icons.refresh),
           ),
-          IconButton(
-              onPressed: () {
-                setState(() {
-                  _itemSimple = !_itemSimple;
-                });
-              },
-              icon: (_itemSimple ? Icon(Icons.hide_image) : Icon(Icons.image))),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).illust,
+            toggled: _itemSimple,
+            onPressed: () {
+              setState(() {
+                _itemSimple = !_itemSimple;
+              });
+            },
+            icon: _itemSimple
+                ? const Icon(Icons.hide_image)
+                : const Icon(Icons.image),
+          ),
           RotationTransition(
             turns: Tween(begin: 0.0, end: 0.5).animate(rotationController),
-            child: IconButton(
-                onPressed: () {
-                  final duration = MotionUtil.resolveDuration(
-                    context,
-                    const Duration(milliseconds: 500),
-                  );
-                  rotationController.duration = duration;
-                  if (duration == Duration.zero) {
-                    rotationController.value = asc ? 1.0 : 0.0;
-                  } else if (asc) {
-                    rotationController.forward();
-                  } else {
-                    rotationController.reverse();
-                  }
-                  setState(() {
-                    asc = !asc;
-                  });
-                  _reQueryFilter();
-                },
-                icon: Icon(Icons.sort)),
+            child: PixEzIconButton(
+              semanticLabel: I18n.of(context).sort,
+              toggled: asc,
+              onPressed: () {
+                final duration = MotionUtil.resolveDuration(
+                  context,
+                  const Duration(milliseconds: 500),
+                );
+                rotationController.duration = duration;
+                if (duration == Duration.zero) {
+                  rotationController.value = asc ? 1.0 : 0.0;
+                } else if (asc) {
+                  rotationController.forward();
+                } else {
+                  rotationController.reverse();
+                }
+                setState(() {
+                  asc = !asc;
+                });
+                _reQueryFilter();
+              },
+              icon: const Icon(Icons.sort),
+            ),
           ),
           buildIconButton(context),
         ],
@@ -305,10 +312,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  IconButton buildIconButton(BuildContext context) {
-    return IconButton(
-        tooltip: I18n.of(context).more,
-        icon: Icon(Icons.more_vert),
+  Widget buildIconButton(BuildContext context) {
+    return PixEzIconButton(
+        semanticLabel: I18n.of(context).more,
+        icon: const Icon(Icons.more_vert),
         onPressed: () async {
           final action = await showModalBottomSheet<String>(
               context: context,
@@ -511,8 +518,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                             ),
                           ),
                           if (_itemSimple) ...[
-                            IconButton(
-                              tooltip: I18n.of(context).retry,
+                            PixEzIconButton(
+                              semanticLabel: I18n.of(context).retry,
                               constraints: const BoxConstraints(
                                 minWidth: 48,
                                 minHeight: 48,
@@ -522,8 +529,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                               },
                               icon: const Icon(Icons.refresh),
                             ),
-                            IconButton(
-                              tooltip: I18n.of(context).delete,
+                            PixEzIconButton(
+                              semanticLabel: I18n.of(context).delete,
                               constraints: const BoxConstraints(
                                 minWidth: 48,
                                 minHeight: 48,
@@ -561,8 +568,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                 Text(" "),
                                 Row(
                                   children: [
-                                    IconButton(
-                                      tooltip: I18n.of(context).retry,
+                                    PixEzIconButton(
+                                      semanticLabel: I18n.of(context).retry,
                                       constraints: const BoxConstraints(
                                         minWidth: 48,
                                         minHeight: 48,
@@ -572,8 +579,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                       },
                                       icon: const Icon(Icons.refresh),
                                     ),
-                                    IconButton(
-                                      tooltip: I18n.of(context).delete,
+                                    PixEzIconButton(
+                                      semanticLabel: I18n.of(context).delete,
                                       constraints: const BoxConstraints(
                                         minWidth: 48,
                                         minHeight: 48,

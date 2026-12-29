@@ -20,6 +20,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/trend_tags.dart';
 import 'package:pixez/network/api_client.dart';
@@ -155,8 +156,8 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  leading: IconButton(
-                    tooltip: l10n.search,
+                  leading: PixEzIconButton(
+                    semanticLabel: l10n.search,
                     icon: const Icon(Icons.search),
                     onPressed: () {
                       final value = _textEditingController.text.trim();
@@ -170,8 +171,8 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
                   ),
                   trailing: [
                     if (_textEditingController.text.isNotEmpty)
-                      IconButton(
-                        tooltip: l10n.clear,
+                      PixEzIconButton(
+                        semanticLabel: l10n.clear,
                         icon: const Icon(Icons.close),
                         onPressed: () {
                           _textEditingController.clear();

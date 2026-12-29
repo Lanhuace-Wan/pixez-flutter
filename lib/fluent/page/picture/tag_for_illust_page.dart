@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/models/bookmark_detail.dart';
 import 'package:pixez/page/picture/tag_for_illust_store.dart';
 
@@ -56,7 +57,8 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
             children: <Widget>[
               TextBox(
                 controller: textEditingController,
-                suffix: IconButton(
+                suffix: PixEzFluentIconButton(
+                  semanticLabel: I18n.of(context).add,
                   icon: Icon(FluentIcons.add),
                   onPressed: () {
                     final value = textEditingController.value.text.trim();

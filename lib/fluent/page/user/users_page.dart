@@ -40,6 +40,7 @@ import 'package:pixez/fluent/page/user/detail/user_detail.dart';
 import 'package:pixez/fluent/page/user/works/works_page.dart';
 import 'package:pixez/fluent/page/zoom/zoom_page.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
@@ -323,7 +324,8 @@ class _UsersPageState extends State<UsersPage>
                   style: FluentTheme.of(context).typography.subtitle,
                 ),
               ),
-              IconButton(
+              PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).followed,
                 onPressed: () {
                   Leader.push(
                     context,

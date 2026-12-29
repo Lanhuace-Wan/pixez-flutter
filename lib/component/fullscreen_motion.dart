@@ -15,6 +15,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
 /// Shared Material Design 3 motion tokens for fullscreen chrome transitions.
@@ -120,8 +121,9 @@ class _AnimatedToggleFullscreenFABState
           ),
         );
       },
-      child: FloatingActionButton(
-        tooltip: tooltip,
+      child: PixEzFab(
+        semanticLabel: tooltip,
+        toggled: widget.isFullscreen,
         onPressed: () {
           widget.toggleFullscreen();
         },

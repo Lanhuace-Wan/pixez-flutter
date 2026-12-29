@@ -20,6 +20,8 @@ import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/pixez_fab.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -141,8 +143,8 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
 
     return Scaffold(
       appBar: _buildAppBar(context),
-      floatingActionButton: FloatingActionButton(
-        tooltip: l10n.search_by_image,
+      floatingActionButton: PixEzFab(
+        semanticLabel: l10n.search_by_image,
         onPressed: () async {
           _sauceStore.findImage(context: context);
         },
@@ -244,16 +246,16 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
       title: _textField(context, TextInputType.text, focusNode),
       actions: <Widget>[
         if (_filter.text.isNotEmpty)
-          IconButton(
-            tooltip: l10n.clear,
+          PixEzIconButton(
+            semanticLabel: l10n.clear,
             icon: Icon(Icons.close, color: colorScheme.onSurface),
             onPressed: () {
               _filter.clear();
               onChange('');
             },
           ),
-        IconButton(
-          tooltip: l10n.paste,
+        PixEzIconButton(
+          semanticLabel: l10n.paste,
           icon: Icon(Icons.paste, color: colorScheme.onSurface),
           onPressed: () async {
             try {

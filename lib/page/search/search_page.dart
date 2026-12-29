@@ -17,6 +17,7 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -163,8 +164,8 @@ class _SearchPageState extends State<SearchPage>
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   actions: <Widget>[
-                    IconButton(
-                      tooltip: I18n.of(context).search,
+                    PixEzIconButton(
+                      semanticLabel: I18n.of(context).search,
                       icon: const Icon(Icons.search),
                       onPressed: () {
                         Navigator.of(context, rootNavigator: true).push(

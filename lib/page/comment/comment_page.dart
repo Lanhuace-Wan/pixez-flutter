@@ -27,6 +27,7 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/comment_response.dart';
 import 'package:pixez/network/api_client.dart';
@@ -479,8 +480,9 @@ class _CommentPageState extends State<CommentPage> {
                       child: Row(
                         children: <Widget>[
                           if (!widget.isReplay && parentCommentName != null)
-                            IconButton(
-                              tooltip: I18n.of(context).clear_reply_target,
+                            PixEzIconButton(
+                              semanticLabel:
+                                  I18n.of(context).clear_reply_target,
                               constraints: const BoxConstraints(
                                 minWidth: 48,
                                 minHeight: 48,
@@ -493,7 +495,9 @@ class _CommentPageState extends State<CommentPage> {
                                 });
                               },
                             ),
-                          IconButton(
+                          PixEzIconButton(
+                            semanticLabel: I18n.of(context).emoji_panel,
+                            toggled: _emojiPanelShow,
                             icon: Icon(Icons.emoji_emotions_outlined),
                             onPressed: () {
                               setState(() {
@@ -519,8 +523,8 @@ class _CommentPageState extends State<CommentPage> {
                                 decoration: InputDecoration(
                                   labelText:
                                       "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
-                                  suffixIcon: IconButton(
-                                    tooltip: I18n.of(context).submit,
+                                  suffixIcon: PixEzIconButton(
+                                    semanticLabel: I18n.of(context).submit,
                                     icon: _isSending
                                         ? const SizedBox(
                                             width: 20,
@@ -601,8 +605,8 @@ class _CommentPageState extends State<CommentPage> {
             child: Text(I18n.of(context).reply),
           ),
         ),
-        IconButton(
-          tooltip: I18n.of(context).more,
+        PixEzIconButton(
+          semanticLabel: I18n.of(context).more,
           color: Theme.of(context).colorScheme.secondary,
           icon: const Icon(Icons.more_horiz),
           onPressed: () {

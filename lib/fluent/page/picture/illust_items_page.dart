@@ -16,6 +16,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/utils.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_illust_id.dart';
 import 'package:pixez/models/illust.dart';
@@ -152,11 +153,18 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
                 margin: EdgeInsets.only(right: 8.0, bottom: 8.0),
                 child: ContextMenu(
                   child: ButtonTheme(
-                    child: IconButton(
-                      icon: Observer(
-                        builder: (_) => StarIcon(state: illustStore.state),
-                      ),
-                      onPressed: star,
+                    child: Observer(
+                      builder: (_) {
+                        final isBookmarked = illustStore.state != 0;
+                        return PixEzFluentIconButton(
+                          semanticLabel: isBookmarked
+                              ? I18n.of(context).bookmarked
+                              : I18n.of(context).bookmark,
+                          toggled: isBookmarked,
+                          icon: StarIcon(state: illustStore.state),
+                          onPressed: star,
+                        );
+                      },
                     ),
                     data: ButtonThemeData(
                       iconButtonStyle: ButtonStyle(
@@ -611,7 +619,9 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     Illusts illust, {
     required void Function(bool?) onChanged,
   }) {
-    return IconButton(
+    return PixEzFluentIconButton(
+      semanticLabel: '${I18n.of(context).illust_page} ${index + 1}',
+      toggled: indexs[index],
       onPressed: () => onChanged(!indexs[index]),
       icon: Stack(
         children: [
@@ -820,7 +830,10 @@ class IllustItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ContextMenu(
-      child: IconButton(
+      child: PixEzFluentIconButton(
+        semanticLabel: data.title.isNotEmpty
+            ? data.title
+            : '${I18n.of(context).illust_id}: ${data.id}',
         onPressed: () {
           Leader.push(
             context,
@@ -938,7 +951,10 @@ class MoreItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ContextMenu(
-      child: IconButton(
+      child: PixEzFluentIconButton(
+        semanticLabel: list[index].illusts?.title.isNotEmpty == true
+            ? list[index].illusts!.title
+            : '${I18n.of(context).illust_id}: ${list[index].id}',
         onPressed: () {
           Leader.push(
             context,

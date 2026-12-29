@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:pixez/clipboard_plugin.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -244,10 +245,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    IconButton(
+                    PixEzIconButton(
                       icon: const Icon(Icons.arrow_back),
                       color: Colors.white,
-                      tooltip: l10n.back,
+                      semanticLabel: l10n.back,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     IgnorePointer(
@@ -256,10 +257,12 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(
-                              Icons.photo_library_outlined,
-                              size: 18,
-                              color: Colors.white,
+                            const ExcludeSemantics(
+                              child: Icon(
+                                Icons.photo_library_outlined,
+                                size: 18,
+                                color: Colors.white,
+                              ),
                             ),
                             const SizedBox(width: 6),
                             Text(
@@ -323,42 +326,50 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (ClipboardPlugin.supported)
-                      IconButton(
+                      PixEzIconButton(
                         icon: const Icon(Icons.copy),
                         color: Colors.white,
-                        tooltip: l10n.copy,
+                        semanticLabel: l10n.copy,
                         onPressed: () =>
                             ClipboardPlugin.copy(context, _illusts, _index),
                       ),
-                    GestureDetector(
-                      child: IconButton(
-                        icon: const Icon(Icons.save_alt),
-                        color: Colors.white,
-                        tooltip: l10n.save,
-                        onPressed: () {
+                    Tooltip(
+                      message: l10n.save,
+                      triggerMode: TooltipTriggerMode.manual,
+                      child: GestureDetector(
+                        child: PixEzIconButton(
+                          icon: const Icon(Icons.save_alt),
+                          color: Colors.white,
+                          semanticLabel: l10n.save,
+                          showTooltip: false,
+                          onPressed: () {
+                            if (_illusts.metaPages.isNotEmpty) {
+                              saveStore.saveImage(
+                                widget.illusts,
+                                index: _index,
+                              );
+                            } else {
+                              saveStore.saveImage(widget.illusts);
+                            }
+                            if (userSetting.starAfterSave &&
+                                (widget.illustStore.state == 0)) {
+                              widget.illustStore.star(
+                                restrict: userSetting.defaultPrivateLike
+                                    ? "private"
+                                    : "public",
+                              );
+                            }
+                          },
+                        ),
+                        onLongPress: () async {
+                          HapticUtil.heavy();
                           if (_illusts.metaPages.isNotEmpty) {
                             saveStore.saveImage(widget.illusts, index: _index);
                           } else {
                             saveStore.saveImage(widget.illusts);
                           }
-                          if (userSetting.starAfterSave &&
-                              (widget.illustStore.state == 0)) {
-                            widget.illustStore.star(
-                              restrict: userSetting.defaultPrivateLike
-                                  ? "private"
-                                  : "public",
-                            );
-                          }
                         },
                       ),
-                      onLongPress: () async {
-                        HapticUtil.heavy();
-                        if (_illusts.metaPages.isNotEmpty) {
-                          saveStore.saveImage(widget.illusts, index: _index);
-                        } else {
-                          saveStore.saveImage(widget.illusts);
-                        }
-                      },
                     ),
                     AnimatedOpacity(
                       opacity: shareShow ? 1 : 0.5,
@@ -368,10 +379,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                       ),
                       child: Builder(
                         builder: (context) {
-                          return IconButton(
+                          return PixEzIconButton(
                             icon: const Icon(Icons.share),
                             color: Colors.white,
-                            tooltip: l10n.share,
+                            semanticLabel: l10n.share,
                             onPressed: () async {
                               var file = await pixivCacheManager
                                   ?.getFileFromCache(nowUrl);
@@ -410,23 +421,27 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                       ),
                     ),
                     _loadSource
-                        ? IconButton.filledTonal(
+                        ? PixEzIconButton.filledTonal(
                             isSelected: true,
+                            toggled: true,
                             icon: const Icon(Icons.hd),
+                            semanticLabel: l10n.hd_quality,
                             tooltip: l10n.source,
                             onPressed: _toggleLoadSource,
                           )
-                        : IconButton(
+                        : PixEzIconButton(
                             isSelected: false,
+                            toggled: false,
                             icon: const Icon(Icons.hd_outlined),
                             color: Colors.white,
+                            semanticLabel: l10n.hd_quality,
                             tooltip: l10n.source,
                             onPressed: _toggleLoadSource,
                           ),
-                    IconButton(
+                    PixEzIconButton(
                       icon: const Icon(Icons.fullscreen),
                       color: Colors.white,
-                      tooltip: l10n.fullscreen,
+                      semanticLabel: l10n.fullscreen,
                       onPressed: () => _setFullScreen(true),
                     ),
                   ],
