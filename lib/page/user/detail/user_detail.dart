@@ -20,11 +20,11 @@ import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/component/selectable_html.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/user_detail.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class UserDetailPage extends StatefulWidget {
   final UserDetail? userDetail;
@@ -197,18 +197,19 @@ class _UserDetailPageState extends State<UserDetailPage> {
                     onTap: profile?.twitter_url == null
                         ? null
                         : () async {
-                            final url = profile!.twitter_url!;
+                            final uri = parseExternalUrl(profile!.twitter_url);
+                            if (uri == null) return;
                             try {
-                              if (Platform.isIOS) {
-                                await launchUrlString(
-                                  url,
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              } else {
-                                await launchUrlString(url);
-                              }
+                              await launchExternalUri(
+                                uri,
+                                mode: Platform.isIOS
+                                    ? LaunchMode.externalApplication
+                                    : LaunchMode.platformDefault,
+                              );
                             } catch (e) {
-                              SharePlus.instance.share(ShareParams(text: url));
+                              SharePlus.instance.share(
+                                ShareParams(text: uri.toString()),
+                              );
                             }
                           },
                   ),
@@ -240,7 +241,7 @@ class _UserDetailPageState extends State<UserDetailPage> {
                         : () async {
                             final url = detail!.profile.pawoo_url!;
                             try {
-                              await launchUrlString(url);
+                              await launchExternalUrl(url);
                             } catch (e) {}
                           },
                   ),

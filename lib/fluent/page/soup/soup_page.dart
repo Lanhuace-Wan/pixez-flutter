@@ -19,7 +19,9 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/amwork.dart';
@@ -27,7 +29,6 @@ import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/soup/soup_store.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
 class SoupPage extends StatefulWidget {
@@ -63,8 +64,10 @@ class _SoupPageState extends State<SoupPage> {
                   CommandBarButton(
                     icon: Icon(FluentIcons.share),
                     onPressed: () async {
-                      var url = widget.spotlight!.articleUrl;
-                      await launchUrl(Uri.tryParse(url)!);
+                      final rawTarget = widget.spotlight!.articleUrl;
+                      final normalizedTarget =
+                          normalizePixivisionUrl(rawTarget) ?? rawTarget;
+                      await launchExternalUrl(normalizedTarget);
                     },
                   )
                 ],

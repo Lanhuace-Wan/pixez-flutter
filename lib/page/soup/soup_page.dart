@@ -20,6 +20,7 @@ import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/amwork.dart';
@@ -27,7 +28,6 @@ import 'package:pixez/models/spotlight_response.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/page/soup/soup_store.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class SoupPage extends StatefulWidget {
   final String url;
@@ -69,10 +69,9 @@ class _SoupPageState extends State<SoupPage> {
   }
 
   Future<void> _openExternalArticle() async {
-    final target = widget.spotlight?.articleUrl ??
-        normalizePixivisionUrl(widget.url) ??
-        widget.url;
-    await launchUrlString(target);
+    final rawTarget = widget.spotlight?.articleUrl ?? widget.url;
+    final normalizedTarget = normalizePixivisionUrl(rawTarget) ?? rawTarget;
+    await launchExternalUrl(normalizedTarget);
   }
 
   @override

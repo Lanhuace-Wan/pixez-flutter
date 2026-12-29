@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/pixivision_uri.dart';
 import 'package:pixez/fluent/navigation_framework.dart';
@@ -17,7 +18,6 @@ import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/network/oauth_client.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class FluentLeader {
   static Future<void> pushUntilHome(BuildContext context) async {
@@ -43,11 +43,14 @@ class FluentLeader {
           useRootNavigator: false);
       return;
     }
-    if (link.host == "pixiv.me") {
+    final validatedPixivMeUri = link.host.toLowerCase() == "pixiv.me"
+        ? validateExternalUri(link)
+        : null;
+    if (validatedPixivMeUri != null) {
       try {
         BotToast.showText(text: "Pixiv me...");
         var dio = Dio();
-        Response response = await dio.getUri(link);
+        Response response = await dio.getUri(validatedPixivMeUri);
         if (response.isRedirect == true) {
           Uri source = response.realUri;
           LPrinter.d("here we go pixiv me:" + source.toString());
@@ -56,7 +59,7 @@ class FluentLeader {
         }
       } catch (e) {
         try {
-          launchUrl(link);
+          await launchExternalUri(validatedPixivMeUri);
         } catch (e) {}
       }
       return;
@@ -109,7 +112,7 @@ class FluentLeader {
           link.host.contains("novel")) {
         _parseUriContent(context, link);
       }
-    } else if (link.scheme.contains("http")) {
+    } else if (link.scheme == "http" || link.scheme == "https") {
       _parseUriContent(context, link);
     } else if (link.scheme == "pixez") {
       _parseUriContent(context, link);

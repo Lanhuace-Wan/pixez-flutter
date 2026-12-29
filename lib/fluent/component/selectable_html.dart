@@ -18,10 +18,10 @@ import 'dart:io';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 
 class SelectableHtml extends StatefulWidget {
@@ -55,15 +55,25 @@ class _SelectableHtmlState extends State<SelectableHtml> {
           return null;
         },
         onTapUrl: (String url) async {
+          LPrinter.d("html tap url: $url");
+          final pixivUri = parseUntrustedPixivContentUrl(url);
+          if (pixivUri != null) {
+            try {
+              await Leader.pushWithUri(context, pixivUri);
+            } catch (e) {}
+            return true;
+          }
+          final externalUri = parseExternalUrl(url);
+          if (externalUri == null) {
+            return true;
+          }
           try {
-            LPrinter.d("html tap url: $url");
-            if (url.startsWith("pixiv")) {
-              Leader.pushWithUri(context, Uri.parse(url));
-            } else
-              await launchUrl(Uri.parse(url),
-                  mode: LaunchMode.externalNonBrowserApplication);
+            await launchExternalUri(
+              externalUri,
+              mode: LaunchMode.externalNonBrowserApplication,
+            );
           } catch (e) {
-            SharePlus.instance.share(ShareParams(text: url));
+            SharePlus.instance.share(ShareParams(text: externalUri.toString()));
           }
           return true;
         },
