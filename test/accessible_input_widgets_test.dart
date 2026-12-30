@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Tristate;
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart' as fluent;
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:material_ui/material_ui.dart';
@@ -65,7 +65,6 @@ class _StubHttpClientAdapter implements HttpClientAdapter {
 
 Widget _wrapMaterial(Widget child) {
   return MaterialApp(
-    builder: BotToastInit(),
     locale: const Locale('en', 'US'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -75,7 +74,9 @@ Widget _wrapMaterial(Widget child) {
 
 Widget _wrapFluent(Widget child) {
   return fluent.FluentApp(
-    builder: BotToastInit(),
+    builder: (context, inner) => FluentToastHost(
+      child: inner ?? const SizedBox.shrink(),
+    ),
     locale: const Locale('en', 'US'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,

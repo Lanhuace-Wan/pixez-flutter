@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/pixivision_uri.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/fluent/navigation_framework.dart';
 import 'package:pixez/fluent/page/hello/fluent_hello_page.dart';
 import 'package:pixez/fluent/page/hello/setting/save_eval_page.dart';
@@ -48,7 +48,7 @@ class FluentLeader {
         : null;
     if (validatedPixivMeUri != null) {
       try {
-        BotToast.showText(text: "Pixiv me...");
+        Toaster.showText("Pixiv me...", severity: ToastSeverity.info);
         var dio = Dio();
         Response response = await dio.getUri(validatedPixivMeUri);
         if (response.isRedirect == true) {
@@ -77,7 +77,7 @@ class FluentLeader {
     if (link.scheme == "pixiv") {
       if (link.host.contains("account")) {
         try {
-          BotToast.showText(text: "working....");
+          Toaster.showText("working....", severity: ToastSeverity.info);
           String code = link.queryParameters['code']!;
           LPrinter.d("here we go:" + code);
           Response response = await oAuthClient.code2Token(code);
@@ -101,11 +101,11 @@ class FluentLeader {
               isMailAuthorized: user.isMailAuthorized ? 1 : 0);
           await accountProvider.insert(accountPersist);
           await accountStore.fetch();
-          BotToast.showText(text: "Login Success");
+          Toaster.showText("Login Success", severity: ToastSeverity.success);
           pushUntilHome(context);
         } catch (e) {
           LPrinter.d(e);
-          BotToast.showText(text: e.toString());
+          Toaster.showText(e.toString(), severity: ToastSeverity.error);
         }
       } else if (link.host.contains("illusts") ||
           link.host.contains("user") ||

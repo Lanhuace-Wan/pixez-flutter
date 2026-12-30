@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:material_ui/material_ui.dart'
@@ -10,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/constants.dart';
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:pixez/fluent/fluent_theme.dart';
 import 'package:pixez/fluent/page/splash/splash_page.dart';
 import 'package:pixez/main.dart';
@@ -77,7 +77,6 @@ Widget buildFluentUI(BuildContext context) {
       statusBarColor: Colors.transparent,
     ),
   );
-  final botToastBuilder = BotToastInit();
 
   return DynamicColorBuilder(
     builder: (lightDynamic, darkDynamic) {
@@ -144,7 +143,7 @@ Widget buildFluentUI(BuildContext context) {
           final hasWindowEffect = _effect != WindowEffect.disabled;
 
           return FluentApp(
-            navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
+            navigatorObservers: [routeObserver],
             locale: userSetting.locale,
             home: Builder(
               builder: (context) {
@@ -161,10 +160,11 @@ Widget buildFluentUI(BuildContext context) {
             ),
             title: 'PixEz',
             builder: (context, child) {
-              child = botToastBuilder(context, child);
               return Directionality(
                 textDirection: TextDirection.ltr,
-                child: child,
+                child: FluentToastHost(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               );
             },
             themeMode: ThemeMode.values[userSetting.themeMode.index],

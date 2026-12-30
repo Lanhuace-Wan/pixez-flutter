@@ -1,10 +1,10 @@
-import 'package:bot_toast/bot_toast.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/i18n.dart';
 
 class ReportItemsPage extends StatefulWidget {
-  final FutureFunc onSubmit;
+  final Future<void> Function() onSubmit;
   const ReportItemsPage({super.key, required this.onSubmit});
 
   @override
@@ -12,7 +12,10 @@ class ReportItemsPage extends StatefulWidget {
 }
 
 class Reporter {
-  static Future<void> show(BuildContext context, FutureFunc onSubmit) async {
+  static Future<void> show(
+    BuildContext context,
+    Future<void> Function() onSubmit,
+  ) async {
     await Leader.push(
       context,
       ReportItemsPage(onSubmit: onSubmit),
@@ -36,48 +39,82 @@ class _ReportItemsPageState extends State<ReportItemsPage> {
   ]; //政策合规问题，应该不需要翻译，或者说翻译有风险
 
   var _selectItem = 0;
+  bool _isSubmitting = false;
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+    });
+    try {
+      await widget.onSubmit();
+      if (!mounted) return;
+      final thanksMessage = I18n.of(context).thanks_for_your_feedback;
+      Navigator.of(context).pop();
+      Toaster.showText(thanksMessage, severity: ToastSeverity.success);
+    } catch (e) {
+      if (mounted) {
+        Toaster.showText(
+          I18n.of(context).failed,
+          severity: ToastSeverity.error,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = FluentTheme.of(context).accentColor;
     return ScaffoldPage(
       header: PageHeader(title: Text(I18n.of(context).report)),
-      content: Stack(
+      content: Column(
         children: [
-          ListView.builder(
+          Expanded(
+            child: ListView.builder(
               itemBuilder: (context, index) {
                 final title = items[index];
+                final isSelected = index == _selectItem;
                 return Container(
-                  color: index == _selectItem
-                      ? FluentTheme.of(context).accentColor.withValues(alpha: 255 * 0.5)
+                  color: isSelected
+                      ? accentColor.withValues(alpha: 0.2)
                       : Colors.transparent,
                   child: ListTile(
                     title: Text(title),
-                    onPressed: () {
-                      setState(() {
-                        _selectItem = index;
-                      });
-                    },
+                    onPressed: _isSubmitting
+                        ? null
+                        : () {
+                            setState(() {
+                              _selectItem = index;
+                            });
+                          },
                   ),
                 );
               },
-              itemCount: items.length),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(vertical: 32.0, horizontal: 16),
-              child: FilledButton(
-                onPressed: () async {
-                  BotToast.showLoading();
-                  await widget.onSubmit();
-                  BotToast.closeAllLoading();
-                  Navigator.of(context).pop();
-                  BotToast.showText(text: I18n.ofContext().thanks_for_your_feedback);
-                },
-                child: Text(I18n.ofContext().submit),
-              ),
+              itemCount: items.length,
             ),
-          )
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20.0, horizontal: 16),
+            child: FilledButton(
+              onPressed: _isSubmitting ? null : _submit,
+              child: _isSubmitting
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: Semantics(
+                        label: I18n.of(context).footer_loading,
+                        child: const ProgressRing(strokeWidth: 2),
+                      ),
+                    )
+                  : Text(I18n.of(context).submit),
+            ),
+          ),
         ],
       ),
     );

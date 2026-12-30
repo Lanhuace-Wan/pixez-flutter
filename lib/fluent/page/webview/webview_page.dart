@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
@@ -195,7 +195,7 @@ javascript:(function() {
               try {
                 CustomTabPlugin.launch(widget.url);
               } catch (e) {
-                BotToast.showText(text: e.toString());
+                Toaster.showText(e.toString(), severity: ToastSeverity.error);
               }
             },
           ),
