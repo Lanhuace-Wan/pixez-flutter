@@ -119,8 +119,6 @@ class _LightingListState extends State<LightingList> {
     super.dispose();
   }
 
-  bool backToTopVisible = false;
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -134,40 +132,27 @@ class _LightingListState extends State<LightingList> {
 
   Widget _buildWithoutHeader(context) {
     _store.pruneMutedIfNeeded();
-    return NotificationListener<ScrollNotification>(
-        onNotification: (ScrollNotification notification) {
-          if (widget.isNested == true) {
-            return true;
-          }
-          ScrollMetrics metrics = notification.metrics;
-          if (backToTopVisible == metrics.atEdge && mounted) {
-            setState(() {
-              backToTopVisible = !backToTopVisible;
-            });
-          }
-          return true;
+    return EasyRefresh.builder(
+      controller: _refreshController,
+      header: PixezDefault.header(context),
+      scrollController: _scrollController,
+      onRefresh: () {
+        _store.fetch(force: true);
+      },
+      onLoad: () {
+        _store.fetchNext();
+      },
+      childBuilder: (context, physics) => WaterfallFlow.builder(
+        physics: physics,
+        controller: widget.isNested ?? false ? null : _scrollController,
+        padding: EdgeInsets.all(5.0),
+        itemCount: _store.iStores.length,
+        itemBuilder: (context, index) {
+          return _buildItem(index);
         },
-        child: EasyRefresh.builder(
-          controller: _refreshController,
-          header: PixezDefault.header(context),
-          scrollController: _scrollController,
-          onRefresh: () {
-            _store.fetch(force: true);
-          },
-          onLoad: () {
-            _store.fetchNext();
-          },
-          childBuilder: (context, physics) => WaterfallFlow.builder(
-            physics: physics,
-            controller: widget.isNested ?? false ? null : _scrollController,
-            padding: EdgeInsets.all(5.0),
-            itemCount: _store.iStores.length,
-            itemBuilder: (context, index) {
-              return _buildItem(index);
-            },
-            gridDelegate: _buildGridDelegate(),
-          ),
-        ));
+        gridDelegate: _buildGridDelegate(),
+      ),
+    );
   }
 
   bool needToBan(Illusts illust) {
@@ -231,42 +216,31 @@ class _LightingListState extends State<LightingList> {
 
   Widget _buildWithHeader(BuildContext context) {
     _store.pruneMutedIfNeeded();
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return true;
+    return EasyRefresh.builder(
+      controller: _refreshController,
+      scrollController: _scrollController,
+      header: PixezDefault.header(context),
+      onRefresh: () {
+        _store.fetch(force: true);
       },
-      child: EasyRefresh.builder(
-        controller: _refreshController,
-        scrollController: _scrollController,
-        header: PixezDefault.header(context),
-        onRefresh: () {
-          _store.fetch(force: true);
-        },
-        onLoad: () {
-          _store.fetchNext();
-        },
-        childBuilder: ((context, physics) {
-          return CustomScrollView(
-            physics: physics,
-            controller: widget.isNested ?? false ? null : _scrollController,
-            slivers: [
-              SliverToBoxAdapter(
-                child: Container(child: widget.header),
-              ),
-              SliverWaterfallFlow(
-                gridDelegate: _buildGridDelegate(),
-                delegate: _buildSliverChildBuilderDelegate(context),
-              )
-            ],
-          );
-        }),
-      ),
+      onLoad: () {
+        _store.fetchNext();
+      },
+      childBuilder: ((context, physics) {
+        return CustomScrollView(
+          physics: physics,
+          controller: widget.isNested ?? false ? null : _scrollController,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(child: widget.header),
+            ),
+            SliverWaterfallFlow(
+              gridDelegate: _buildGridDelegate(),
+              delegate: _buildSliverChildBuilderDelegate(context),
+            )
+          ],
+        );
+      }),
     );
   }
 

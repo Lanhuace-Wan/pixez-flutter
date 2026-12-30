@@ -62,31 +62,11 @@ class UsersPage extends StatefulWidget {
 class _UsersPageState extends State<UsersPage>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late UserStore userStore;
-  late ScrollController _scrollController;
-  bool backToTopVisible = false;
   BookmarkPageMethodRelay _bookmarkPageMethodRelay = BookmarkPageMethodRelay();
 
   @override
   void initState() {
     userStore = widget.userStore ?? UserStore(widget.id, null, null);
-    _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      if (_scrollController.hasClients) {
-        if (_scrollController.offset > 100) {
-          if (!backToTopVisible) {
-            setState(() {
-              backToTopVisible = true;
-            });
-          }
-        } else {
-          if (backToTopVisible) {
-            setState(() {
-              backToTopVisible = false;
-            });
-          }
-        }
-      }
-    });
     super.initState();
     userStore.firstFetch();
     muteStore.ensureBanUserIdsLoaded();
@@ -94,7 +74,6 @@ class _UsersPageState extends State<UsersPage>
 
   @override
   void dispose() {
-    _scrollController.dispose();
     super.dispose();
   }
 

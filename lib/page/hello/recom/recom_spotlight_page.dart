@@ -94,8 +94,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     return buildEasyRefresh(context);
   }
 
-  bool backToTopVisible = false;
-
   Widget buildEasyRefresh(BuildContext context) {
     return EasyRefresh.builder(
       controller: _easyRefreshController,
@@ -121,46 +119,35 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     final bottomPadding = fullScreenStore.fullscreen
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return true;
-      },
-      child: LayoutBuilder(
-        builder: (context, constraints) => Observer(
-          builder: (context) {
-            _lightingStore.pruneMutedIfNeeded();
-            return CustomScrollView(
-              controller: _scrollController,
-              physics: physics,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Container(height: MediaQuery.of(context).padding.top),
-                ),
-                SliverToBoxAdapter(
-                  child: _buildFirstRow(context),
-                ),
-                SliverToBoxAdapter(
-                  child: _buidTagSpotlightRow(context),
-                ),
-                SliverToBoxAdapter(
-                  child: _buildSecondRow(
-                      context, I18n.of(context).recommend_for_you),
-                ),
-                _buildWaterfall(context, constraints.maxWidth),
-                SliverPadding(
-                  padding: EdgeInsets.only(bottom: bottomPadding),
-                  sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
-                ),
-              ],
-            );
-          },
-        ),
+    return LayoutBuilder(
+      builder: (context, constraints) => Observer(
+        builder: (context) {
+          _lightingStore.pruneMutedIfNeeded();
+          return CustomScrollView(
+            controller: _scrollController,
+            physics: physics,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Container(height: MediaQuery.of(context).padding.top),
+              ),
+              SliverToBoxAdapter(
+                child: _buildFirstRow(context),
+              ),
+              SliverToBoxAdapter(
+                child: _buidTagSpotlightRow(context),
+              ),
+              SliverToBoxAdapter(
+                child: _buildSecondRow(
+                    context, I18n.of(context).recommend_for_you),
+              ),
+              _buildWaterfall(context, constraints.maxWidth),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: bottomPadding),
+                sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
