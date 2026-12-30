@@ -184,7 +184,8 @@ class NovelSeriesPage extends HookConsumerWidget {
             PainterAvatar(
               url: data.novelSeriesDetail.user.profileImageUrls.medium,
               id: data.novelSeriesDetail.user.id,
-              size: Size(30, 30),
+              size: const Size(30, 30),
+              semanticLabel: data.novelSeriesDetail.user.name,
               onTap: () {
                 Leader.push(context,
                     NovelUsersPage(id: data.novelSeriesDetail.user.id));
@@ -192,7 +193,7 @@ class NovelSeriesPage extends HookConsumerWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(left: 8.0),
+                padding: const EdgeInsets.only(left: 4.0),
                 child: Text(
                   "${data.novelSeriesDetail.user.name}",
                   maxLines: 1,

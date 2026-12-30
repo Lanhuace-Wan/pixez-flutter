@@ -79,27 +79,24 @@ class _NovelNewPageState extends State<NovelNewPage>
         ),
         actions: [
           if (accountStore.now != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12.0),
-              child: Container(
-                height: 26,
-                width: 26,
-                decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.0)),
-                child: PainterAvatar(
-                  url: accountStore.now!.userImage,
-                  id: int.parse(accountStore.now!.userId),
-                  onTap: () {
-                    if (accountStore.now != null)
-                      Leader.push(
-                          context,
-                          NovelUsersPage(
-                            id: int.parse(accountStore.now!.userId),
-                          ));
-                  },
-                ),
+            PainterAvatar(
+              url: accountStore.now!.userImage,
+              id: int.parse(accountStore.now!.userId),
+              size: const Size(26, 26),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+                width: 1.0,
               ),
+              tooltip: I18n.of(context).account,
+              semanticLabel: I18n.of(context).account,
+              onTap: () {
+                if (accountStore.now != null)
+                  Leader.push(
+                      context,
+                      NovelUsersPage(
+                        id: int.parse(accountStore.now!.userId),
+                      ));
+              },
             ),
         ],
       ),

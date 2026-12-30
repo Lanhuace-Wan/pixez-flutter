@@ -73,8 +73,6 @@ class _IllustDetailOverflowMenuState extends State<IllustDetailOverflowMenu> {
   Widget _buildAuthorHeader(BuildContext context, Illusts illust) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final resolvedUserStore =
-        widget.userStore ?? UserStore(illust.user.id, null, illust.user);
     return InkWell(
       onTap: () async {
         _menuController.close();
@@ -91,19 +89,7 @@ class _IllustDetailOverflowMenuState extends State<IllustDetailOverflowMenu> {
                 url: illust.user.profileImageUrls.medium,
                 id: illust.user.id,
                 size: const Size(32, 32),
-                onTap: () async {
-                  _menuController.close();
-                  await Leader.push(
-                    context,
-                    UsersPage(
-                      id: illust.user.id,
-                      userStore: resolvedUserStore,
-                      heroTag: hashCode.toString(),
-                    ),
-                  );
-                  widget.illustStore.illusts?.user.isFollowed =
-                      resolvedUserStore.isFollow;
-                },
+                interactive: false,
               ),
               const SizedBox(width: 12),
               Flexible(

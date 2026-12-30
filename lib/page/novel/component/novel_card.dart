@@ -15,6 +15,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/page/novel/component/novel_bookmark_button.dart';
@@ -142,10 +143,20 @@ class NovelCard extends StatelessWidget {
                                   children: [
                                     Flexible(
                                       child: onAuthorTap != null
-                                          ? GestureDetector(
-                                              behavior: HitTestBehavior.opaque,
-                                              onTap: onAuthorTap,
-                                              child: authorWidget,
+                                          ? PaddedTextLink(
+                                              text: novel.user.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              alignment: Alignment.centerLeft,
+                                              padding: EdgeInsets.zero,
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              style: textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        colorScheme.secondary,
+                                                  ),
+                                              onPressed: onAuthorTap,
                                             )
                                           : authorWidget,
                                     ),
