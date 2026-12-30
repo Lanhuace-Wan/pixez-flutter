@@ -486,5 +486,11 @@
   "theme_color_brown": "ブラウン",
   "theme_color_purple": "パープル",
   "theme_color_blue": "ブルー",
-  "theme_color_sakura_pink": "桜ピンク"
+  "theme_color_sakura_pink": "桜ピンク",
+  "external_link": "外部リンク",
+  "open": "開く",
+  "series": "シリーズ",
+  "save_image": "画像を保存",
+  "mute_tag_confirm": "タグ「{name}」をミュートしますか？",
+  "undo": "元に戻す"
 }

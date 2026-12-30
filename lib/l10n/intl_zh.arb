@@ -497,5 +497,11 @@
   "theme_color_brown": "棕色",
   "theme_color_purple": "紫色",
   "theme_color_blue": "蓝色",
-  "theme_color_sakura_pink": "樱花粉"
+  "theme_color_sakura_pink": "樱花粉",
+  "external_link": "外部链接",
+  "open": "打开",
+  "series": "系列",
+  "save_image": "保存图片",
+  "mute_tag_confirm": "屏蔽标签“{name}”？",
+  "undo": "撤销"
 }

@@ -39,11 +39,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 part 'user_setting.g.dart';
 
+const double kDefaultNovelFontsize = 16.0;
 const double kMinNovelFontsize = 12.0;
 const double kMaxNovelFontsize = 32.0;
 
 double clampNovelFontsize(double v) {
-  if (v.isNaN || v.isInfinite) return 16.0;
+  if (v.isNaN || v.isInfinite) return kDefaultNovelFontsize;
   return v.clamp(kMinNovelFontsize, kMaxNovelFontsize).toDouble();
 }
 

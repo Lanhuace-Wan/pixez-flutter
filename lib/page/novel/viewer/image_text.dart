@@ -48,20 +48,21 @@ class UploadedImageSpan extends WidgetSpan {
               onLongPress: () async {
                 final action = await showDialog<String>(
                   context: context,
-                  builder: (context) {
-                    return SimpleDialog(
-                      children: <Widget>[
-                        SimpleDialogOption(
+                  builder: (dialogContext) {
+                    return AlertDialog(
+                      title: Text(I18n.of(dialogContext).save_image),
+                      actions: <Widget>[
+                        TextButton(
                           onPressed: () {
-                            Navigator.of(context).pop('save');
+                            Navigator.of(dialogContext).pop();
                           },
-                          child: Text(I18n.of(context).save),
+                          child: Text(I18n.of(dialogContext).cancel),
                         ),
-                        SimpleDialogOption(
+                        TextButton(
                           onPressed: () {
-                            Navigator.of(context).pop();
+                            Navigator.of(dialogContext).pop('save');
                           },
-                          child: Text(I18n.of(context).cancel),
+                          child: Text(I18n.of(dialogContext).save),
                         ),
                       ],
                     );
@@ -103,9 +104,11 @@ class UploadedImageSpan extends WidgetSpan {
         );
         final list = response.data;
         if (list == null || list.isEmpty) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
+          if (context.mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(I18n.of(context).failed)));
+          }
           return;
         }
         data = Uint8List.fromList(list);
@@ -239,24 +242,24 @@ class NovelSpansGenerator extends NovelSpansParser {
         style: TextStyle(color: Theme.of(context).colorScheme.primary),
         recognizer: TapGestureRecognizer()
           ..onTap = () async {
-            final open = await showDialog(
+            final open = await showDialog<String>(
               context: context,
-              builder: (context) {
+              builder: (dialogContext) {
                 return AlertDialog(
-                  title: Text("External link"),
+                  title: Text(I18n.of(dialogContext).external_link),
                   content: SelectionArea(child: Text(data.text)),
                   actions: [
                     TextButton(
                       onPressed: () {
-                        Navigator.of(context).pop("open");
+                        Navigator.of(dialogContext).pop();
                       },
-                      child: Text("Open"),
+                      child: Text(I18n.of(dialogContext).cancel),
                     ),
                     TextButton(
                       onPressed: () {
-                        Navigator.of(context).pop();
+                        Navigator.of(dialogContext).pop("open");
                       },
-                      child: Text(I18n.of(context).cancel),
+                      child: Text(I18n.of(dialogContext).open),
                     ),
                   ],
                 );

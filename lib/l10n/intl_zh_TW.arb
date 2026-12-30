@@ -490,5 +490,11 @@
   "theme_color_brown": "棕色",
   "theme_color_purple": "紫色",
   "theme_color_blue": "藍色",
-  "theme_color_sakura_pink": "櫻花粉"
+  "theme_color_sakura_pink": "櫻花粉",
+  "external_link": "外部連結",
+  "open": "開啟",
+  "series": "系列",
+  "save_image": "儲存圖片",
+  "mute_tag_confirm": "封鎖標籤「{name}」？",
+  "undo": "復原"
 }

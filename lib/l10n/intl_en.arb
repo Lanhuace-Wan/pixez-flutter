@@ -545,5 +545,20 @@
   "theme_color_brown": "Brown",
   "theme_color_purple": "Purple",
   "theme_color_blue": "Blue",
-  "theme_color_sakura_pink": "Sakura Pink"
+  "theme_color_sakura_pink": "Sakura Pink",
+  "external_link": "External link",
+  "open": "Open",
+  "series": "Series",
+  "save_image": "Save image",
+  "mute_tag_confirm": "Mute tag \"{name}\"?",
+  "@mute_tag_confirm": {
+    "description": "Confirmation message shown before muting a tag",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Fantasy"
+      }
+    }
+  },
+  "undo": "Undo"
 }
