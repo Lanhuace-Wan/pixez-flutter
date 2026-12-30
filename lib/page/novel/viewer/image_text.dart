@@ -89,7 +89,7 @@ class UploadedImageSpan extends WidgetSpan {
         pictureSource: userSetting.pictureSource,
       );
       final fileInfo = await pixivCacheManager?.getFileFromCache(sourceUrl);
-      final bytes = fileInfo?.file.readAsBytesSync();
+      final bytes = await fileInfo?.file.readAsBytes();
       final Uint8List data;
       if (bytes != null) {
         data = bytes;
