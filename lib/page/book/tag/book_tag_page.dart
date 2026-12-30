@@ -138,6 +138,18 @@ class _BookTagPageState extends State<BookTagPage>
                 });
               },
             ),
+            Builder(
+              builder: (context) {
+                return PixEzIconButton(
+                  semanticLabel:
+                      MaterialLocalizations.of(context).openAppDrawerTooltip,
+                  icon: const Icon(Icons.menu),
+                  onPressed: () {
+                    Scaffold.of(context).openEndDrawer();
+                  },
+                );
+              },
+            ),
           ],
         ),
         body: TabBarView(controller: _tabController, children: [
@@ -146,19 +158,33 @@ class _BookTagPageState extends State<BookTagPage>
               word: j,
             )
         ]),
-        endDrawer: Drawer(
-          child: ListView(
-            children: [
-              for (var j in bookTagStore.bookTagList)
-                ListTile(
-                  title: Text(j),
-                  onTap: () {
-                    _tabController
-                        .animateTo(bookTagStore.bookTagList.indexOf(j));
-                  },
-                )
-            ],
-          ),
+        endDrawer: AnimatedBuilder(
+          animation: _tabController,
+          builder: (context, _) {
+            return NavigationDrawer(
+              selectedIndex: _tabController.index,
+              onDestinationSelected: (index) {
+                HapticUtil.selectionClick();
+                _tabController.animateTo(index);
+                Navigator.of(context).pop();
+              },
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 16, 16, 10),
+                  child: Text(
+                    I18n.of(context).favorited_tag,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                for (final tag in bookTagStore.bookTagList)
+                  NavigationDrawerDestination(
+                    icon: const Icon(Icons.label_outline),
+                    selectedIcon: const Icon(Icons.label),
+                    label: Text(tag),
+                  ),
+              ],
+            );
+          },
         ),
       );
     });
