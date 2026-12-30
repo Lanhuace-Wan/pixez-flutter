@@ -905,21 +905,21 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         final path = await getApplicationDocumentsDirectory();
         final dirPath = Path.join(path.path, "novel_export");
         final dir = Directory(dirPath);
-        if (!dir.existsSync()) {
-          dir.createSync(recursive: true);
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
         }
         final allPath = Path.join(dirPath, "All");
         final allDir = Directory(allPath);
-        if (!allDir.existsSync()) {
-          allDir.createSync(recursive: true);
+        if (!await allDir.exists()) {
+          await allDir.create(recursive: true);
         }
         final novelDirPath = Path.join(
           dirPath,
           _novelStore.novel!.title.trim().toLegal(),
         );
         final novelDir = Directory(novelDirPath);
-        if (!novelDir.existsSync()) {
-          novelDir.createSync(recursive: true);
+        if (!await novelDir.exists()) {
+          await novelDir.create(recursive: true);
         }
         final fileInAllPath = Path.join(
           allPath,
@@ -931,8 +931,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         );
         final resultFile = File(filePath);
         final data = _novelStore.novelTextResponse!.text;
-        resultFile.writeAsStringSync(data);
-        File(fileInAllPath).writeAsStringSync(data);
+        await resultFile.writeAsString(data);
+        await File(fileInAllPath).writeAsString(data);
         LPrinter.d("path: $filePath");
         if (mounted) {
           Toaster.showText(successMessage);

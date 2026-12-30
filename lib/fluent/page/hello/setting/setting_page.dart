@@ -327,7 +327,8 @@ class _SettingPageState extends State<SettingPage> {
 
   Future _showSavedLogDialog(BuildContext context) async {
     var savedLogFile = await LPrinter.savedLogFile();
-    var content = savedLogFile.readAsStringSync();
+    var content = await savedLogFile.readAsString();
+    if (!context.mounted) return;
     final result = await showDialog(
       context: context,
       builder: (context) {

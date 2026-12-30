@@ -402,9 +402,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
       );
       await dio.download(sourceUrl, tempFile, deleteOnError: true);
       File file = File(tempFile);
-      if (file.existsSync()) {
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
         await saveStore.saveToGallery(
-          file.readAsBytesSync(),
+          bytes,
           Illusts(
             user: User(
               id: userStore.userDetail!.user.id,
@@ -441,9 +442,12 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           ),
           fileName,
         );
-        Toaster.showText(I18n.of(context).complete);
-      } else
+        if (mounted) {
+          Toaster.showText(I18n.of(context).complete);
+        }
+      } else if (mounted) {
         Toaster.showText(I18n.of(context).failed);
+      }
     } catch (e) {
       print(e);
     }
