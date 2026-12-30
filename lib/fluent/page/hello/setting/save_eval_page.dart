@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
@@ -16,6 +17,7 @@ class SaveEvalPage extends StatefulWidget {
 class _SaveEvalPageState extends State<SaveEvalPage> {
   late TextEditingController _textEditingController;
   String? _fileName;
+  String? _evalError;
   String? _clipboardNotice;
   bool _clipboardNoticeIsError = false;
   Illusts _illusts = Illusts(
@@ -86,7 +88,14 @@ class _SaveEvalPageState extends State<SaveEvalPage> {
             CommandBarButton(
                 onPressed: () async {
                   final text = _textEditingController.text.trim();
-                  if (text.isEmpty) return;
+                  if (text.isEmpty) {
+                    final message = I18n.of(context).script_eval_empty_error;
+                    setState(() {
+                      _evalError = message;
+                    });
+                    announceFluentAccessibleError(context, message);
+                    return;
+                  }
                   final string =
                       await saveStore.testEvalName(text, _illusts, 1, "png");
                   await userSetting.setNameEval(string);
@@ -122,15 +131,21 @@ class _SaveEvalPageState extends State<SaveEvalPage> {
               ),
             Padding(
               padding: const EdgeInsets.all(16.0),
-              child: InfoLabel(
-                label: 'Code',
-                child: TextBox(
-                  expands: true,
-                  maxLines: null,
-                  keyboardType: TextInputType.multiline,
-                  controller: _textEditingController,
-                  placeholder: 'Input Code here',
-                ),
+              child: PixezFluentTextFormBox(
+                label: I18n.of(context).script_code_label,
+                placeholder: I18n.of(context).script_code_hint,
+                minLines: 4,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                controller: _textEditingController,
+                errorText: _evalError,
+                onChanged: (_) {
+                  if (_evalError != null) {
+                    setState(() {
+                      _evalError = null;
+                    });
+                  }
+                },
               ),
             ),
             HyperlinkButton(
@@ -171,7 +186,14 @@ class _SaveEvalPageState extends State<SaveEvalPage> {
         FilledButton(
           onPressed: () async {
             final text = _textEditingController.text.trim();
-            if (text.isEmpty) return;
+            if (text.isEmpty) {
+              final message = I18n.of(context).script_eval_empty_error;
+              setState(() {
+                _evalError = message;
+              });
+              announceFluentAccessibleError(context, message);
+              return;
+            }
             if (_clipboardNotice != null) {
               setState(() {
                 _clipboardNotice = null;

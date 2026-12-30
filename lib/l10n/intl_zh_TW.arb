@@ -496,5 +496,14 @@
   "series": "系列",
   "save_image": "儲存圖片",
   "mute_tag_confirm": "封鎖標籤「{name}」？",
-  "undo": "復原"
+  "undo": "復原",
+  "show_password": "顯示密碼",
+  "hide_password": "隱藏密碼",
+  "field_required": "此欄位為必填項",
+  "nickname_required": "請輸入暱稱",
+  "comment_required": "請輸入評論",
+  "comment_blocked_word_error": "評論包含被封鎖的內容",
+  "folder_name": "資料夾名稱",
+  "folder_name_required": "請輸入資料夾名稱",
+  "create_account_failed": "建立帳號失敗，請稍後再試。"
 }

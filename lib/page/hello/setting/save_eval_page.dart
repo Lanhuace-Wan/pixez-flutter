@@ -4,6 +4,7 @@ import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
@@ -203,11 +204,14 @@ function eval(illust, index, mime) {
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                child: TextField(
+                child: PixezTextFormField(
                   expands: true,
                   maxLines: null,
                   keyboardType: TextInputType.multiline,
                   controller: _textEditingController,
+                  labelText: I18n.of(context).script_code_label,
+                  hintText: I18n.of(context).script_code_hint,
+                  border: const OutlineInputBorder(),
                   onChanged: (_) {
                     if (_evalError != null) {
                       setState(() {
@@ -215,11 +219,6 @@ function eval(illust, index, mime) {
                       });
                     }
                   },
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    hintText: I18n.of(context).script_code_hint,
-                    labelText: I18n.of(context).script_code_label,
-                  ),
                 ),
               ),
             ),

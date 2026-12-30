@@ -17,6 +17,7 @@
 import 'package:bot_toast/bot_toast.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 
@@ -28,6 +29,7 @@ class SaveFormatPage extends StatefulWidget {
 class _SaveFormatPageState extends State<SaveFormatPage> {
   late TextEditingController _textEditingController;
   final badText = ['/', '\\', ':', ' '];
+  String? _errorText;
 
   @override
   void initState() {
@@ -89,20 +91,37 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
             CommandBarButton(
               icon: Icon(FluentIcons.save),
               onPressed: () {
-                var needBack = false;
-                badText.forEach((element) {
-                  if (_textEditingController.text.contains(element)) {
-                    needBack = true;
-                  }
-                });
-                if (!_textEditingController.text.contains('{part}')) {
-                  BotToast.showText(
-                      text: I18n.of(context)
-                          .save_format_lose_part_warning('{part}'));
+                final text = _textEditingController.text;
+                if (text.isEmpty) {
+                  final message = I18n.of(context).save_format_empty_error;
+                  setState(() {
+                    _errorText = message;
+                  });
+                  announceFluentAccessibleError(context, message);
                   return;
                 }
-                if (_textEditingController.text.isNotEmpty && !needBack)
-                  Navigator.of(context).pop(_textEditingController.text);
+                if (badText.any((element) => text.contains(element))) {
+                  final message = I18n.of(context).save_format_illegal_char_error;
+                  setState(() {
+                    _errorText = message;
+                  });
+                  announceFluentAccessibleError(context, message);
+                  return;
+                }
+                if (!text.contains('{part}')) {
+                  final message =
+                      I18n.of(context).save_format_lose_part_warning('{part}');
+                  setState(() {
+                    _errorText = message;
+                  });
+                  announceFluentAccessibleError(context, message);
+                  BotToast.showText(text: message);
+                  return;
+                }
+                setState(() {
+                  _errorText = null;
+                });
+                Navigator.of(context).pop(text);
               },
             ),
           ],
@@ -115,12 +134,18 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(8.0),
-                child: InfoLabel(
-                  label: 'File Name Format',
-                  child: TextBox(
-                    controller: _textEditingController,
-                    placeholder: 'Input File Name Format',
-                  ),
+                child: PixezFluentTextFormBox(
+                  controller: _textEditingController,
+                  label: I18n.of(context).file_name_format,
+                  placeholder: I18n.of(context).input_file_name_format,
+                  errorText: _errorText,
+                  onChanged: (_) {
+                    if (_errorText != null) {
+                      setState(() {
+                        _errorText = null;
+                      });
+                    }
+                  },
                 ),
               ),
               Padding(

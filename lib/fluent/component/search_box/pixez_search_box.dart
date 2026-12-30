@@ -118,7 +118,12 @@ class _PixEzSearchBoxState extends State<StatefulWidget> {
       },
     );
 
-    return widget;
+    return Semantics(
+      label: I18n.of(context).search,
+      textField: true,
+      container: true,
+      child: widget,
+    );
   }
 
   Widget _buildLeading(BuildContext context) {

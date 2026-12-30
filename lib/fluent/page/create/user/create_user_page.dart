@@ -15,6 +15,7 @@
  */
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/create_user_response.dart';
 import 'package:pixez/network/account_client.dart';
@@ -26,7 +27,9 @@ class CreateUserPage extends StatefulWidget {
 }
 
 class _CreateUserPageState extends State<CreateUserPage> {
+  final _formKey = GlobalKey<FormState>();
   late TextEditingController _userNameController;
+  String? _serverError;
 
   @override
   void initState() {
@@ -40,6 +43,36 @@ class _CreateUserPageState extends State<CreateUserPage> {
     _userNameController.dispose();
   }
 
+  Future<void> _submit() async {
+    if (_serverError != null) {
+      setState(() {
+        _serverError = null;
+      });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceFluentAccessibleError(
+        context,
+        I18n.of(context).nickname_required,
+      );
+      return;
+    }
+    try {
+      final name = _userNameController.text.trim();
+      final response = await AccountClient().createProvisionalAccount(name);
+      var createUserResponseFromJson2 =
+          CreateUserResponse.fromJson(response.data);
+      if (!mounted) return;
+      Navigator.of(context).pop(createUserResponseFromJson2);
+    } catch (e) {
+      if (!mounted) return;
+      final errorMsg = I18n.of(context).create_account_failed;
+      setState(() {
+        _serverError = errorMsg;
+      });
+      announceFluentAccessibleError(context, errorMsg);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
@@ -49,56 +82,39 @@ class _CreateUserPageState extends State<CreateUserPage> {
       content: Center(
         child: Padding(
           padding: const EdgeInsets.all(8.0),
-          child: Builder(builder: (context) {
-            return Column(
+          child: Form(
+            key: _formKey,
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                InfoLabel(
+                PixezFluentTextFormBox(
                   label: '${I18n.of(context).nickname} *',
-                  child: TextBox(
-                    maxLines: 1,
-                    prefix: Icon(FluentIcons.user_event),
-                    placeholder: I18n.of(context).nickname,
-                    controller: _userNameController,
-                  ),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    try {
-                      final name = _userNameController.text.trim();
-                      if (name.isEmpty) return;
-                      final response =
-                          await AccountClient().createProvisionalAccount(name);
-                      print(response.data);
-                      var createUserResponseFromJson2 =
-                          CreateUserResponse.fromJson(response.data);
-                      Navigator.of(context).pop(createUserResponseFromJson2);
-/*                AccountProvider accountProvider = new AccountProvider();
-                        await accountProvider.open();
-                        var accountResponse = createUserResponseFromJson2.body;
-
-                      var a=  "Bearer l-f9qZ0ZyqSwRyZs8-MymbtWBbSxmCu1pmbOlyisou8";
-                        accountProvider.insert(AccountPersist()
-                          ..accessToken = a
-                          ..deviceToken = accountResponse.deviceToken
-                          ..refreshToken = a
-                          ..userImage = ""
-                          ..userId = accountResponse.userAccount
-                          ..name = user.name
-                          ..isMailAuthorized = bti(user.isMailAuthorized)
-                          ..isPremium = bti(user.isPremium)
-                          ..mailAddress = user.mailAddress
-                          ..account = user.account
-                          ..xRestrict = user.xRestrict);*/
-                    } catch (e) {
-                      displayInfoBar(context,
-                          builder: (context, VoidCallback) => InfoBar(
-                                title: Text('创建次数过多'),
-                              ));
+                  maxLines: 1,
+                  prefix: const Icon(FluentIcons.user_event),
+                  placeholder: I18n.of(context).nickname,
+                  autofillHints: const [AutofillHints.nickname],
+                  controller: _userNameController,
+                  errorText: _serverError,
+                  validator: (value) {
+                    if ((value ?? '').trim().isEmpty) {
+                      return I18n.of(context).nickname_required;
+                    }
+                    return null;
+                  },
+                  onChanged: (_) {
+                    if (_serverError != null) {
+                      setState(() {
+                        _serverError = null;
+                      });
                     }
                   },
-                  child: Text("Start"),
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: _submit,
+                  child: const Text("Start"),
                 ),
                 Center(
                   child: Text(I18n.of(context).nickname_can_be_change_anytime),
@@ -115,8 +131,8 @@ class _CreateUserPageState extends State<CreateUserPage> {
                   },
                 ),
               ],
-            );
-          }),
+            ),
+          ),
         ),
       ),
     );

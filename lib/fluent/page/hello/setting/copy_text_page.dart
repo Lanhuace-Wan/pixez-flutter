@@ -15,6 +15,7 @@
  */
 
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 
@@ -107,9 +108,10 @@ class _CopyTextPageState extends State<CopyTextPage> {
       ],
       content: ListView(
         children: [
-          InfoLabel(
+          PixezFluentTextFormBox(
             label: I18n.of(context).share_info_format,
-            child: TextBox(controller: _textEditingController, maxLines: null),
+            controller: _textEditingController,
+            maxLines: null,
           ),
           Padding(
             padding: const EdgeInsets.only(top: 8.0),

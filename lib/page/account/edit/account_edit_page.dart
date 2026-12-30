@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/toaster.dart';
@@ -35,6 +36,7 @@ class AccountEditPage extends StatefulWidget {
 }
 
 class _AccountEditPageState extends State<AccountEditPage> {
+  final _formKey = GlobalKey<FormState>();
   late TextEditingController _passwordController,
       _oldPasswordController,
       _emailController,
@@ -76,18 +78,16 @@ class _AccountEditPageState extends State<AccountEditPage> {
 
   Future<void> _save() async {
     if (_isSaving) return;
-    final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      setState(() {
-        _emailError = I18n.of(context).invalid_email;
-      });
-      return;
-    }
     if (_emailError != null) {
       setState(() {
         _emailError = null;
       });
     }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceAccessibleError(context, I18n.of(context).invalid_email);
+      return;
+    }
+    final email = _emailController.text.trim();
 
     String currentPassword = _oldPasswordController.text;
     final bool hadStoredPassword = currentPassword.isNotEmpty;
@@ -118,11 +118,16 @@ class _AccountEditPageState extends State<AccountEditPage> {
           accountStore.updateSingle(accountStore.now!);
         }
       } else {
+        final errorMsg = '${_accountEditStore.errorString}';
+        setState(() {
+          _emailError = errorMsg;
+        });
+        announceAccessibleError(context, errorMsg);
         final colorScheme = Theme.of(context).colorScheme;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${_accountEditStore.errorString}',
+              errorMsg,
               style: TextStyle(color: colorScheme.onError),
             ),
             backgroundColor: colorScheme.error,
@@ -198,35 +203,43 @@ class _AccountEditPageState extends State<AccountEditPage> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _accountController,
-                          enabled: false,
-                          decoration: InputDecoration(
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          PixezTextFormField(
+                            controller: _accountController,
+                            enabled: false,
                             hintText: I18n.of(context).account,
                             labelText: I18n.of(context).account,
+                            autofillHints: const [AutofillHints.username],
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _emailController,
-                          enabled: !_isSaving,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: InputDecoration(
+                          const SizedBox(height: 16),
+                          PixezTextFormField(
+                            controller: _emailController,
+                            enabled: !_isSaving,
+                            keyboardType: TextInputType.emailAddress,
                             hintText: I18n.of(context).email,
                             labelText: I18n.of(context).email,
+                            autofillHints: const [AutofillHints.email],
                             errorText: _emailError,
+                            validator: (value) {
+                              final email = (value ?? '').trim();
+                              if (email.isEmpty || !email.contains('@')) {
+                                return I18n.of(context).invalid_email;
+                              }
+                              return null;
+                            },
+                            onChanged: (_) {
+                              if (_emailError != null) {
+                                setState(() {
+                                  _emailError = null;
+                                });
+                              }
+                            },
                           ),
-                          onChanged: (_) {
-                            if (_emailError != null) {
-                              setState(() {
-                                _emailError = null;
-                              });
-                            }
-                          },
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -286,9 +299,8 @@ class _CurrentPasswordDialog extends StatefulWidget {
 }
 
 class _CurrentPasswordDialogState extends State<_CurrentPasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController _controller = TextEditingController();
-  bool _obscureText = true;
-  String? _errorText;
 
   @override
   void dispose() {
@@ -297,10 +309,8 @@ class _CurrentPasswordDialogState extends State<_CurrentPasswordDialog> {
   }
 
   void _submit() {
-    if (_controller.text.isEmpty) {
-      setState(() {
-        _errorText = I18n.of(context).password_required;
-      });
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceAccessibleError(context, I18n.of(context).password_required);
       return;
     }
     Navigator.of(context).pop(_controller.text);
@@ -310,35 +320,22 @@ class _CurrentPasswordDialogState extends State<_CurrentPasswordDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(I18n.of(context).current_password),
-      content: TextFormField(
-        controller: _controller,
-        autofocus: true,
-        obscureText: _obscureText,
-        decoration: InputDecoration(
-          hintText: I18n.of(context).current_password,
+      content: Form(
+        key: _formKey,
+        child: PixezPasswordField(
+          controller: _controller,
+          autofocus: true,
           labelText: I18n.of(context).current_password,
-          errorText: _errorText,
-          suffixIcon: PixEzIconButton(
-            semanticLabel: I18n.of(context).current_password,
-            toggled: !_obscureText,
-            icon: Icon(
-              _obscureText ? Icons.visibility : Icons.visibility_off,
-            ),
-            onPressed: () {
-              setState(() {
-                _obscureText = !_obscureText;
-              });
-            },
-          ),
+          hintText: I18n.of(context).current_password,
+          autofillHints: const [AutofillHints.password],
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return I18n.of(context).password_required;
+            }
+            return null;
+          },
+          onFieldSubmitted: (_) => _submit(),
         ),
-        onChanged: (_) {
-          if (_errorText != null) {
-            setState(() {
-              _errorText = null;
-            });
-          }
-        },
-        onFieldSubmitted: (_) => _submit(),
       ),
       actions: [
         TextButton(
@@ -372,36 +369,24 @@ class _ChangePasswordDialog extends StatefulWidget {
 }
 
 class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
-  bool _obscureText = true;
+  final _formKey = GlobalKey<FormState>();
   bool _isSubmitting = false;
-  String _errorMessage = "";
-  String? _oldPasswordError;
-  String? _newPasswordError;
-
-  void _toggle() {
-    setState(() {
-      _obscureText = !_obscureText;
-    });
-  }
+  String? _serverError;
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
-    final oldEmpty = widget.oldPasswordController.text.isEmpty;
-    final newEmpty = widget.passwordController.text.isEmpty;
-    if (oldEmpty || newEmpty) {
+    if (_serverError != null) {
       setState(() {
-        _oldPasswordError =
-            oldEmpty ? I18n.of(context).password_required : null;
-        _newPasswordError =
-            newEmpty ? I18n.of(context).password_required : null;
+        _serverError = null;
       });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceAccessibleError(context, I18n.of(context).password_required);
       return;
     }
     setState(() {
       _isSubmitting = true;
-      _errorMessage = "";
-      _oldPasswordError = null;
-      _newPasswordError = null;
+      _serverError = null;
     });
     try {
       final success = await widget.accountEditStore.fetch(
@@ -416,9 +401,11 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
         widget.passwordController.clear();
         Navigator.of(context).pop();
       } else {
+        final message = widget.accountEditStore.errorString ?? '';
         setState(() {
-          _errorMessage = widget.accountEditStore.errorString ?? "";
+          _serverError = message.isNotEmpty ? message : I18n.of(context).failed;
         });
+        announceAccessibleError(context, _serverError!);
       }
     } finally {
       if (mounted) {
@@ -433,73 +420,58 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(I18n.of(context).change_password),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            autofocus: true,
-            enabled: !_isSubmitting,
-            obscureText: _obscureText,
-            controller: widget.oldPasswordController,
-            decoration: InputDecoration(
-              hintText: I18n.of(context).current_password,
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PixezPasswordField(
+              autofocus: true,
+              enabled: !_isSubmitting,
+              controller: widget.oldPasswordController,
               labelText: I18n.of(context).current_password,
-              errorText: _oldPasswordError,
-              suffixIcon: PixEzIconButton(
-                semanticLabel: I18n.of(context).current_password,
-                toggled: !_obscureText,
-                icon: Icon(
-                  _obscureText ? Icons.visibility : Icons.visibility_off,
-                ),
-                onPressed: _toggle,
-              ),
+              hintText: I18n.of(context).current_password,
+              autofillHints: const [AutofillHints.password],
+              errorText: _serverError,
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return I18n.of(context).password_required;
+                }
+                return null;
+              },
+              onChanged: (_) {
+                if (_serverError != null) {
+                  setState(() {
+                    _serverError = null;
+                  });
+                }
+              },
             ),
-            onChanged: (_) {
-              if (_oldPasswordError != null) {
-                setState(() {
-                  _oldPasswordError = null;
-                });
-              }
-            },
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            enabled: !_isSubmitting,
-            obscureText: _obscureText,
-            controller: widget.passwordController,
-            decoration: InputDecoration(
-              hintText: I18n.of(context).new_password,
+            const SizedBox(height: 16),
+            PixezPasswordField(
+              enabled: !_isSubmitting,
+              controller: widget.passwordController,
               labelText: I18n.of(context).new_password,
-              errorText: _newPasswordError,
+              hintText: I18n.of(context).new_password,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return I18n.of(context).password_required;
+                }
+                return null;
+              },
+              onChanged: (_) {
+                if (_serverError != null) {
+                  setState(() {
+                    _serverError = null;
+                  });
+                }
+              },
+              onFieldSubmitted: (_) => _submit(),
             ),
-            onChanged: (_) {
-              if (_newPasswordError != null) {
-                setState(() {
-                  _newPasswordError = null;
-                });
-              }
-            },
-            onFieldSubmitted: (_) => _submit(),
-          ),
-          if (_errorMessage.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(context).size.height * 0.2,
-                ),
-                child: SingleChildScrollView(
-                  child: Text(
-                    _errorMessage,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(

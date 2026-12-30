@@ -560,5 +560,14 @@
       }
     }
   },
-  "undo": "Undo"
+  "undo": "Undo",
+  "show_password": "Show password",
+  "hide_password": "Hide password",
+  "field_required": "This field is required",
+  "nickname_required": "Please enter a nickname",
+  "comment_required": "Please enter a comment",
+  "comment_blocked_word_error": "Comment contains blocked content",
+  "folder_name": "Folder name",
+  "folder_name_required": "Please enter a folder name",
+  "create_account_failed": "Failed to create account. Please try again later."
 }

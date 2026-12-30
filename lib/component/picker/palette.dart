@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 
 import 'utils.dart';
 
@@ -1047,18 +1048,19 @@ class _ColorPickerInputState extends State<ColorPickerInput> {
         const SizedBox(width: 10),
         SizedBox(
           width: (Theme.of(context).textTheme.bodyMedium?.fontSize ?? 14) * 10,
-          child: TextField(
+          child: PixezTextFormField(
             enabled: !widget.disable,
             controller: textEditingController,
+            labelText: 'Hex',
+            compact: !widget.embeddedText,
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 5),
+            autocorrect: false,
+            enableSuggestions: false,
             inputFormatters: [
               UpperCaseTextFormatter(),
               FilteringTextInputFormatter.allow(RegExp(kValidHexPattern)),
             ],
-            decoration: InputDecoration(
-              isDense: true,
-              label: widget.embeddedText ? const Text('Hex') : null,
-              contentPadding: const EdgeInsets.symmetric(vertical: 5),
-            ),
             onChanged: (String value) {
               String input = value;
               if (value.length == 9) {

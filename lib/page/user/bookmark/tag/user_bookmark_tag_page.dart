@@ -17,6 +17,7 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
@@ -111,13 +112,13 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
                         Expanded(
                           child: Container(
                             padding: EdgeInsets.symmetric(horizontal: 16.0),
-                            child: TextField(
+                            child: PixezTextFormField(
                               controller: _tagController,
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                hintText: 'Enter tag name',
-                              ),
-                              onSubmitted: (v) {
+                              labelText: I18n.of(context).tag,
+                              compact: true,
+                              border: InputBorder.none,
+                              hintText: I18n.of(context).tag,
+                              onFieldSubmitted: (v) {
                                 Navigator.of(context).pop({
                                   'tag': v,
                                   'restrict': _tabController.index == 0

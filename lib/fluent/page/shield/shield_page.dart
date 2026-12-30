@@ -20,6 +20,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/page/shield/user_show_ai_setting.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/fluent/component/pixez_icon_button.dart';
@@ -29,6 +30,7 @@ import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/ban_user_id.dart';
 import 'package:pixez/models/show_ai_response.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/shield/shield_page.dart' show isValidBanTagRule;
 
 class ShieldPage extends StatefulWidget {
   @override
@@ -208,47 +210,12 @@ class _ShieldPageState extends State<ShieldPage> {
   }
 
   _showBanTagAddDialog(BuildContext context) async {
-    final controller = TextEditingController();
-    final result = await showDialog(
+    final result = await showDialog<String>(
       context: context,
       useRootNavigator: false,
-      builder: (context) {
-        return ContentDialog(
-          title: Text(I18n.of(context).input),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('regex example:"r\'pattern\'"'),
-              const SizedBox(height: 8),
-              TextBox(
-                controller: controller,
-                autofocus: true,
-                placeholder: I18n.of(context).input_regexp_hint,
-                onSubmitted: (value) {
-                  Navigator.pop(context, value);
-                },
-              ),
-            ],
-          ),
-          actions: [
-            Button(
-              child: Text(I18n.of(context).cancel),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context, controller.text);
-              },
-              child: Text(I18n.of(context).ok),
-            ),
-          ],
-        );
-      },
+      builder: (context) => const _FluentBanTagAddDialog(),
     );
-    if (result != null && result is String && result.isNotEmpty) {
+    if (result != null && result.isNotEmpty) {
       muteStore.insertBanTag(BanTagPersist(name: result, translateName: ""));
     }
   }
@@ -319,5 +286,83 @@ class _ShieldPageState extends State<ShieldPage> {
         }
         break;
     }
+  }
+}
+
+class _FluentBanTagAddDialog extends StatefulWidget {
+  const _FluentBanTagAddDialog();
+
+  @override
+  State<_FluentBanTagAddDialog> createState() => _FluentBanTagAddDialogState();
+}
+
+class _FluentBanTagAddDialogState extends State<_FluentBanTagAddDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceFluentAccessibleError(
+        context,
+        I18n.of(context).invalid_regex_pattern,
+      );
+      return;
+    }
+    Navigator.pop(context, _controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ContentDialog(
+      title: Text(I18n.of(context).input),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(I18n.of(context).regex_example_hint),
+            const SizedBox(height: 8),
+            PixezFluentTextFormBox(
+              controller: _controller,
+              label: I18n.of(context).tag,
+              placeholder: I18n.of(context).input_regexp_hint,
+              autofocus: true,
+              onFieldSubmitted: (_) => _submit(),
+              validator: (value) {
+                if (!isValidBanTagRule(value ?? '')) {
+                  return I18n.of(context).invalid_regex_pattern;
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        Button(
+          child: Text(I18n.of(context).cancel),
+          onPressed: () {
+            Navigator.pop(context);
+          },
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(I18n.of(context).ok),
+        ),
+      ],
+    );
   }
 }

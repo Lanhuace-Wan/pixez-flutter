@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
@@ -20,6 +21,7 @@ class NetworkPage extends StatefulWidget {
 class _NetworkPageState extends State<NetworkPage> {
   late bool _automaticallyImplyLeading;
   late TextEditingController _textEditingController;
+  String? _customHostError;
 
   @override
   void initState() {
@@ -173,9 +175,14 @@ class _NetworkPageState extends State<NetworkPage> {
                                         colorScheme.secondaryContainer,
                                     selectedColor:
                                         colorScheme.onSecondaryContainer,
-                                    title: TextField(
+                                    title: PixezTextFormField(
                                       maxLines: 1,
                                       controller: _textEditingController,
+                                      labelText: I18n.of(context).custom_host,
+                                      hintText: 'Host',
+                                      errorText: _customHostError,
+                                      autocorrect: false,
+                                      enableSuggestions: false,
                                       style: TextStyle(
                                         color:
                                             isCustomSelected
@@ -183,67 +190,89 @@ class _NetworkPageState extends State<NetworkPage> {
                                                     .onSecondaryContainer
                                                 : colorScheme.onSurface,
                                       ),
-                                      decoration: InputDecoration(
-                                        hintText: 'Host',
-                                        suffixIcon: PixEzIconButton(
-                                          semanticLabel: I18n.of(context).save,
-                                          onPressed: () async {
-                                            if (_textEditingController
-                                                .text
-                                                .isEmpty)
-                                              return;
-                                            if (_textEditingController.text
-                                                .trim()
-                                                .contains(" ")) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    I18n.of(context)
-                                                        .network_host_invalid,
-                                                    style: TextStyle(
-                                                      color:
-                                                          colorScheme.onError,
-                                                    ),
-                                                  ),
-                                                  backgroundColor:
-                                                      colorScheme.error,
-                                                ),
-                                              );
-                                              return;
-                                            }
-                                            final host =
-                                                _textEditingController.text
-                                                    .trim();
-                                            await userSetting.setPictureSource(
-                                              host,
-                                            );
-                                            if (!mounted) return;
-                                            FocusScope.of(
+                                      onChanged: (_) {
+                                        if (_customHostError != null) {
+                                          setState(() {
+                                            _customHostError = null;
+                                          });
+                                        }
+                                      },
+                                      suffixIcon: PixEzIconButton(
+                                        semanticLabel: I18n.of(context).save,
+                                        onPressed: () async {
+                                          final trimmed = _textEditingController
+                                              .text
+                                              .trim();
+                                          if (trimmed.isEmpty) {
+                                            final message =
+                                                I18n.of(context).field_required;
+                                            setState(() {
+                                              _customHostError = message;
+                                            });
+                                            announceAccessibleError(
                                               context,
-                                            ).requestFocus(FocusNode());
+                                              message,
+                                            );
+                                            return;
+                                          }
+                                          if (trimmed.contains(" ")) {
+                                            final message =
+                                                I18n.of(
+                                                  context,
+                                                ).network_host_invalid;
+                                            setState(() {
+                                              _customHostError = message;
+                                            });
+                                            announceAccessibleError(
+                                              context,
+                                              message,
+                                            );
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  I18n.of(context)
-                                                      .network_host_applied,
+                                                  message,
+                                                  style: TextStyle(
+                                                    color: colorScheme.onError,
+                                                  ),
                                                 ),
+                                                backgroundColor:
+                                                    colorScheme.error,
                                               ),
                                             );
-                                          },
-                                          icon: Icon(
-                                            Icons.check,
-                                            color:
-                                                isCustomSelected
-                                                    ? colorScheme
-                                                        .onSecondaryContainer
-                                                    : colorScheme.onSurface,
-                                          ),
+                                            return;
+                                          }
+                                          setState(() {
+                                            _customHostError = null;
+                                          });
+                                          await userSetting.setPictureSource(
+                                            trimmed,
+                                          );
+                                          if (!mounted) return;
+                                          FocusScope.of(
+                                            context,
+                                          ).requestFocus(FocusNode());
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                I18n.of(
+                                                  context,
+                                                ).network_host_applied,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        icon: Icon(
+                                          Icons.check,
+                                          color:
+                                              isCustomSelected
+                                                  ? colorScheme
+                                                      .onSecondaryContainer
+                                                  : colorScheme.onSurface,
                                         ),
-                                        labelText: I18n.of(context).custom_host,
                                       ),
                                     ),
                                   ),
@@ -349,15 +378,15 @@ class _NetworkPageState extends State<NetworkPage> {
             children: [
               Text(labels.proxy_address_description),
               const SizedBox(height: 8),
-              TextFormField(
-                key: fieldKey,
+              PixezTextFormField(
+                fieldKey: fieldKey,
                 initialValue: userSetting.proxyUrl,
+                labelText: labels.proxy_address,
+                hintText: 'http://127.0.0.1:7890',
                 autofocus: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  hintText: 'http://127.0.0.1:7890',
-                ),
                 onFieldSubmitted: (_) => save(),
                 validator: (value) {
                   final url = (value ?? '').trim();
@@ -415,15 +444,15 @@ class _NetworkPageState extends State<NetworkPage> {
             children: [
               Text(labels.ech_lookup_url_description),
               const SizedBox(height: 8),
-              TextFormField(
-                key: fieldKey,
+              PixezTextFormField(
+                fieldKey: fieldKey,
                 initialValue: userSetting.echLookupUrl,
+                labelText: labels.ech_lookup_url,
+                hintText: PixezNetworkSettings.defaultEchLookupUrl,
                 autofocus: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  hintText: PixezNetworkSettings.defaultEchLookupUrl,
-                ),
                 onFieldSubmitted: (_) => save(),
                 validator: (value) {
                   final url = (value ?? '').trim();

@@ -20,6 +20,7 @@ import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/er/leader.dart';
@@ -311,40 +312,41 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
     });
   }
 
-  TextField _textField(
+  Widget _textField(
       BuildContext context, TextInputType inputType, FocusNode node) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    return TextField(
-        controller: _filter,
-        focusNode: node,
-        keyboardType: inputType,
-        autofocus: true,
-        cursorColor: colorScheme.primary,
-        style: theme.textTheme.bodyLarge?.copyWith(
-          color: colorScheme.onSurface,
-        ),
-        onTap: () {
-          FocusScope.of(context).requestFocus(node);
-        },
-        onChanged: (query) {
-          onChange(query);
-        },
-        onSubmitted: (s) {
-          _cancelPendingSearch();
-          var word = s.trim();
-          if (word.isEmpty) return;
-          Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-              builder: (context) => ResultPage(
-                    word: word,
-                  )));
-        },
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: I18n.of(context).search_word_or_paste_link,
-          hintStyle: theme.textTheme.bodyLarge?.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ));
+    return PixezTextFormField(
+      controller: _filter,
+      focusNode: node,
+      labelText: I18n.of(context).search,
+      compact: true,
+      keyboardType: inputType,
+      autofocus: true,
+      cursorColor: colorScheme.primary,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: colorScheme.onSurface,
+      ),
+      border: InputBorder.none,
+      hintText: I18n.of(context).search_word_or_paste_link,
+      hintStyle: theme.textTheme.bodyLarge?.copyWith(
+        color: colorScheme.onSurfaceVariant,
+      ),
+      onTap: () {
+        FocusScope.of(context).requestFocus(node);
+      },
+      onChanged: (query) {
+        onChange(query);
+      },
+      onFieldSubmitted: (s) {
+        _cancelPendingSearch();
+        var word = s.trim();
+        if (word.isEmpty) return;
+        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+            builder: (context) => ResultPage(
+                  word: word,
+                )));
+      },
+    );
   }
 }

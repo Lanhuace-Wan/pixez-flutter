@@ -19,6 +19,7 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
@@ -334,9 +335,11 @@ class _BanTagAddDialogState extends State<_BanTagAddDialog> {
   void _submit() {
     final value = _controller.text.trim();
     if (!isValidBanTagRule(value)) {
+      final message = I18n.of(context).invalid_regex_pattern;
       setState(() {
-        _errorText = I18n.of(context).invalid_regex_pattern;
+        _errorText = message;
       });
+      announceAccessibleError(context, message);
       return;
     }
     Navigator.pop(context, value);
@@ -352,8 +355,11 @@ class _BanTagAddDialogState extends State<_BanTagAddDialog> {
         children: [
           Text(I18n.of(context).regex_example_hint),
           const SizedBox(height: 8),
-          TextField(
+          PixezTextFormField(
             controller: _controller,
+            labelText: I18n.of(context).tag,
+            hintText: I18n.of(context).input_regexp_hint,
+            errorText: _errorText,
             autofocus: true,
             onChanged: (_) {
               if (_errorText != null) {
@@ -362,12 +368,7 @@ class _BanTagAddDialogState extends State<_BanTagAddDialog> {
                 });
               }
             },
-            decoration: InputDecoration(
-              hintText: I18n.of(context).input_regexp_hint,
-              hintStyle: Theme.of(context).textTheme.bodySmall,
-              errorText: _errorText,
-            ),
-            onSubmitted: (_) => _submit(),
+            onFieldSubmitted: (_) => _submit(),
           ),
         ],
       ),
