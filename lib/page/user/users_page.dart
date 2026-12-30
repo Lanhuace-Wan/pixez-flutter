@@ -63,7 +63,6 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   late UserStore userStore;
   late TabController _tabController;
   late ScrollController _scrollController;
-  bool backToTopVisible = false;
 
   late LightingStore _workStore;
   late LightingStore _bookmarkStore;
@@ -89,23 +88,6 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     userStore = widget.userStore ?? UserStore(widget.id, null, null);
     _tabController = TabController(length: 3, vsync: this);
     _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      if (_scrollController.hasClients) {
-        if (_scrollController.offset > 100) {
-          if (!backToTopVisible) {
-            setState(() {
-              backToTopVisible = true;
-            });
-          }
-        } else {
-          if (backToTopVisible) {
-            setState(() {
-              backToTopVisible = false;
-            });
-          }
-        }
-      }
-    });
     super.initState();
     userStore.firstFetch();
     muteStore.ensureBanUserIdsLoaded();

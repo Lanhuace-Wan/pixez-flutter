@@ -94,8 +94,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     return buildEasyRefresh(context);
   }
 
-  bool backToTopVisible = false;
-
   Widget buildEasyRefresh(BuildContext context) {
     return EasyRefresh.builder(
       controller: _easyRefreshController,
@@ -116,35 +114,24 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
 
   Widget _buildWaterFall(BuildContext context, ScrollPhysics physics) {
     _lightingStore.pruneMutedIfNeeded();
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return true;
-      },
-      child: CustomScrollView(
-        controller: _scrollController,
-        physics: physics,
-        slivers: [
-          SliverToBoxAdapter(
-            child: Container(height: 16.0),
-          ),
-          SliverToBoxAdapter(
-            child: _buildFirstRow(context),
-          ),
-          SliverToBoxAdapter(
-            child: _buidTagSpotlightRow(context),
-          ),
-          SliverToBoxAdapter(
-            child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
-          ),
-          _buildWaterfall(context, MediaQuery.of(context).orientation)
-        ],
-      ),
+    return CustomScrollView(
+      controller: _scrollController,
+      physics: physics,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Container(height: 16.0),
+        ),
+        SliverToBoxAdapter(
+          child: _buildFirstRow(context),
+        ),
+        SliverToBoxAdapter(
+          child: _buidTagSpotlightRow(context),
+        ),
+        SliverToBoxAdapter(
+          child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
+        ),
+        _buildWaterfall(context, MediaQuery.of(context).orientation)
+      ],
     );
   }
 
