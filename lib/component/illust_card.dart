@@ -410,7 +410,6 @@ class _IllustCardState extends State<IllustCard> {
           builder: (_) {
             return StarIcon(
               state: store.state,
-              tooltip: I18n.of(context).bookmark,
               onTap: () async {
                 if (userSetting.saveAfterStar && (store.state == 0)) {
                   saveStore.saveImage(store.illusts!);

@@ -157,14 +157,17 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
                   child: ButtonTheme(
                     child: Observer(
                       builder: (_) {
-                        final isBookmarked = illustStore.state != 0;
+                        final isPending = illustStore.state == 1;
+                        final isBookmarked = illustStore.state == 2;
                         return PixEzFluentIconButton(
-                          semanticLabel: isBookmarked
-                              ? I18n.of(context).bookmarked
-                              : I18n.of(context).bookmark,
+                          semanticLabel: isPending
+                              ? I18n.of(context).bookmarking
+                              : (isBookmarked
+                                  ? I18n.of(context).bookmarked
+                                  : I18n.of(context).bookmark),
                           toggled: isBookmarked,
                           icon: StarIcon(state: illustStore.state),
-                          onPressed: star,
+                          onPressed: isPending ? null : star,
                         );
                       },
                     ),
