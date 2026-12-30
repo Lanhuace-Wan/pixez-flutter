@@ -67,10 +67,10 @@ class _ShieldPageState extends State<ShieldPage> {
 
   @override
   void initState() {
-    muteStore.fetchBanAI();
-    muteStore.fetchBanIllusts();
-    muteStore.fetchBanUserIds();
-    muteStore.fetchBanComments();
+    muteStore.ensureBanAILoaded();
+    muteStore.ensureBanIllustsLoaded();
+    muteStore.ensureBanUserIdsLoaded();
+    muteStore.ensureBanCommentsLoaded();
     super.initState();
   }
 

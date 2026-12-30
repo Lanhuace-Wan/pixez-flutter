@@ -934,10 +934,10 @@ create table $tableBanIllustId (
       expect(store.isIllustMuted(55555), isFalse);
       expect(store.revision, equals(revBeforeIllust + 2));
 
-      // 5. Comments: load once, then insert in memory, updating index and revision
+      // 5. Comments: load once (empty table leaves revision unchanged), then insert in memory
       final revBeforeFetchComment = store.revision;
       await store.fetchBanComments();
-      expect(store.revision, equals(revBeforeFetchComment + 1));
+      expect(store.revision, equals(revBeforeFetchComment));
       commentProv.resetCounts();
       final revBeforeComment = store.revision;
       await store.insertComment(

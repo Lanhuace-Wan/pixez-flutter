@@ -89,7 +89,7 @@ class _UsersPageState extends State<UsersPage>
     });
     super.initState();
     userStore.firstFetch();
-    muteStore.fetchBanUserIds();
+    muteStore.ensureBanUserIdsLoaded();
   }
 
   @override
