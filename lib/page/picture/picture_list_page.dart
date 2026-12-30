@@ -18,6 +18,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/artwork_navigation_scope.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -67,52 +68,95 @@ class _PictureListPageState extends State<PictureListPage> {
     super.dispose();
   }
 
+  int get _maxPageIndex =>
+      _lightingStore != null ? _iStores.length : _iStores.length - 1;
+
+  void _goToArtwork(int targetIndex) {
+    if (_iStores.isEmpty) return;
+    final clamped = targetIndex.clamp(0, _maxPageIndex);
+    if (clamped == nowPosition) return;
+    final duration = MotionUtil.resolveDuration(
+      context,
+      const Duration(milliseconds: 200),
+    );
+    if (_pageController.hasClients) {
+      if (duration == Duration.zero) {
+        _pageController.jumpToPage(clamped);
+      } else {
+        _pageController.animateToPage(
+          clamped,
+          duration: duration,
+          curve: Curves.easeInOut,
+        );
+      }
+    }
+    setState(() {
+      nowPosition = clamped;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     screenWidth = MediaQuery.of(context).size.width / 2;
     return Observer(builder: (_) {
-      return MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(gestureSettings: DeviceGestureSettings(touchSlop: 50)),
-        child: ScrollConfiguration(
-          // Flutter excludes mouse from dragDevices by default (#1308).
-          behavior: ScrollConfiguration.of(context).copyWith(
-            dragDevices: {
-              PointerDeviceKind.touch,
-              PointerDeviceKind.stylus,
-              PointerDeviceKind.invertedStylus,
-              PointerDeviceKind.trackpad,
-              PointerDeviceKind.mouse,
-            },
-          ),
-          child: PageView.builder(
-            controller: _pageController,
-            physics: userSetting.swipeChangeArtwork
-                ? null
-                : NeverScrollableScrollPhysics(),
-            itemBuilder: (BuildContext context, int index) {
-              if (index == _iStores.length && _lightingStore != null) {
-                return PictureListNextPage(
-                  lightingStore: _lightingStore!,
+      final maxIndex = _maxPageIndex;
+      return ArtworkNavigationScope(
+        canGoPrevious: nowPosition > 0,
+        canGoNext: nowPosition < maxIndex,
+        onPrevious: () => _goToArtwork(nowPosition - 1),
+        onNext: () => _goToArtwork(nowPosition + 1),
+        child: MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(gestureSettings: DeviceGestureSettings(touchSlop: 50)),
+          child: ScrollConfiguration(
+            // Flutter excludes mouse from dragDevices by default (#1308).
+            behavior: ScrollConfiguration.of(context).copyWith(
+              dragDevices: {
+                PointerDeviceKind.touch,
+                PointerDeviceKind.stylus,
+                PointerDeviceKind.invertedStylus,
+                PointerDeviceKind.trackpad,
+                PointerDeviceKind.mouse,
+              },
+            ),
+            child: PageView.builder(
+              controller: _pageController,
+              physics: userSetting.swipeChangeArtwork
+                  ? null
+                  : NeverScrollableScrollPhysics(),
+              onPageChanged: (index) {
+                if (nowPosition != index) {
+                  setState(() {
+                    nowPosition = index;
+                  });
+                }
+              },
+              itemBuilder: (BuildContext context, int index) {
+                if (index == _iStores.length && _lightingStore != null) {
+                  return PictureListNextPage(
+                    lightingStore: _lightingStore!,
+                  );
+                }
+                final f = _iStores[index];
+                String? tag = nowPosition == index ? widget.heroString : null;
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                      gestureSettings:
+                          DeviceGestureSettings(touchSlop: kTouchSlop)),
+                  child: IllustLightingPage(
+                    id: f.id,
+                    heroString: tag,
+                    store: f,
+                    onHorizontalDragEnd: (details) {
+                      _onDrag(details);
+                    },
+                  ),
                 );
-              }
-              final f = _iStores[index];
-              String? tag = nowPosition == index ? widget.heroString : null;
-              return MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                    gestureSettings:
-                        DeviceGestureSettings(touchSlop: kTouchSlop)),
-                child: IllustLightingPage(
-                  id: f.id,
-                  heroString: tag,
-                  store: f,
-                  onHorizontalDragEnd: (details) {
-                    _onDrag(details);
-                  },
-                ),
-              );
-            },
-            itemCount: _iStores.length + 1,
+              },
+              itemCount: _lightingStore != null
+                  ? _iStores.length + 1
+                  : _iStores.length,
+            ),
           ),
         ),
       );
@@ -129,24 +173,7 @@ class _PictureListPageState extends State<PictureListPage> {
         result++;
       else
         result--;
-      final duration = MotionUtil.resolveDuration(
-        context,
-        const Duration(milliseconds: 200),
-      );
-      if (duration == Duration.zero) {
-        _pageController.jumpToPage(result);
-      } else {
-        _pageController.animateToPage(
-          result,
-          duration: duration,
-          curve: Curves.easeInOut,
-        );
-      }
-      if (result >= _iStores.length) result = _iStores.length - 1;
-      if (result < 0) result = 0;
-      setState(() {
-        nowPosition = result;
-      });
+      _goToArtwork(result);
     }
   }
 }

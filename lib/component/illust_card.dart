@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_action_trigger.dart';
 import 'package:pixez/component/media_overlay_badge.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/padded_text_link.dart';
@@ -405,54 +406,70 @@ class _IllustCardState extends State<IllustCard> {
         ),
         Observer(
           builder: (_) {
-            return StarIcon(
-              state: store.state,
-              onTap: () async {
-                if (userSetting.saveAfterStar && (store.state == 0)) {
-                  saveStore.saveImage(store.illusts!);
-                }
-                // TODO: 添加配置项 开关和过滤器
-                final List<String>? tags;
-                if (userSetting.autoTagWhenStar) {
-                  final filters = [RegExp(r"\d+users入り")];
-                  tags = store.illusts?.tags
-                      .map((tag) => tag.name)
-                      .where(
-                        (tag) => !filters.any((regex) => regex.hasMatch(tag)),
-                      )
-                      .toList();
-                } else {
-                  tags = null;
-                }
-                bool success = await store.star(
-                  restrict: userSetting.defaultPrivateLike
-                      ? "private"
-                      : "public",
-                  tags: tags,
-                );
-                if (success && userSetting.followAfterStar) {
-                  bool followSuccess = await store.followAfterStar();
-                  if (followSuccess) {
-                    Toaster.showText("${store.illusts!.user.name} ${I18n.of(context).followed}",
-                    );
+            Future<void> openBookmarkTags() async {
+              HapticUtil.heavy();
+              final result = await showModalBottomSheet(
+                context: context,
+                useSafeArea: true,
+                isScrollControlled: true,
+                builder: (_) => TagForIllustPage(id: store.illusts!.id),
+              );
+              if (result?.isNotEmpty ?? false) {
+                LPrinter.d(result);
+                String restrict = result['restrict'];
+                List<String>? tags = result['tags'];
+                store.star(restrict: restrict, tags: tags, force: true);
+              }
+            }
+
+            return AccessibleActionTrigger(
+              actionLabel: I18n.of(context).bookmark_tag,
+              enableLongPress: false,
+              showActionButton: true,
+              actionButtonConstraints: const BoxConstraints(
+                minWidth: 36,
+                minHeight: 44,
+              ),
+              actionButtonDensity: VisualDensity.compact,
+              actionButtonPadding: EdgeInsets.zero,
+              onTrigger: store.state == 1 ? null : openBookmarkTags,
+              child: StarIcon(
+                state: store.state,
+                onTap: () async {
+                  if (userSetting.saveAfterStar && (store.state == 0)) {
+                    saveStore.saveImage(store.illusts!);
                   }
-                }
-              },
-              onLongPress: () async {
-                HapticUtil.heavy();
-                final result = await showModalBottomSheet(
-                  context: context,
-                  useSafeArea: true,
-                  isScrollControlled: true,
-                  builder: (_) => TagForIllustPage(id: store.illusts!.id),
-                );
-                if (result?.isNotEmpty ?? false) {
-                  LPrinter.d(result);
-                  String restrict = result['restrict'];
-                  List<String>? tags = result['tags'];
-                  store.star(restrict: restrict, tags: tags, force: true);
-                }
-              },
+                  // TODO: 添加配置项 开关和过滤器
+                  final List<String>? tags;
+                  if (userSetting.autoTagWhenStar) {
+                    final filters = [RegExp(r"\d+users入り")];
+                    tags = store.illusts?.tags
+                        .map((tag) => tag.name)
+                        .where(
+                          (tag) =>
+                              !filters.any((regex) => regex.hasMatch(tag)),
+                        )
+                        .toList();
+                  } else {
+                    tags = null;
+                  }
+                  bool success = await store.star(
+                    restrict: userSetting.defaultPrivateLike
+                        ? "private"
+                        : "public",
+                    tags: tags,
+                  );
+                  if (success && userSetting.followAfterStar) {
+                    bool followSuccess = await store.followAfterStar();
+                    if (followSuccess) {
+                      Toaster.showText(
+                        "${store.illusts!.user.name} ${I18n.of(context).followed}",
+                      );
+                    }
+                  }
+                },
+                onLongPress: openBookmarkTags,
+              ),
             );
           },
         ),

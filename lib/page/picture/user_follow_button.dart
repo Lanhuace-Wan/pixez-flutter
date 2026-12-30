@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/accessible_action_trigger.dart';
 import 'package:pixez/component/follow_detail_alert.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -82,19 +83,32 @@ class _UserFollowButtonState extends State<UserFollowButton> {
         ),
       );
     }
-    if (_followed) {
-      return OutlinedButton(
-        style: buttonStyle,
-        onPressed: _handlePress,
-        onLongPress: _longPressAction,
-        child: Text(I18n.of(context).followed),
-      );
-    }
-    return FilledButton.tonal(
-      style: buttonStyle,
-      onPressed: _handlePress,
-      onLongPress: _longPressAction,
-      child: Text(I18n.of(context).follow),
+    final Widget followButton = _followed
+        ? OutlinedButton(
+            style: buttonStyle,
+            onPressed: _handlePress,
+            onLongPress: _longPressAction,
+            child: Text(I18n.of(context).followed),
+          )
+        : FilledButton.tonal(
+            style: buttonStyle,
+            onPressed: _handlePress,
+            onLongPress: _longPressAction,
+            child: Text(I18n.of(context).follow),
+          );
+
+    return AccessibleActionTrigger(
+      actionLabel: I18n.of(context).quietly_follow,
+      onTrigger: _longPressAction,
+      enableLongPress: false,
+      showActionButton: true,
+      actionButtonConstraints: const BoxConstraints(
+        minWidth: 40,
+        minHeight: 40,
+      ),
+      actionButtonDensity: VisualDensity.compact,
+      actionButtonPadding: EdgeInsets.zero,
+      child: followButton,
     );
   }
 

@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_action_trigger.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/ugoira_painter.dart';
 import 'package:pixez/i18n.dart';
@@ -49,6 +50,50 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
     super.initState();
   }
 
+  Future<void> _showExportOptions(BuildContext context) async {
+    HapticUtil.heavy();
+    final result = await showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      builder: (context) {
+        return SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(I18n.of(context).encode_message),
+              ),
+              ListTile(
+                title: Text(I18n.of(context).encode),
+                onTap: () {
+                  Navigator.of(context).pop('OK');
+                },
+              ),
+              ListTile(
+                title: Text(I18n.of(context).export),
+                onTap: () {
+                  Navigator.of(context).pop('EXPORT');
+                },
+              ),
+              ListTile(
+                title: Text(I18n.of(context).cancel),
+                onTap: () {
+                  Navigator.of(context).pop('SOURCE');
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (result == "OK") {
+      await _store.encodeGif(widget.illusts);
+    } else if (result == "EXPORT") {
+      await _store.export(widget.illusts);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -67,52 +112,12 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                   ? I18n.of(context).play
                   : I18n.of(context).pause;
               final stopLabel = I18n.of(context).stop;
+              final exportLabel = I18n.of(context).export;
               return Stack(
                 children: [
-                  InkWell(
-                    onLongPress: () async {
-                      HapticUtil.heavy();
-                      final result = await showModalBottomSheet(
-                        context: context,
-                        useSafeArea: true,
-                        builder: (context) {
-                          return SafeArea(
-                            top: false,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                ListTile(
-                                  title: Text(I18n.of(context).encode_message),
-                                ),
-                                ListTile(
-                                  title: Text(I18n.of(context).encode),
-                                  onTap: () {
-                                    Navigator.of(context).pop('OK');
-                                  },
-                                ),
-                                ListTile(
-                                  title: Text(I18n.of(context).export),
-                                  onTap: () {
-                                    Navigator.of(context).pop('EXPORT');
-                                  },
-                                ),
-                                ListTile(
-                                  title: Text(I18n.of(context).cancel),
-                                  onTap: () {
-                                    Navigator.of(context).pop('SOURCE');
-                                  },
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                      if (result == "OK") {
-                        await _store.encodeGif(widget.illusts);
-                      } else if (result == "EXPORT") {
-                        await _store.export(widget.illusts);
-                      }
-                    },
+                  AccessibleActionTrigger(
+                    actionLabel: exportLabel,
+                    onTrigger: () => _showExportOptions(context),
                     child: UgoiraWidget(
                       delay: _store
                           .ugoiraMetadataResponse!
@@ -180,6 +185,22 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                             ),
                             icon: const Icon(Icons.stop),
                             onPressed: _store.stop,
+                          ),
+                          PixEzIconButton(
+                            semanticLabel: exportLabel,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onInverseSurface,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            style: IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.padded,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            icon: const Icon(Icons.more_vert),
+                            onPressed: () => _showExportOptions(context),
                           ),
                         ],
                       ),

@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:pixez/clipboard_plugin.dart';
+import 'package:pixez/component/viewer_control_bar.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -26,8 +27,8 @@ class PhotoZoomPage extends StatefulWidget {
 }
 
 class _PhotoZoomPageState extends State<PhotoZoomPage> {
-  // PageController? _pageController;
   late Illusts _illusts;
+  late final PhotoZoomPageController _viewerController;
   int _index = 0;
 
   @override
@@ -35,6 +36,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     _loadSource = userSetting.zoomQuality == 1;
     _illusts = widget.illusts;
     _index = widget.index;
+    _viewerController = PhotoZoomPageController(
+      initialPage: widget.index,
+      pageCount: _illusts.pageCount,
+    );
     nowUrl = _illusts.pageCount == 1
         ? (_loadSource
               ? _illusts.metaSinglePage!.originalImageUrl!
@@ -48,7 +53,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   }
 
   initCache() async {
-    var fileInfo = await pixivCacheManager!.getFileFromCache(
+    var fileInfo = await pixivCacheManager?.getFileFromCache(
       nowUrl,
     );
     if (mounted)
@@ -59,91 +64,100 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   @override
   void dispose() {
+    _viewerController.dispose();
     super.dispose();
   }
 
-  final PhotoViewController _photoViewController = PhotoViewController();
-
   @override
   Widget build(BuildContext context) {
-    return ScaffoldPage(
-      padding: const EdgeInsets.all(0),
-      header: _buildCommandBar(context),
-      content: Builder(
-        builder: (context) {
-          if (_illusts.pageCount == 1) {
-            final url = _loadSource
-                ? _illusts.metaSinglePage!.originalImageUrl!
-                : _illusts.imageUrls.large;
-            return Listener(
-              onPointerSignal: (event) {
-                if (event is PointerScrollEvent) {
-                  _photoViewController.scale =
-                      (_photoViewController.scale ?? 0) -
-                      event.scrollDelta.dy / 1000;
-                }
-              },
-              // PhotoView does not clip a zoomed image (the gallery does),
-              // so keep it from painting over the command bar.
-              child: ClipRect(
-                child: PhotoView(
-                  filterQuality: FilterQuality.high,
-                  initialScale: PhotoViewComputedScale.contained,
-                  heroAttributes: PhotoViewHeroAttributes(tag: url),
-                  imageProvider: PixivProvider.url(url),
-                  loadingBuilder: (context, event) => _buildLoading(event),
-                  controller: _photoViewController,
-                ),
-              ),
-            );
-          } else {
-            return ScrollConfiguration(
-              // Flutter excludes mouse from dragDevices by default (#1308).
-              behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: {
-                  PointerDeviceKind.touch,
-                  PointerDeviceKind.stylus,
-                  PointerDeviceKind.invertedStylus,
-                  PointerDeviceKind.trackpad,
-                  PointerDeviceKind.mouse,
+    return ViewerKeyboardScope(
+      controller: _viewerController,
+      child: ScaffoldPage(
+        padding: const EdgeInsets.all(0),
+        header: _buildCommandBar(context),
+        content: Builder(
+          builder: (context) {
+            if (_illusts.pageCount == 1) {
+              final url = _loadSource
+                  ? _illusts.metaSinglePage!.originalImageUrl!
+                  : _illusts.imageUrls.large;
+              return Listener(
+                onPointerSignal: (event) {
+                  if (event is PointerScrollEvent) {
+                    _viewerController.applyScrollZoom(event.scrollDelta.dy);
+                  }
                 },
-              ),
-              child: PhotoViewGallery.builder(
-                scrollPhysics: const BouncingScrollPhysics(),
-                pageController: PageController(initialPage: _index),
-                builder: (BuildContext context, int index) {
-                  final url = _loadSource
-                      ? _illusts.metaPages[index].imageUrls!.original
-                      : _illusts.metaPages[index].imageUrls!.large;
-                  return PhotoViewGalleryPageOptions(
-                    imageProvider: PixivProvider.url(url),
+                // PhotoView does not clip a zoomed image (the gallery does),
+                // so keep it from painting over the command bar.
+                child: ClipRect(
+                  child: PhotoView(
+                    filterQuality: FilterQuality.high,
                     initialScale: PhotoViewComputedScale.contained,
                     heroAttributes: PhotoViewHeroAttributes(tag: url),
-                    filterQuality: FilterQuality.high,
-                  );
+                    imageProvider: PixivProvider.url(url),
+                    loadingBuilder: (context, event) => _buildLoading(event),
+                    controller: _viewerController.controllerForPage(0),
+                  ),
+                ),
+              );
+            } else {
+              return Listener(
+                onPointerSignal: (event) {
+                  if (event is PointerScrollEvent) {
+                    _viewerController.applyScrollZoom(event.scrollDelta.dy);
+                  }
                 },
-                itemCount: _illusts.metaPages.length,
-                onPageChanged: (index) async {
-                  nowUrl = _loadSource
-                      ? _illusts.metaPages[index].imageUrls!.original
-                      : _illusts.metaPages[index].imageUrls!.large;
-                  setState(() {
-                    _index = index;
-                    shareShow = false;
-                  });
-                  var file = await pixivCacheManager!.getFileFromCache(
-                    nowUrl,
-                  );
-                  if (file != null && mounted)
-                    setState(() {
-                      shareShow = true;
-                    });
-                },
-                loadingBuilder: (context, event) => _buildLoading(event),
-              ),
-            );
-          }
-        },
+                child: ScrollConfiguration(
+                  // Flutter excludes mouse from dragDevices by default (#1308).
+                  behavior: ScrollConfiguration.of(context).copyWith(
+                    dragDevices: {
+                      PointerDeviceKind.touch,
+                      PointerDeviceKind.stylus,
+                      PointerDeviceKind.invertedStylus,
+                      PointerDeviceKind.trackpad,
+                      PointerDeviceKind.mouse,
+                    },
+                  ),
+                  child: PhotoViewGallery.builder(
+                    scrollPhysics: const BouncingScrollPhysics(),
+                    pageController: _viewerController.pageController,
+                    builder: (BuildContext context, int index) {
+                      final url = _loadSource
+                          ? _illusts.metaPages[index].imageUrls!.original
+                          : _illusts.metaPages[index].imageUrls!.large;
+                      return PhotoViewGalleryPageOptions(
+                        controller: _viewerController.controllerForPage(index),
+                        imageProvider: PixivProvider.url(url),
+                        initialScale: PhotoViewComputedScale.contained,
+                        heroAttributes: PhotoViewHeroAttributes(tag: url),
+                        filterQuality: FilterQuality.high,
+                      );
+                    },
+                    itemCount: _illusts.metaPages.length,
+                    onPageChanged: (index) async {
+                      _viewerController.syncPage(index);
+                      nowUrl = _loadSource
+                          ? _illusts.metaPages[index].imageUrls!.original
+                          : _illusts.metaPages[index].imageUrls!.large;
+                      setState(() {
+                        _index = index;
+                        shareShow = false;
+                      });
+                      var file = await pixivCacheManager?.getFileFromCache(
+                        nowUrl,
+                      );
+                      if (file != null && mounted)
+                        setState(() {
+                          shareShow = true;
+                        });
+                    },
+                    loadingBuilder: (context, event) => _buildLoading(event),
+                  ),
+                ),
+              );
+            }
+          },
+        ),
       ),
     );
   }
@@ -155,84 +169,109 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
   bool _loadSource = false;
 
   Widget _buildCommandBar(BuildContext context) {
-    return CommandBar(
-      mainAxisAlignment: MainAxisAlignment.end,
-      primaryItems: [
-        // CommandBarButton(
-        //   icon: Icon(FluentIcons.previous),
-        //   label: Text(I18n.of(context).pre),
-        //   onPressed: () {
-        //     if (_index - 1 > 0) _pageController?.jumpToPage(_index - 1);
-        //   },
-        // ),
-        CommandBarButton(
-          icon: Icon(FluentIcons.picture_library),
-          label: Text("${_index + 1}/${widget.illusts.pageCount}"),
-          onPressed: () {},
-        ),
-        // CommandBarButton(
-        //   icon: Icon(FluentIcons.next),
-        //   label: Text(I18n.of(context).next),
-        //   onPressed: () {
-        //     if (_index + 1 <= widget.illusts.pageCount)
-        //       _pageController?.jumpToPage(_index + 1);
-        //   },
-        // ),
-        CommandBarSeparator(),
-        CommandBarButton(
-          icon: Icon(FluentIcons.copy),
-          label: Text(I18n.of(context).copy),
-          onPressed: () => ClipboardPlugin.copy(context, _illusts, _index),
-        ),
-        CommandBarButton(
-          icon: Icon(FluentIcons.save),
-          label: Text(I18n.of(context).save),
-          onPressed: () {
-            if (_illusts.metaPages.isNotEmpty)
-              saveStore.saveImage(widget.illusts, index: _index);
-            else
-              saveStore.saveImage(widget.illusts);
-          },
-        ),
-        CommandBarButton(
-          icon: Icon(FluentIcons.share),
-          label: Text(I18n.of(context).share),
-          onPressed: () async {
-            var file = await pixivCacheManager!.getFileFromCache(
-              nowUrl,
-            );
-            if (file != null) {
-              String targetPath = join(
-                (await getTemporaryDirectory()).path,
-                "share_cache",
-                basenameWithoutExtension(file.file.path) +
-                    (nowUrl.endsWith(".png") ? ".png" : ".jpg"),
-              );
-              File targetFile = new File(targetPath);
-              if (!await targetFile.exists()) {
-                await targetFile.create(recursive: true);
-              }
-              await file.file.copy(targetPath);
-              SharePlus.instance.share(ShareParams(files: [XFile(targetPath)]));
-            } else {
-              BotToast.showText(text: "can not find image cache");
-            }
-          },
-        ),
-        CommandBarButton(
-          icon: Icon(
-            _loadSource ? FluentIcons.picture : FluentIcons.picture_fill,
-          ),
-          label: Text(
-            _loadSource ? I18n.of(context).source : I18n.of(context).large,
-          ),
-          onPressed: () {
-            setState(() {
-              _loadSource = !_loadSource;
-            });
-          },
-        ),
-      ],
+    final l10n = I18n.of(context);
+    return ListenableBuilder(
+      listenable: _viewerController,
+      builder: (context, _) {
+        return CommandBar(
+          mainAxisAlignment: MainAxisAlignment.end,
+          primaryItems: [
+            if (_illusts.pageCount > 1)
+              CommandBarButton(
+                icon: const Icon(FluentIcons.previous),
+                label: Text(l10n.pre),
+                onPressed: _index > 0
+                    ? () => _viewerController.previousPage(context)
+                    : null,
+              ),
+            CommandBarButton(
+              icon: const Icon(FluentIcons.picture_library),
+              label: Text("${_index + 1}/${widget.illusts.pageCount}"),
+              onPressed: null,
+            ),
+            if (_illusts.pageCount > 1)
+              CommandBarButton(
+                icon: const Icon(FluentIcons.next),
+                label: Text(l10n.next),
+                onPressed: _index + 1 < widget.illusts.pageCount
+                    ? () => _viewerController.nextPage(context)
+                    : null,
+              ),
+            const CommandBarSeparator(),
+            CommandBarButton(
+              icon: const Icon(WindowsIcons.zoom_out),
+              label: const Text('Zoom out'),
+              onPressed: _viewerController.zoomOut,
+            ),
+            CommandBarButton(
+              icon: const Icon(FluentIcons.refresh),
+              label: const Text('Reset zoom'),
+              onPressed: _viewerController.resetZoom,
+            ),
+            CommandBarButton(
+              icon: const Icon(WindowsIcons.zoom_in),
+              label: const Text('Zoom in'),
+              onPressed: _viewerController.zoomIn,
+            ),
+            const CommandBarSeparator(),
+            CommandBarButton(
+              icon: const Icon(FluentIcons.copy),
+              label: Text(l10n.copy),
+              onPressed: () => ClipboardPlugin.copy(context, _illusts, _index),
+            ),
+            CommandBarButton(
+              icon: const Icon(FluentIcons.save),
+              label: Text(l10n.save),
+              onPressed: () {
+                if (_illusts.metaPages.isNotEmpty)
+                  saveStore.saveImage(widget.illusts, index: _index);
+                else
+                  saveStore.saveImage(widget.illusts);
+              },
+            ),
+            CommandBarButton(
+              icon: const Icon(FluentIcons.share),
+              label: Text(l10n.share),
+              onPressed: () async {
+                var file = await pixivCacheManager?.getFileFromCache(
+                  nowUrl,
+                );
+                if (file != null) {
+                  String targetPath = join(
+                    (await getTemporaryDirectory()).path,
+                    "share_cache",
+                    basenameWithoutExtension(file.file.path) +
+                        (nowUrl.endsWith(".png") ? ".png" : ".jpg"),
+                  );
+                  File targetFile = new File(targetPath);
+                  if (!await targetFile.exists()) {
+                    await targetFile.create(recursive: true);
+                  }
+                  await file.file.copy(targetPath);
+                  SharePlus.instance.share(
+                    ShareParams(files: [XFile(targetPath)]),
+                  );
+                } else {
+                  BotToast.showText(text: "can not find image cache");
+                }
+              },
+            ),
+            CommandBarButton(
+              icon: Icon(
+                _loadSource ? FluentIcons.picture : FluentIcons.picture_fill,
+              ),
+              label: Text(
+                _loadSource ? l10n.source : l10n.large,
+              ),
+              onPressed: () {
+                setState(() {
+                  _loadSource = !_loadSource;
+                });
+              },
+            ),
+          ],
+        );
+      },
     );
   }
 

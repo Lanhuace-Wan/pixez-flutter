@@ -16,9 +16,12 @@
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/artwork_navigation_scope.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/utils/motion_util.dart';
 
 class PictureListPage extends StatefulWidget {
   final IllustStore store;
@@ -62,61 +65,127 @@ class _PictureListPageState extends State<PictureListPage> {
     super.dispose();
   }
 
+  int get _maxPageIndex =>
+      _lightingStore != null ? _iStores.length : _iStores.length - 1;
+
+  void _goToArtwork(int targetIndex) {
+    if (_iStores.isEmpty) return;
+    final clamped = targetIndex.clamp(0, _maxPageIndex);
+    if (clamped == nowPosition) return;
+    final duration = MotionUtil.resolveDuration(
+      context,
+      const Duration(milliseconds: 200),
+    );
+    if (_pageController.hasClients) {
+      if (duration == Duration.zero) {
+        _pageController.jumpToPage(clamped);
+      } else {
+        _pageController.animateToPage(
+          clamped,
+          duration: duration,
+          curve: Curves.easeInOut,
+        );
+      }
+    }
+    setState(() {
+      nowPosition = clamped;
+    });
+  }
+
+  Widget _buildFluentNavButton(
+    BuildContext context, {
+    required bool isPrevious,
+    required bool enabled,
+    required String semanticLabel,
+    required VoidCallback? onPressed,
+  }) {
+    final theme = FluentTheme.of(context);
+    return Acrylic(
+      elevation: enabled ? 4 : 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: theme.resources.cardStrokeColorDefault),
+      ),
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: PixEzFluentIconButton(
+          icon: Icon(
+            isPrevious ? FluentIcons.chevron_left : FluentIcons.chevron_right,
+          ),
+          semanticLabel: semanticLabel,
+          onPressed: onPressed,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         screenWidth = constraints.maxWidth / 2;
-        return Stack(
-          children: [
-            Observer(builder: (_) {
-              return PageView.builder(
-                controller: _pageController,
-                physics: NeverScrollableScrollPhysics(),
-                itemBuilder: (BuildContext context, int index) {
-                  if (index == _iStores.length && _lightingStore != null) {
-                    return PictureListNextPage(
-                      lightingStore: _lightingStore!,
+        return Observer(builder: (_) {
+          final maxIndex = _maxPageIndex;
+          return ArtworkNavigationScope(
+            canGoPrevious: nowPosition > 0,
+            canGoNext: nowPosition < maxIndex,
+            onPrevious: () => _goToArtwork(nowPosition - 1),
+            onNext: () => _goToArtwork(nowPosition + 1),
+            buttonBuilder: _buildFluentNavButton,
+            child: Stack(
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  physics: NeverScrollableScrollPhysics(),
+                  onPageChanged: (index) {
+                    if (nowPosition != index) {
+                      setState(() {
+                        nowPosition = index;
+                      });
+                    }
+                  },
+                  itemBuilder: (BuildContext context, int index) {
+                    if (index == _iStores.length && _lightingStore != null) {
+                      return PictureListNextPage(
+                        lightingStore: _lightingStore!,
+                      );
+                    }
+                    final f = _iStores[index];
+                    String? tag =
+                        nowPosition == index ? widget.heroString : null;
+                    return IllustLightingPage(
+                      id: f.id,
+                      heroString: tag,
+                      store: f,
                     );
-                  }
-                  final f = _iStores[index];
-                  String? tag = nowPosition == index ? widget.heroString : null;
-                  return IllustLightingPage(
-                    id: f.id,
-                    heroString: tag,
-                    store: f,
-                  );
-                },
-                itemCount: _iStores.length + 1,
-              );
-            }),
-            Container(
-              margin: EdgeInsets.all(24),
-              child: GestureDetector(
-                onHorizontalDragEnd: (DragEndDetails detail) {
-                  final pixelsPerSecond = detail.velocity.pixelsPerSecond;
-                  if (pixelsPerSecond.dy.abs() > pixelsPerSecond.dx.abs())
-                    return;
-                  if (pixelsPerSecond.dx.abs() > screenWidth) {
-                    int result = nowPosition;
-                    if (pixelsPerSecond.dx < 0)
-                      result++;
-                    else
-                      result--;
-                    _pageController.animateToPage(result,
-                        duration: Duration(milliseconds: 200),
-                        curve: Curves.easeInOut);
-                    if (result >= _iStores.length) result = _iStores.length - 1;
-                    if (result < 0) result = 0;
-                    setState(() {
-                      nowPosition = result;
-                    });
-                  }
-                },
-              ),
-            )
-          ],
-        );
+                  },
+                  itemCount: _lightingStore != null
+                      ? _iStores.length + 1
+                      : _iStores.length,
+                ),
+                Container(
+                  margin: EdgeInsets.all(24),
+                  child: GestureDetector(
+                    onHorizontalDragEnd: (DragEndDetails detail) {
+                      final pixelsPerSecond = detail.velocity.pixelsPerSecond;
+                      if (pixelsPerSecond.dy.abs() > pixelsPerSecond.dx.abs())
+                        return;
+                      if (pixelsPerSecond.dx.abs() > screenWidth) {
+                        int result = nowPosition;
+                        if (pixelsPerSecond.dx < 0)
+                          result++;
+                        else
+                          result--;
+                        _goToArtwork(result);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        });
       },
     );
   }

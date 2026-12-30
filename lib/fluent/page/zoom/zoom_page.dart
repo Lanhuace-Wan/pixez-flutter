@@ -16,6 +16,8 @@
 
 import 'dart:ui';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:pixez/component/accessible_zoom_viewer.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/utils/motion_util.dart';
 
@@ -34,152 +36,138 @@ class _ZoomPageState extends State<ZoomPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
-      content: Center(
-        child: PinchZoomImage(
-          image: PixivImage(widget.url, disableResize: true),
-          onZoomStart: () {
-            print('Zoom started');
-            setState(() {
-              fabvisible = false;
-            });
-          },
-          onZoomEnd: () {
-            print('Zoom finished');
-            setState(() {
-              fabvisible = true;
-            });
-          },
-        ),
+      padding: EdgeInsets.zero,
+      content: PinchZoomImage(
+        image: PixivImage(widget.url, disableResize: true),
+        onZoomStart: () {
+          setState(() {
+            fabvisible = false;
+          });
+        },
+        onZoomEnd: () {
+          setState(() {
+            fabvisible = true;
+          });
+        },
       ),
     );
   }
 }
 
-class PinchZoomImage extends StatefulWidget {
+class PinchZoomImage extends StatelessWidget {
   final Widget image;
   final Color zoomedBackgroundColor;
-  final Function? onZoomStart;
-  final Function? onZoomEnd;
+  final VoidCallback? onZoomStart;
+  final VoidCallback? onZoomEnd;
+  final TransformationController? controller;
 
-  PinchZoomImage({
+  const PinchZoomImage({
+    super.key,
     required this.image,
     this.zoomedBackgroundColor = Colors.transparent,
     this.onZoomStart,
     this.onZoomEnd,
+    this.controller,
   });
 
   @override
-  _PinchZoomImageState createState() => _PinchZoomImageState();
-}
-
-class _PinchZoomImageState extends State<PinchZoomImage> {
-  OverlayEntry? overlayEntry;
-  Offset? scaleStartPosition;
-  Offset? origin;
-  int numPointers = 0;
-  bool zooming = false;
-  bool reversing = false;
-  GlobalKey<PinchZoomOverlayImageState> overlayKey = GlobalKey();
-
-  @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerDown: (_) => numPointers++,
-      onPointerUp: (_) => numPointers--,
-      child: GestureDetector(
-        onScaleStart: _handleScaleStart,
-        onScaleUpdate: _handleScaleUpdate,
-        onScaleEnd: _handleScaleEnd,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: <Widget>[
-            Opacity(
-              opacity: zooming ? 0.0 : 1.0,
-              child: widget.image,
+    return ColoredBox(
+      color: zoomedBackgroundColor,
+      child: AccessibleZoomViewer(
+        controller: controller,
+        onZoomStart: onZoomStart,
+        onZoomEnd: onZoomEnd,
+        controlsBuilder: _buildFluentControls,
+        child: image,
+      ),
+    );
+  }
+
+  Widget _buildFluentControls(
+    BuildContext context,
+    AccessibleZoomControlsState state,
+  ) {
+    final theme = FluentTheme.of(context);
+    return Acrylic(
+      elevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: theme.resources.cardStrokeColorDefault),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            PixEzFluentIconButton(
+              icon: const Icon(WindowsIcons.zoom_out),
+              semanticLabel: 'Zoom out',
+              onPressed: state.canZoomOut ? state.onZoomOut : null,
             ),
-            Positioned(
-              top: 0.0,
-              left: 0.0,
-              right: 0.0,
-              bottom: 0.0,
-              child: Container(
-                color:
-                    zooming ? widget.zoomedBackgroundColor : Colors.transparent,
+            Semantics(
+              liveRegion: true,
+              label: 'Reset zoom, ${state.zoomPercent}%',
+              child: Button(
+                onPressed: state.canZoomOut ? state.onReset : null,
+                child: Text('${state.zoomPercent}%'),
               ),
+            ),
+            PixEzFluentIconButton(
+              icon: const Icon(WindowsIcons.zoom_in),
+              semanticLabel: 'Zoom in',
+              onPressed: state.canZoomIn ? state.onZoomIn : null,
+            ),
+            PixEzFluentIconButton(
+              icon: const Icon(FluentIcons.chevron_left),
+              semanticLabel: 'Pan left',
+              onPressed: state.canPan
+                  ? () => state.onPan(const Offset(60, 0))
+                  : null,
+            ),
+            PixEzFluentIconButton(
+              icon: const Icon(FluentIcons.chevron_up),
+              semanticLabel: 'Pan up',
+              onPressed: state.canPan
+                  ? () => state.onPan(const Offset(0, 60))
+                  : null,
+            ),
+            PixEzFluentIconButton(
+              icon: const Icon(FluentIcons.chevron_down),
+              semanticLabel: 'Pan down',
+              onPressed: state.canPan
+                  ? () => state.onPan(const Offset(0, -60))
+                  : null,
+            ),
+            PixEzFluentIconButton(
+              icon: const Icon(FluentIcons.chevron_right),
+              semanticLabel: 'Pan right',
+              onPressed: state.canPan
+                  ? () => state.onPan(const Offset(-60, 0))
+                  : null,
             ),
           ],
         ),
       ),
     );
   }
-
-  void _handleScaleStart(ScaleStartDetails details) {
-    if (overlayEntry != null || reversing || numPointers < 2) return;
-    setState(() {
-      zooming = true;
-    });
-    if (widget.onZoomStart != null) widget.onZoomStart!();
-    OverlayState overlayState = Overlay.of(context);
-    double width = context.size!.width;
-    double height = context.size!.height;
-    origin = (context.findRenderObject() as RenderBox)
-        .localToGlobal(Offset(0.0, 0.0));
-    scaleStartPosition = details.focalPoint;
-
-    overlayEntry = OverlayEntry(
-      maintainState: true,
-      builder: (BuildContext context) {
-        return PinchZoomOverlayImage(
-          key: overlayKey,
-          height: height,
-          width: width,
-          origin: origin!,
-          image: widget.image,
-        );
-      },
-    );
-
-    overlayState.insert(overlayEntry!);
-  }
-
-  void _handleScaleUpdate(ScaleUpdateDetails details) {
-    if (reversing || numPointers < 2) return;
-    overlayKey.currentState
-        ?.updatePosition(origin! - (scaleStartPosition! - details.focalPoint));
-    if (details.scale >= 1.0)
-      overlayKey.currentState?.updateScale(details.scale);
-  }
-
-  void _handleScaleEnd(ScaleEndDetails details) async {
-    if (reversing || !zooming) return;
-    reversing = true;
-    if (widget.onZoomEnd != null) widget.onZoomEnd!();
-    await overlayKey.currentState?.reverse();
-    overlayEntry?.remove();
-    overlayEntry = null;
-    origin = null;
-    scaleStartPosition = null;
-    reversing = false;
-    setState(() {
-      zooming = false;
-    });
-  }
 }
 
 class PinchZoomOverlayImage extends StatefulWidget {
-  final Key? key;
   final Offset origin;
   final double width;
   final double height;
   final Widget image;
 
-  PinchZoomOverlayImage({
-    this.key,
+  const PinchZoomOverlayImage({
+    super.key,
     required this.origin,
     required this.width,
     required this.height,
     required this.image,
-  }) : super(key: key);
+  });
 
   @override
   PinchZoomOverlayImageState createState() => PinchZoomOverlayImageState();
@@ -194,7 +182,7 @@ class PinchZoomOverlayImageState extends State<PinchZoomOverlayImage>
   @override
   void initState() {
     super.initState();
-    this.position = widget.origin;
+    position = widget.origin;
   }
 
   @override
@@ -244,9 +232,9 @@ class PinchZoomOverlayImageState extends State<PinchZoomOverlayImage>
   }
 
   TickerFuture reverse() {
-    Offset origin = widget.origin;
-    Offset reverseStartPosition = position!;
-    double reverseStartScale = scale;
+    final origin = widget.origin;
+    final reverseStartPosition = position!;
+    final reverseStartScale = scale;
     final duration = MotionUtil.resolveDuration(
       context,
       const Duration(milliseconds: 200),
