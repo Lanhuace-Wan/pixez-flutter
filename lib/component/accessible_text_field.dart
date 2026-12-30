@@ -65,6 +65,8 @@ class PixezTextFormField extends StatelessWidget {
   final Widget? suffixIcon;
   final Widget? icon;
   final InputBorder? border;
+  final InputBorder? enabledBorder;
+  final InputBorder? focusedBorder;
   final bool? filled;
   final bool? isDense;
   final EdgeInsetsGeometry? contentPadding;
@@ -112,6 +114,8 @@ class PixezTextFormField extends StatelessWidget {
     this.suffixIcon,
     this.icon,
     this.border,
+    this.enabledBorder,
+    this.focusedBorder,
     this.filled,
     this.isDense,
     this.contentPadding,
@@ -134,6 +138,8 @@ class PixezTextFormField extends StatelessWidget {
       suffixIcon: suffixIcon,
       icon: icon,
       border: border,
+      enabledBorder: enabledBorder,
+      focusedBorder: focusedBorder,
       filled: filled,
       isDense: isDense,
       contentPadding: contentPadding,

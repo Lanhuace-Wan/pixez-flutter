@@ -19,7 +19,7 @@ import 'dart:io';
 import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
-import 'package:pixez/component/md3_badge.dart';
+import 'package:pixez/component/media_overlay_badge.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -298,7 +298,7 @@ class _IllustCardState extends State<IllustCard> {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.all(2.0),
-      child: Md3Badge(
+      child: MediaOverlayBadge(
         label: "AI",
         padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),
         borderRadius: const BorderRadius.all(Radius.circular(6.0)),
@@ -469,7 +469,7 @@ class _IllustCardState extends State<IllustCard> {
         alignment: Alignment.topRight,
         child: Padding(
           padding: const EdgeInsets.all(2.0),
-          child: Md3Badge(
+          child: MediaOverlayBadge(
             label: label,
             padding: const EdgeInsets.symmetric(vertical: 2.0, horizontal: 6.0),
             borderRadius: const BorderRadius.all(Radius.circular(6.0)),
@@ -480,28 +480,5 @@ class _IllustCardState extends State<IllustCard> {
         ),
       ),
     );
-  }
-}
-
-class TrianglePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    var paint = Paint()
-      ..color = Colors.yellow
-      ..style = PaintingStyle.fill;
-
-    var path = Path();
-    path.moveTo(0, 0);
-    path.lineTo(size.width, 0);
-    path.lineTo(0, size.height);
-    path.lineTo(0, 0);
-    path.close();
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(CustomPainter oldDelegate) {
-    return false;
   }
 }

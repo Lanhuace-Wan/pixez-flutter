@@ -18,6 +18,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/media_gradient_scrim.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/models/trend_tags.dart';
 import 'package:pixez/utils/window_size_class.dart';
@@ -127,7 +128,6 @@ class SearchTrendingTagCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -138,47 +138,37 @@ class SearchTrendingTagCard extends StatelessWidget {
             tag.illust.imageUrls.squareMedium,
             fit: BoxFit.cover,
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0.35, 1.0],
-                colors: [
-                  colorScheme.scrim.withValues(alpha: 0.0),
-                  colorScheme.scrim.withValues(alpha: 0.72),
-                ],
-              ),
-            ),
-          ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.all(6.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text(
-                    '#${tag.tag}',
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: Colors.white, // md3-color-allow: text over dark media scrim
-                    ),
-                  ),
-                  if (tag.translatedName != null &&
-                      tag.translatedName!.isNotEmpty)
+            child: MediaGradientScrim(
+              padding: const EdgeInsets.fromLTRB(6.0, 18.0, 6.0, 6.0),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
                     Text(
-                      tag.translatedName!,
+                      '#${tag.tag}',
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.white.withValues(alpha: 0.9), // md3-color-allow: text over dark media scrim
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: Colors.white, // md3-color-allow: text over dark media scrim
                       ),
                     ),
-                ],
+                    if (tag.translatedName != null &&
+                        tag.translatedName!.isNotEmpty)
+                      Text(
+                        tag.translatedName!,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.9), // md3-color-allow: text over dark media scrim
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

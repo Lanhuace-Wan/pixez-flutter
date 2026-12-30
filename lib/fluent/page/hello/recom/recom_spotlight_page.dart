@@ -279,18 +279,19 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       SpotlightArticle spotlight) {
     return Builder(
       builder: (context) {
-        double opacity = 0.5;
+        double opacity = 0.76;
         return StatefulBuilder(
           builder: (context, setState) {
+            final endOpacity = (opacity + 0.10).clamp(0.72, 1.0);
             return MouseRegion(
               onEnter: (e) {
                 setState(() {
-                  opacity = 0.6;
+                  opacity = 0.84;
                 });
               },
               onExit: (e) {
                 setState(() {
-                  opacity = 0.5;
+                  opacity = 0.76;
                 });
               },
               child: Container(
@@ -304,45 +305,39 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                     ),
                   ),
                 ),
-                child: Container(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 255 * 0.0),
-                            Colors.black.withValues(alpha: 255 * opacity),
-                          ],
-                        ),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.25, 1.0],
+                        colors: [
+                          Colors.black.withValues(alpha: 0.0),
+                          Colors.black.withValues(alpha: opacity),
+                          Colors.black.withValues(alpha: endOpacity),
+                        ],
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8.0, vertical: 8.0),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.max,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                "${spotlight.title}",
-                                maxLines: 2,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.normal,
-                                  // shadows: [
-                                  //   Shadow(
-                                  //       color: Colors.black,
-                                  //       offset: Offset(0.5, 0.5),
-                                  //       blurRadius: 1.0)
-                                  // ]
-                                ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8.0, 20.0, 8.0, 8.0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              "${spotlight.title}",
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.normal,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

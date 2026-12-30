@@ -179,18 +179,42 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           builder: (context) {
             ColorScheme lightColorScheme;
             ColorScheme darkColorScheme;
+            ColorScheme lightHighContrastColorScheme;
+            ColorScheme darkHighContrastColorScheme;
+            final Color seed = userSetting.seedColor;
             if (userSetting.useDynamicColor &&
                 lightDynamic != null &&
                 darkDynamic != null) {
               lightColorScheme = lightDynamic.harmonized();
               darkColorScheme = darkDynamic.harmonized();
+              lightHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.light,
+                    dynamicScheme: lightColorScheme,
+                  );
+              darkHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.dark,
+                    dynamicScheme: darkColorScheme,
+                  );
             } else {
-              Color primary = userSetting.seedColor;
-              lightColorScheme = ColorScheme.fromSeed(seedColor: primary);
+              lightColorScheme = ColorScheme.fromSeed(seedColor: seed);
               darkColorScheme = ColorScheme.fromSeed(
-                seedColor: primary,
+                seedColor: seed,
                 brightness: Brightness.dark,
               );
+              lightHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.light,
+                  );
+              darkHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.dark,
+                  );
             }
             if (userSetting.themeInitState != 1) {
               final loadingColorScheme = platformBrightness == Brightness.dark
@@ -241,6 +265,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               theme: AppTheme.buildTheme(colorScheme: lightColorScheme),
               darkTheme: AppTheme.buildTheme(
                 colorScheme: darkColorScheme,
+                isAMOLED: userSetting.isAMOLED,
+              ),
+              highContrastTheme: AppTheme.buildTheme(
+                colorScheme: lightHighContrastColorScheme,
+              ),
+              highContrastDarkTheme: AppTheme.buildTheme(
+                colorScheme: darkHighContrastColorScheme,
                 isAMOLED: userSetting.isAMOLED,
               ),
               localizationsDelegates: [
