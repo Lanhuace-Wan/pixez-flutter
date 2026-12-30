@@ -85,6 +85,17 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    const borderRadius = BorderRadius.all(Radius.circular(10.0));
+    final enabledBorder = OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: BorderSide(color: colorScheme.outline),
+    );
+    final focusedBorder = OutlineInputBorder(
+      borderRadius: borderRadius,
+      borderSide: BorderSide(color: colorScheme.primary, width: 2.0),
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(I18n.of(context).bookmark_tag),
@@ -92,82 +103,69 @@ class _UserBookmarkTagPageState extends State<UserBookmarkTagPage>
       ),
       body: Column(
         children: [
-          Container(
-            height: 50,
-            margin: EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Theme.of(
-                          context,
-                        ).textTheme.bodyLarge!.color!.withValues(alpha: 0.4),
-                      ),
-                      borderRadius: BorderRadius.circular(10),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14.0,
+              vertical: 8.0,
+            ),
+            child: PixezTextFormField(
+              controller: _tagController,
+              labelText: I18n.of(context).tag,
+              compact: true,
+              border: enabledBorder,
+              enabledBorder: enabledBorder,
+              focusedBorder: focusedBorder,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16.0,
+                vertical: 12.0,
+              ),
+              hintText: I18n.of(context).tag,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
+                    PixEzIconButton(
+                      semanticLabel: I18n.of(context).clear,
+                      onPressed: () {
+                        setState(() {
+                          _suggestedTag = null;
+                          _tagController.clear();
+                        });
+                      },
+                      icon: const Icon(Icons.clear),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: EdgeInsets.symmetric(horizontal: 16.0),
-                            child: PixezTextFormField(
-                              controller: _tagController,
-                              labelText: I18n.of(context).tag,
-                              compact: true,
-                              border: InputBorder.none,
-                              hintText: I18n.of(context).tag,
-                              onFieldSubmitted: (v) {
-                                Navigator.of(context).pop({
-                                  'tag': v,
-                                  'restrict': _tabController.index == 0
-                                      ? 'public'
-                                      : 'private',
-                                });
-                              },
-                              onChanged: (v) {
-                                setState(() {
-                                  _suggestedTag = v;
-                                });
-                              },
-                            ),
-                          ),
-                        ),
+                  PixEzIconButton(
+                    semanticLabel: I18n.of(context).ok,
+                    icon: const Icon(Icons.check),
+                    onPressed: () {
+                      final text = _tagController.text.trim();
+                      if (text.isEmpty) {
+                        return;
+                      }
 
-                        if (_suggestedTag != null && _suggestedTag!.isNotEmpty)
-                          PixEzIconButton(
-                            semanticLabel: I18n.of(context).clear,
-                            onPressed: () {
-                              setState(() {
-                                _suggestedTag = null;
-                                _tagController.clear();
-                              });
-                            },
-                            icon: const Icon(Icons.clear),
-                          ),
-                        PixEzIconButton(
-                          semanticLabel: I18n.of(context).ok,
-                          icon: const Icon(Icons.check),
-                          onPressed: () {
-                            final text = _tagController.text.trim();
-                            if (text.isEmpty) {
-                              return;
-                            }
-
-                            Navigator.of(context).pop({
-                              'tag': text,
-                              'restrict': _tabController.index == 0
-                                  ? 'public'
-                                  : 'private',
-                            });
-                          },
-                        ),
-                      ],
-                    ),
+                      Navigator.of(context).pop({
+                        'tag': text,
+                        'restrict': _tabController.index == 0
+                            ? 'public'
+                            : 'private',
+                      });
+                    },
                   ),
-                ),
-              ],
+                ],
+              ),
+              onFieldSubmitted: (v) {
+                Navigator.of(context).pop({
+                  'tag': v,
+                  'restrict': _tabController.index == 0
+                      ? 'public'
+                      : 'private',
+                });
+              },
+              onChanged: (v) {
+                setState(() {
+                  _suggestedTag = v;
+                });
+              },
             ),
           ),
           Observer(

@@ -21,6 +21,7 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/media_gradient_scrim.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -246,39 +247,26 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                                         spotlight.thumbnail))),
                             child: Align(
                               alignment: Alignment.bottomCenter,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  stops: const [0.0, 0.35, 1.0],
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.0), // md3-color-allow: dark gradient scrim over spotlight photo
-                                    Colors.black.withValues(alpha: 0.45), // md3-color-allow: dark gradient scrim over spotlight photo
-                                    Colors.black.withValues(alpha: 0.82), // md3-color-allow: dark gradient scrim over spotlight photo
-                                  ],
-                                )),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.0, vertical: 8.0),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          "${spotlight.title}",
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(
-                                                color: Colors.white, // md3-color-allow: white text on dark photo scrim
-                                              ),
-                                        ),
+                              child: MediaGradientScrim(
+                                padding: const EdgeInsets.fromLTRB(
+                                    8.0, 20.0, 8.0, 8.0),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        "${spotlight.title}",
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: Colors.white, // md3-color-allow: white text on dark photo scrim
+                                            ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             )),

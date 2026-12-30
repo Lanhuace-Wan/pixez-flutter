@@ -214,7 +214,7 @@ void main() {
       expect(lightOverlay.statusBarColor, Colors.transparent);
       expect(lightOverlay.systemNavigationBarColor, Colors.transparent);
       expect(lightOverlay.systemNavigationBarDividerColor, Colors.transparent);
-      expect(lightOverlay.systemNavigationBarContrastEnforced, isFalse);
+      expect(lightOverlay.systemNavigationBarContrastEnforced, isTrue);
       expect(lightOverlay.statusBarBrightness, Brightness.light);
       expect(lightOverlay.statusBarIconBrightness, Brightness.dark);
       expect(lightOverlay.systemNavigationBarIconBrightness, Brightness.dark);

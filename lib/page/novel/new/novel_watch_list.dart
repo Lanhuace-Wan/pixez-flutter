@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pixez/component/app_state_view.dart';
-import 'package:pixez/component/md3_badge.dart';
+import 'package:pixez/component/media_overlay_badge.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -133,7 +133,7 @@ class NovelSeriesItem extends StatelessWidget {
                         Positioned(
                           top: 4,
                           right: 4,
-                          child: Md3Badge(
+                          child: MediaOverlayBadge(
                             label: '${data.publishedContentCount}',
                           ),
                         ),

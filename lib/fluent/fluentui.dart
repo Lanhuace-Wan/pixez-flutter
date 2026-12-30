@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/constants.dart';
+import 'package:pixez/fluent/fluent_theme.dart';
 import 'package:pixez/fluent/page/splash/splash_page.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
@@ -72,7 +73,7 @@ Widget buildFluentUI(BuildContext context) {
     const SystemUiOverlayStyle(
       systemNavigationBarColor: Colors.transparent,
       systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarContrastEnforced: false,
+      systemNavigationBarContrastEnforced: true,
       statusBarColor: Colors.transparent,
     ),
   );
@@ -139,16 +140,19 @@ Widget buildFluentUI(BuildContext context) {
             const Duration(milliseconds: 358),
           );
 
+          final highContrast = MediaQuery.highContrastOf(context);
+          final hasWindowEffect = _effect != WindowEffect.disabled;
+
           return FluentApp(
             navigatorObservers: [BotToastNavigatorObserver(), routeObserver],
             locale: userSetting.locale,
             home: Builder(
               builder: (context) {
                 return AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: SystemUiOverlayStyle(
+                  value: const SystemUiOverlayStyle(
                     systemNavigationBarColor: Colors.transparent,
                     systemNavigationBarDividerColor: Colors.transparent,
-                    systemNavigationBarContrastEnforced: false,
+                    systemNavigationBarContrastEnforced: true,
                     statusBarColor: Colors.transparent,
                   ),
                   child: SplashPage(),
@@ -164,45 +168,29 @@ Widget buildFluentUI(BuildContext context) {
               );
             },
             themeMode: ThemeMode.values[userSetting.themeMode.index],
-            theme: FluentThemeData.light().copyWith(
-              visualDensity: VisualDensity.standard,
+            theme: buildFluentThemeData(
+              brightness: Brightness.light,
+              colorScheme: lightColorScheme,
+              isAMOLED: userSetting.isAMOLED,
+              highContrast: highContrast,
+              focusTheme: focusTheme,
               fasterAnimationDuration: fasterDuration,
               fastAnimationDuration: fastDuration,
               mediumAnimationDuration: mediumDuration,
               slowAnimationDuration: slowDuration,
-              accentColor: lightColorScheme.primary.toAccentColor(),
-              scaffoldBackgroundColor: userSetting.isAMOLED
-                  ? Colors.white
-                  : null,
-              micaBackgroundColor: Colors.transparent,
-              cardColor: lightColorScheme.surfaceContainer,
-              focusTheme: focusTheme,
-              navigationPaneTheme: _effect != WindowEffect.disabled
-                  ? NavigationPaneThemeData(
-                      highlightColor: lightColorScheme.primary,
-                      backgroundColor: Colors.transparent,
-                    )
-                  : null,
+              hasWindowEffect: hasWindowEffect,
             ),
-            darkTheme: FluentThemeData.dark().copyWith(
-              visualDensity: VisualDensity.standard,
+            darkTheme: buildFluentThemeData(
+              brightness: Brightness.dark,
+              colorScheme: darkColorScheme,
+              isAMOLED: userSetting.isAMOLED,
+              highContrast: highContrast,
+              focusTheme: focusTheme,
               fasterAnimationDuration: fasterDuration,
               fastAnimationDuration: fastDuration,
               mediumAnimationDuration: mediumDuration,
               slowAnimationDuration: slowDuration,
-              accentColor: darkColorScheme.primary.toAccentColor(),
-              scaffoldBackgroundColor: userSetting.isAMOLED
-                  ? Colors.black
-                  : null,
-              micaBackgroundColor: Colors.transparent,
-              cardColor: darkColorScheme.surfaceContainer,
-              focusTheme: focusTheme,
-              navigationPaneTheme: _effect != WindowEffect.disabled
-                  ? NavigationPaneThemeData(
-                      highlightColor: darkColorScheme.primary,
-                      backgroundColor: Colors.transparent,
-                    )
-                  : null,
+              hasWindowEffect: hasWindowEffect,
             ),
             localizationsDelegates: [
               _FluentLocalizationsDelegate(),
