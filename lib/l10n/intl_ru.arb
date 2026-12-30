@@ -447,5 +447,13 @@
   "disable_script_mode": "Disable script mode",
   "apply_script_tooltip": "Save and enable script",
   "script_eval_empty_error": "Script returned an empty or invalid filename.",
-  "script_eval_failed": "Script evaluation failed: {error}"
+  "script_eval_failed": "Script evaluation failed: {error}",
+  "bookmarking": "Добавление в закладки...",
+  "theme_color_cyan": "Голубой",
+  "theme_color_pink": "Розовый",
+  "theme_color_green": "Зелёный",
+  "theme_color_brown": "Коричневый",
+  "theme_color_purple": "Фиолетовый",
+  "theme_color_blue": "Синий",
+  "theme_color_sakura_pink": "Розовая сакура"
 }

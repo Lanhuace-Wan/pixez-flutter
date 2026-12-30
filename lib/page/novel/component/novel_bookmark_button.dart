@@ -32,58 +32,97 @@ class NovelBookmarkButton extends StatefulWidget {
 }
 
 class _NovelBookmarkButtonState extends State<NovelBookmarkButton> {
+  bool _isPending = false;
+
+  Future<void> _toggleBookmark({
+    required String restrict,
+    required bool isLongPress,
+  }) async {
+    if (_isPending) return;
+    setState(() {
+      _isPending = true;
+    });
+    try {
+      if (!widget.novel.isBookmarked) {
+        await apiClient.postNovelBookmarkAdd(widget.novel.id, restrict);
+        if (isLongPress) {
+          HapticUtil.heavy();
+        } else {
+          HapticUtil.medium();
+        }
+        if (mounted) {
+          setState(() {
+            widget.novel.isBookmarked = true;
+          });
+        }
+      } else {
+        await apiClient.postNovelBookmarkDelete(widget.novel.id);
+        HapticUtil.light();
+        if (mounted) {
+          setState(() {
+            widget.novel.isBookmarked = false;
+          });
+        }
+      }
+    } catch (e) {
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPending = false;
+        });
+      }
+    }
+  }
+
+  Widget _buildIcon(BuildContext context, bool isBookmarked) {
+    final colorScheme = Theme.of(context).colorScheme;
+    if (_isPending) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return Icon(
+          Icons.hourglass_top,
+          size: 18,
+          color: colorScheme.onSurfaceVariant,
+        );
+      }
+      return SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+    return isBookmarked
+        ? Icon(Icons.bookmark, color: colorScheme.primary)
+        : Icon(Icons.bookmark_border, color: colorScheme.onSurfaceVariant);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final isBookmarked = widget.novel.isBookmarked;
-    return InkWell(
-      onLongPress: () async {
-        if (!widget.novel.isBookmarked) {
-          try {
-            await apiClient.postNovelBookmarkAdd(widget.novel.id, "private");
-            HapticUtil.heavy();
-            setState(() {
-              widget.novel.isBookmarked = true;
-            });
-          } catch (e) {}
-        } else {
-          try {
-            await apiClient.postNovelBookmarkDelete(widget.novel.id);
-            HapticUtil.light();
-            setState(() {
-              widget.novel.isBookmarked = false;
-            });
-          } catch (e) {}
-        }
-      },
-      child: PixEzIconButton(
-        semanticLabel: isBookmarked
+    final semanticLabel = _isPending
+        ? I18n.of(context).bookmarking
+        : (isBookmarked
             ? I18n.of(context).bookmarked
-            : I18n.of(context).bookmark,
-        toggled: isBookmarked,
-        icon: isBookmarked
-            ? Icon(Icons.bookmark, color: colorScheme.primary)
-            : Icon(Icons.bookmark_border, color: colorScheme.onSurfaceVariant),
-        onPressed: () async {
-          if (!widget.novel.isBookmarked) {
-            try {
-              await apiClient.postNovelBookmarkAdd(widget.novel.id,
-                  userSetting.defaultPrivateLike ? "private" : "public");
-              HapticUtil.medium();
-              setState(() {
-                widget.novel.isBookmarked = true;
-              });
-            } catch (e) {}
-          } else {
-            try {
-              await apiClient.postNovelBookmarkDelete(widget.novel.id);
-              HapticUtil.light();
-              setState(() {
-                widget.novel.isBookmarked = false;
-              });
-            } catch (e) {}
-          }
-        },
+            : I18n.of(context).bookmark);
+    return MergeSemantics(
+      child: InkWell(
+        onLongPress: _isPending
+            ? null
+            : () => _toggleBookmark(restrict: "private", isLongPress: true),
+        child: PixEzIconButton(
+          semanticLabel: semanticLabel,
+          toggled: isBookmarked,
+          icon: _buildIcon(context, isBookmarked),
+          onPressed: _isPending
+              ? null
+              : () => _toggleBookmark(
+                    restrict:
+                        userSetting.defaultPrivateLike ? "private" : "public",
+                    isLongPress: false,
+                  ),
+        ),
       ),
     );
   }

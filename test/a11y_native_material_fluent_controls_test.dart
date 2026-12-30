@@ -323,7 +323,7 @@ void main() {
             _wrapFluent(
               Center(
                 child: StarIcon(
-                  state: 1,
+                  state: 2,
                   tooltip: 'Bookmark artwork',
                   onTap: () => tapCount++,
                 ),

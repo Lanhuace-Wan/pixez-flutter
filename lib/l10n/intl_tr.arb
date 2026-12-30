@@ -448,5 +448,13 @@
   "disable_script_mode": "Disable script mode",
   "apply_script_tooltip": "Save and enable script",
   "script_eval_empty_error": "Script returned an empty or invalid filename.",
-  "script_eval_failed": "Script evaluation failed: {error}"
+  "script_eval_failed": "Script evaluation failed: {error}",
+  "bookmarking": "Yer imine ekleniyor...",
+  "theme_color_cyan": "Camgöbeği",
+  "theme_color_pink": "Pembe",
+  "theme_color_green": "Yeşil",
+  "theme_color_brown": "Kahverengi",
+  "theme_color_purple": "Mor",
+  "theme_color_blue": "Mavi",
+  "theme_color_sakura_pink": "Sakura Pembesi"
 }

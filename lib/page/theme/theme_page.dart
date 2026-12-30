@@ -51,6 +51,26 @@ class _ColorPickPageState extends State<ColorPickPage> {
     super.initState();
   }
 
+  String _presetColorName(BuildContext context, int index) {
+    final i18n = I18n.of(context);
+    switch (index) {
+      case 0:
+        return i18n.theme_color_cyan;
+      case 1:
+        return i18n.theme_color_pink;
+      case 2:
+        return i18n.theme_color_green;
+      case 3:
+        return i18n.theme_color_brown;
+      case 4:
+        return i18n.theme_color_purple;
+      case 5:
+        return i18n.theme_color_blue;
+      default:
+        return i18n.theme_color_sakura_pink;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -104,50 +124,57 @@ class _ColorPickPageState extends State<ColorPickPage> {
             SliverGrid.count(
               crossAxisCount: rowCount,
               children: [
-                for (final color in ColorPickPage.skinList)
+                for (var i = 0; i < ColorPickPage.skinList.length; i++)
                   Builder(
                     builder: (context) {
+                      final color = ColorPickPage.skinList[i];
+                      final colorName = _presetColorName(context, i);
                       final isSelected =
                           (pickerColor.toInt() & 0x00FFFFFF) ==
                           (color.toInt() & 0x00FFFFFF);
                       return Semantics(
                         button: true,
                         selected: isSelected,
-                        child: InkWell(
-                          onTap: () {
-                            setState(() {
-                              pickerColor = color;
-                            });
-                          },
-                          child: Container(
-                            margin: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              color: color,
-                              border: isSelected
-                                  ? Border.all(
-                                      color: colorScheme.outline,
-                                      width: 2.5,
+                        label: colorName,
+                        child: Tooltip(
+                          message: colorName,
+                          excludeFromSemantics: true,
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                pickerColor = color;
+                              });
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                color: color,
+                                border: isSelected
+                                    ? Border.all(
+                                        color: colorScheme.outline,
+                                        width: 2.5,
+                                      )
+                                    : null,
+                              ),
+                              child: isSelected
+                                  ? Center(
+                                      child: Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.surface,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.check,
+                                          size: 18,
+                                          color: colorScheme.primary,
+                                        ),
+                                      ),
                                     )
                                   : null,
                             ),
-                            child: isSelected
-                                ? Center(
-                                    child: Container(
-                                      width: 28,
-                                      height: 28,
-                                      decoration: BoxDecoration(
-                                        color: colorScheme.surface,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Icon(
-                                        Icons.check,
-                                        size: 18,
-                                        color: colorScheme.primary,
-                                      ),
-                                    ),
-                                  )
-                                : null,
                           ),
                         ),
                       );

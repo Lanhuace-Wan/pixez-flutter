@@ -447,5 +447,13 @@
   "disable_script_mode": "Disable script mode",
   "apply_script_tooltip": "Save and enable script",
   "script_eval_empty_error": "Script returned an empty or invalid filename.",
-  "script_eval_failed": "Script evaluation failed: {error}"
+  "script_eval_failed": "Script evaluation failed: {error}",
+  "bookmarking": "북마크 중...",
+  "theme_color_cyan": "청록색",
+  "theme_color_pink": "분홍색",
+  "theme_color_green": "초록색",
+  "theme_color_brown": "갈색",
+  "theme_color_purple": "보라색",
+  "theme_color_blue": "파란색",
+  "theme_color_sakura_pink": "벚꽃 분홍"
 }

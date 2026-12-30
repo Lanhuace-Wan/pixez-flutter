@@ -91,16 +91,36 @@ class _IllustCardState extends State<IllustCard> {
             builder: (context) {
               switch (store.state) {
                 case 0:
-                  return Icon(FluentIcons.heart);
+                  return const Icon(FluentIcons.heart);
                 case 1:
-                  return Icon(FluentIcons.heart_fill);
+                  if (MediaQuery.disableAnimationsOf(context)) {
+                    return const Icon(FluentIcons.clock, size: 16);
+                  }
+                  return const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: ProgressRing(strokeWidth: 2),
+                  );
                 default:
                   return Icon(FluentIcons.heart_fill, color: Colors.red);
               }
             },
           ),
-          text: Text(I18n.of(context).bookmark),
+          text: Observer(
+            builder: (context) {
+              final label = switch (store.state) {
+                1 => I18n.of(context).bookmarking,
+                2 => I18n.of(context).bookmarked,
+                _ => I18n.of(context).bookmark,
+              };
+              return Semantics(
+                toggled: store.state == 2,
+                child: Text(label),
+              );
+            },
+          ),
           onPressed: () async {
+            if (store.state == 1) return;
             await _onStar();
           },
         ),
@@ -402,7 +422,6 @@ class _IllustCardState extends State<IllustCard> {
               builder: (_) {
                 return StarIcon(
                   state: store.state,
-                  tooltip: I18n.of(context).bookmark,
                   onTap: _onStar,
                 );
               },
