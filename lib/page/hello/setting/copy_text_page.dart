@@ -16,6 +16,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 
@@ -111,14 +112,13 @@ class _CopyTextPageState extends State<CopyTextPage> {
         child: ListView(children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: TextField(
-                focusNode: _focusNode,
-                controller: _textEditingController,
-                maxLines: null,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: I18n.of(context).share_info_format,
-                )),
+            child: PixezTextFormField(
+              focusNode: _focusNode,
+              controller: _textEditingController,
+              labelText: I18n.of(context).share_info_format,
+              maxLines: null,
+              border: const OutlineInputBorder(),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(8.0),

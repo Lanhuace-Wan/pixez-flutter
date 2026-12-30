@@ -22,6 +22,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/page/directory/directory_store.dart';
@@ -197,6 +198,7 @@ class _CreateFolderDialog extends StatefulWidget {
 }
 
 class _CreateFolderDialogState extends State<_CreateFolderDialog> {
+  final _formKey = GlobalKey<FormState>();
   late final TextEditingController _controller;
 
   @override
@@ -211,14 +213,32 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
     super.dispose();
   }
 
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceAccessibleError(context, I18n.of(context).folder_name_required);
+      return;
+    }
+    Navigator.of(context).pop(_controller.text);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(I18n.of(context).create_folder),
-      content: TextFormField(
-        controller: _controller,
-        autofocus: true,
-        decoration: const InputDecoration(),
+      content: Form(
+        key: _formKey,
+        child: PixezTextFormField(
+          controller: _controller,
+          labelText: I18n.of(context).folder_name,
+          autofocus: true,
+          onFieldSubmitted: (_) => _submit(),
+          validator: (value) {
+            if (sanitizeFolderName(value ?? '').isEmpty) {
+              return I18n.of(context).folder_name_required;
+            }
+            return null;
+          },
+        ),
       ),
       actions: [
         TextButton(
@@ -229,9 +249,7 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
         ),
         TextButton(
           child: Text(I18n.of(context).ok),
-          onPressed: () {
-            Navigator.of(context).pop(_controller.text);
-          },
+          onPressed: _submit,
         ),
       ],
     );

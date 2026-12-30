@@ -17,6 +17,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/picker/colorpicker.dart';
 import 'package:pixez/component/picker/utils.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
@@ -226,16 +227,20 @@ class _HexColorDialogState extends State<_HexColorDialog> {
     final raw = _controller.text.trim();
     final normalized = raw.startsWith('#') ? raw.substring(1) : raw;
     if (!_hexPattern.hasMatch(normalized)) {
+      final message = I18n.of(context).invalid_hex_color;
       setState(() {
-        _errorText = I18n.of(context).invalid_hex_color;
+        _errorText = message;
       });
+      announceAccessibleError(context, message);
       return;
     }
     final parsed = colorFromHex(normalized, enableAlpha: false);
     if (parsed == null) {
+      final message = I18n.of(context).invalid_hex_color;
       setState(() {
-        _errorText = I18n.of(context).invalid_hex_color;
+        _errorText = message;
       });
+      announceAccessibleError(context, message);
       return;
     }
     Navigator.of(context).pop(parsed);
@@ -245,14 +250,15 @@ class _HexColorDialogState extends State<_HexColorDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(I18n.of(context).hex_color),
-      content: TextField(
+      content: PixezTextFormField(
         controller: _controller,
+        labelText: I18n.of(context).hex_color,
         autofocus: true,
         maxLength: 6,
-        decoration: InputDecoration(
-          prefixText: '#',
-          errorText: _errorText,
-        ),
+        prefixText: '#',
+        errorText: _errorText,
+        autocorrect: false,
+        enableSuggestions: false,
         onChanged: (_) {
           if (_errorText != null) {
             setState(() {
@@ -260,7 +266,7 @@ class _HexColorDialogState extends State<_HexColorDialog> {
             });
           }
         },
-        onSubmitted: (_) => _submit(),
+        onFieldSubmitted: (_) => _submit(),
       ),
       actions: <Widget>[
         TextButton(

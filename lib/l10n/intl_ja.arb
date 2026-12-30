@@ -492,5 +492,14 @@
   "series": "シリーズ",
   "save_image": "画像を保存",
   "mute_tag_confirm": "タグ「{name}」をミュートしますか？",
-  "undo": "元に戻す"
+  "undo": "元に戻す",
+  "show_password": "パスワードを表示",
+  "hide_password": "パスワードを隠す",
+  "field_required": "この項目は必須です",
+  "nickname_required": "ニックネームを入力してください",
+  "comment_required": "コメントを入力してください",
+  "comment_blocked_word_error": "コメントにブロックされた内容が含まれています",
+  "folder_name": "フォルダー名",
+  "folder_name_required": "フォルダー名を入力してください",
+  "create_account_failed": "アカウントの作成に失敗しました。後でもう一度お試しください。"
 }

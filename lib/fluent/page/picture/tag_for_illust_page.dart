@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/models/bookmark_detail.dart';
@@ -55,8 +56,10 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
           padding: EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
             children: <Widget>[
-              TextBox(
+              PixezFluentTextFormBox(
                 controller: textEditingController,
+                label: I18n.of(context).tag,
+                placeholder: I18n.of(context).tag,
                 suffix: PixEzFluentIconButton(
                   semanticLabel: I18n.of(context).add,
                   icon: Icon(FluentIcons.add),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -11,8 +12,8 @@ class TokenPage extends StatefulWidget {
 }
 
 class _TokenPageState extends State<TokenPage> {
-  String errorMessage = "";
-  String? _inputError;
+  final _formKey = GlobalKey<FormState>();
+  String? _serverError;
   bool _isSubmitting = false;
   TextEditingController userNameController = TextEditingController();
 
@@ -24,17 +25,19 @@ class _TokenPageState extends State<TokenPage> {
 
   Future<void> _submit() async {
     if (_isSubmitting) return;
-    final token = userNameController.text.trim();
-    if (token.isEmpty) {
+    if (_serverError != null) {
       setState(() {
-        _inputError = I18n.of(context).token_required;
+        _serverError = null;
       });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceAccessibleError(context, I18n.of(context).token_required);
       return;
     }
+    final token = userNameController.text.trim();
     setState(() {
       _isSubmitting = true;
-      _inputError = null;
-      errorMessage = "";
+      _serverError = null;
     });
     try {
       var response1 = await oAuthClient.postRefreshAuthToken(
@@ -67,9 +70,11 @@ class _TokenPageState extends State<TokenPage> {
       Leader.pushUntilHome(context);
     } catch (e) {
       if (!mounted) return;
+      final message = e.toString();
       setState(() {
-        errorMessage = e.toString();
+        _serverError = message;
       });
+      announceAccessibleError(context, message);
     } finally {
       if (mounted) {
         setState(() {
@@ -83,33 +88,32 @@ class _TokenPageState extends State<TokenPage> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(I18n.of(context).token),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            maxLines: 1,
-            autofocus: true,
-            enabled: !_isSubmitting,
-            decoration: InputDecoration(
-              hintText: I18n.of(context).pixiv_token_hint,
-              errorText: _inputError,
-            ),
-            controller: userNameController,
-            onChanged: (_) {
-              if (_inputError != null) {
-                setState(() {
-                  _inputError = null;
-                });
-              }
-            },
-            onFieldSubmitted: (_) => _submit(),
-          ),
-          Visibility(
-            visible: errorMessage.isNotEmpty,
-            child: _buildErrorMessage(context),
-          ),
-        ],
+      content: Form(
+        key: _formKey,
+        child: PixezTextFormField(
+          maxLines: 1,
+          autofocus: true,
+          enabled: !_isSubmitting,
+          labelText: I18n.of(context).pixiv_token_hint,
+          hintText: I18n.of(context).pixiv_token_hint,
+          errorText: _serverError,
+          errorMaxLines: 4,
+          controller: userNameController,
+          validator: (value) {
+            if ((value ?? '').trim().isEmpty) {
+              return I18n.of(context).token_required;
+            }
+            return null;
+          },
+          onChanged: (_) {
+            if (_serverError != null) {
+              setState(() {
+                _serverError = null;
+              });
+            }
+          },
+          onFieldSubmitted: (_) => _submit(),
+        ),
       ),
       actions: [
         TextButton(
@@ -127,24 +131,6 @@ class _TokenPageState extends State<TokenPage> {
               : Text(I18n.of(context).submit),
         ),
       ],
-    );
-  }
-
-  Widget _buildErrorMessage(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 0),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.2,
-        ),
-        child: SingleChildScrollView(
-          child: Text(
-            errorMessage,
-            textAlign: TextAlign.start,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ),
-      ),
     );
   }
 }

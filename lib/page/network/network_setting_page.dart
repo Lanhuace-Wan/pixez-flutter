@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/network/network_mode.dart';
@@ -35,6 +37,12 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
     if (widget.autoCheck) {
       initNetCheck();
     }
+  }
+
+  @override
+  void dispose() {
+    editingController.dispose();
+    super.dispose();
   }
 
   initNetCheck() async {
@@ -106,7 +114,16 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
             subtitle: Text("Host:" + splashStore.host),
             trailing: _buildCheckIcon(imgStatus),
           ),
-          TextField(controller: editingController),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            child: PixezTextFormField(
+              controller: editingController,
+              labelText: I18n.of(context).custom_host,
+              hintText: '210.140.139.137',
+              autocorrect: false,
+              enableSuggestions: false,
+            ),
+          ),
           TextButton(
             onPressed: () {
               host = editingController.text;

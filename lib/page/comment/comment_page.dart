@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/comment_emoji_text.dart';
 import 'package:pixez/component/painter_avatar.dart';
@@ -60,12 +61,14 @@ class CommentPage extends StatefulWidget {
 }
 
 class _CommentPageState extends State<CommentPage> {
+  final _formKey = GlobalKey<FormState>();
   late TextEditingController _editController;
   int? parentCommentId;
   String? parentCommentName;
   late EasyRefreshController easyRefreshController;
   late CommentStore _store;
   bool _isSending = false;
+  String? _commentError;
 
   List<String> banList = [
     "bb8.news",
@@ -104,27 +107,40 @@ class _CommentPageState extends State<CommentPage> {
   bool _emojiPanelShow = false;
 
   Future<void> _submitComment(BuildContext context) async {
+    if (_isSending) return;
+    if (_commentError != null) {
+      setState(() {
+        _commentError = null;
+      });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      final l10n = I18n.of(context);
+      final txt = _editController.text.trim();
+      final msg = txt.isEmpty
+          ? l10n.comment_required
+          : l10n.comment_blocked_word_error;
+      announceAccessibleError(context, msg);
+      return;
+    }
     final txt = _editController.text.trim();
-    if (txt.isEmpty || _isSending) return;
     setState(() {
       _isSending = true;
+      _commentError = null;
     });
     final client = apiClient;
     try {
-      if (banList.where((element) => txt.contains(element)).isEmpty) {
-        if (widget.type == CommentArtWorkType.ILLUST) {
-          await client.postIllustComment(
-            widget.id,
-            txt,
-            parent_comment_id: parentCommentId,
-          );
-        } else if (widget.type == CommentArtWorkType.NOVEL) {
-          await client.postNovelComment(
-            widget.id,
-            txt,
-            parent_comment_id: parentCommentId,
-          );
-        }
+      if (widget.type == CommentArtWorkType.ILLUST) {
+        await client.postIllustComment(
+          widget.id,
+          txt,
+          parent_comment_id: parentCommentId,
+        );
+      } else if (widget.type == CommentArtWorkType.NOVEL) {
+        await client.postNovelComment(
+          widget.id,
+          txt,
+          parent_comment_id: parentCommentId,
+        );
       }
       _editController.clear();
       HapticUtil.medium();
@@ -133,6 +149,10 @@ class _CommentPageState extends State<CommentPage> {
       if (mounted) {
         final messenger = ScaffoldMessenger.maybeOf(context);
         final l10n = I18n.of(context);
+        setState(() {
+          _commentError = l10n.state_comment_post_failed;
+        });
+        announceAccessibleError(context, l10n.state_comment_post_failed);
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
           SnackBar(
@@ -484,12 +504,34 @@ class _CommentPageState extends State<CommentPage> {
                             child: Padding(
                               padding: const EdgeInsets.only(
                                   bottom: 2.0, right: 8.0),
-                              child: TextField(
-                                controller: _editController,
-                                maxLength: 140,
-                                decoration: InputDecoration(
+                              child: Form(
+                                key: _formKey,
+                                child: PixezTextFormField(
+                                  controller: _editController,
+                                  maxLength: 140,
                                   labelText:
                                       "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
+                                  errorText: _commentError,
+                                  validator: (value) {
+                                    final trimmed = (value ?? '').trim();
+                                    if (trimmed.isEmpty) {
+                                      return I18n.of(context).comment_required;
+                                    }
+                                    if (banList.any(trimmed.contains)) {
+                                      return I18n.of(context)
+                                          .comment_blocked_word_error;
+                                    }
+                                    return null;
+                                  },
+                                  onChanged: (_) {
+                                    if (_commentError != null) {
+                                      setState(() {
+                                        _commentError = null;
+                                      });
+                                    }
+                                  },
+                                  onFieldSubmitted: (_) =>
+                                      _submitComment(context),
                                   suffixIcon:
                                       ValueListenableBuilder<TextEditingValue>(
                                     valueListenable: _editController,

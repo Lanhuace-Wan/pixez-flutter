@@ -17,6 +17,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -133,21 +134,20 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
           // ),
           Padding(
             padding: const EdgeInsets.all(8.0),
-            child: TextField(
-                focusNode: _focusNode,
-                controller: _textEditingController,
-                onChanged: (value) {
-                  setState(() {
-                    _errorText = _validateText(context, value);
-                  });
-                },
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  hintText: I18n.of(context).input_file_name_format,
-                  labelText: I18n.of(context).file_name_format,
-                  errorText: _errorText,
-                  errorMaxLines: 3,
-                )),
+            child: PixezTextFormField(
+              focusNode: _focusNode,
+              controller: _textEditingController,
+              labelText: I18n.of(context).file_name_format,
+              hintText: I18n.of(context).input_file_name_format,
+              errorText: _errorText,
+              errorMaxLines: 3,
+              border: const OutlineInputBorder(),
+              onChanged: (value) {
+                setState(() {
+                  _errorText = _validateText(context, value);
+                });
+              },
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(8.0),

@@ -20,6 +20,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/comment_emoji_text.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
@@ -54,11 +55,14 @@ class CommentPage extends StatefulWidget {
 }
 
 class _CommentPageState extends State<CommentPage> {
+  final _formKey = GlobalKey<FormState>();
   late TextEditingController _editController;
   int? parentCommentId;
   String? parentCommentName;
   late EasyRefreshController easyRefreshController;
   late CommentStore _store;
+  bool _isSending = false;
+  String? _commentError;
 
   List<String> banList = [
     "bb8.news",
@@ -89,6 +93,63 @@ class _CommentPageState extends State<CommentPage> {
   }
 
   bool _emojiPanelShow = false;
+
+  Future<void> _submitComment(BuildContext context) async {
+    if (_isSending) return;
+    if (_commentError != null) {
+      setState(() {
+        _commentError = null;
+      });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      final l10n = I18n.of(context);
+      final txt = _editController.text.trim();
+      final msg = txt.isEmpty
+          ? l10n.comment_required
+          : l10n.comment_blocked_word_error;
+      announceFluentAccessibleError(context, msg);
+      return;
+    }
+    final txt = _editController.text.trim();
+    setState(() {
+      _isSending = true;
+      _commentError = null;
+    });
+    final client = apiClient;
+    final fun1 = BotToast.showLoading();
+    try {
+      if (widget.type == CommentArtWorkType.ILLUST) {
+        await client.postIllustComment(
+          widget.id,
+          txt,
+          parent_comment_id: parentCommentId,
+        );
+      } else if (widget.type == CommentArtWorkType.NOVEL) {
+        await client.postNovelComment(
+          widget.id,
+          txt,
+          parent_comment_id: parentCommentId,
+        );
+      }
+      _editController.clear();
+      _store.fetch();
+    } catch (e) {
+      if (mounted) {
+        final message = I18n.of(context).state_comment_post_failed;
+        setState(() {
+          _commentError = message;
+        });
+        announceFluentAccessibleError(context, message);
+      }
+    } finally {
+      fun1();
+      if (mounted) {
+        setState(() {
+          _isSending = false;
+        });
+      }
+    }
+  }
 
   Widget _buildEmojiPanel(BuildContext context) {
     return Container(
@@ -357,51 +418,53 @@ class _CommentPageState extends State<CommentPage> {
                         ),
                         Expanded(
                           child: Padding(
-                              padding: const EdgeInsets.only(
-                                  bottom: 2.0, right: 8.0),
-                              child: InfoLabel(
+                            padding:
+                                const EdgeInsets.only(bottom: 2.0, right: 8.0),
+                            child: Form(
+                              key: _formKey,
+                              child: PixezFluentTextFormBox(
                                 label:
-                                    "Reply to ${parentCommentName == null ? "illust" : parentCommentName}",
-                                child: TextBox(
-                                    controller: _editController,
-                                    suffix: PixEzFluentIconButton(
-                                        semanticLabel:
-                                            I18n.of(context).send_reply,
-                                        icon: Icon(
-                                          FluentIcons.reply,
-                                        ),
-                                        onPressed: () async {
-                                          final client = apiClient;
-                                          String txt =
-                                              _editController.text.trim();
-                                          final fun1 = BotToast.showLoading();
-                                          try {
-                                            if (txt.isNotEmpty) {
-                                              if (banList
-                                                  .where((element) =>
-                                                      txt.contains(element))
-                                                  .isEmpty) if (widget
-                                                      .type ==
-                                                  CommentArtWorkType.ILLUST)
-                                                await client.postIllustComment(
-                                                    widget.id, txt,
-                                                    parent_comment_id:
-                                                        parentCommentId);
-                                              else if (widget.type ==
-                                                  CommentArtWorkType.NOVEL)
-                                                await client.postNovelComment(
-                                                    widget.id, txt,
-                                                    parent_comment_id:
-                                                        parentCommentId);
-                                            }
-                                            _editController.clear();
-                                            _store.fetch();
-                                          } catch (e) {
-                                            print(e);
-                                          }
-                                          fun1();
-                                        })),
-                              )),
+                                    "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
+                                controller: _editController,
+                                maxLength: 140,
+                                enabled: !_isSending,
+                                errorText: _commentError,
+                                validator: (value) {
+                                  final trimmed = (value ?? '').trim();
+                                  if (trimmed.isEmpty) {
+                                    return I18n.of(context).comment_required;
+                                  }
+                                  if (banList.any(trimmed.contains)) {
+                                    return I18n.of(context)
+                                        .comment_blocked_word_error;
+                                  }
+                                  return null;
+                                },
+                                onChanged: (_) {
+                                  if (_commentError != null) {
+                                    setState(() {
+                                      _commentError = null;
+                                    });
+                                  }
+                                },
+                                onFieldSubmitted: (_) =>
+                                    _submitComment(context),
+                                suffix: PixEzFluentIconButton(
+                                  semanticLabel: I18n.of(context).send_reply,
+                                  icon: _isSending
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: ProgressRing(strokeWidth: 2),
+                                        )
+                                      : const Icon(FluentIcons.reply),
+                                  onPressed: _isSending
+                                      ? null
+                                      : () => _submitComment(context),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),

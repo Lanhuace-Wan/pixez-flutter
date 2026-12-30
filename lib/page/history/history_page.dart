@@ -20,6 +20,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
@@ -150,8 +151,31 @@ class HistoryPage extends HookConsumerWidget {
           preferredSize: const Size.fromHeight(56),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
+            child: PixezTextFormField(
               controller: textEditingController,
+              labelText: I18n.of(context).search,
+              hintText: I18n.of(context).search_word_hint,
+              compact: true,
+              filled: true,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
+              ),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: textEditingController,
+                builder: (context, value, _) {
+                  if (value.text.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return PixEzIconButton(
+                    icon: const Icon(Icons.close),
+                    semanticLabel: I18n.of(context).cancel,
+                    onPressed: clearSearch,
+                  );
+                },
+              ),
               onChanged: (word) {
                 debounceTimer.value?.cancel();
                 debounceTimer.value = null;
@@ -165,29 +189,6 @@ class HistoryPage extends HookConsumerWidget {
                   ref.read(historyProvider.notifier).search(trimmed);
                 });
               },
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: textEditingController,
-                  builder: (context, value, _) {
-                    if (value.text.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return PixEzIconButton(
-                      icon: const Icon(Icons.close),
-                      semanticLabel: I18n.of(context).cancel,
-                      onPressed: clearSearch,
-                    );
-                  },
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                isDense: true,
-                hintText: I18n.of(context).search_word_hint,
-              ),
             ),
           ),
         ),

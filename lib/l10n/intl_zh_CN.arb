@@ -504,5 +504,14 @@
   "series": "系列",
   "save_image": "保存图片",
   "mute_tag_confirm": "屏蔽标签“{name}”？",
-  "undo": "撤销"
+  "undo": "撤销",
+  "show_password": "显示密码",
+  "hide_password": "隐藏密码",
+  "field_required": "此字段为必填项",
+  "nickname_required": "请输入昵称",
+  "comment_required": "请输入评论",
+  "comment_blocked_word_error": "评论包含被屏蔽的内容",
+  "folder_name": "文件夹名称",
+  "folder_name_required": "请输入文件夹名称",
+  "create_account_failed": "创建账号失败，请稍后重试。"
 }

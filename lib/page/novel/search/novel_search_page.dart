@@ -134,68 +134,72 @@ class _NovelSearchPageState extends State<NovelSearchPage> {
             slivers: [
               SliverAppBar(
                 toolbarHeight: 72,
-                title: SearchBar(
-                  controller: _textEditingController,
-                  constraints: const BoxConstraints(
-                    minHeight: 56.0,
-                    maxHeight: 56.0,
-                  ),
-                  shape: const WidgetStatePropertyAll(StadiumBorder()),
-                  backgroundColor: WidgetStatePropertyAll(
-                    colorScheme.surfaceContainerHigh,
-                  ),
-                  elevation: const WidgetStatePropertyAll(0),
-                  hintText: l10n.search_word_hint,
-                  hintStyle: WidgetStatePropertyAll(
-                    theme.textTheme.bodyLarge?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
+                title: Semantics(
+                  label: l10n.search,
+                  container: true,
+                  child: SearchBar(
+                    controller: _textEditingController,
+                    constraints: const BoxConstraints(
+                      minHeight: 56.0,
+                      maxHeight: 56.0,
                     ),
-                  ),
-                  textStyle: WidgetStatePropertyAll(
-                    theme.textTheme.bodyLarge?.copyWith(
-                      color: colorScheme.onSurface,
+                    shape: const WidgetStatePropertyAll(StadiumBorder()),
+                    backgroundColor: WidgetStatePropertyAll(
+                      colorScheme.surfaceContainerHigh,
                     ),
-                  ),
-                  leading: PixEzIconButton(
-                    semanticLabel: l10n.search,
-                    icon: const Icon(Icons.search),
-                    onPressed: () {
-                      final value = _textEditingController.text.trim();
-                      if (value.isNotEmpty) {
-                        Leader.push(
-                          context,
-                          NovelResultPage(word: value),
-                        );
-                      }
+                    elevation: const WidgetStatePropertyAll(0),
+                    hintText: l10n.search_word_hint,
+                    hintStyle: WidgetStatePropertyAll(
+                      theme.textTheme.bodyLarge?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    textStyle: WidgetStatePropertyAll(
+                      theme.textTheme.bodyLarge?.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    leading: PixEzIconButton(
+                      semanticLabel: l10n.search,
+                      icon: const Icon(Icons.search),
+                      onPressed: () {
+                        final value = _textEditingController.text.trim();
+                        if (value.isNotEmpty) {
+                          Leader.push(
+                            context,
+                            NovelResultPage(word: value),
+                          );
+                        }
+                      },
+                    ),
+                    trailing: [
+                      if (_textEditingController.text.isNotEmpty)
+                        PixEzIconButton(
+                          semanticLabel: l10n.clear,
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            _textEditingController.clear();
+                            setState(() {
+                              _id = null;
+                            });
+                          },
+                        ),
+                    ],
+                    onChanged: (v) {
+                      final i = int.tryParse(v);
+                      setState(() {
+                        _id = i;
+                      });
+                    },
+                    onSubmitted: (v) {
+                      if (v.trim().isEmpty) return;
+                      String value = v.trim();
+                      Leader.push(
+                        context,
+                        NovelResultPage(word: value),
+                      );
                     },
                   ),
-                  trailing: [
-                    if (_textEditingController.text.isNotEmpty)
-                      PixEzIconButton(
-                        semanticLabel: l10n.clear,
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          _textEditingController.clear();
-                          setState(() {
-                            _id = null;
-                          });
-                        },
-                      ),
-                  ],
-                  onChanged: (v) {
-                    final i = int.tryParse(v);
-                    setState(() {
-                      _id = i;
-                    });
-                  },
-                  onSubmitted: (v) {
-                    if (v.trim().isEmpty) return;
-                    String value = v.trim();
-                    Leader.push(
-                      context,
-                      NovelResultPage(word: value),
-                    );
-                  },
                 ),
               ),
               if (shortcutItems.isNotEmpty)

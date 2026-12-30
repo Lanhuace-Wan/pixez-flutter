@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
@@ -115,19 +116,17 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-            child: TextField(
+            child: PixezTextFormField(
               controller: textEditingController,
+              labelText: l10n.tag,
+              hintText: l10n.tag,
+              border: const OutlineInputBorder(),
               textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _addTag(),
-              decoration: InputDecoration(
-                labelText: l10n.tag,
-                hintText: l10n.tag,
-                border: const OutlineInputBorder(),
-                suffixIcon: PixEzIconButton(
-                  icon: const Icon(Icons.add),
-                  semanticLabel: l10n.add,
-                  onPressed: _addTag,
-                ),
+              onFieldSubmitted: (_) => _addTag(),
+              suffixIcon: PixEzIconButton(
+                icon: const Icon(Icons.add),
+                semanticLabel: l10n.add,
+                onPressed: _addTag,
               ),
             ),
           ),

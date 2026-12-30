@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/fluent/page/saucenao/sauce_nao_modal.dart';
 import 'package:pixez/fluent/page/search/result_page.dart';
@@ -292,11 +293,13 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
     });
   }
 
-  TextBox _textField(
+  Widget _textField(
       BuildContext context, TextInputType inputType, FocusNode node) {
-    return TextBox(
+    return PixezFluentTextFormBox(
       controller: _filter,
       focusNode: node,
+      label: I18n.of(context).search,
+      showVisualLabel: false,
       keyboardType: inputType,
       autofocus: true,
       cursorColor: FluentTheme.of(context).iconTheme.color,
@@ -308,7 +311,7 @@ class _SearchSuggestionPageState extends State<SearchSuggestionPage> {
         FocusScope.of(context).requestFocus(node);
       },
       onChanged: _onQueryChanged,
-      onSubmitted: (s) {
+      onFieldSubmitted: (s) {
         _cancelPendingSearch();
         var word = s.trim();
         if (word.isEmpty) return;
