@@ -66,7 +66,6 @@ class _CommentPageState extends State<CommentPage> {
   late EasyRefreshController easyRefreshController;
   late CommentStore _store;
   bool _isSending = false;
-  String _commentText = "";
 
   List<String> banList = [
     "bb8.news",
@@ -128,11 +127,6 @@ class _CommentPageState extends State<CommentPage> {
         }
       }
       _editController.clear();
-      if (mounted) {
-        setState(() {
-          _commentText = "";
-        });
-      }
       HapticUtil.medium();
       _store.fetch();
     } catch (e) {
@@ -173,27 +167,32 @@ class _CommentPageState extends State<CommentPage> {
               padding: const EdgeInsets.all(4.0),
               child: InkWell(
                 onTap: () {
-                  String key = i;
-                  String text = _editController.text;
-                  TextSelection textSelection = _editController.selection;
+                  final String key = i;
+                  final TextEditingValue currentValue = _editController.value;
+                  final String text = currentValue.text;
+                  final TextSelection textSelection = currentValue.selection;
                   if (!textSelection.isValid) {
-                    _editController.text = "${_editController.text}${key}";
-                    setState(() {
-                      _commentText = _editController.text;
-                    });
+                    final String newText = '$text$key';
+                    _editController.value = currentValue.copyWith(
+                      text: newText,
+                      selection: TextSelection.collapsed(
+                        offset: newText.length,
+                      ),
+                      composing: TextRange.empty,
+                    );
                     return;
                   }
-                  String newText = text.replaceRange(
-                      textSelection.start, textSelection.end, key);
-                  final emojiLength = key.length;
-                  _editController.text = newText;
-                  _editController.selection = textSelection.copyWith(
-                    baseOffset: textSelection.start + emojiLength,
-                    extentOffset: textSelection.start + emojiLength,
+                  final String newText = text.replaceRange(
+                    textSelection.start,
+                    textSelection.end,
+                    key,
                   );
-                  setState(() {
-                    _commentText = newText;
-                  });
+                  final int newOffset = textSelection.start + key.length;
+                  _editController.value = currentValue.copyWith(
+                    text: newText,
+                    selection: TextSelection.collapsed(offset: newOffset),
+                    composing: TextRange.empty,
+                  );
                 },
                 child: Image.asset(
                   'assets/emojis/${emojisMap[i]}',
@@ -318,15 +317,6 @@ class _CommentPageState extends State<CommentPage> {
                               itemCount: comments.length,
                               padding: EdgeInsets.only(top: 10),
                               itemBuilder: (context, index) {
-                                if (banList
-                                    .where((element) => comments[index]
-                                        .comment!
-                                        .contains(element))
-                                    .isNotEmpty)
-                                  return Visibility(
-                                    visible: false,
-                                    child: Container(),
-                                  );
                                 var comment = comments[index];
                                 return Container(
                                   child: Row(
@@ -442,21 +432,12 @@ class _CommentPageState extends State<CommentPage> {
                               },
                               separatorBuilder:
                                   (BuildContext context, int index) {
-                                if (banList
-                                    .where((element) => comments[index]
-                                        .comment!
-                                        .contains(element))
-                                    .isNotEmpty)
-                                  return Visibility(
-                                    visible: false,
-                                    child: Container(),
-                                  );
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: Divider(thickness: 0.5),
-                                  );
-                                },
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8.0),
+                                  child: Divider(thickness: 0.5),
+                                );
+                              },
                               );
                     },
                   ),
@@ -506,33 +487,35 @@ class _CommentPageState extends State<CommentPage> {
                               child: TextField(
                                 controller: _editController,
                                 maxLength: 140,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _commentText = value;
-                                  });
-                                },
                                 decoration: InputDecoration(
                                   labelText:
                                       "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
-                                  suffixIcon: PixEzIconButton(
-                                    semanticLabel: I18n.of(context).submit,
-                                    icon: _isSending
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.send,
-                                          ),
-                                    onPressed:
-                                        (_isSending || _commentText.trim().isEmpty)
+                                  suffixIcon:
+                                      ValueListenableBuilder<TextEditingValue>(
+                                    valueListenable: _editController,
+                                    builder: (context, value, child) {
+                                      return PixEzIconButton(
+                                        semanticLabel: I18n.of(context).submit,
+                                        icon: _isSending
+                                            ? const SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.send,
+                                              ),
+                                        onPressed: (_isSending ||
+                                                value.text.trim().isEmpty)
                                             ? null
                                             : () async {
                                                 await _submitComment(context);
                                               },
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
