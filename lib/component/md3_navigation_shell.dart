@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
+import 'package:pixez/utils/motion_util.dart';
 import 'package:pixez/utils/window_size_class.dart';
 
 class Md3NavigationDestination {
@@ -179,10 +180,32 @@ class Md3NavigationShell extends StatelessWidget {
           floatingActionButton: floatingActionButton,
           body: Row(
             children: [
-              if (!isCompact) ...[
-                _buildRail(context, extended: isExpanded),
-                const VerticalDivider(thickness: 1, width: 1),
-              ],
+              if (!isCompact)
+                ChromeVisibilityGate(
+                  hidden: isFullscreen,
+                  child: ClipRect(
+                    child: AnimatedAlign(
+                      alignment: AlignmentDirectional.centerEnd,
+                      widthFactor: isFullscreen ? 0.0 : 1.0,
+                      duration: MotionUtil.resolveDuration(
+                        context,
+                        isFullscreen
+                            ? FullscreenMotionTokens.exitDuration
+                            : FullscreenMotionTokens.enterDuration,
+                      ),
+                      curve: isFullscreen
+                          ? FullscreenMotionTokens.exitCurve
+                          : FullscreenMotionTokens.enterCurve,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _buildRail(context, extended: isExpanded),
+                          const VerticalDivider(thickness: 1, width: 1),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               Expanded(
                 key: const ValueKey('adaptive_navigation_shell_body'),
                 child: body,

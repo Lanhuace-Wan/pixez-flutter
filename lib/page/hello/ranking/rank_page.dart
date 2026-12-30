@@ -103,6 +103,9 @@ class _RankPageState extends State<RankPage>
           titles.add(list[index]);
         }
         final appBar = AppBar(
+          notificationPredicate: (notification) =>
+              notification.metrics.axis == Axis.vertical &&
+              notification.depth <= 1,
           title: Text(I18n.of(context).rank),
           bottom: TabBar(
             onTap: (i) {
@@ -151,27 +154,19 @@ class _RankPageState extends State<RankPage>
         );
         return DefaultTabController(
           length: rankStore.modeList.length,
-          child: Column(
-            children: <Widget>[
-              CollapsibleChromeBar(
-                collapsed: fullScreenStore.fullscreen,
-                child: SizedBox(
-                  height: appBar.preferredSize.height +
-                      MediaQuery.paddingOf(context).top,
-                  child: appBar,
+          child: Scaffold(
+            appBar: _CollapsibleAppBar(
+              collapsed: fullScreenStore.fullscreen,
+              appBar: appBar,
+            ),
+            body: TabBarView(children: [
+              for (var element in rankStore.modeList)
+                RankModePage(
+                  date: dateTime,
+                  mode: element,
+                  index: rankStore.modeList.indexOf(element),
                 ),
-              ),
-              Expanded(
-                child: TabBarView(children: [
-                  for (var element in rankStore.modeList)
-                    RankModePage(
-                      date: dateTime,
-                      mode: element,
-                      index: rankStore.modeList.indexOf(element),
-                    ),
-                ]),
-              )
-            ],
+            ]),
           ),
         );
       } else {
@@ -279,4 +274,26 @@ class _RankPageState extends State<RankPage>
 
   @override
   bool get wantKeepAlive => true;
+}
+
+class _CollapsibleAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  final bool collapsed;
+  final PreferredSizeWidget appBar;
+
+  const _CollapsibleAppBar({
+    required this.collapsed,
+    required this.appBar,
+  });
+
+  @override
+  Size get preferredSize => appBar.preferredSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return CollapsibleChromeBar(
+      collapsed: collapsed,
+      child: appBar,
+    );
+  }
 }
