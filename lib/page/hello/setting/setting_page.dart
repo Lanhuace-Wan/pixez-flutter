@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/new_version_chip.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
@@ -175,22 +176,20 @@ class _SettingPageState extends State<SettingPage> {
                                   ),
                                 ),
                                 if (accountStore.now!.mailAddress.isNotEmpty)
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.padded,
+                                  PaddedTextLink(
+                                    text: hideEmail
+                                        ? I18n.of(context).reveal
+                                        : I18n.of(context).hide,
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12.0,
                                     ),
+                                    visualDensity: VisualDensity.standard,
                                     onPressed: () {
                                       setState(() {
                                         hideEmail = !hideEmail;
                                       });
                                     },
-                                    child: Text(
-                                      hideEmail
-                                          ? I18n.of(context).reveal
-                                          : I18n.of(context).hide,
-                                    ),
                                   ),
                               ],
                             ),

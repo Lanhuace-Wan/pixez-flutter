@@ -20,6 +20,7 @@ import 'package:pixez/component/common_back_area.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/null_hero.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
@@ -90,9 +91,9 @@ class UserProfileHeaderSliver extends StatelessWidget {
         userStore.userDetail?.profile.background_image_url != null;
     final expandedHeight = hasBackground
         ? MediaQuery.of(context).size.width / 2 +
-              205 -
+              237 -
               MediaQuery.of(context).padding.top
-        : 300.0;
+        : 332.0;
 
     return SliverOverlapAbsorber(
       handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -304,11 +305,17 @@ class UserProfileHeaderSliver extends StatelessWidget {
               userStore.user?.name ?? "",
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            Text(
-              userStore.userDetail == null
-                  ? ""
-                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-              style: Theme.of(context).textTheme.bodySmall,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48.0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  userStore.userDetail == null
+                      ? ""
+                      : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             ),
           ],
         ),
@@ -332,8 +339,15 @@ class UserProfileHeaderSliver extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            InkWell(
-              onTap: () {
+            PaddedTextLink(
+              text: userStore.userDetail == null
+                  ? ""
+                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+              style: Theme.of(context).textTheme.bodySmall,
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (BuildContext context) {
@@ -345,12 +359,6 @@ class UserProfileHeaderSliver extends StatelessWidget {
                   ),
                 );
               },
-              child: Text(
-                userStore.userDetail == null
-                    ? ""
-                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
             ),
           ],
         ),

@@ -25,6 +25,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/selectable_html.dart';
@@ -366,31 +367,24 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             ),
           ),
           if (_novelStore.novel?.series.id != null)
-            InkWell(
+            PaddedTextLink(
+              text:
+                  "${I18n.of(context).series}: ${_novelStore.novel!.series.title}",
+              style: Theme.of(context).textTheme.titleSmall,
+              textAlign: TextAlign.center,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12.0,
+                vertical: 12.0,
+              ),
+              visualDensity: VisualDensity.standard,
               borderRadius: BorderRadius.circular(8),
-              onTap: () {
+              onPressed: () {
                 Leader.push(
                   context,
                   NovelSeriesPage(_novelStore.novel!.series.id!),
                 );
               },
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12.0,
-                    vertical: 12.0,
-                  ),
-                  child: Center(
-                    widthFactor: 1.0,
-                    child: Text(
-                      "${I18n.of(context).series}: ${_novelStore.novel!.series.title}",
-                      style: Theme.of(context).textTheme.titleSmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ),
             ),
           //MARK DETAIL NUM,
           _buildNumItem(_novelStore.novel!),

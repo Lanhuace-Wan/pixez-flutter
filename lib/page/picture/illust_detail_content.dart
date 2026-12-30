@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_badge.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
 import 'package:pixez/er/leader.dart';
@@ -124,25 +125,20 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
             ),
           ),
           if (data.series != null)
-            TextButton(
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(48, 48),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
+            PaddedTextLink(
+              text: '${data.series?.title ?? ''}',
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.standard,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
               onPressed: () {
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => IllustSeriesPage(
                           id: data.series!.id,
                         )));
               },
-              child: Text(
-                '${data.series?.title ?? ''}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-              ),
             ),
           SizedBox(
             height: 8.0,
@@ -601,18 +597,8 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                   child: PainterAvatar(
                     url: illust.user.profileImageUrls.medium,
                     id: illust.user.id,
-                    size: Size(32, 32),
-                    onTap: () async {
-                      await Leader.push(
-                          context,
-                          UsersPage(
-                            id: illust.user.id,
-                            userStore: userStore,
-                            heroTag: this.hashCode.toString(),
-                          ));
-                      widget.illustStore?.illusts!.user.isFollowed =
-                          userStore!.isFollow;
-                    },
+                    size: const Size(32, 32),
+                    interactive: false,
                   ),
                 ),
                 padding: EdgeInsets.only(left: 16.0)),

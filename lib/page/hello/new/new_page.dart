@@ -20,7 +20,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/i18n.dart';
-import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/hello/new/illust/new_illust_page.dart';
@@ -102,13 +101,17 @@ class _NewPageState extends State<NewPage>
                   ),
                 ]),
             actions: <Widget>[
-              PixEzIconButton(
-                semanticLabel: I18n.of(context).account,
-                constraints: const BoxConstraints(
-                  minWidth: 48.0,
-                  minHeight: 48.0,
+              PainterAvatar(
+                url: accountStore.now!.userImage,
+                id: int.parse(accountStore.now!.userId),
+                size: const Size(26, 26),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                  width: 1.0,
                 ),
-                onPressed: () {
+                tooltip: I18n.of(context).account,
+                semanticLabel: I18n.of(context).account,
+                onTap: () {
                   Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute(
                       builder: (_) => UsersPage(
@@ -117,24 +120,6 @@ class _NewPageState extends State<NewPage>
                     ),
                   );
                 },
-                icon: Container(
-                  height: 28,
-                  width: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      width: 1.0,
-                    ),
-                  ),
-                  child: IgnorePointer(
-                    child: PainterAvatar(
-                      url: accountStore.now!.userImage,
-                      id: int.parse(accountStore.now!.userId),
-                      size: const Size(26, 26),
-                    ),
-                  ),
-                ),
               ),
             ],
           ),

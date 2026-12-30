@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_badge.dart';
 import 'package:pixez/component/null_hero.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/constants.dart';
@@ -259,33 +260,29 @@ class _IllustCardState extends State<IllustCard> {
               children: [
                 _buildBottom(context),
                 if (store.illusts?.series != null) ...[
-                  InkWell(
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              IllustSeriesPage(id: store.illusts!.series!.id),
-                        ),
-                      );
-                    },
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48.0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8.0,
-                          vertical: 4.0,
-                        ),
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${store.illusts?.series?.title ?? ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                        ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: PaddedTextLink(
+                      text: '${store.illusts?.series?.title ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0,
+                        vertical: 4.0,
                       ),
+                      visualDensity: VisualDensity.standard,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                IllustSeriesPage(id: store.illusts!.series!.id),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
