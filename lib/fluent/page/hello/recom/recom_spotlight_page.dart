@@ -22,7 +22,9 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/fluent/component/illust_card.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
@@ -173,35 +175,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           )
         : (_lightingStore.errorMessage?.isNotEmpty == true
             ? SliverToBoxAdapter(
-                child: Container(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        height: 50,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(':(',
-                            style: FluentTheme.of(context).typography.body),
-                      ),
-                      HyperlinkButton(
-                          onPressed: () {
-                            _lightingStore.fetch(force: true);
-                          },
-                          child: Text(I18n.of(context).retry)),
-                      Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Text(
-                            (_lightingStore.errorMessage?.contains("400") ==
-                                    true
-                                ? '${I18n.of(context).error_400_hint}\n ${_lightingStore.errorMessage}'
-                                : '${_lightingStore.errorMessage}'),
-                          ))
-                    ],
-                  ),
+                child: FluentErrorView(
+                  rawError: _lightingStore.errorMessage,
+                  onRetry: () {
+                    _lightingStore.fetch(force: true);
+                  },
                 ),
               )
             : SliverToBoxAdapter(
@@ -358,7 +336,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         children: <Widget>[
           Container(
             child: Padding(
-              child: Text(
+              child: SemanticHeading(
                 I18n.of(context).spotlight,
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -398,7 +376,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       children: <Widget>[
         Padding(
           child: Center(
-            child: Text(
+            child: SemanticHeading(
               title,
               overflow: TextOverflow.clip,
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24.0),
