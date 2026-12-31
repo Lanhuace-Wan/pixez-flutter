@@ -25,6 +25,7 @@ import 'package:pixez/component/media_gradient_scrim.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -290,7 +291,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         children: <Widget>[
           Container(
             child: Padding(
-              child: Text(
+              child: SemanticHeading(
                 I18n.of(context).spotlight,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
@@ -326,7 +327,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       children: <Widget>[
         Padding(
           child: Center(
-            child: Text(
+            child: SemanticHeading(
               title,
               overflow: TextOverflow.clip,
               style: Theme.of(context)

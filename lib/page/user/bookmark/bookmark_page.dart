@@ -322,37 +322,12 @@ class _BookMarkNestedPageState extends State<BookMarkNestedPage> {
         : _buildWorks(context);
   }
 
-  Widget _buildErrorContent(context) {
-    return Container(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(height: 50),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(
-              ':(',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              _store.fetch(force: true);
-            },
-            child: Text(I18n.of(context).retry),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Text(
-              (_store.errorMessage?.contains("400") == true
-                  ? '${I18n.of(context).error_400_hint}\n ${_store.errorMessage}'
-                  : '${_store.errorMessage}'),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildErrorContent(BuildContext context) {
+    return AppErrorView(
+      rawError: _store.errorMessage,
+      onRetry: () {
+        _store.fetch(force: true);
+      },
     );
   }
 

@@ -9,13 +9,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/app_modal_header.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/i18n.dart';
-import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
@@ -397,18 +397,14 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
           height: height,
           child: Column(
             children: [
-              ListTile(
-                title: Text("SauceNAO"),
-                trailing: PixEzIconButton(
-                  semanticLabel: I18n.of(context).close,
-                  icon: Icon(Icons.close),
-                  onPressed: () {
-                    _cancelRequest();
-                    Navigator.of(context).pop();
-                  },
-                ),
+              AppModalHeader(
+                title: "SauceNAO",
+                onClose: () {
+                  _cancelRequest();
+                  Navigator.of(context).pop();
+                },
+                showDivider: true,
               ),
-              const Divider(height: 1),
               Expanded(child: _buildBody(context)),
             ],
           ),
@@ -634,7 +630,13 @@ class _PixivIllustThumbnailState extends State<_PixivIllustThumbnail> {
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
       child: failed
-          ? Text(':(', style: Theme.of(context).textTheme.headlineMedium)
+          ? ExcludeSemantics(
+              child: Icon(
+                Icons.broken_image_outlined,
+                size: 24,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            )
           : const SizedBox(
               width: 16,
               height: 16,

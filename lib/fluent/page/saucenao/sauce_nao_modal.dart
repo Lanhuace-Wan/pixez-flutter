@@ -7,6 +7,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:html/parser.dart' show parse;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
@@ -376,7 +377,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
       constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
       title: Row(
         children: [
-          const Expanded(child: Text('SauceNAO')),
+          const Expanded(child: SemanticHeading('SauceNAO')),
           PixEzFluentIconButton(
             semanticLabel: I18n.of(context).close,
             icon: const Icon(FluentIcons.chrome_close),
@@ -655,9 +656,12 @@ class _PixivIllustThumbnailState extends State<_PixivIllustThumbnail> {
       color: FluentTheme.of(context).resources.cardBackgroundFillColorDefault,
       alignment: Alignment.center,
       child: failed
-          ? Text(
-              ':(',
-              style: FluentTheme.of(context).typography.title,
+          ? ExcludeSemantics(
+              child: Icon(
+                FluentIcons.photo_error,
+                size: 24,
+                color: FluentTheme.of(context).resources.textFillColorSecondary,
+              ),
             )
           : const SizedBox(
               width: 16,

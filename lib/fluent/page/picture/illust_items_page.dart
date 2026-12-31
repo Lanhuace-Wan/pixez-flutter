@@ -6,6 +6,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/clipboard_plugin.dart';
 import 'package:pixez/fluent/component/ban_page.dart';
 import 'package:pixez/fluent/component/context_menu.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/fluent/component/selectable_html.dart';
@@ -305,25 +306,13 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     );
   }
 
-  Center buildErrorContent(BuildContext context) {
-    return Center(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(':(', style: FluentTheme.of(context).typography.title),
-          ),
-          Text('${illustStore.errorMessage}', maxLines: 5),
-          FilledButton(
-            onPressed: () {
-              illustStore.fetch();
-            },
-            child: Text(I18n.of(context).refresh),
-          ),
-        ],
-      ),
+  Widget buildErrorContent(BuildContext context) {
+    return FluentErrorView(
+      rawError: illustStore.errorMessage,
+      retryLabel: I18n.of(context).refresh,
+      onRetry: () {
+        illustStore.fetch();
+      },
     );
   }
 

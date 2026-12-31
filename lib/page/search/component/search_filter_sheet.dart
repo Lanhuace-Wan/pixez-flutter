@@ -15,6 +15,8 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_modal_header.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/i18n.dart';
 
 /// Shared Material Design 3 modal bottom sheet frame for search filter sheets.
@@ -50,25 +52,18 @@ class SearchFilterSheetFrame extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Text(
-                      title ?? l10n.filter,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        color: colorScheme.onSurface,
-                      ),
-                    ),
-                    FilledButton(
-                      onPressed: onApply,
-                      child: Text(applyLabel ?? l10n.apply),
-                    ),
-                  ],
+              AppModalHeader(
+                title: title ?? l10n.filter,
+                titleStyle: theme.textTheme.titleLarge?.copyWith(
+                  color: colorScheme.onSurface,
                 ),
+                trailing: FilledButton(
+                  onPressed: onApply,
+                  child: Text(applyLabel ?? l10n.apply),
+                ),
+                padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+                showDivider: true,
               ),
-              const Divider(height: 1),
               ...children,
               const SizedBox(height: 16.0),
             ],
@@ -93,7 +88,7 @@ class SearchFilterSectionHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 4.0),
-      child: Text(
+      child: SemanticHeading(
         title,
         style: theme.textTheme.titleSmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
