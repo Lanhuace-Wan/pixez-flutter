@@ -17,12 +17,15 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/common_back_area.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/null_hero.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/user/user_store.dart';
@@ -88,9 +91,9 @@ class UserProfileHeaderSliver extends StatelessWidget {
         userStore.userDetail?.profile.background_image_url != null;
     final expandedHeight = hasBackground
         ? MediaQuery.of(context).size.width / 2 +
-              205 -
+              237 -
               MediaQuery.of(context).padding.top
-        : 300.0;
+        : 332.0;
 
     return SliverOverlapAbsorber(
       handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
@@ -106,7 +109,8 @@ class UserProfileHeaderSliver extends StatelessWidget {
           _AdaptiveTopBarIconTheme(
             child: Builder(
               builder: (context) {
-                return IconButton(
+                return PixEzIconButton(
+                  semanticLabel: I18n.of(context).share,
                   icon: const Icon(Icons.share),
                   onPressed: () {
                     final box = context.findRenderObject() as RenderBox?;
@@ -301,11 +305,17 @@ class UserProfileHeaderSliver extends StatelessWidget {
               userStore.user?.name ?? "",
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            Text(
-              userStore.userDetail == null
-                  ? ""
-                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-              style: Theme.of(context).textTheme.bodySmall,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48.0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  userStore.userDetail == null
+                      ? ""
+                      : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             ),
           ],
         ),
@@ -329,8 +339,15 @@ class UserProfileHeaderSliver extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            InkWell(
-              onTap: () {
+            PaddedTextLink(
+              text: userStore.userDetail == null
+                  ? ""
+                  : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
+              style: Theme.of(context).textTheme.bodySmall,
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (BuildContext context) {
@@ -342,12 +359,6 @@ class UserProfileHeaderSliver extends StatelessWidget {
                   ),
                 );
               },
-              child: Text(
-                userStore.userDetail == null
-                    ? ""
-                    : '${userStore.userDetail!.profile.total_follow_users} ${I18n.of(context).follow}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
             ),
           ],
         ),
@@ -458,11 +469,9 @@ class UserProfileHeaderSliver extends StatelessWidget {
           ),
           Container(
             child: userStore.userDetail == null
-                ? Padding(
-                    padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
-                    child: CircularProgressIndicator(
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
+                ? const Padding(
+                    padding: EdgeInsets.only(right: 16.0, bottom: 4.0),
+                    child: CircularProgressIndicator(),
                   )
                 : Padding(
                     padding: const EdgeInsets.only(right: 16.0, bottom: 4.0),
@@ -488,8 +497,8 @@ class _CollapsedProfileTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final opacity = UserProfileHeaderSliver._titleOpacity(context);
-    return IgnorePointer(
-      ignoring: opacity < 0.5,
+    return ChromeVisibilityGate(
+      hidden: opacity < 0.5,
       child: Opacity(
         opacity: opacity,
         child: Text(

@@ -19,12 +19,16 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:fluent_ui/fluent_ui.dart'
+    as fluent
+    show FluentTheme, showDialog;
 import 'package:material_ui/material_ui.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:pixez/exts.dart';
+import 'package:pixez/fluent/page/task/job_page.dart' as fluent_job;
 import 'package:pixez/i18n.dart';
 import 'package:pixez/js_eval_plugin.dart';
 import 'package:pixez/main.dart';
@@ -143,6 +147,25 @@ abstract class _SaveStoreBase with Store {
     await streamController.close();
   }
 
+  void _openJobPage() {
+    final currentContext = ctx;
+    if (currentContext == null) return;
+    if (fluent.FluentTheme.maybeOf(currentContext) != null) {
+      fluent.showDialog(
+        context: currentContext,
+        builder: (_) => const fluent_job.JobPage(),
+      );
+      return;
+    }
+    Navigator.of(currentContext, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (context) {
+          return JobPage();
+        },
+      ),
+    );
+  }
+
   void listenBehavior(SaveStream stream) {
     final context = ctx;
     if (context == null) return;
@@ -156,17 +179,7 @@ abstract class _SaveStoreBase with Store {
         Toaster.showAction(
           I18n.of(context).append_to_query,
           actionLabel: I18n.of(context).job,
-          onAction: () {
-            final currentContext = ctx;
-            if (currentContext == null) return;
-            Navigator.of(currentContext, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return JobPage();
-                },
-              ),
-            );
-          },
+          onAction: _openJobPage,
         );
         break;
       case SaveState.INQUEUE:
@@ -178,17 +191,7 @@ abstract class _SaveStoreBase with Store {
           actionLabel: retryEntity != null
               ? I18n.of(context).retry
               : I18n.of(context).job,
-          onTap: () {
-            final currentContext = ctx;
-            if (currentContext == null) return;
-            Navigator.of(currentContext, rootNavigator: true).push(
-              MaterialPageRoute(
-                builder: (context) {
-                  return JobPage();
-                },
-              ),
-            );
-          },
+          onTap: _openJobPage,
           onAction: () async {
             if (retryEntity != null) {
               final id = retryEntity.taskPersist.id;
@@ -201,15 +204,7 @@ abstract class _SaveStoreBase with Store {
                 );
               }
             } else {
-              final currentContext = ctx;
-              if (currentContext == null) return;
-              Navigator.of(currentContext, rootNavigator: true).push(
-                MaterialPageRoute(
-                  builder: (context) {
-                    return JobPage();
-                  },
-                ),
-              );
+              _openJobPage();
             }
           },
         );

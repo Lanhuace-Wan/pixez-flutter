@@ -20,12 +20,14 @@ import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/null_hero.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/er/illust_cacher.dart';
@@ -50,6 +52,10 @@ import 'package:pixez/page/search/result_page.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez_text_processing/pixez_text_processing.dart';
+
+class _OpenTagMenuIntent extends Intent {
+  const _OpenTagMenuIntent();
+}
 
 class IllustLightingPage extends StatefulWidget {
   final int id;
@@ -247,11 +253,22 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
             },
             child: Observer(
               builder: (context) {
+                final isPending = _illustStore.state == 1;
+                final isBookmarked = _illustStore.state == 2;
                 return Visibility(
                   visible: _illustStore.errorMessage == null,
-                  child: FloatingActionButton(
+                  child: PixEzFab(
                     heroTag: widget.id,
-                    onPressed: () async {
+                    semanticLabel: isPending
+                        ? I18n.of(context).bookmarking
+                        : (isBookmarked
+                            ? I18n.of(context).bookmarked
+                            : I18n.of(context).bookmark),
+                    toggled: isBookmarked,
+                    showTooltip: false,
+                    onPressed: isPending
+                        ? null
+                        : () async {
                       if (userSetting.saveAfterStar &&
                           (_illustStore.state == 0)) {
                         saveStore.saveImage(_illustStore.illusts!);
@@ -297,6 +314,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
           ),
           body: Observer(
             builder: (_) {
+              muteStore.revision;
               final banWidget = banLogic(context);
               if (banWidget != null) {
                 return banWidget;
@@ -318,10 +336,23 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
 
   Widget? banLogic(BuildContext context) {
     if (tempView) return null;
-    for (var i in muteStore.banillusts) {
-      if (i.illustId == widget.id.toString()) {
+    final bannedIllust = muteStore.findBannedIllust(widget.id);
+    if (bannedIllust != null) {
+      return BanPage(
+        name: "${I18n.of(context).illust}\n${bannedIllust.name}\n",
+        onPressed: () {
+          setState(() {
+            tempView = true;
+          });
+        },
+      );
+    }
+    final illust = _illustStore.illusts;
+    if (illust != null) {
+      final bannedUser = muteStore.findBannedUser(illust.user.id);
+      if (bannedUser != null) {
         return BanPage(
-          name: "${I18n.of(context).illust}\n${i.name}\n",
+          name: "${I18n.of(context).painter}\n${bannedUser.name}\n",
           onPressed: () {
             setState(() {
               tempView = true;
@@ -329,45 +360,19 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
           },
         );
       }
-    }
-    if (_illustStore.illusts != null) {
-      for (var j in muteStore.banUserIds) {
-        if (j.userId == _illustStore.illusts!.user.id.toString()) {
-          return BanPage(
-            name: "${I18n.of(context).painter}\n${j.name}\n",
-            onPressed: () {
-              setState(() {
-                tempView = true;
-              });
-            },
-          );
-        }
-      }
-      for (var t in muteStore.banTags) {
-        final tags = _illustStore.illusts!.tags;
-        for (var t1 in tags) {
-          if (t.isRegexMatch(t1.name)) {
-            return BanPage(
-              name: "${I18n.of(context).tag}\n${t.name}\n",
-              onPressed: () {
-                setState(() {
-                  tempView = true;
-                });
-              },
-            );
-          }
-        }
-        final allText = tags.map((e) => '#${e.name}').join('');
-        if (t.isRegexMatch(allText)) {
-          return BanPage(
-            name: "${I18n.of(context).tag}\n${t.name}\n",
-            onPressed: () {
-              setState(() {
-                tempView = true;
-              });
-            },
-          );
-        }
+      final bannedTag = muteStore.findBannedTag(
+        illust.tags.map((e) => e.name),
+        includeRegex: true,
+      );
+      if (bannedTag != null) {
+        return BanPage(
+          name: "${I18n.of(context).tag}\n$bannedTag\n",
+          onPressed: () {
+            setState(() {
+              tempView = true;
+            });
+          },
+        );
       }
     }
     return null;
@@ -398,14 +403,7 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
 
   Widget _buildContent(BuildContext context, Illusts? data) {
     if (_illustStore.errorMessage != null) return _buildErrorContent(context);
-    if (data == null)
-      return Container(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
-        ),
-      );
+    if (data == null) return const AppLoadingView();
     if (userStore == null) userStore = UserStore(data.user.id, null, data.user);
     return EasyRefresh(
       controller: _refreshController,
@@ -435,69 +433,79 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
               },
             ),
           ),
-          SliverGrid(
-            delegate: SliverChildBuilderDelegate((
-              BuildContext context,
-              int index,
-            ) {
-              var list = _aboutStore.illusts
-                  .map((element) => IllustStore(element.id, element))
-                  .toList();
-              return InkWell(
-                onTap: () {
-                  HapticUtil.selectionClick();
-                  Leader.push(
-                    context,
-                    PictureListPage(
-                      iStores: list,
-                      lightingStore: null,
-                      store: list[index],
+          Observer(
+            builder: (_) {
+              return SliverGrid(
+                delegate: SliverChildBuilderDelegate((
+                  BuildContext context,
+                  int index,
+                ) {
+                  return InkWell(
+                    onTap: () {
+                      if (index >= _aboutStore.illusts.length) {
+                        return;
+                      }
+                      HapticUtil.selectionClick();
+                      final list = _aboutStore.illusts
+                          .map((element) => IllustStore(element.id, element))
+                          .toList();
+                      Leader.push(
+                        context,
+                        PictureListPage(
+                          iStores: list,
+                          lightingStore: null,
+                          store: list[index],
+                        ),
+                      );
+                    },
+                    onLongPress: () async {
+                      if (index >= _aboutStore.illusts.length) {
+                        return;
+                      }
+                      final illust = _aboutStore.illusts[index];
+                      HapticUtil.heavy();
+                      if (userSetting.longPressSaveConfirm) {
+                        final result = await showDialog<bool>(
+                          context: context,
+                          builder: (context) {
+                            return AlertDialog(
+                              title: Text(I18n.of(context).save),
+                              content: Text(illust.title),
+                              actions: <Widget>[
+                                TextButton(
+                                  child: Text(I18n.of(context).cancel),
+                                  onPressed: () {
+                                    Navigator.of(context).pop(false);
+                                  },
+                                ),
+                                TextButton(
+                                  child: Text(I18n.of(context).ok),
+                                  onPressed: () {
+                                    Navigator.of(context).pop(true);
+                                  },
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        if (result != true) {
+                          return;
+                        }
+                      }
+                      saveStore.saveImage(illust);
+                      await _autoBookmarkAfterSave(illust);
+                    },
+                    child: PixivImage(
+                      _aboutStore.illusts[index].imageUrls.squareMedium,
+                      enableMemoryCache: false,
                     ),
                   );
-                },
-                onLongPress: () async {
-                  HapticUtil.heavy();
-                  if (userSetting.longPressSaveConfirm) {
-                    final result = await showDialog(
-                      context: context,
-                      builder: (context) {
-                        return AlertDialog(
-                          title: Text(I18n.of(context).save),
-                          content: Text(list[index].illusts?.title ?? ""),
-                          actions: <Widget>[
-                            TextButton(
-                              child: Text(I18n.of(context).cancel),
-                              onPressed: () {
-                                Navigator.of(context).pop(false);
-                              },
-                            ),
-                            TextButton(
-                              child: Text(I18n.of(context).ok),
-                              onPressed: () {
-                                Navigator.of(context).pop(true);
-                              },
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                    if (!result) {
-                      return;
-                    }
-                  }
-                  final illust = _aboutStore.illusts[index];
-                  saveStore.saveImage(illust);
-                  await _autoBookmarkAfterSave(illust);
-                },
-                child: PixivImage(
-                  _aboutStore.illusts[index].imageUrls.squareMedium,
-                  enableMemoryCache: false,
+                }, childCount: _aboutStore.illusts.length),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
                 ),
               );
-            }, childCount: _aboutStore.illusts.length),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-            ),
+            },
           ),
         ],
       ),
@@ -778,56 +786,78 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
   }
 
   Widget buildRow(BuildContext context, Tags f) {
-    return GestureDetector(
-      onLongPress: () async {
-        HapticUtil.heavy();
-        await _longPressTag(context, f);
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSecondaryContainer,
+    );
+    Future<void> openTagMenu() async {
+      HapticUtil.heavy();
+      await _longPressTag(context, f);
+    }
+
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: I18n.of(context).more): () {
+          openTagMenu();
+        },
       },
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return ResultPage(
-                word: f.name,
-                translatedName: f.translatedName ?? "",
-              );
-            },
-          ),
-        );
-      },
-      child: Container(
-        height: 25,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primaryContainer,
-          borderRadius: const BorderRadius.all(Radius.circular(12.5)),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            RichText(
-              textAlign: TextAlign.start,
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              text: TextSpan(
-                text: "#${f.name}",
-                children: [
-                  TextSpan(
-                    text: " ",
-                    style: Theme.of(context).textTheme.labelMedium,
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.f10, shift: true):
+              _OpenTagMenuIntent(),
+          SingleActivator(LogicalKeyboardKey.contextMenu):
+              _OpenTagMenuIntent(),
+        },
+        child: Actions(
+          actions: {
+            _OpenTagMenuIntent: CallbackAction<_OpenTagMenuIntent>(
+              onInvoke: (_) {
+                openTagMenu();
+                return null;
+              },
+            ),
+          },
+          child: GestureDetector(
+            onLongPress: openTagMenu,
+            child: ActionChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              visualDensity: VisualDensity.standard,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              side: BorderSide.none,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) {
+                      return ResultPage(
+                        word: f.name,
+                        translatedName: f.translatedName ?? "",
+                      );
+                    },
                   ),
-                  if (f.translatedName != null)
-                    TextSpan(
-                      text: "${f.translatedName}",
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                ],
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
+                );
+              },
+              label: Text.rich(
+                TextSpan(
+                  text: "#${f.name}",
+                  children: [
+                    if (f.translatedName != null &&
+                        f.translatedName!.isNotEmpty) ...[
+                      TextSpan(text: " ", style: labelStyle),
+                      TextSpan(text: "${f.translatedName}", style: labelStyle),
+                    ],
+                  ],
+                  style: labelStyle?.copyWith(color: theme.colorScheme.primary),
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

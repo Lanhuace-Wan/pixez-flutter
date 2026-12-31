@@ -1,7 +1,10 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
@@ -18,6 +21,7 @@ class NetworkPage extends StatefulWidget {
 
 class _NetworkPageState extends State<NetworkPage> {
   late TextEditingController _textEditingController;
+  String? _customHostError;
 
   @override
   void initState() {
@@ -91,13 +95,15 @@ class _NetworkPageState extends State<NetworkPage> {
             children: [
               Text(labels.proxy_address_description),
               const SizedBox(height: 8),
-              TextFormBox(
-                key: fieldKey,
+              PixezFluentTextFormBox(
+                fieldKey: fieldKey,
                 initialValue: userSetting.proxyUrl,
+                label: labels.proxy_address,
+                placeholder: 'http://127.0.0.1:7890',
                 autofocus: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                placeholder: 'http://127.0.0.1:7890',
                 onFieldSubmitted: (_) => save(),
                 validator: (value) {
                   final url = (value ?? '').trim();
@@ -126,10 +132,16 @@ class _NetworkPageState extends State<NetworkPage> {
     } catch (_) {
       if (!mounted) return;
       final labels = I18n.of(context);
+      final errorText = '${labels.proxy_address} · ${labels.failed}';
+      announceFluentInfoBar(
+        context,
+        errorText,
+        severity: InfoBarSeverity.error,
+      );
       displayInfoBar(
         context,
         builder: (context, close) => InfoBar(
-          title: Text('${labels.proxy_address} · ${labels.failed}'),
+          title: Semantics(liveRegion: true, child: Text(errorText)),
           severity: InfoBarSeverity.error,
         ),
       );
@@ -158,13 +170,15 @@ class _NetworkPageState extends State<NetworkPage> {
             children: [
               Text(labels.ech_lookup_url_description),
               const SizedBox(height: 8),
-              TextFormBox(
-                key: fieldKey,
+              PixezFluentTextFormBox(
+                fieldKey: fieldKey,
                 initialValue: userSetting.echLookupUrl,
+                label: labels.ech_lookup_url,
+                placeholder: PixezNetworkSettings.defaultEchLookupUrl,
                 autofocus: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                placeholder: PixezNetworkSettings.defaultEchLookupUrl,
                 onFieldSubmitted: (_) => save(),
                 validator: (value) {
                   final url = (value ?? '').trim();
@@ -193,10 +207,16 @@ class _NetworkPageState extends State<NetworkPage> {
     } catch (_) {
       if (!mounted) return;
       final labels = I18n.of(context);
+      final errorText = '${labels.ech_lookup_url} · ${labels.failed}';
+      announceFluentInfoBar(
+        context,
+        errorText,
+        severity: InfoBarSeverity.error,
+      );
       displayInfoBar(
         context,
         builder: (context, close) => InfoBar(
-          title: Text('${labels.ech_lookup_url} · ${labels.failed}'),
+          title: Semantics(liveRegion: true, child: Text(errorText)),
           severity: InfoBarSeverity.error,
         ),
       );
@@ -240,7 +260,8 @@ class _NetworkPageState extends State<NetworkPage> {
                       color: FluentTheme.of(context).accentColor,
                     ),
                   ),
-                  trailing: IconButton(
+                  trailing: PixEzFluentIconButton(
+                    semanticLabel: I18n.of(context).refresh,
                     icon: Icon(FluentIcons.refresh),
                     onPressed: () async {
                       userSetting.setPictureSource(ImageHost);
@@ -275,24 +296,59 @@ class _NetworkPageState extends State<NetworkPage> {
                   selected:
                       userSetting.pictureSource != ImageHost &&
                       userSetting.pictureSource != ImageCatHost,
-                  title: TextBox(
+                  title: PixezFluentTextFormBox(
+                    label: I18n.of(context).custom_host,
+                    showVisualLabel: false,
                     maxLines: 1,
                     placeholder: 'Host',
                     controller: _textEditingController,
+                    errorText: _customHostError,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (_) {
+                      if (_customHostError != null) {
+                        setState(() {
+                          _customHostError = null;
+                        });
+                      }
+                    },
                   ),
-                  trailing: IconButton(
+                  trailing: PixEzFluentIconButton(
+                    semanticLabel: I18n.of(context).save,
                     onPressed: () async {
-                      if (_textEditingController.text.isEmpty) return;
-                      if (_textEditingController.text.trim().contains(" ")) {
+                      final trimmed = _textEditingController.text.trim();
+                      if (trimmed.isEmpty) {
+                        final message = I18n.of(context).field_required;
+                        setState(() {
+                          _customHostError = message;
+                        });
+                        announceFluentAccessibleError(context, message);
+                        return;
+                      }
+                      if (trimmed.contains(" ")) {
+                        final message = I18n.of(context).network_host_invalid;
+                        setState(() {
+                          _customHostError = message;
+                        });
+                        announceFluentAccessibleError(context, message);
                         displayInfoBar(
                           context,
                           builder: (context, VoidCallback) =>
-                              InfoBar(title: Text('illegal')),
+                              InfoBar(
+                                title: Semantics(
+                                  liveRegion: true,
+                                  child: Text(message),
+                                ),
+                                severity: InfoBarSeverity.error,
+                              ),
                         );
                         return;
                       }
-                      final host = _textEditingController.text.trim();
-                      await userSetting.setPictureSource(host);
+                      setState(() {
+                        _customHostError = null;
+                      });
+                      await userSetting.setPictureSource(trimmed);
+                      if (!mounted) return;
                       FocusScope.of(context).requestFocus(FocusNode());
                     },
                     icon: Icon(FluentIcons.check_mark),

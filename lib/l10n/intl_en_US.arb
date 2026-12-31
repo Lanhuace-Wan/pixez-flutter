@@ -428,5 +428,181 @@
   "state_comment_post_failed": "Failed to post comment. Your draft was kept.",
   "state_show_details": "Show details",
   "state_hide_details": "Hide details",
-  "add": "Add"
+  "add": "Add",
+  "hex_color": "Hex color",
+  "invalid_hex_color": "Enter a 6-digit hex color code",
+  "email": "Email",
+  "invalid_email": "Please enter a valid email address",
+  "password_required": "Please enter your password",
+  "remove_account_confirm_title": "Remove account?",
+  "remove_account_confirm_message": "Remove \"{name}\" from saved accounts on this device?",
+  "@remove_account_confirm_message": {
+    "description": "Confirmation dialog message when removing a saved account",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "no_saved_accounts": "No saved accounts",
+  "no_saved_accounts_message": "Sign in to add a Pixiv account.",
+  "pixiv_token_hint": "Pixiv token",
+  "token_required": "Please enter a token",
+  "not_premium": "Not a premium member",
+  "pixivision_id": "Pixivision Id",
+  "novel_id": "Novel Id",
+  "series_id": "Series Id",
+  "author_id": "Author Id",
+  "search_by_image": "Search by image",
+  "paste": "Paste",
+  "show_more": "Show more",
+  "show_less": "Show less",
+  "search_target": "Match mode",
+  "sort_order": "Sort order",
+  "ugoira": "Ugoira",
+  "long_press_save_title": "Long press to save",
+  "long_press_save_hint": "Long press a card to save the illustration to your album.",
+  "new_badge": "New",
+  "recommended_users": "Creators",
+  "select_date": "Select date",
+  "customize_ranking_tabs": "Customize tabs",
+  "script": "Script",
+  "sanity_single_folder": "Sanity single folder",
+  "more_for_android_12": "More for Android 12",
+  "display_mode_empty": "No display modes available on this device",
+  "photo_picker_docs_tooltip": "Photo picker documentation",
+  "help": "Help",
+  "close": "Close",
+  "onboarding_step_progress": "Step {current} of {total}",
+  "@onboarding_step_progress": {
+    "description": "Step progress indicator in the onboarding guide",
+    "placeholders": {
+      "current": {
+        "type": "int",
+        "example": "1"
+      },
+      "total": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "network_host_reset": "Image host reset to default",
+  "network_host_applied": "Custom image host applied",
+  "network_host_invalid": "Invalid host address",
+  "data_export_complete": "Export complete",
+  "data_export_failed": "Export failed",
+  "data_import_complete": "Import complete",
+  "data_import_failed": "Import failed",
+  "cache_cleared": "Cache cleared",
+  "cache_clear_failed": "Failed to clear cache",
+  "for_android": "For Android",
+  "language": "Language",
+  "cross_adapter": "Cross Adapter",
+  "portrait_crosscount": "Portrait columns",
+  "landscape_crosscount": "Landscape columns",
+  "adapt": "Adapt",
+  "section_general": "General",
+  "section_display_and_layout": "Display & layout",
+  "section_behavior": "Behavior",
+  "section_bookmarks_and_downloads": "Bookmarks & downloads",
+  "allow_h_toast": "H is allowed! (ˉ﹃ˉ)",
+  "cross_adapter_summary": "Width: {width} dp • Screen: {screenWidth} dp • Columns: {count}",
+  "@cross_adapter_summary": {
+    "description": "Summary of adaptive grid column width, screen width, and computed column count",
+    "placeholders": {
+      "width": {
+        "type": "int",
+        "example": "180"
+      },
+      "screenWidth": {
+        "type": "int",
+        "example": "412"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "input_file_name_format": "Input File Name Format",
+  "file_name_format": "File Name Format",
+  "format_table_name": "Name",
+  "format_table_result": "Result",
+  "save_format_illegal_char_error": "Filename format cannot contain spaces, /, \\, or :",
+  "save_format_empty_error": "Filename format cannot be empty",
+  "reset_to_default": "Reset to default",
+  "run_and_test": "Run and test",
+  "read_script_from_scheme": "Read script from scheme",
+  "example_output_file_name": "Example output file name:",
+  "example_illust_json": "Example illust json:",
+  "script_code_label": "Code",
+  "script_code_hint": "Input Code here",
+  "disable_script_mode": "Disable script mode",
+  "apply_script_tooltip": "Save and enable script",
+  "script_eval_empty_error": "Script returned an empty or invalid filename.",
+  "script_eval_failed": "Script evaluation failed: {error}",
+  "@script_eval_failed": {
+    "description": "Inline error shown when evaluating a filename script throws an exception",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "SyntaxError"
+      }
+    }
+  },
+  "more_options": "More options",
+  "hd_quality": "HD quality",
+  "emoji_panel": "Emoji panel",
+  "reset_reply_target": "Reset reply target",
+  "send_reply": "Send reply",
+  "jump_to_details": "Jump to details",
+  "jump_to_details_down": "Jump down to details",
+  "jump_to_details_up": "Jump up to details",
+  "open_in_browser": "Open in browser",
+  "scroll_to_top": "Scroll to top",
+  "open_folder": "Open folder",
+  "edit": "Edit",
+  "remove": "Remove",
+  "forward": "Forward",
+  "previous": "Previous",
+  "menu": "Menu",
+  "sort": "Sort",
+  "swap": "Swap",
+  "info": "Info",
+  "download": "Download",
+  "copy_link": "Copy link",
+  "bookmarking": "Bookmarking...",
+  "theme_color_cyan": "Cyan",
+  "theme_color_pink": "Pink",
+  "theme_color_green": "Green",
+  "theme_color_brown": "Brown",
+  "theme_color_purple": "Purple",
+  "theme_color_blue": "Blue",
+  "theme_color_sakura_pink": "Sakura Pink",
+  "external_link": "External link",
+  "open": "Open",
+  "series": "Series",
+  "save_image": "Save image",
+  "mute_tag_confirm": "Mute tag \"{name}\"?",
+  "@mute_tag_confirm": {
+    "description": "Confirmation message shown before muting a tag",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Fantasy"
+      }
+    }
+  },
+  "undo": "Undo",
+  "show_password": "Show password",
+  "hide_password": "Hide password",
+  "field_required": "This field is required",
+  "nickname_required": "Please enter a nickname",
+  "comment_required": "Please enter a comment",
+  "comment_blocked_word_error": "Comment contains blocked content",
+  "folder_name": "Folder name",
+  "folder_name_required": "Please enter a folder name",
+  "create_account_failed": "Failed to create account. Please try again later."
 }

@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/collapsible_chrome_bar.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/hello/ranking/rank_store.dart';
 import 'package:pixez/page/hello/ranking/ranking_mode/rank_mode_page.dart';
@@ -102,6 +103,9 @@ class _RankPageState extends State<RankPage>
           titles.add(list[index]);
         }
         final appBar = AppBar(
+          notificationPredicate: (notification) =>
+              notification.metrics.axis == Axis.vertical &&
+              notification.depth <= 1,
           title: Text(I18n.of(context).rank),
           bottom: TabBar(
             onTap: (i) {
@@ -122,52 +126,47 @@ class _RankPageState extends State<RankPage>
           ),
           actions: <Widget>[
             if (Platform.isAndroid)
-              IconButton(
-                icon: Icon(Icons.fullscreen),
+              PixEzIconButton(
+                icon: const Icon(Icons.fullscreen),
+                semanticLabel: I18n.of(context).fullscreen,
                 onPressed: () {
                   fullScreenStore.toggle();
                 },
               ),
             Visibility(
               visible: index < rankStore.modeList.length,
-              child: IconButton(
-                icon: Icon(Icons.date_range),
+              child: PixEzIconButton(
+                icon: const Icon(Icons.date_range),
+                semanticLabel: I18n.of(context).select_date,
                 onPressed: () async {
                   await _showTimePicker(context);
                 },
               ),
             ),
-            IconButton(
-              icon: Icon(Icons.undo),
+            PixEzIconButton(
+              icon: const Icon(Icons.tune),
+              semanticLabel: I18n.of(context).customize_ranking_tabs,
               onPressed: () {
-                rankStore.reset();
+                _enterChoiceMode(rankListMean);
               },
             )
           ],
         );
         return DefaultTabController(
           length: rankStore.modeList.length,
-          child: Column(
-            children: <Widget>[
-              CollapsibleChromeBar(
-                collapsed: fullScreenStore.fullscreen,
-                child: SizedBox(
-                  height: appBar.preferredSize.height +
-                      MediaQuery.paddingOf(context).top,
-                  child: appBar,
+          child: Scaffold(
+            appBar: _CollapsibleAppBar(
+              collapsed: fullScreenStore.fullscreen,
+              appBar: appBar,
+            ),
+            body: TabBarView(children: [
+              for (var element in rankStore.modeList)
+                RankModePage(
+                  date: dateTime,
+                  mode: element,
+                  index: rankStore.modeList.indexOf(element),
                 ),
-              ),
-              Expanded(
-                child: TabBarView(children: [
-                  for (var element in rankStore.modeList)
-                    RankModePage(
-                      date: dateTime,
-                      mode: element,
-                      index: rankStore.modeList.indexOf(element),
-                    ),
-                ]),
-              )
-            ],
+            ]),
           ),
         );
       } else {
@@ -176,49 +175,80 @@ class _RankPageState extends State<RankPage>
     });
   }
 
+  void _enterChoiceMode(List<String> rankListMean) {
+    final selectedModes = rankStore.modeList.toSet();
+    final nextBoolList = <int, bool>{};
+    final nextFilters = <String>[];
+    for (int i = 0; i < modeList.length; i++) {
+      final isSelected = selectedModes.contains(modeList[i]);
+      nextBoolList[i] = isSelected;
+      if (isSelected && i < rankListMean.length) {
+        nextFilters.add(rankListMean[i]);
+      }
+    }
+    setState(() {
+      boolList = nextBoolList;
+      _rankFilters = nextFilters;
+    });
+    rankStore.setInChoice(true);
+  }
+
   Widget _buildChoicePage(BuildContext context, List<String> rankListMean) {
-    return Container(
-      child: Column(
-        children: <Widget>[
-          AppBar(
-            title: Text(I18n.of(context).choice_you_like),
-            actions: <Widget>[
-              IconButton(
-                icon: Icon(Icons.save),
-                onPressed: () async {
-                  await rankStore.saveChange(boolList);
-                  rankStore.inChoice = false;
+    return Scaffold(
+      appBar: AppBar(
+        leading: rankStore.modeList.isNotEmpty
+            ? PixEzIconButton(
+                icon: const Icon(Icons.close),
+                semanticLabel: I18n.of(context).cancel,
+                onPressed: () {
+                  rankStore.setInChoice(false);
                 },
               )
-            ],
-          ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  for (var e in rankListMean)
-                    FilterChip(
-                        label: Text(e),
-                        selected: _rankFilters.contains(e),
-                        onSelected: (v) {
-                          boolList[rankListMean.indexOf(e)] = v;
-                          if (v) {
-                            setState(() {
-                              _rankFilters.add(e);
-                            });
-                          } else {
-                            setState(() {
-                              _rankFilters.remove(e);
-                            });
-                          }
-                        }),
-                ],
-              ),
-            ),
+            : null,
+        title: Text(I18n.of(context).choice_you_like),
+        actions: <Widget>[
+          PixEzIconButton(
+            icon: const Icon(Icons.save),
+            semanticLabel: I18n.of(context).save,
+            onPressed: () async {
+              await rankStore.saveChange(boolList);
+              if (rankStore.modeList.isNotEmpty) {
+                if (index >= rankStore.modeList.length) {
+                  setState(() {
+                    index = 0;
+                  });
+                }
+                rankStore.setInChoice(false);
+              }
+            },
           )
         ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (int i = 0; i < rankListMean.length; i++)
+              FilterChip(
+                label: Text(rankListMean[i]),
+                selected: _rankFilters.contains(rankListMean[i]),
+                onSelected: (v) {
+                  setState(() {
+                    boolList[i] = v;
+                    if (v) {
+                      if (!_rankFilters.contains(rankListMean[i])) {
+                        _rankFilters.add(rankListMean[i]);
+                      }
+                    } else {
+                      _rankFilters.remove(rankListMean[i]);
+                    }
+                  });
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -244,4 +274,26 @@ class _RankPageState extends State<RankPage>
 
   @override
   bool get wantKeepAlive => true;
+}
+
+class _CollapsibleAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  final bool collapsed;
+  final PreferredSizeWidget appBar;
+
+  const _CollapsibleAppBar({
+    required this.collapsed,
+    required this.appBar,
+  });
+
+  @override
+  Size get preferredSize => appBar.preferredSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return CollapsibleChromeBar(
+      collapsed: collapsed,
+      child: appBar,
+    );
+  }
 }

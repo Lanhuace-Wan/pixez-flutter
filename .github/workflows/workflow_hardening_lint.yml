@@ -1,0 +1,235 @@
+name: Workflow Hardening Lint
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-hardening-lint:
+    name: Verify GitHub Actions Workflow Hardening
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify workflow SHA pinning, permissions, and certificate isolation
+        shell: python3 {0}
+        run: |
+          import pathlib
+          import re
+          import sys
+
+          WORKFLOWS_DIR = pathlib.Path(".github/workflows")
+          SHA_USES_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
+          USES_LINE_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*(.+)$")
+          BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\d*\s*(?:#.*)?$")
+
+          errors = []
+
+          def iter_non_block_lines(lines):
+              """Yield (1-based lineno, line) skipping YAML block scalar bodies."""
+              in_block = False
+              block_indent = 0
+              for lineno, line in enumerate(lines, start=1):
+                  stripped = line.strip()
+                  indent = len(line) - len(line.lstrip(" "))
+                  if in_block:
+                      if stripped == "" or indent > block_indent:
+                          continue
+                      in_block = False
+                  yield lineno, line
+                  if stripped and not stripped.startswith("#") and BLOCK_SCALAR_RE.search(line):
+                      in_block = True
+                      block_indent = indent
+
+          def check_top_level_permissions(path, lines):
+              perm_block = []
+              in_perm = False
+              for _, line in iter_non_block_lines(lines):
+                  if not line.strip() or line.lstrip().startswith("#"):
+                      continue
+                  indent = len(line) - len(line.lstrip(" "))
+                  if indent == 0:
+                      if re.match(r"^permissions:\s*(?:#.*)?$", line):
+                          in_perm = True
+                          continue
+                      elif re.match(r"^permissions:\s*(\S+)", line):
+                          val = line.split(":", 1)[1].split("#", 1)[0].strip()
+                          errors.append(f"{path}: top-level permissions must be a mapping with 'contents: read', found '{val}'")
+                          return
+                      elif in_perm:
+                          break
+                  elif in_perm:
+                      perm_block.append(line.strip())
+
+              if not perm_block:
+                  errors.append(f"{path}: missing top-level 'permissions:' block with 'contents: read'")
+                  return
+
+              has_contents_read = False
+              for entry in perm_block:
+                  clean = entry.split("#", 1)[0].strip()
+                  if not clean:
+                      continue
+                  if re.match(r"^contents:\s*read$", clean):
+                      has_contents_read = True
+                  if re.search(r":\s*write\b", clean):
+                      errors.append(f"{path}: top-level permissions must not grant write access ('{clean}')")
+              if not has_contents_read:
+                  errors.append(f"{path}: top-level permissions must set 'contents: read'")
+
+          def check_uses_pinned(path, lines):
+              for lineno, line in iter_non_block_lines(lines):
+                  if line.lstrip().startswith("#"):
+                      continue
+                  m = USES_LINE_RE.match(line)
+                  if not m:
+                      continue
+                  raw = m.group(1).split("#", 1)[0].strip().strip("'\"")
+                  if raw.startswith("./"):
+                      continue
+                  if not SHA_USES_RE.match(raw):
+                      errors.append(f"{path}:{lineno}: unpinned action '{raw}' (must match @[0-9a-f]{{40}})")
+
+          def extract_jobs(lines):
+              """Return dict of job_name -> list of lines belonging to that job."""
+              jobs = {}
+              in_jobs = False
+              current_job = None
+              for line in lines:
+                  stripped = line.strip()
+                  indent = len(line) - len(line.lstrip(" "))
+                  if stripped and not stripped.startswith("#"):
+                      if indent == 0:
+                          if re.match(r"^jobs:\s*(?:#.*)?$", line):
+                              in_jobs = True
+                              current_job = None
+                              continue
+                          elif in_jobs:
+                              break
+                      elif in_jobs and indent == 2 and re.match(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$", line):
+                          current_job = line.strip().rstrip(":")
+                          jobs[current_job] = []
+                          continue
+                  if in_jobs and current_job is not None:
+                      jobs[current_job].append(line)
+              return jobs
+
+          def extract_steps(job_lines):
+              """Return list of (step_id, step_lines) for a job."""
+              steps = []
+              in_steps = False
+              current = None
+              for line in job_lines:
+                  stripped = line.strip()
+                  indent = len(line) - len(line.lstrip(" "))
+                  if stripped and not stripped.startswith("#"):
+                      if indent == 4:
+                          if re.match(r"^    steps:\s*(?:#.*)?$", line):
+                              in_steps = True
+                              continue
+                          elif in_steps:
+                              break
+                      elif in_steps and indent == 6 and stripped.startswith("- "):
+                          if current is not None:
+                              steps.append(current)
+                          current = [line]
+                          continue
+                  if in_steps and current is not None:
+                      current.append(line)
+              if current is not None:
+                  steps.append(current)
+
+              parsed = []
+              for slines in steps:
+                  step_id = None
+                  for _, sline in iter_non_block_lines(slines):
+                      m = re.match(r"^\s*(?:-\s*)?id:\s*(\S+)", sline)
+                      if m:
+                          step_id = m.group(1).strip("'\"")
+                          break
+                  parsed.append((step_id, slines))
+              return parsed
+
+          workflow_files = sorted(
+              list(WORKFLOWS_DIR.glob("*.yml")) + list(WORKFLOWS_DIR.glob("*.yaml"))
+          )
+          if not workflow_files:
+              errors.append("No workflow files found in .github/workflows/")
+
+          for wf in workflow_files:
+              lines = wf.read_text(encoding="utf-8").splitlines()
+              check_top_level_permissions(wf, lines)
+              check_uses_pinned(wf, lines)
+
+          # Verify Windows certificate cleanup and MSIX installer isolation
+          win_wf = WORKFLOWS_DIR / "build_windows.yml"
+          if not win_wf.exists():
+              errors.append("Missing .github/workflows/build_windows.yml")
+          else:
+              win_lines = win_wf.read_text(encoding="utf-8").splitlines()
+              win_jobs = extract_jobs(win_lines)
+
+              build_lines = win_jobs.get("build", [])
+              if not build_lines:
+                  errors.append(f"{win_wf}: missing 'build' job")
+              else:
+                  build_text = "\n".join(build_lines)
+                  if "frg2089/MsixInstaller" in build_text:
+                      errors.append(f"{win_wf}: frg2089/MsixInstaller must not run in jobs.build")
+
+                  steps = extract_steps(build_lines)
+                  ids = [sid for sid, _ in steps]
+                  for required_id in ("restore-cert", "msix", "cleanup-cert"):
+                      if required_id not in ids:
+                          errors.append(f"{win_wf}: jobs.build missing required step id '{required_id}'")
+
+                  if all(r in ids for r in ("restore-cert", "msix", "cleanup-cert")):
+                      idx_restore = ids.index("restore-cert")
+                      idx_msix = ids.index("msix")
+                      idx_cleanup = ids.index("cleanup-cert")
+                      if not (idx_restore < idx_msix and idx_cleanup == idx_msix + 1):
+                          errors.append(
+                              f"{win_wf}: cleanup-cert must run immediately after msix "
+                              f"(found order: restore-cert={idx_restore}, msix={idx_msix}, cleanup-cert={idx_cleanup})"
+                          )
+                      cleanup_lines = steps[idx_cleanup][1]
+                      cleanup_text = "\n".join(cleanup_lines)
+                      if not re.search(r"^\s*if:\s*(?:\$\{\{\s*)?always\(\)(?:\s*\}\})?\s*$", cleanup_text, re.MULTILINE):
+                          errors.append(f"{win_wf}: cleanup-cert step must have 'if: always()'")
+                      if "Test-Path" not in cleanup_text or "Remove-Item" not in cleanup_text:
+                          errors.append(f"{win_wf}: cleanup-cert must guard deletion with Test-Path and Remove-Item")
+                      if "CERTIFICATE_PATH" not in cleanup_text or ".pfx" not in cleanup_text:
+                          errors.append(f"{win_wf}: cleanup-cert must delete CERTIFICATE_PATH and the New-TemporaryFile placeholder")
+
+              installer_lines = win_jobs.get("installer", [])
+              if not installer_lines:
+                  errors.append(f"{win_wf}: missing isolated 'installer' job")
+              else:
+                  installer_text = "\n".join(installer_lines)
+                  if not re.search(r"^\s*needs:\s*build\s*$", installer_text, re.MULTILINE):
+                      errors.append(f"{win_wf}: jobs.installer must declare 'needs: build'")
+                  if not re.search(r"^\s*permissions:\s*\n\s*contents:\s*read\s*$", installer_text, re.MULTILINE):
+                      errors.append(f"{win_wf}: jobs.installer must declare 'permissions: contents: read'")
+                  if "frg2089/MsixInstaller@" not in installer_text:
+                      errors.append(f"{win_wf}: jobs.installer must run frg2089/MsixInstaller")
+                  if "secrets.CERTIFICATE" in installer_text:
+                      errors.append(f"{win_wf}: jobs.installer must not reference secrets.CERTIFICATE")
+
+          # Ensure unused discussions: write is not granted in publish jobs
+          for rel_name in ("build_windows.yml", "build_linux.yml"):
+              rel_wf = WORKFLOWS_DIR / rel_name
+              if rel_wf.exists() and re.search(r"^\s*discussions:\s*write\b", rel_wf.read_text(encoding="utf-8"), re.MULTILINE):
+                  errors.append(f"{rel_wf}: unused 'discussions: write' permission must be removed")
+
+          if errors:
+              print("Workflow hardening lint FAILED:", file=sys.stderr)
+              for err in errors:
+                  print(f"  - {err}", file=sys.stderr)
+              sys.exit(1)
+
+          print(f"Workflow hardening lint PASSED ({len(workflow_files)} workflows checked).")

@@ -20,6 +20,7 @@ import 'package:pixez/constants.dart';
 import 'package:pixez/document_plugin.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -69,15 +70,17 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final fabBackgroundColor = Color.lerp(
-      colorScheme.primaryContainer,
-      colorScheme.errorContainer,
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final buttonBackgroundColor = Color.lerp(
+      colorScheme.primary,
+      colorScheme.error,
       _animationController.value,
     );
-    final fabForegroundColor = Color.lerp(
-      colorScheme.onPrimaryContainer,
-      colorScheme.onErrorContainer,
+    final buttonForegroundColor = Color.lerp(
+      colorScheme.onPrimary,
+      colorScheme.onError,
       _animationController.value,
     );
     return Scaffold(
@@ -85,8 +88,9 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
         automaticallyImplyLeading: false,
         title: Text(I18n.of(context).save_path),
         actions: [
-          IconButton(
-            icon: Icon(Icons.question_answer),
+          PixEzIconButton(
+            icon: const Icon(Icons.help_outline),
+            semanticLabel: I18n.of(context).help,
             onPressed: () {
               Constants.isGooglePlay ||
                       userSetting.networkMode == NetworkMode.standard
@@ -96,27 +100,37 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
                   : launchUrlString(
                       "https://developer.android.google.cn/training/data-storage/shared/documents-files",
                     );
-              Navigator.of(context).pop();
             },
           ),
-          IconButton(
-            icon: Icon(Icons.close),
+          PixEzIconButton(
+            icon: const Icon(Icons.close),
+            semanticLabel: I18n.of(context).close,
             onPressed: () {
               Navigator.of(context).pop();
             },
           ),
         ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: null,
-        icon: const Icon(Icons.next_plan),
-        onPressed: () async => _onPress(context),
-        backgroundColor: fabBackgroundColor,
-        foregroundColor: fabForegroundColor,
-        label: Text(I18n.of(context).start),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 16.0),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              icon: const Icon(Icons.next_plan),
+              onPressed: () async => _onPress(context),
+              style: FilledButton.styleFrom(
+                backgroundColor: buttonBackgroundColor,
+                foregroundColor: buttonForegroundColor,
+              ),
+              label: Text(I18n.of(context).start),
+            ),
+          ),
+        ),
       ),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Padding(
@@ -146,7 +160,7 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
                     HapticUtil.selectionClick();
                     final v = selection.first;
                     setState(() {
-                      this.groupValue = v;
+                      groupValue = v;
                     });
                     if (groupValue == 0 || groupValue == 1) {
                       _animationController.reverse();
@@ -161,14 +175,17 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
             if (groupValue == 0)
               Expanded(
                 child: ListView(
+                  padding: const EdgeInsets.all(16.0),
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Column(
-                        children: [
-                          Text("MediaStore"),
-                          Text(I18n.of(context).media_hint),
-                        ],
+                    Text(
+                      "MediaStore",
+                      style: textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8.0),
+                    Text(
+                      I18n.of(context).media_hint,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -176,37 +193,40 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
               ),
             if (groupValue == 1)
               Expanded(
-                child: Stack(
+                child: ListView(
+                  padding: const EdgeInsets.all(16.0),
                   children: [
-                    ListView(
-                      padding: EdgeInsets.all(16.0),
-                      children: [
-                        Text(I18n.of(context).saf_hint),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8.0,
-                          ),
-                          child: Text(
-                            I18n.of(context).step + 1.toString(),
-                          ),
-                        ),
-                        Image.asset(
-                          'assets/images/step1.png',
-                          fit: BoxFit.fitWidth,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8.0,
-                          ),
-                          child: Text(
-                            I18n.of(context).step + 2.toString(),
-                          ),
-                        ),
-                        Image.asset(
-                          'assets/images/step2.png',
-                          fit: BoxFit.fitWidth,
-                        ),
-                      ],
+                    Text(
+                      I18n.of(context).saf_hint,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8.0,
+                      ),
+                      child: Text(
+                        '${I18n.of(context).step} 1',
+                        style: textTheme.titleSmall,
+                      ),
+                    ),
+                    Image.asset(
+                      'assets/images/step1.png',
+                      fit: BoxFit.fitWidth,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8.0,
+                      ),
+                      child: Text(
+                        '${I18n.of(context).step} 2',
+                        style: textTheme.titleSmall,
+                      ),
+                    ),
+                    Image.asset(
+                      'assets/images/step2.png',
+                      fit: BoxFit.fitWidth,
                     ),
                   ],
                 ),
@@ -214,14 +234,38 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
             if (groupValue == 2)
               Expanded(
                 child: ListView(
+                  padding: const EdgeInsets.all(16.0),
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Column(
-                        children: [
-                          Text(I18n.of(context).old_way_message),
-                          Text(I18n.of(context).legacy_mode_warning),
-                        ],
+                    Text(
+                      I18n.of(context).old_way_message,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 16.0),
+                    Card(
+                      elevation: 0,
+                      color: colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              color: colorScheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 12.0),
+                            Expanded(
+                              child: Text(
+                                I18n.of(context).legacy_mode_warning,
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onErrorContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -236,25 +280,23 @@ class _SaveModeChoicePageState extends State<SaveModeChoicePage>
   Future _onPress(BuildContext context) async {
     if (groupValue == 0) {
       await userSetting.setSaveMode(0);
+      if (!mounted) return;
       Navigator.of(context).pop();
     } else if (groupValue == 1) {
       await _saffun(context);
+      if (!mounted) return;
       Navigator.of(context).pop();
     } else if (groupValue == 2) {
       DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
       AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-      print('Running on ${androidInfo.version.sdkInt}');
+      debugPrint('Running on ${androidInfo.version.sdkInt}');
+      if (!mounted) return;
       if ((androidInfo.version.sdkInt) > 29) {
         Toaster.showText(I18n.of(context).legacy_mode_warning);
       }
       await _helplessfun(context, isFirst: widget.isFirst);
+      if (!mounted) return;
       Navigator.of(context).pop();
-    }
-    if (groupValue == 0 || groupValue == 1) {
-      _animationController.reverse();
-    }
-    if (groupValue == 2) {
-      _animationController.forward();
     }
   }
 }

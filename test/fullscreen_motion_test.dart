@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,45 @@ import 'package:pixez/component/collapsible_chrome_bar.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/store/fullscreen_store.dart';
+
+List<String> _collectSemanticsStrings(WidgetTester tester) {
+  final root = tester
+      .binding
+      .renderViews
+      .first
+      .owner!
+      .semanticsOwner!
+      .rootSemanticsNode!;
+  final labels = <String>[];
+  void visit(SemanticsNode node) {
+    if (node.label.isNotEmpty) labels.add(node.label);
+    if (node.tooltip.isNotEmpty) labels.add(node.tooltip);
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+  visit(root);
+  return labels;
+}
+
+List<FocusNode> _traversableDescendantsOf(Element ancestor) {
+  return FocusManager.instance.rootScope.traversalDescendants.where((node) {
+    final ctx = node.context;
+    if (ctx == null) return false;
+    var inside = identical(ctx, ancestor);
+    if (!inside) {
+      ctx.visitAncestorElements((el) {
+        if (identical(el, ancestor)) {
+          inside = true;
+          return false;
+        }
+        return true;
+      });
+    }
+    return inside;
+  }).toList();
+}
 
 void main() {
   late FullScreenStore fullScreenStore;
@@ -29,6 +69,200 @@ void main() {
       );
       expect(FullscreenMotionTokens.navigationBarHeight, 68.0);
     });
+  });
+
+  group('ChromeVisibilityGate', () {
+    testWidgets(
+      'blocks pointer events, excludes focus and semantics, and keeps child mounted when hidden',
+      (WidgetTester tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          bool hidden = false;
+          int insideTaps = 0;
+          final insideFocusNode = FocusNode(debugLabel: 'inside');
+          addTearDown(insideFocusNode.dispose);
+          late StateSetter setHostState;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: StatefulBuilder(
+                builder: (context, setState) {
+                  setHostState = setState;
+                  return Scaffold(
+                    body: Column(
+                      children: [
+                        ChromeVisibilityGate(
+                          hidden: hidden,
+                          child: ElevatedButton(
+                            focusNode: insideFocusNode,
+                            onPressed: () => insideTaps++,
+                            child: const Text('Inside Gate'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+
+          // Visible state: interactive, focusable, and announced.
+          expect(_collectSemanticsStrings(tester), contains('Inside Gate'));
+          expect(
+            _traversableDescendantsOf(
+              tester.element(find.byType(ChromeVisibilityGate)),
+            ),
+            isNotEmpty,
+          );
+          insideFocusNode.requestFocus();
+          await tester.pump();
+          expect(insideFocusNode.hasPrimaryFocus, isTrue);
+
+          await tester.tap(find.text('Inside Gate'));
+          await tester.pump();
+          expect(insideTaps, 1);
+
+          // Hidden state: child remains mounted, but pointer/focus/semantics are blocked.
+          setHostState(() => hidden = true);
+          await tester.pump();
+
+          expect(find.text('Inside Gate'), findsOneWidget);
+          expect(insideFocusNode.hasPrimaryFocus, isFalse);
+          expect(
+            _collectSemanticsStrings(tester),
+            isNot(contains('Inside Gate')),
+          );
+          expect(
+            _traversableDescendantsOf(
+              tester.element(find.byType(ChromeVisibilityGate)),
+            ),
+            isEmpty,
+          );
+
+          final ignorePointer = tester.widget<IgnorePointer>(
+            find
+                .ancestor(
+                  of: find.text('Inside Gate'),
+                  matching: find.byType(IgnorePointer),
+                )
+                .first,
+          );
+          final excludeFocus = tester.widget<ExcludeFocus>(
+            find
+                .ancestor(
+                  of: find.text('Inside Gate'),
+                  matching: find.byType(ExcludeFocus),
+                )
+                .first,
+          );
+          final excludeSemantics = tester.widget<ExcludeSemantics>(
+            find
+                .ancestor(
+                  of: find.text('Inside Gate'),
+                  matching: find.byType(ExcludeSemantics),
+                )
+                .first,
+          );
+          expect(ignorePointer.ignoring, isTrue);
+          expect(excludeFocus.excluding, isTrue);
+          expect(excludeSemantics.excluding, isTrue);
+
+          insideFocusNode.requestFocus();
+          await tester.pump();
+          expect(insideFocusNode.hasPrimaryFocus, isFalse);
+
+          await tester.tap(find.text('Inside Gate'), warnIfMissed: false);
+          await tester.pump();
+          expect(insideTaps, 1);
+
+          // Restoring visibility re-enables pointer, focus, and semantics.
+          setHostState(() => hidden = false);
+          await tester.pump();
+
+          expect(_collectSemanticsStrings(tester), contains('Inside Gate'));
+          expect(
+            _traversableDescendantsOf(
+              tester.element(find.byType(ChromeVisibilityGate)),
+            ),
+            isNotEmpty,
+          );
+          insideFocusNode.requestFocus();
+          await tester.pump();
+          expect(insideFocusNode.hasPrimaryFocus, isTrue);
+
+          await tester.tap(find.text('Inside Gate'));
+          await tester.pump();
+          expect(insideTaps, 2);
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'unfocuses focused descendant when hidden without disturbing external focus',
+      (WidgetTester tester) async {
+        bool hidden = false;
+        final insideFocusNode = FocusNode(debugLabel: 'inside');
+        final outsideFocusNode = FocusNode(debugLabel: 'outside');
+        addTearDown(insideFocusNode.dispose);
+        addTearDown(outsideFocusNode.dispose);
+        late StateSetter setHostState;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StatefulBuilder(
+              builder: (context, setState) {
+                setHostState = setState;
+                return Scaffold(
+                  body: Column(
+                    children: [
+                      ElevatedButton(
+                        focusNode: outsideFocusNode,
+                        onPressed: () {},
+                        child: const Text('Outside'),
+                      ),
+                      ChromeVisibilityGate(
+                        hidden: hidden,
+                        child: ElevatedButton(
+                          focusNode: insideFocusNode,
+                          onPressed: () {},
+                          child: const Text('Inside'),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        // Focus inside gate, then hide: descendant focus is cleared.
+        insideFocusNode.requestFocus();
+        await tester.pump();
+        expect(insideFocusNode.hasPrimaryFocus, isTrue);
+
+        setHostState(() => hidden = true);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(insideFocusNode.hasPrimaryFocus, isFalse);
+        expect(insideFocusNode.hasFocus, isFalse);
+
+        // Unhide, focus outside gate, then hide again: external focus stays intact.
+        setHostState(() => hidden = false);
+        await tester.pump();
+        outsideFocusNode.requestFocus();
+        await tester.pump();
+        expect(outsideFocusNode.hasPrimaryFocus, isTrue);
+
+        setHostState(() => hidden = true);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(outsideFocusNode.hasPrimaryFocus, isTrue);
+      },
+    );
   });
 
   group('AnimatedToggleFullscreenFAB', () {
@@ -402,6 +636,138 @@ void main() {
           tester.getSize(find.byType(CollapsibleChromeBar)).height,
           closeTo(expandedHeight, 0.5),
         );
+      },
+    );
+
+    testWidgets(
+      'excludes tabs and action buttons from focus traversal and semantics when collapsed and restores them when expanded',
+      (WidgetTester tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          bool collapsed = false;
+          final actionFocusNode = FocusNode(debugLabel: 'rank_date_action');
+          addTearDown(actionFocusNode.dispose);
+          late StateSetter setHostState;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: StatefulBuilder(
+                builder: (context, setState) {
+                  setHostState = setState;
+                  return Scaffold(
+                    body: DefaultTabController(
+                      length: 3,
+                      child: Column(
+                        children: [
+                          CollapsibleChromeBar(
+                            collapsed: collapsed,
+                            child: AppBar(
+                              title: const TabBar(
+                                isScrollable: true,
+                                tabs: [
+                                  Tab(text: 'Day'),
+                                  Tab(text: 'Week'),
+                                  Tab(text: 'Month'),
+                                ],
+                              ),
+                              actions: [
+                                IconButton(
+                                  tooltip: 'Fullscreen',
+                                  icon: const Icon(Icons.fullscreen),
+                                  onPressed: () {},
+                                ),
+                                IconButton(
+                                  focusNode: actionFocusNode,
+                                  tooltip: 'Date',
+                                  icon: const Icon(Icons.date_range),
+                                  onPressed: () {},
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Expanded(
+                            child: TabBarView(
+                              children: [
+                                SizedBox.expand(),
+                                SizedBox.expand(),
+                                SizedBox.expand(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+
+          // Expanded: tabs and action buttons are announced and focusable.
+          final expandedSemantics = _collectSemanticsStrings(tester).join('\n');
+          expect(expandedSemantics, contains('Day'));
+          expect(expandedSemantics, contains('Week'));
+          expect(expandedSemantics, contains('Month'));
+          expect(expandedSemantics, contains('Fullscreen'));
+          expect(expandedSemantics, contains('Date'));
+          expect(
+            _traversableDescendantsOf(
+              tester.element(find.byType(CollapsibleChromeBar)),
+            ),
+            isNotEmpty,
+          );
+
+          actionFocusNode.requestFocus();
+          await tester.pump();
+          expect(actionFocusNode.hasPrimaryFocus, isTrue);
+
+          // Collapsed: focus is cleared and collapsed controls leave semantics and focus traversal.
+          setHostState(() => collapsed = true);
+          await tester.pump();
+
+          expect(actionFocusNode.hasPrimaryFocus, isFalse);
+          final collapsedSemantics = _collectSemanticsStrings(
+            tester,
+          ).join('\n');
+          expect(collapsedSemantics, isNot(contains('Day')));
+          expect(collapsedSemantics, isNot(contains('Week')));
+          expect(collapsedSemantics, isNot(contains('Month')));
+          expect(collapsedSemantics, isNot(contains('Fullscreen')));
+          expect(collapsedSemantics, isNot(contains('Date')));
+          expect(
+            _traversableDescendantsOf(
+              tester.element(find.byType(CollapsibleChromeBar)),
+            ),
+            isEmpty,
+          );
+
+          actionFocusNode.requestFocus();
+          await tester.pump();
+          expect(actionFocusNode.hasPrimaryFocus, isFalse);
+
+          // Expanded again: semantics and focusability are restored.
+          setHostState(() => collapsed = false);
+          await tester.pumpAndSettle();
+
+          final restoredSemantics = _collectSemanticsStrings(tester).join('\n');
+          expect(restoredSemantics, contains('Day'));
+          expect(restoredSemantics, contains('Week'));
+          expect(restoredSemantics, contains('Month'));
+          expect(restoredSemantics, contains('Fullscreen'));
+          expect(restoredSemantics, contains('Date'));
+          expect(
+            _traversableDescendantsOf(
+              tester.element(find.byType(CollapsibleChromeBar)),
+            ),
+            isNotEmpty,
+          );
+
+          actionFocusNode.requestFocus();
+          await tester.pump();
+          expect(actionFocusNode.hasPrimaryFocus, isTrue);
+        } finally {
+          semantics.dispose();
+        }
       },
     );
   });

@@ -20,6 +20,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/fluent/component/sort_group.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/lighting/fluent_lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -133,7 +134,8 @@ class _BookmarkPageState extends State<BookmarkPage>
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: IconButton(
+            child: PixEzFluentIconButton(
+              semanticLabel: I18n.of(context).tag,
               onPressed: () async {
                 final result = await Leader.push(
                   context,

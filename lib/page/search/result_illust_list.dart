@@ -25,23 +25,18 @@ import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
+import 'package:pixez/page/search/component/search_filter_sheet.dart';
+import 'package:pixez/page/search/component/search_result_toolbar.dart';
 import 'package:pixez/page/search/result_illust_store.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
+
+export 'package:pixez/page/search/component/search_result_toolbar.dart'
+    show SearchDatePreset;
 
 enum UgoiraFilter {
   all,
   onlyUgoira,
   noUgoira,
-}
-
-enum SearchDatePreset {
-  none,
-  day1,
-  week1,
-  month1,
-  month6,
-  year1,
-  custom,
 }
 
 class ResultIllustList extends StatefulWidget {
@@ -113,7 +108,7 @@ class _ResultIllustListState extends State<ResultIllustList> {
     checkInit();
     super.initState();
     listen = topStore.topStream.listen((event) {
-      if (event == "401") {
+      if (event == "401" && _scrollController.hasClients) {
         _scrollController.position.jumpTo(0);
       }
     });
@@ -161,61 +156,39 @@ class _ResultIllustListState extends State<ResultIllustList> {
   @override
   void dispose() {
     listen.cancel();
+    _scrollController.dispose();
     super.dispose();
   }
+
+  bool get _hasActiveSheetFilters =>
+      searchTarget != search_target[0] ||
+      selectSort != "date_desc" ||
+      searchAIType != 0 ||
+      ugoiraFilter != UgoiraFilter.all;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       child: Column(
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: InkWell(
-                  onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                        builder: (context) => SearchSuggestionPage(
-                              preword: widget.word,
-                            )));
-                  },
-                  child: SizedBox(
-                    height: 48,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 16.0),
-                        child: Text(
-                          widget.word,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+          SearchResultToolbar(
+            query: widget.word,
+            onQueryTap: () {
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (context) => SearchSuggestionPage(
+                        preword: widget.word,
+                      )));
+            },
+            actions: [
+              _buildDateRangeButton(),
+              if (accountStore.now?.isPremium == 1) _buildPremiumStar(),
+              _buildStar(),
+              SearchFilterIconButton(
+                isActive: _hasActiveSheetFilters,
+                onPressed: () {
+                  _buildShowBottomSheet(context);
+                },
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 4.0),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildDateRangeButton(),
-                      if (accountStore.now?.isPremium == 1) _buildPremiumStar(),
-                      _buildStar(),
-                      IconButton(
-                        tooltip: I18n.of(context).filter,
-                        icon: const Icon(Icons.filter_alt_outlined),
-                        onPressed: () {
-                          _buildShowBottomSheet(context);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              )
             ],
           ),
           Expanded(
@@ -244,30 +217,9 @@ class _ResultIllustListState extends State<ResultIllustList> {
     );
   }
 
-  String _getDatePresetLabel(BuildContext context, SearchDatePreset preset) {
-    return switch (preset) {
-      SearchDatePreset.none => I18n.of(context).date_preset_none,
-      SearchDatePreset.day1 => I18n.of(context).date_preset_1day,
-      SearchDatePreset.week1 => I18n.of(context).date_preset_1week,
-      SearchDatePreset.month1 => I18n.of(context).date_preset_1month,
-      SearchDatePreset.month6 => I18n.of(context).date_preset_6months,
-      SearchDatePreset.year1 => I18n.of(context).date_preset_1year,
-      SearchDatePreset.custom => I18n.of(context).date_preset_custom,
-    };
-  }
-
   Widget _buildDateRangeButton() {
-    return PopupMenuButton<SearchDatePreset>(
-      tooltip: I18n.of(context).date_duration,
-      icon: Icon(
-        Icons.date_range,
-        color: _dateTimeRange != null
-            ? Theme.of(context).colorScheme.primary
-            : null,
-      ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16.0)),
-      ),
+    return SearchDateRangeMenuButton(
+      isActive: _dateTimeRange != null,
       onSelected: (preset) {
         if (preset == SearchDatePreset.custom) {
           _buildShowDateRange(context);
@@ -301,14 +253,6 @@ class _ResultIllustListState extends State<ResultIllustList> {
           };
         });
         _changeQueryParams();
-      },
-      itemBuilder: (context) {
-        return SearchDatePreset.values.map((preset) {
-          return PopupMenuItem<SearchDatePreset>(
-            value: preset,
-            child: Text(_getDatePresetLabel(context, preset)),
-          );
-        }).toList();
       },
     );
   }
@@ -419,86 +363,27 @@ class _ResultIllustListState extends State<ResultIllustList> {
   int _starValue = 0;
 
   Widget _buildPremiumStar() {
-    return PopupMenuButton<List<int>>(
-      initialValue: _bookmarkNumList,
-      tooltip: I18n.of(context).total_bookmark,
-      icon: const Icon(
-        Icons.format_list_numbered,
-      ),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16.0))),
-      itemBuilder: (context) {
-        return premiumStarNum.map((List<int> value) {
-          if (value.isEmpty) {
-            return PopupMenuItem(
-              value: value,
-              child: Text(I18n.of(context).default_title),
-              onTap: () {
-                setState(() {
-                  _bookmarkNumList = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          } else {
-            final minStr = value.elementAtOrNull(1) == null
-                ? ">${value.elementAtOrNull(0) ?? ''}"
-                : "${value.elementAtOrNull(0) ?? ''}";
-            final maxStr = value.elementAtOrNull(1) == null
-                ? ""
-                : "〜${value.elementAtOrNull(1)}";
-
-            return PopupMenuItem(
-              value: value,
-              child: Text("${minStr}${maxStr}"),
-              onTap: () {
-                setState(() {
-                  _bookmarkNumList = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          }
-        }).toList();
+    return SearchPremiumBookmarkMenuButton(
+      currentRange: _bookmarkNumList,
+      options: premiumStarNum,
+      onSelected: (value) {
+        setState(() {
+          _bookmarkNumList = value;
+          _changeQueryParams();
+        });
       },
     );
   }
 
   Widget _buildStar() {
-    return PopupMenuButton<int>(
-      initialValue: _starValue,
-      tooltip: I18n.of(context).total_bookmark,
-      icon: const Icon(
-        Icons.sort,
-      ),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16.0))),
-      itemBuilder: (context) {
-        return starNum.map((int value) {
-          if (value > 0) {
-            return PopupMenuItem(
-              value: value,
-              child: Text("${value} users入り"),
-              onTap: () {
-                setState(() {
-                  _starValue = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          } else {
-            return PopupMenuItem(
-              value: value,
-              child: Text("Default"),
-              onTap: () {
-                setState(() {
-                  _starValue = value;
-                  _changeQueryParams();
-                });
-              },
-            );
-          }
-        }).toList();
+    return SearchBookmarkThresholdMenuButton(
+      currentValue: _starValue,
+      options: starNum,
+      onSelected: (value) {
+        setState(() {
+          _starValue = value;
+          _changeQueryParams();
+        });
       },
     );
   }
@@ -566,199 +451,126 @@ class _ResultIllustSortWidgetState extends State<ResultIllustSortWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final searchTargetMap = {
-      0: I18n.of(context).partial_match_for_tag,
-      1: I18n.of(context).exact_match_for_tag,
-      2: I18n.of(context).title_and_caption,
-    };
-    final selectSortMap = {
-      0: I18n.of(context).date_desc,
-      1: I18n.of(context).date_asc,
-      2: I18n.of(context).popular_desc,
-      if (accountStore.now != null && accountStore.now!.isPremium == 1) ...{
-        3: I18n.of(context).popular_male_desc,
-        4: I18n.of(context).popular_female_desc,
-      }
-    };
-    final ugoiraFilterMap = {
-      UgoiraFilter.all: I18n.of(context).all,
-      UgoiraFilter.onlyUgoira: I18n.of(context).ugoira_only,
-      UgoiraFilter.noUgoira: I18n.of(context).ugoira_none,
-    };
-    return SafeArea(
-      top: false,
-      child: SizedBox(
-          width: double.infinity,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    TextButton(
-                        onPressed: () {},
-                        child: Text(I18n.of(context).filter,
-                            style: TextStyle(
-                                color:
-                                    Theme.of(context).colorScheme.secondary))),
-                    TextButton(
-                        onPressed: () {
-                          widget.onSateChange(
-                              searchTarget: searchTarget,
-                              selectSort: selectSort,
-                              searchAIType: searchAIType,
-                              ugoiraFilter: ugoiraFilter,
-                              recordRememberCurrentSelection:
-                                  recordRememberCurrentSelection);
-                          widget.onApply();
-                          Navigator.of(context).pop();
-                        },
-                        child: Text(I18n.of(context).apply,
-                            style: TextStyle(
-                                color:
-                                    Theme.of(context).colorScheme.secondary))),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (index, data)
-                          in searchTargetMap.entries.indexed)
-                        _buildTargetItem(index, data, context),
-                    ],
+    final l10n = I18n.of(context);
+    final searchTargetOptions = <({String value, String label})>[
+      (value: search_target[0], label: l10n.partial_match_for_tag),
+      (value: search_target[1], label: l10n.exact_match_for_tag),
+      (value: search_target[2], label: l10n.title_and_caption),
+    ];
+    final selectSortOptions = <({String value, String label})>[
+      (value: sort[0], label: l10n.date_desc),
+      (value: sort[1], label: l10n.date_asc),
+      (value: sort[2], label: l10n.popular_desc),
+      if (accountStore.now != null && accountStore.now!.isPremium == 1) ...[
+        (value: sort[3], label: l10n.popular_male_desc),
+        (value: sort[4], label: l10n.popular_female_desc),
+      ],
+    ];
+
+    return SearchFilterSheetFrame(
+      title: l10n.filter,
+      applyLabel: l10n.apply,
+      onApply: () {
+        widget.onSateChange(
+          searchTarget: searchTarget,
+          selectSort: selectSort,
+          searchAIType: searchAIType,
+          ugoiraFilter: ugoiraFilter,
+          recordRememberCurrentSelection: recordRememberCurrentSelection,
+        );
+        widget.onApply();
+        Navigator.of(context).pop();
+      },
+      children: <Widget>[
+        SearchFilterSectionHeader(title: l10n.search_target),
+        SearchFilterRadioGroup<String>(
+          groupValue: searchTarget,
+          options: searchTargetOptions,
+          onChanged: (value) {
+            setState(() {
+              searchTarget = value;
+            });
+          },
+        ),
+        SearchFilterSectionHeader(title: l10n.sort_order),
+        SearchFilterRadioGroup<String>(
+          groupValue: selectSort,
+          options: selectSortOptions,
+          onChanged: (value) {
+            if (accountStore.now != null && value == sort[2]) {
+              if (accountStore.now!.isPremium == 0) {
+                Toaster.showText(l10n.not_premium);
+                widget.onPremium();
+                Navigator.of(context).pop();
+                return;
+              }
+            }
+            setState(() {
+              selectSort = value;
+            });
+          },
+        ),
+        SearchFilterSectionHeader(title: l10n.ugoira),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<UgoiraFilter>(
+              segments: [
+                ButtonSegment<UgoiraFilter>(
+                  value: UgoiraFilter.all,
+                  label: Text(
+                    l10n.all,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (index, data) in selectSortMap.entries.indexed)
-                        _buildSortItem(index, context, data),
-                    ],
+                ButtonSegment<UgoiraFilter>(
+                  value: UgoiraFilter.onlyUgoira,
+                  label: Text(
+                    l10n.ugoira_only,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Row(
-                    children: [
-                      for (final entry in ugoiraFilterMap.entries)
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () {
-                              setState(() {
-                                ugoiraFilter = entry.key;
-                              });
-                            },
-                            child: Container(
-                              margin: EdgeInsets.symmetric(horizontal: 4.0),
-                              padding: EdgeInsets.symmetric(vertical: 8.0),
-                              decoration: ugoiraFilter == entry.key
-                                  ? BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .secondaryContainer,
-                                      borderRadius: BorderRadius.circular(8.0),
-                                    )
-                                  : null,
-                              child: Text(
-                                entry.value,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.labelMedium,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                ButtonSegment<UgoiraFilter>(
+                  value: UgoiraFilter.noUgoira,
+                  label: Text(
+                    l10n.ugoira_none,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                SwitchListTile(
-                  value: searchAIType != 1,
-                  onChanged: (v) {
-                    setState(() {
-                      searchAIType = !v ? 1 : 0;
-                    });
-                  },
-                  title: Text(I18n.of(context).ai_generated),
-                ),
-                SwitchListTile(
-                  value: recordRememberCurrentSelection,
-                  onChanged: (v) async {
-                    await Prefer.setBool(rememberKey, v);
-                    setState(() {
-                      recordRememberCurrentSelection = v;
-                    });
-                  },
-                  title: Text(I18n.of(context).remember_current_selections),
-                ),
-                Container(
-                  height: 16,
-                )
               ],
+              selected: {ugoiraFilter},
+              onSelectionChanged: (selection) {
+                setState(() {
+                  ugoiraFilter = selection.first;
+                });
+              },
             ),
-          )),
-    );
-  }
-
-  Widget _buildSortItem(
-      int index, BuildContext context, MapEntry<int, String> data) {
-    return GestureDetector(
-      onTap: () {
-        if (accountStore.now != null && index == 2) {
-          if (accountStore.now!.isPremium == 0) {
-            Toaster.showText('not premium');
-            widget.onPremium();
-            Navigator.of(context).pop();
-            return;
-          }
-        }
-        setState(() {
-          selectSort = sort[index];
-        });
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        margin: EdgeInsets.only(bottom: 8.0),
-        child: Text(data.value),
-        decoration: selectSort == sort[index]
-            ? BoxDecoration(
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8.0),
-              )
-            : null,
-        padding:
-            const EdgeInsets.only(top: 10.0, bottom: 10.0, left: 8, right: 8),
-        alignment: Alignment.centerLeft,
-      ),
-    );
-  }
-
-  Widget _buildTargetItem(
-      int index, MapEntry<int, String> data, BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          searchTarget = search_target[index];
-        });
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        margin: EdgeInsets.only(bottom: 8.0),
-        child: Text(data.value),
-        decoration: search_target.indexOf(searchTarget) == index
-            ? BoxDecoration(
-                color: Theme.of(context).colorScheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(8.0),
-              )
-            : null,
-        padding:
-            const EdgeInsets.only(top: 10.0, bottom: 10.0, left: 8, right: 8),
-        alignment: Alignment.centerLeft,
-      ),
+          ),
+        ),
+        SwitchListTile(
+          value: searchAIType != 1,
+          onChanged: (v) {
+            setState(() {
+              searchAIType = !v ? 1 : 0;
+            });
+          },
+          title: Text(l10n.ai_generated),
+        ),
+        SwitchListTile(
+          value: recordRememberCurrentSelection,
+          onChanged: (v) async {
+            await Prefer.setBool(rememberKey, v);
+            setState(() {
+              recordRememberCurrentSelection = v;
+            });
+          },
+          title: Text(l10n.remember_current_selections),
+        ),
+      ],
     );
   }
 }

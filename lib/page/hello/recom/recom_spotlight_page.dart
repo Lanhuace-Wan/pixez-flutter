@@ -20,9 +20,12 @@ import 'dart:io';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/media_gradient_scrim.dart';
 import 'package:pixez/component/illust_card.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -93,38 +96,23 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     return buildEasyRefresh(context);
   }
 
-  bool backToTopVisible = false;
-
   Widget buildEasyRefresh(BuildContext context) {
-    return Stack(
-      children: [
-        NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverAppBar(
-              titleSpacing: 0.0,
-              automaticallyImplyLeading: false,
-              title: Text(""),
-            )
-          ],
-          body: ListView(),
-        ),
-        EasyRefresh.builder(
-          controller: _easyRefreshController,
-          callLoadOverOffset: Platform.isIOS ? 2 : 5,
-          header: PixezDefault.header(context),
-          footer: PixezDefault.footer(context),
-          onRefresh: () async {
-            await fetchT();
-          },
-          refreshOnStart: true,
-          onLoad: () async {
-            await _lightingStore.fetchNext();
-          },
-          childBuilder: (context, physics) => Observer(
-            builder: (context) => _buildWaterFall(context, physics),
-          ),
-        ),
-      ],
+    return EasyRefresh.builder(
+      controller: _easyRefreshController,
+      scrollController: _scrollController,
+      callLoadOverOffset: Platform.isIOS ? 2 : 5,
+      header: PixezDefault.header(context),
+      footer: PixezDefault.footer(context),
+      onRefresh: () async {
+        await fetchT();
+      },
+      refreshOnStart: true,
+      onLoad: () async {
+        await _lightingStore.fetchNext();
+      },
+      childBuilder: (context, physics) => Observer(
+        builder: (context) => _buildWaterFall(context, physics),
+      ),
     );
   }
 
@@ -133,41 +121,35 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     final bottomPadding = fullScreenStore.fullscreen
         ? 0.0
         : MediaQuery.paddingOf(context).bottom;
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return true;
-      },
-      child: LayoutBuilder(
-        builder: (context, constraints) => CustomScrollView(
-          controller: _scrollController,
-          physics: physics,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Container(height: MediaQuery.of(context).padding.top),
-            ),
-            SliverToBoxAdapter(
-              child: _buildFirstRow(context),
-            ),
-            SliverToBoxAdapter(
-              child: _buidTagSpotlightRow(context),
-            ),
-            SliverToBoxAdapter(
-              child:
-                  _buildSecondRow(context, I18n.of(context).recommend_for_you),
-            ),
-            _buildWaterfall(context, constraints.maxWidth),
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: bottomPadding),
-              sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
-            ),
-          ],
-        ),
+    return LayoutBuilder(
+      builder: (context, constraints) => Observer(
+        builder: (context) {
+          _lightingStore.pruneMutedIfNeeded();
+          return CustomScrollView(
+            controller: _scrollController,
+            physics: physics,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Container(height: MediaQuery.of(context).padding.top),
+              ),
+              SliverToBoxAdapter(
+                child: _buildFirstRow(context),
+              ),
+              SliverToBoxAdapter(
+                child: _buidTagSpotlightRow(context),
+              ),
+              SliverToBoxAdapter(
+                child: _buildSecondRow(
+                    context, I18n.of(context).recommend_for_you),
+              ),
+              _buildWaterfall(context, constraints.maxWidth),
+              SliverPadding(
+                padding: EdgeInsets.only(bottom: bottomPadding),
+                sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -195,42 +177,33 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           )
         : (_lightingStore.errorMessage?.isNotEmpty == true
             ? SliverToBoxAdapter(
-                child: Container(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        height: 50,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(':(',
-                            style: Theme.of(context).textTheme.headlineMedium),
-                      ),
-                      TextButton(
-                          onPressed: () {
-                            _lightingStore.fetch(force: true);
-                          },
-                          child: Text(I18n.of(context).retry)),
-                      Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Text(
-                            (_lightingStore.errorMessage?.contains("400") ==
-                                    true
-                                ? '${I18n.of(context).error_400_hint}\n ${_lightingStore.errorMessage}'
-                                : '${_lightingStore.errorMessage}'),
-                          ))
-                    ],
+                child: AppErrorView(
+                  rawError: _lightingStore.errorMessage,
+                  technicalDetails: AppErrorFormatter.formatTechnicalDetails(
+                    context,
+                    _lightingStore.errorMessage,
                   ),
+                  onRetry: () {
+                    _lightingStore.fetch(force: true);
+                  },
                 ),
               )
-            : SliverToBoxAdapter(
-                child: Container(
-                  height: 30,
-                ),
-              ));
+            : (_lightingStore.refreshing
+                ? const SliverToBoxAdapter(
+                    child: AppLoadingView(),
+                  )
+                : SliverToBoxAdapter(
+                    child: AppEmptyView(
+                      title: I18n.of(context).state_empty_title,
+                      message: I18n.of(context).state_empty_message,
+                      actionLabel: I18n.of(context).refresh,
+                      actionIcon: Icons.refresh_rounded,
+                      useTonalAction: true,
+                      onAction: () {
+                        _lightingStore.fetch(force: true);
+                      },
+                    ),
+                  )));
   }
 
   Widget _buidTagSpotlightRow(BuildContext context) {
@@ -245,7 +218,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
               itemBuilder: (context, index) {
                 final spotlight = spotlightStore.articles[index];
                 return Card(
-                  margin: EdgeInsets.symmetric(horizontal: 8.0),
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.0),
+                  ),
+                  margin: const EdgeInsets.symmetric(horizontal: 8.0),
                   child: Hero(
                     tag: "spotlight_image_${spotlight.hashCode}",
                     child: Material(
@@ -269,41 +246,31 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                                     fit: BoxFit.cover,
                                     image: PixivProvider.url(
                                         spotlight.thumbnail))),
-                            child: Container(
-                                child: Align(
+                            child: Align(
                               alignment: Alignment.bottomCenter,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    Colors.black.withValues(alpha: 0.0),
-                                    Colors.black.withValues(alpha: 0.5),
-                                  ],
-                                )),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8.0, vertical: 8.0),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          "${spotlight.title}",
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyMedium
-                                              ?.copyWith(color: Colors.white),
-                                        ),
+                              child: MediaGradientScrim(
+                                padding: const EdgeInsets.fromLTRB(
+                                    8.0, 20.0, 8.0, 8.0),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        "${spotlight.title}",
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.copyWith(
+                                              color: Colors.white, // md3-color-allow: white text on dark photo scrim
+                                            ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ))),
+                            )),
                       ),
                     ),
                   ),
@@ -324,7 +291,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         children: <Widget>[
           Container(
             child: Padding(
-              child: Text(
+              child: SemanticHeading(
                 I18n.of(context).spotlight,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
@@ -360,7 +327,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       children: <Widget>[
         Padding(
           child: Center(
-            child: Text(
+            child: SemanticHeading(
               title,
               overflow: TextOverflow.clip,
               style: Theme.of(context)
@@ -371,7 +338,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           ),
           padding: EdgeInsets.only(left: 20.0),
         ),
-        Expanded(child: RecomUserRoad())
+        Expanded(child: RecomUserRoad(recomUserStore: _recomUserStore))
       ],
     );
   }

@@ -13,13 +13,14 @@
  *  this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/md3_progress.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/sort_group.dart';
+import 'package:pixez/er/fetcher.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -27,6 +28,7 @@ import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/store/save_store.dart';
 import 'package:pixez/utils/motion_util.dart';
+import 'package:pixez/utils/window_size_class.dart';
 
 class JobPage extends StatefulWidget {
   final TaskPersistProvider? taskPersistProvider;
@@ -40,7 +42,7 @@ class JobPage extends StatefulWidget {
 class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   List<TaskPersist> _list = [];
   late TaskPersistProvider taskPersistProvider;
-  Timer? _timer;
+  bool _isListeningToFetcher = false;
   late AnimationController rotationController;
   ScrollController _scrollController = ScrollController();
   bool _itemSimple = true;
@@ -61,14 +63,15 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       }
     });
     super.initState();
+    _attachFetcherListener();
     initMethod();
   }
 
   @override
   void dispose() {
+    _detachFetcherListener();
     _scrollController.dispose();
     rotationController.dispose();
-    _timer?.cancel();
     super.dispose();
   }
 
@@ -76,21 +79,27 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     await taskPersistProvider.open();
     if (!mounted) return;
     _refresh();
-    // initMethod also runs after every menu action; keep a single timer.
-    _startTimer();
   }
 
-  void _startTimer() {
-    _timer?.cancel();
-    if (_autoRefreshPaused) return;
-    _timer = Timer.periodic(const Duration(seconds: 1), (time) {
-      _fetchLocal();
-    });
+  void _attachFetcherListener() {
+    if (_isListeningToFetcher) return;
+    fetcher.addListener(_onFetcherChanged);
+    _isListeningToFetcher = true;
   }
 
-  void _stopTimer() {
-    _timer?.cancel();
-    _timer = null;
+  void _detachFetcherListener() {
+    if (!_isListeningToFetcher) return;
+    fetcher.removeListener(_onFetcherChanged);
+    _isListeningToFetcher = false;
+  }
+
+  void _onFetcherChanged() {
+    if (!mounted || _autoRefreshPaused) return;
+    final isProgress = fetcher.lastChangeType == FetcherChangeType.progress;
+    if (isProgress && (currentIndex == 2 || currentIndex == 3)) {
+      return;
+    }
+    _fetchLocal();
   }
 
   void _toggleAutoRefresh() {
@@ -98,10 +107,10 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
       _autoRefreshPaused = !_autoRefreshPaused;
     });
     if (_autoRefreshPaused) {
-      _stopTimer();
+      _detachFetcherListener();
     } else {
+      _attachFetcherListener();
       _fetchLocal();
-      _startTimer();
     }
   }
 
@@ -112,21 +121,26 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     }
   }
 
+  List<TaskPersist> _buildRunningList() {
+    final items = fetcher.queue
+        .where((element) => fetcher.urlPool.contains(element.url))
+        .map((e) => TaskPersist(
+            userName: e.illusts?.user.name ?? "",
+            title: e.illusts?.title ?? "",
+            url: e.url ?? "",
+            userId: e.illusts?.user.id ?? 0,
+            illustId: e.illusts?.id ?? 0,
+            fileName: e.fileName ?? "",
+            status: 1))
+        .toList();
+    return asc ? items.reversed.toList() : items;
+  }
+
   _fetchLocal() async {
     if (mounted) {
       setState(() {
         if (currentIndex == 1) {
-          _list = fetcher.queue
-              .where((element) => fetcher.urlPool.contains(element.url))
-              .map((e) => TaskPersist(
-                  userName: e.illusts?.user.name ?? "",
-                  title: e.illusts?.title ?? "",
-                  url: e.url ?? "",
-                  userId: e.illusts?.user.id ?? 0,
-                  illustId: e.illusts?.id ?? 0,
-                  fileName: e.fileName ?? "",
-                  status: 1))
-              .toList();
+          _list = _buildRunningList();
         }
       });
     }
@@ -145,6 +159,19 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   }
 
   _reQueryFilter() async {
+    _page = 0;
+    _endOfPage = false;
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    if (currentIndex == 1) {
+      if (mounted) {
+        setState(() {
+          _list = _buildRunningList();
+        });
+      }
+      return;
+    }
     final results = await taskPersistProvider.getDownloadTask(
         _page, toTaskStatus(currentIndex), asc);
     if (mounted) {
@@ -230,64 +257,88 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
 
   bool asc = false;
 
+  void _showFeedbackSnackBar(String message) {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _toggleThumbnails() {
+    setState(() {
+      _itemSimple = !_itemSimple;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isCompact =
+        WindowSizeClass.fromWidth(MediaQuery.sizeOf(context).width).isCompact;
     return Scaffold(
       appBar: AppBar(
         title: Text(I18n.of(context).task_progress),
         actions: [
           MergeSemantics(
-            child: Semantics(
+            child: PixEzIconButton(
+              semanticLabel: _autoRefreshPaused
+                  ? I18n.of(context).resume_auto_refresh
+                  : I18n.of(context).pause_auto_refresh,
               toggled: _autoRefreshPaused,
-              child: IconButton(
-                tooltip: _autoRefreshPaused
-                    ? I18n.of(context).resume_auto_refresh
-                    : I18n.of(context).pause_auto_refresh,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                onPressed: _toggleAutoRefresh,
-                icon: Icon(
-                  _autoRefreshPaused ? Icons.play_arrow : Icons.pause,
-                ),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _toggleAutoRefresh,
+              icon: Icon(
+                _autoRefreshPaused ? Icons.play_arrow : Icons.pause,
               ),
             ),
           ),
-          IconButton(
-            tooltip: I18n.of(context).manual_refresh,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: _manualRefresh,
-            icon: const Icon(Icons.refresh),
-          ),
-          IconButton(
-              onPressed: () {
-                setState(() {
-                  _itemSimple = !_itemSimple;
-                });
-              },
-              icon: (_itemSimple ? Icon(Icons.hide_image) : Icon(Icons.image))),
+          if (!isCompact) ...[
+            PixEzIconButton(
+              semanticLabel: I18n.of(context).manual_refresh,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _manualRefresh,
+              icon: const Icon(Icons.refresh),
+            ),
+            PixEzIconButton(
+              semanticLabel: _itemSimple
+                  ? I18n.of(context).show
+                  : I18n.of(context).hide,
+              toggled: _itemSimple,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: _toggleThumbnails,
+              icon: _itemSimple
+                  ? const Icon(Icons.hide_image)
+                  : const Icon(Icons.image),
+            ),
+          ],
           RotationTransition(
             turns: Tween(begin: 0.0, end: 0.5).animate(rotationController),
-            child: IconButton(
-                onPressed: () {
-                  final duration = MotionUtil.resolveDuration(
-                    context,
-                    const Duration(milliseconds: 500),
-                  );
-                  rotationController.duration = duration;
-                  if (duration == Duration.zero) {
-                    rotationController.value = asc ? 1.0 : 0.0;
-                  } else if (asc) {
-                    rotationController.forward();
-                  } else {
-                    rotationController.reverse();
-                  }
-                  setState(() {
-                    asc = !asc;
-                  });
-                  _reQueryFilter();
-                },
-                icon: Icon(Icons.sort)),
+            child: PixEzIconButton(
+              semanticLabel: I18n.of(context).sort_order,
+              toggled: asc,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () {
+                final duration = MotionUtil.resolveDuration(
+                  context,
+                  const Duration(milliseconds: 500),
+                );
+                rotationController.duration = duration;
+                if (duration == Duration.zero) {
+                  rotationController.value = asc ? 1.0 : 0.0;
+                } else if (asc) {
+                  rotationController.forward();
+                } else {
+                  rotationController.reverse();
+                }
+                setState(() {
+                  asc = !asc;
+                });
+                _reQueryFilter();
+              },
+              icon: const Icon(Icons.sort),
+            ),
           ),
-          buildIconButton(context),
+          buildIconButton(context, isCompact: isCompact),
         ],
       ),
       body: SafeArea(
@@ -299,33 +350,69 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     );
   }
 
-  IconButton buildIconButton(BuildContext context) {
-    return IconButton(
-        tooltip: I18n.of(context).more,
-        icon: Icon(Icons.more_vert),
+  Widget buildIconButton(BuildContext context, {bool isCompact = false}) {
+    return PixEzIconButton(
+        semanticLabel: I18n.of(context).more,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        icon: const Icon(Icons.more_vert),
         onPressed: () async {
           final action = await showModalBottomSheet<String>(
               context: context,
               useSafeArea: true,
+              showDragHandle: true,
               builder: (sheetContext) {
                 return SafeArea(
                   top: false,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          I18n.of(context).task_progress,
+                          style: Theme.of(sheetContext).textTheme.titleMedium,
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      if (isCompact) ...[
+                        ListTile(
+                          leading: const Icon(Icons.refresh),
+                          title: Text(I18n.of(context).manual_refresh),
+                          onTap: () {
+                            Navigator.of(sheetContext).pop('manual_refresh');
+                          },
+                        ),
+                        ListTile(
+                          leading: Icon(
+                            _itemSimple ? Icons.image : Icons.hide_image,
+                          ),
+                          title: Text(
+                            _itemSimple
+                                ? I18n.of(context).show
+                                : I18n.of(context).hide,
+                          ),
+                          onTap: () {
+                            Navigator.of(sheetContext).pop('toggle_thumbnails');
+                          },
+                        ),
+                      ],
                       ListTile(
+                        leading: const Icon(Icons.refresh_rounded),
                         title: Text(I18n.of(context).retry_failed_tasks),
                         onTap: () {
                           Navigator.of(sheetContext).pop('retry_failed');
                         },
                       ),
                       ListTile(
+                        leading: const Icon(Icons.replay_rounded),
                         title: Text(I18n.of(context).retry_seed_task),
                         onTap: () {
                           Navigator.of(sheetContext).pop('retry_seed');
                         },
                       ),
                       ListTile(
+                        leading: const Icon(Icons.delete_sweep_outlined),
                         title: Text(I18n.of(context).clear_completed_tasks),
                         onTap: () {
                           Navigator.of(sheetContext).pop('clear_completed');
@@ -335,15 +422,29 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                   ),
                 );
               });
-          if (action == 'retry_failed' && mounted) {
-            await _retryTasksByStatus(3);
+          if (action == 'manual_refresh' && mounted) {
+            _manualRefresh();
+          } else if (action == 'toggle_thumbnails' && mounted) {
+            _toggleThumbnails();
+          } else if (action == 'retry_failed' && mounted) {
+            final count = await _retryTasksByStatus(3);
             if (mounted) {
               await _refresh();
+              _showFeedbackSnackBar(
+                count > 0
+                    ? '${I18n.of(context).retry_failed_tasks} ($count)'
+                    : I18n.of(context).state_empty_title,
+              );
             }
           } else if (action == 'retry_seed' && mounted) {
-            await _retryTasksByStatus(0);
+            final count = await _retryTasksByStatus(0);
             if (mounted) {
               await _refresh();
+              _showFeedbackSnackBar(
+                count > 0
+                    ? '${I18n.of(context).retry_seed_task} ($count)'
+                    : I18n.of(context).state_empty_title,
+              );
             }
           } else if (action == 'clear_completed' && mounted) {
             final confirmed = await showMd3DestructiveConfirmDialog(
@@ -352,9 +453,14 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
               confirmLabel: I18n.of(context).clear,
             );
             if (confirmed) {
-              await _clearCompletedTasks();
+              final count = await _clearCompletedTasks();
               if (mounted) {
                 await _refresh();
+                _showFeedbackSnackBar(
+                  count > 0
+                      ? '${I18n.of(context).clear_completed_tasks} ($count)'
+                      : I18n.of(context).state_empty_title,
+                );
               }
             }
           }
@@ -375,21 +481,13 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
           I18n.of(context).failed,
         ],
         onChange: (index) {
-          _scrollController.jumpTo(0);
+          if (_scrollController.hasClients) {
+            _scrollController.jumpTo(0);
+          }
           setState(() {
             this.currentIndex = index;
             if (currentIndex == 1) {
-              _list = fetcher.queue
-                  .where((element) => fetcher.urlPool.contains(element.url))
-                  .map((e) => TaskPersist(
-                      userName: e.illusts?.user.name ?? "",
-                      title: e.illusts?.title ?? "",
-                      url: e.url ?? "",
-                      userId: e.illusts?.user.id ?? 0,
-                      illustId: e.illusts?.id ?? 0,
-                      fileName: e.fileName ?? "",
-                      status: 1))
-                  .toList();
+              _list = _buildRunningList();
             } else {
               _refresh();
             }
@@ -400,37 +498,36 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
   }
 
   Widget _body() {
-    final trueList = asc ? _list.reversed.toList() : _list;
+    final visibleList = currentIndex == 0
+        ? _list
+        : _list.where((taskPersist) {
+            final jobEntity = fetcher.jobMaps[taskPersist.url];
+            return (jobEntity?.status ?? taskPersist.status) == currentIndex;
+          }).toList();
+    if (visibleList.isEmpty) {
+      final l10n = I18n.of(context);
+      return AppEmptyView(
+        icon: Icons.download_done_outlined,
+        title: l10n.state_empty_title,
+        message: l10n.state_empty_message,
+        actionLabel: l10n.refresh,
+        actionIcon: Icons.refresh_rounded,
+        useTonalAction: true,
+        onAction: _manualRefresh,
+      );
+    }
     return ListView.builder(
       controller: _scrollController,
       itemBuilder: (context, index) {
-        if (trueList.isEmpty)
-          return Container(
-            height: MediaQuery.of(context).size.width,
-            child: Center(
-              child: Text(
-                "[ ]",
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-            ),
-          );
-        return _buildItem(trueList[index], index);
+        final item = visibleList[index];
+        return _buildItem(item, index);
       },
-      itemCount: (trueList.isEmpty) ? 1 : trueList.length,
+      itemCount: visibleList.length,
     );
   }
 
   Widget _buildItem(TaskPersist taskPersist, int index) {
     JobEntity? jobEntity = fetcher.jobMaps[taskPersist.url];
-    if (currentIndex != 0) {
-      if ((jobEntity?.status ?? taskPersist.status) != currentIndex)
-        return Visibility(
-          child: Container(
-            height: 0,
-          ),
-          visible: false,
-        );
-    }
     return Card(
       margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       clipBehavior: Clip.antiAlias,
@@ -505,8 +602,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                             ),
                           ),
                           if (_itemSimple) ...[
-                            IconButton(
-                              tooltip: I18n.of(context).retry,
+                            PixEzIconButton(
+                              semanticLabel: I18n.of(context).retry,
                               constraints: const BoxConstraints(
                                 minWidth: 48,
                                 minHeight: 48,
@@ -516,8 +613,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                               },
                               icon: const Icon(Icons.refresh),
                             ),
-                            IconButton(
-                              tooltip: I18n.of(context).delete,
+                            PixEzIconButton(
+                              semanticLabel: I18n.of(context).delete,
                               constraints: const BoxConstraints(
                                 minWidth: 48,
                                 minHeight: 48,
@@ -555,8 +652,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                 Text(" "),
                                 Row(
                                   children: [
-                                    IconButton(
-                                      tooltip: I18n.of(context).retry,
+                                    PixEzIconButton(
+                                      semanticLabel: I18n.of(context).retry,
                                       constraints: const BoxConstraints(
                                         minWidth: 48,
                                         minHeight: 48,
@@ -566,8 +663,8 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
                                       },
                                       icon: const Icon(Icons.refresh),
                                     ),
-                                    IconButton(
-                                      tooltip: I18n.of(context).delete,
+                                    PixEzIconButton(
+                                      semanticLabel: I18n.of(context).delete,
                                       constraints: const BoxConstraints(
                                         minWidth: 48,
                                         minHeight: 48,
@@ -627,8 +724,7 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     if (persist.id != null) {
       await taskPersistProvider.remove(persist.id!);
     }
-    fetcher.jobMaps.remove(persist.url);
-    fetcher.queue.removeWhere((element) => element.url == persist.url);
+    fetcher.removeJob(persist.url);
     if (mounted) {
       setState(() {
         _list.removeWhere((element) => persist.id != null
@@ -638,30 +734,26 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     }
   }
 
-  Future<void> _retryTasksByStatus(int status) async {
-    if (status == 2) return;
+  Future<int> _retryTasksByStatus(int status) async {
+    if (status == 2) return 0;
     final tasks = await taskPersistProvider.getTasksByStatus(status);
-    if (tasks.isEmpty) return;
+    if (tasks.isEmpty) return 0;
     final urls = tasks.map((e) => e.url).toSet();
-    for (final url in urls) {
-      fetcher.jobMaps.remove(url);
-    }
-    fetcher.queue.removeWhere((element) => urls.contains(element.url));
+    fetcher.removeJobs(urls);
     await taskPersistProvider.replaceBatch(tasks);
     for (final task in tasks) {
       await fetcher.save(task.url, task.toIllusts(), task.fileName);
     }
+    return tasks.length;
   }
 
-  Future<void> _clearCompletedTasks() async {
+  Future<int> _clearCompletedTasks() async {
     final tasks = await taskPersistProvider.getTasksByStatus(2);
-    if (tasks.isEmpty) return;
+    if (tasks.isEmpty) return 0;
     await taskPersistProvider.deleteByStatus(2);
     final urls = tasks.map((e) => e.url).toSet();
-    for (final url in urls) {
-      fetcher.jobMaps.remove(url);
-    }
-    fetcher.queue.removeWhere((element) => urls.contains(element.url));
+    fetcher.removeJobs(urls);
+    return tasks.length;
   }
 
   Future _retryJob(TaskPersist persist) async {
@@ -670,6 +762,13 @@ class _JobPageState extends State<JobPage> with SingleTickerProviderStateMixin {
     final taskPersist = persist;
     await taskPersistProvider.insert(taskPersist);
     await fetcher.save(persist.url, taskPersist.toIllusts(), persist.fileName);
-    _refresh();
+    await _refresh();
+    if (mounted) {
+      _showFeedbackSnackBar(
+        persist.title.isNotEmpty
+            ? '${I18n.of(context).retry}: ${persist.title}'
+            : I18n.of(context).retry,
+      );
+    }
   }
 }

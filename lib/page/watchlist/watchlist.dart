@@ -2,6 +2,8 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/media_overlay_badge.dart';
 import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
@@ -23,8 +25,11 @@ class _State extends ConsumerState<WatchlistPage> {
   @override
   Widget build(BuildContext context) {
     final controller = ref.watch(watchlistStoreProvider.notifier).controller;
-    final mangaSeries =
-        ref.watch(watchlistStoreProvider.select((e) => e.mangaSeries));
+    final state = ref.watch(watchlistStoreProvider);
+    final mangaSeries = state.mangaSeries;
+    final isLoading = state.isLoading;
+    final errorMessage = state.errorMessage;
+    final model = state.model;
     useEffect(() {
       Future.delayed(Duration.zero, () {
         ref.read(watchlistStoreProvider.notifier).fetch();
@@ -42,17 +47,54 @@ class _State extends ConsumerState<WatchlistPage> {
         await ref.read(watchlistStoreProvider.notifier).loadMore();
       },
       childBuilder: (context, physics) {
-        return CustomScrollView(
-          physics: physics,
-          slivers: [
-            SliverList(
-                delegate: SliverChildBuilderDelegate(
+        final Widget contentSliver;
+        if (mangaSeries.isEmpty) {
+          if (errorMessage != null) {
+            contentSliver = SliverFillRemaining(
+              hasScrollBody: false,
+              child: AppErrorView(
+                rawError: errorMessage,
+                onRetry: () {
+                  ref.read(watchlistStoreProvider.notifier).fetch();
+                },
+              ),
+            );
+          } else if (isLoading || model == null) {
+            contentSliver = const SliverFillRemaining(
+              hasScrollBody: false,
+              child: AppLoadingView(),
+            );
+          } else {
+            final l10n = I18n.of(context);
+            contentSliver = SliverFillRemaining(
+              hasScrollBody: false,
+              child: AppEmptyView(
+                icon: Icons.bookmarks_outlined,
+                title: l10n.state_empty_title,
+                message: l10n.state_empty_message,
+                actionLabel: l10n.refresh,
+                actionIcon: Icons.refresh_rounded,
+                useTonalAction: true,
+                onAction: () {
+                  ref.read(watchlistStoreProvider.notifier).fetch();
+                },
+              ),
+            );
+          }
+        } else {
+          contentSliver = SliverList(
+            delegate: SliverChildBuilderDelegate(
               (context, index) {
                 return MangaSeriesItem(data: mangaSeries[index]);
               },
               childCount: mangaSeries.length,
-            )),
-          ],
+            ),
+          );
+        }
+
+        return CustomScrollView(
+          physics: physics,
+          slivers: [contentSliver],
         );
       },
     );
@@ -65,53 +107,43 @@ class MangaSeriesItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Leader.push(context, IllustSeriesPage(id: data.id));
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        children: [
-          SizedBox(
-            height: 12,
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(width: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  constraints: BoxConstraints(minHeight: 120),
-                  child: Stack(
-                    children: [
-                      PixivImage(
-                        data.url ?? '',
-                        width: 120,
-                        fit: BoxFit.fitWidth,
-                      ),
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          margin: EdgeInsets.only(top: 4, right: 4),
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            borderRadius: BorderRadius.all(Radius.circular(12)),
-                          ),
-                          child: Text('${data.publishedContentCount}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall!
-                                  .copyWith(color: Colors.white)),
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () {
+          Leader.push(context, IllustSeriesPage(id: data.id));
+        },
+        child: Column(
+          children: [
+            SizedBox(
+              height: 12,
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 16),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    constraints: BoxConstraints(minHeight: 120),
+                    child: Stack(
+                      children: [
+                        PixivImage(
+                          data.url ?? '',
+                          width: 120,
+                          fit: BoxFit.fitWidth,
                         ),
-                      ),
-                    ],
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: MediaOverlayBadge(
+                            label: '${data.publishedContentCount}',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               SizedBox(
                 width: 12,
               ),
@@ -176,8 +208,9 @@ class MangaSeriesItem extends StatelessWidget {
               ),
             ],
           ),
-          Divider()
-        ],
+            Divider(),
+          ],
+        ),
       ),
     );
   }

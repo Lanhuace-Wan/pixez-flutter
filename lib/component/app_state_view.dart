@@ -15,49 +15,11 @@
  */
 
 import 'package:material_ui/material_ui.dart';
-import 'package:pixez/constants.dart';
+import 'package:pixez/component/app_error_formatter.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/i18n.dart';
 
-/// Formats raw errors into calm localized user summaries and preserves
-/// actionable diagnostics for collapsible technical details.
-class AppErrorFormatter {
-  const AppErrorFormatter._();
-
-  static String formatSummary(BuildContext context, Object? error) {
-    final l10n = I18n.of(context);
-    final raw = error?.toString().toLowerCase() ?? '';
-    if (raw.contains('400') || raw.contains('invalid_grant')) {
-      return l10n.state_error_400_message;
-    }
-    if (raw.contains('404') || raw.contains('not found')) {
-      return l10n.state_error_404_message;
-    }
-    if (raw.contains('socketexception') ||
-        raw.contains('timeout') ||
-        raw.contains('connection') ||
-        raw.contains('network') ||
-        raw.contains('handshake') ||
-        raw.contains('failed host lookup') ||
-        raw.contains('errno')) {
-      return l10n.state_error_network_message;
-    }
-    return l10n.state_error_generic_message;
-  }
-
-  static String? formatTechnicalDetails(
-    BuildContext context,
-    Object? error, {
-    bool includeAppTag = true,
-  }) {
-    if (error == null) return null;
-    final raw = error.toString().trim();
-    if (raw.isEmpty) return null;
-    final message = raw.contains('400')
-        ? '${I18n.of(context).error_400_hint}\n$raw'
-        : raw;
-    return includeAppTag ? '(${Constants.tagName}) $message' : message;
-  }
-}
+export 'package:pixez/component/app_error_formatter.dart';
 
 /// Shared Material Design 3 empty state view with semantic icon, localized
 /// copy, and an optional primary or tonal recovery button.
@@ -127,21 +89,23 @@ class AppEmptyView extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Icon(
-                  icon,
-                  size: 32,
-                  color: colorScheme.onSurfaceVariant,
+              ExcludeSemantics(
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 32,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
+              SemanticHeading(
                 title,
                 textAlign: TextAlign.center,
                 style: textTheme.titleMedium?.copyWith(
@@ -235,10 +199,12 @@ class _AppErrorViewState extends State<AppErrorView> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    widget.icon,
-                    size: 20,
-                    color: colorScheme.error,
+                  ExcludeSemantics(
+                    child: Icon(
+                      widget.icon,
+                      size: 20,
+                      color: colorScheme.error,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -306,21 +272,23 @@ class _AppErrorViewState extends State<AppErrorView> {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Icon(
-                  widget.icon,
-                  size: 32,
-                  color: colorScheme.onErrorContainer,
+              ExcludeSemantics(
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(
+                    widget.icon,
+                    size: 32,
+                    color: colorScheme.onErrorContainer,
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
+              SemanticHeading(
                 resolvedTitle,
                 textAlign: TextAlign.center,
                 style: textTheme.titleMedium?.copyWith(

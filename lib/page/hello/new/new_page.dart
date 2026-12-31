@@ -25,6 +25,7 @@ import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/hello/new/illust/new_illust_page.dart';
 import 'package:pixez/page/preview/preview_page.dart';
 import 'package:pixez/page/user/bookmark/bookmark_page.dart';
+import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/page/watchlist/watchlist.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
@@ -100,19 +101,25 @@ class _NewPageState extends State<NewPage>
                   ),
                 ]),
             actions: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                child: Container(
-                  height: 26,
-                  width: 26,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.0)),
-                  child: PainterAvatar(
-                    url: accountStore.now!.userImage,
-                    id: int.parse(accountStore.now!.userId),
-                  ),
+              PainterAvatar(
+                url: accountStore.now!.userImage,
+                id: int.parse(accountStore.now!.userId),
+                size: const Size(26, 26),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                  width: 1.0,
                 ),
+                tooltip: I18n.of(context).account,
+                semanticLabel: I18n.of(context).account,
+                onTap: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      builder: (_) => UsersPage(
+                        id: int.parse(accountStore.now!.userId),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

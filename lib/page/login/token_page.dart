@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -11,7 +12,9 @@ class TokenPage extends StatefulWidget {
 }
 
 class _TokenPageState extends State<TokenPage> {
-  String errorMessage = "";
+  final _formKey = GlobalKey<FormState>();
+  String? _serverError;
+  bool _isSubmitting = false;
   TextEditingController userNameController = TextEditingController();
 
   @override
@@ -21,9 +24,22 @@ class _TokenPageState extends State<TokenPage> {
   }
 
   Future<void> _submit() async {
-    if (userNameController.text.isEmpty) return;
+    if (_isSubmitting) return;
+    if (_serverError != null) {
+      setState(() {
+        _serverError = null;
+      });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      announceAccessibleError(context, I18n.of(context).token_required);
+      return;
+    }
+    final token = userNameController.text.trim();
+    setState(() {
+      _isSubmitting = true;
+      _serverError = null;
+    });
     try {
-      String token = userNameController.text.toString();
       var response1 = await oAuthClient.postRefreshAuthToken(
         refreshToken: token,
       );
@@ -31,7 +47,7 @@ class _TokenPageState extends State<TokenPage> {
         response1.data,
       ).response;
       final user = accountResponse.user;
-      AccountProvider accountProvider = new AccountProvider();
+      final accountProvider = accountStore.accountProvider;
       await accountProvider.open();
       await accountProvider.deleteByUserId(user.id);
       var accountPersist = AccountPersist(
@@ -50,61 +66,71 @@ class _TokenPageState extends State<TokenPage> {
       );
       await accountProvider.insert(accountPersist);
       await accountStore.fetch();
+      if (!mounted) return;
       Leader.pushUntilHome(context);
     } catch (e) {
+      if (!mounted) return;
+      final message = e.toString();
       setState(() {
-        errorMessage = e.toString();
+        _serverError = message;
       });
+      announceAccessibleError(context, message);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Token'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextFormField(
-            maxLines: 1,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Pixiv token'),
-            controller: userNameController,
-            autofillHints: [AutofillHints.username],
-            onFieldSubmitted: (_) => _submit(),
-          ),
-          Visibility(
-            visible: errorMessage.isNotEmpty,
-            child: _buildErrorMessage(context),
-          ),
-        ],
+      title: Text(I18n.of(context).token),
+      content: Form(
+        key: _formKey,
+        child: PixezTextFormField(
+          maxLines: 1,
+          autofocus: true,
+          enabled: !_isSubmitting,
+          labelText: I18n.of(context).pixiv_token_hint,
+          hintText: I18n.of(context).pixiv_token_hint,
+          errorText: _serverError,
+          errorMaxLines: 4,
+          controller: userNameController,
+          validator: (value) {
+            if ((value ?? '').trim().isEmpty) {
+              return I18n.of(context).token_required;
+            }
+            return null;
+          },
+          onChanged: (_) {
+            if (_serverError != null) {
+              setState(() {
+                _serverError = null;
+              });
+            }
+          },
+          onFieldSubmitted: (_) => _submit(),
+        ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
           child: Text(I18n.of(context).cancel),
         ),
-        FilledButton(onPressed: _submit, child: Text(I18n.of(context).submit)),
+        FilledButton(
+          onPressed: _isSubmitting ? null : _submit,
+          child: _isSubmitting
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(I18n.of(context).submit),
+        ),
       ],
-    );
-  }
-
-  Widget _buildErrorMessage(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 0),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.2,
-        ),
-        child: SingleChildScrollView(
-          child: Text(
-            errorMessage,
-            textAlign: TextAlign.start,
-            style: TextStyle(color: Colors.redAccent),
-          ),
-        ),
-      ),
     );
   }
 }

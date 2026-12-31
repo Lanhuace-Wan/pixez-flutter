@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/painter_avatar.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:pixez/i18n.dart';
@@ -72,8 +73,6 @@ class _IllustDetailOverflowMenuState extends State<IllustDetailOverflowMenu> {
   Widget _buildAuthorHeader(BuildContext context, Illusts illust) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final resolvedUserStore =
-        widget.userStore ?? UserStore(illust.user.id, null, illust.user);
     return InkWell(
       onTap: () async {
         _menuController.close();
@@ -90,19 +89,7 @@ class _IllustDetailOverflowMenuState extends State<IllustDetailOverflowMenu> {
                 url: illust.user.profileImageUrls.medium,
                 id: illust.user.id,
                 size: const Size(32, 32),
-                onTap: () async {
-                  _menuController.close();
-                  await Leader.push(
-                    context,
-                    UsersPage(
-                      id: illust.user.id,
-                      userStore: resolvedUserStore,
-                      heroTag: hashCode.toString(),
-                    ),
-                  );
-                  widget.illustStore.illusts?.user.isFollowed =
-                      resolvedUserStore.isFollow;
-                },
+                interactive: false,
               ),
               const SizedBox(width: 12),
               Flexible(
@@ -273,19 +260,19 @@ class _IllustDetailOverflowMenuState extends State<IllustDetailOverflowMenu> {
           tapTargetSize: MaterialTapTargetSize.padded,
         );
         if (widget.filledTonal) {
-          return IconButton.filledTonal(
+          return PixEzIconButton.filledTonal(
             key: _anchorButtonKey,
             style: buttonStyle,
             icon: const Icon(Icons.more_vert),
-            tooltip: tooltip,
+            semanticLabel: tooltip,
             onPressed: onPressed,
           );
         }
-        return IconButton(
+        return PixEzIconButton(
           key: _anchorButtonKey,
           style: buttonStyle,
           icon: const Icon(Icons.more_vert),
-          tooltip: tooltip,
+          semanticLabel: tooltip,
           onPressed: onPressed,
         );
       },

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:photo_view/photo_view_gallery.dart';
 import 'package:pixez/clipboard_plugin.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/main.dart';
@@ -302,12 +303,14 @@ void main() {
         greaterThan(750.0),
       );
 
-      // Every IconButton has a non-empty localized tooltip.
-      final iconButtons = tester.widgetList<IconButton>(find.byType(IconButton));
+      // Every PixEzIconButton has a non-empty localized semanticLabel, and
+      // buttons with visual tooltips enabled expose non-empty tooltips.
+      final iconButtons = tester.widgetList<PixEzIconButton>(
+        find.byType(PixEzIconButton),
+      );
       expect(iconButtons.length, greaterThanOrEqualTo(5));
       for (final button in iconButtons) {
-        expect(button.tooltip, isNotNull);
-        expect(button.tooltip!.trim(), isNotEmpty);
+        expect(button.semanticLabel.trim(), isNotEmpty);
       }
       expect(find.byTooltip('Back'), findsOneWidget);
       expect(find.byTooltip('Save'), findsOneWidget);
@@ -598,6 +601,116 @@ void main() {
         find.byType(CircularProgressIndicator),
       );
       expect(knownTotalIndicator.value, 0.5);
+    },
+  );
+
+  testWidgets(
+    'Entering fullscreen excludes all overlay buttons and page counter from focus traversal and semantics and clears focus',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        tester.view.physicalSize = const Size(412, 915);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final illust = _buildIllust(pageCount: 1);
+        final store = IllustStore(illust.id, illust);
+
+        await tester.pumpWidget(
+          _wrapApp(
+            PhotoZoomPage(index: 0, illusts: illust, illustStore: store),
+          ),
+        );
+        await _pumpImageFrames(tester);
+
+        List<String> collectSemanticsStrings() {
+          final root = tester
+              .binding
+              .renderViews
+              .first
+              .owner!
+              .semanticsOwner!
+              .rootSemanticsNode!;
+          final labels = <String>[];
+          void visit(SemanticsNode node) {
+            if (node.label.isNotEmpty) labels.add(node.label);
+            if (node.tooltip.isNotEmpty) labels.add(node.tooltip);
+            node.visitChildren((child) {
+              visit(child);
+              return true;
+            });
+          }
+          visit(root);
+          return labels;
+        }
+
+        final expectedLabels = <String>[
+          'Back',
+          '1/1',
+          'Save',
+          'Share',
+          'HD quality',
+          'Fullscreen',
+          if (ClipboardPlugin.supported) 'Copy',
+        ];
+
+        // Visible state: all overlay controls and page counter are in semantics.
+        final visibleSemantics = collectSemanticsStrings().join('\n');
+        for (final label in expectedLabels) {
+          expect(visibleSemantics, contains(label));
+        }
+
+        // Focus the Fullscreen overlay button before entering fullscreen.
+        final fullscreenButtonFocus = Focus.of(
+          tester.element(find.byIcon(Icons.fullscreen)),
+        );
+        fullscreenButtonFocus.requestFocus();
+        await tester.pump();
+        expect(fullscreenButtonFocus.hasPrimaryFocus, isTrue);
+
+        // Activate Fullscreen button: focus must be cleared and all overlay nodes excluded.
+        await tester.tap(find.byTooltip('Fullscreen'));
+        await tester.pump();
+
+        expect(fullscreenButtonFocus.hasPrimaryFocus, isFalse);
+        final hiddenSemantics = collectSemanticsStrings().join('\n');
+        for (final label in expectedLabels) {
+          expect(hiddenSemantics, isNot(contains(label)));
+        }
+
+        // None of the overlay buttons can acquire focus while fullscreen is active.
+        final overlayIcons = <IconData>[
+          Icons.arrow_back,
+          Icons.save_alt,
+          Icons.share,
+          Icons.hd_outlined,
+          Icons.fullscreen,
+          if (ClipboardPlugin.supported) Icons.copy,
+        ];
+        for (final icon in overlayIcons) {
+          final node = Focus.of(tester.element(find.byIcon(icon)));
+          node.requestFocus();
+          await tester.pump();
+          expect(node.hasPrimaryFocus, isFalse);
+        }
+
+        // Exit fullscreen by tapping the artwork: semantics and focusability return.
+        await tester.tapAt(const Offset(206, 457));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 350));
+
+        final restoredSemantics = collectSemanticsStrings().join('\n');
+        for (final label in expectedLabels) {
+          expect(restoredSemantics, contains(label));
+        }
+        fullscreenButtonFocus.requestFocus();
+        await tester.pump();
+        expect(fullscreenButtonFocus.hasPrimaryFocus, isTrue);
+      } finally {
+        semantics.dispose();
+      }
     },
   );
 }

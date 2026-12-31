@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/utils/motion_util.dart';
@@ -132,23 +133,31 @@ class _DetailJumpButtonState extends State<DetailJumpButton> {
   @override
   Widget build(BuildContext context) {
     final icon = Icon(_anchorBelow ? Icons.expand_more : Icons.expand_less);
-    final tooltip = AppLocalizations.of(context)?.detail ?? 'Details';
+    final l10n = AppLocalizations.of(context);
+    final tooltip = l10n?.detail ?? 'Details';
+    final semanticLabel = _anchorBelow
+        ? (l10n?.jump_to_details_down ?? 'Jump down to details')
+        : (l10n?.jump_to_details_up ?? 'Jump up to details');
     final buttonStyle = IconButton.styleFrom(
       minimumSize: const Size(48, 48),
       tapTargetSize: MaterialTapTargetSize.padded,
     );
     if (widget.filledTonal) {
-      return IconButton.filledTonal(
+      return PixEzIconButton.filledTonal(
         style: buttonStyle,
         icon: icon,
+        semanticLabel: semanticLabel,
         tooltip: tooltip,
+        toggled: !_anchorBelow,
         onPressed: _jump,
       );
     }
-    return IconButton(
+    return PixEzIconButton(
       style: buttonStyle,
       icon: icon,
+      semanticLabel: semanticLabel,
       tooltip: tooltip,
+      toggled: !_anchorBelow,
       onPressed: _jump,
     );
   }

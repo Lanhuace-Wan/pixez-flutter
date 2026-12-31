@@ -1,6 +1,6 @@
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/show_ai_response.dart';
 import 'package:pixez/network/api_client.dart';
@@ -16,33 +16,68 @@ class UserShowAISetting extends StatefulWidget {
 
 class _UserShowAISettingState extends State<UserShowAISetting> {
   bool _showAI = false;
+  bool _isUpdating = false;
+  bool? _pendingValue;
 
   @override
   void initState() {
     super.initState();
-    setState(() {
-      _showAI = widget.showAI;
-    });
+    _showAI = widget.showAI;
   }
 
-  _changeShowAI(bool value) async {
+  Future<void> _changeShowAI(bool value) async {
+    if (_isUpdating) return;
+    setState(() {
+      _isUpdating = true;
+      _pendingValue = value;
+    });
     try {
-      BotToast.showLoading();
-      Response response = await apiClient.postUserAIShowSettings(value);
-      var showAIResponse = ShowAIResponse.fromJson(response.data);
+      final Response response = await apiClient.postUserAIShowSettings(value);
+      final showAIResponse = ShowAIResponse.fromJson(response.data);
       if (mounted) {
         setState(() {
           _showAI = showAIResponse.showAI;
         });
       }
     } catch (e) {
+      if (mounted) {
+        Toaster.showAction(
+          I18n.of(context).failed,
+          actionLabel: I18n.of(context).retry,
+          severity: ToastSeverity.error,
+          onAction: () {
+            if (mounted) {
+              _changeShowAI(value);
+            }
+          },
+        );
+      }
     } finally {
-      BotToast.closeAllLoading();
+      if (mounted) {
+        setState(() {
+          _isUpdating = false;
+          _pendingValue = null;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    Widget buildTrailing({required bool isTargetOption, required bool isSelected}) {
+      if (_isUpdating && _pendingValue == isTargetOption) {
+        return SizedBox(
+          width: 16,
+          height: 16,
+          child: Semantics(
+            label: I18n.of(context).footer_loading,
+            child: const ProgressRing(strokeWidth: 2),
+          ),
+        );
+      }
+      return isSelected ? Icon(FluentIcons.check_mark) : const SizedBox.shrink();
+    }
+
     return ScaffoldPage.scrollable(
       header: PageHeader(
         title: Text(I18n.of(context).ai_work_display_settings),
@@ -50,21 +85,25 @@ class _UserShowAISettingState extends State<UserShowAISetting> {
       children: [
         ListTile(
           title: Text(I18n.of(context).show),
-          trailing: !_showAI ? null : Icon(FluentIcons.check_mark),
-          onPressed: () {
-            if (!_showAI) {
-              _changeShowAI(true);
-            }
-          },
+          trailing: buildTrailing(isTargetOption: true, isSelected: _showAI),
+          onPressed: _isUpdating
+              ? null
+              : () {
+                  if (!_showAI) {
+                    _changeShowAI(true);
+                  }
+                },
         ),
         ListTile(
           title: Text(I18n.of(context).partially_hidden),
-          trailing: _showAI ? null : Icon(FluentIcons.check_mark),
-          onPressed: () {
-            if (_showAI) {
-              _changeShowAI(false);
-            }
-          },
+          trailing: buildTrailing(isTargetOption: false, isSelected: !_showAI),
+          onPressed: _isUpdating
+              ? null
+              : () {
+                  if (_showAI) {
+                    _changeShowAI(false);
+                  }
+                },
         ),
       ],
     );

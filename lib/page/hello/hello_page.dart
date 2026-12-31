@@ -69,11 +69,9 @@ class _HelloPageState extends State<HelloPage> {
           if (accountStore.now != null)
             return RankPage();
           else
-            return Column(
-              children: [
-                AppBar(title: Text('rank(day)')),
-                Expanded(child: PreviewPage()),
-              ],
+            return Scaffold(
+              appBar: AppBar(title: Text(I18n.of(context).rank)),
+              body: PreviewPage(),
             );
         },
       ),
@@ -160,6 +158,7 @@ class _HelloPageState extends State<HelloPage> {
 
   PageView _buildPageView(BuildContext context) {
     return PageView.builder(
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: 5,
       controller: _pageController,
       onPageChanged: (index) {

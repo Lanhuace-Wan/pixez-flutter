@@ -1,11 +1,12 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
+import 'package:pixez/i18n.dart';
+import 'package:pixez/page/saucenao/sauce_nao_image_compressor.dart';
 import 'package:pixez/utils/webview.dart';
-import 'package:image/image.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
 import 'package:pixez/er/leader.dart';
@@ -83,10 +84,12 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
       if (compressedPath == null) {
         final tmpPath =
             "${(await getTemporaryDirectory()).path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
-        await File(
-          tmpPath,
-        ).writeAsBytes(compressImage(await File(_path!).readAsBytes()));
-        compressedPath = tmpPath;
+        final compressed = await compressSauceNaoImageToFile(
+          inputPath: _path!,
+          outputPath: tmpPath,
+        );
+        if (!mounted) return;
+        compressedPath = compressed.path;
       }
       var formData = FormData();
       formData.files.addAll([
@@ -119,8 +122,9 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
       appBar: AppBar(
         title: Text(""),
         actions: <Widget>[
-          IconButton(
-            icon: Icon(Icons.open_in_browser),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).open_in_browser,
+            icon: const Icon(Icons.open_in_browser),
             onPressed: () {
               try {
                 CustomTabPlugin.launch(_url);
@@ -129,8 +133,9 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
               }
             },
           ),
-          IconButton(
-            icon: Icon(Icons.refresh),
+          PixEzIconButton(
+            semanticLabel: I18n.of(context).refresh,
+            icon: const Icon(Icons.refresh),
             onPressed: () => _webViewController.reload(),
           ),
         ],
@@ -149,24 +154,5 @@ class _SauncenaoWebviewState extends State<SauncenaoWebview> {
         },
       ),
     );
-  }
-
-  Uint8List compressImage(Uint8List originImageBytes) {
-    var originImage = decodeImage(originImageBytes);
-    var originWidth = originImage!.width;
-    var originHeight = originImage.height;
-    int newWidth, newHeight;
-    if (originWidth < 720 || originHeight < 720) {
-      newWidth = originWidth;
-      newHeight = originHeight;
-    } else if (originWidth > originHeight) {
-      newHeight = 720;
-      newWidth = originWidth * newHeight ~/ originHeight;
-    } else {
-      newWidth = 720;
-      newHeight = originHeight * newWidth ~/ originWidth;
-    }
-    var newImage = copyResize(originImage, width: newWidth, height: newHeight);
-    return encodeJpg(newImage, quality: 75);
   }
 }

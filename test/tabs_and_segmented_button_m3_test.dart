@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,7 +110,6 @@ Widget _wrap(Widget child, {ThemeMode themeMode = ThemeMode.light}) {
     seedColor: Colors.blue,
     brightness: Brightness.dark,
   );
-  final botToastBuilder = BotToastInit();
   return MaterialApp(
     themeMode: themeMode,
     theme: ThemeData(
@@ -124,8 +122,6 @@ Widget _wrap(Widget child, {ThemeMode themeMode = ThemeMode.light}) {
       colorScheme: darkScheme,
       tabBarTheme: buildTabBarTheme(darkScheme),
     ),
-    builder: (context, child) => botToastBuilder(context, child),
-    navigatorObservers: [BotToastNavigatorObserver()],
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('en'),

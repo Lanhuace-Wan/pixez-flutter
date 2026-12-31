@@ -22,7 +22,9 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/fluent/component/illust_card.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
@@ -94,8 +96,6 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
     return buildEasyRefresh(context);
   }
 
-  bool backToTopVisible = false;
-
   Widget buildEasyRefresh(BuildContext context) {
     return EasyRefresh.builder(
       controller: _easyRefreshController,
@@ -116,35 +116,24 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
 
   Widget _buildWaterFall(BuildContext context, ScrollPhysics physics) {
     _lightingStore.pruneMutedIfNeeded();
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return true;
-      },
-      child: CustomScrollView(
-        controller: _scrollController,
-        physics: physics,
-        slivers: [
-          SliverToBoxAdapter(
-            child: Container(height: 16.0),
-          ),
-          SliverToBoxAdapter(
-            child: _buildFirstRow(context),
-          ),
-          SliverToBoxAdapter(
-            child: _buidTagSpotlightRow(context),
-          ),
-          SliverToBoxAdapter(
-            child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
-          ),
-          _buildWaterfall(context, MediaQuery.of(context).orientation)
-        ],
-      ),
+    return CustomScrollView(
+      controller: _scrollController,
+      physics: physics,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Container(height: 16.0),
+        ),
+        SliverToBoxAdapter(
+          child: _buildFirstRow(context),
+        ),
+        SliverToBoxAdapter(
+          child: _buidTagSpotlightRow(context),
+        ),
+        SliverToBoxAdapter(
+          child: _buildSecondRow(context, I18n.of(context).recommend_for_you),
+        ),
+        _buildWaterfall(context, MediaQuery.of(context).orientation)
+      ],
     );
   }
 
@@ -186,35 +175,11 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
           )
         : (_lightingStore.errorMessage?.isNotEmpty == true
             ? SliverToBoxAdapter(
-                child: Container(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.max,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: <Widget>[
-                      Container(
-                        height: 50,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: Text(':(',
-                            style: FluentTheme.of(context).typography.body),
-                      ),
-                      HyperlinkButton(
-                          onPressed: () {
-                            _lightingStore.fetch(force: true);
-                          },
-                          child: Text(I18n.of(context).retry)),
-                      Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Text(
-                            (_lightingStore.errorMessage?.contains("400") ==
-                                    true
-                                ? '${I18n.of(context).error_400_hint}\n ${_lightingStore.errorMessage}'
-                                : '${_lightingStore.errorMessage}'),
-                          ))
-                    ],
-                  ),
+                child: FluentErrorView(
+                  rawError: _lightingStore.errorMessage,
+                  onRetry: () {
+                    _lightingStore.fetch(force: true);
+                  },
                 ),
               )
             : SliverToBoxAdapter(
@@ -253,6 +218,9 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                               ),
                             ),
                             child: PixEzButton(
+                              semanticLabel: spotlight.title.isNotEmpty
+                                  ? spotlight.title
+                                  : "${I18n.of(context).spotlight}: ${spotlight.id}",
                               onPressed: () {
                                 Leader.push(
                                   context,
@@ -289,18 +257,19 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       SpotlightArticle spotlight) {
     return Builder(
       builder: (context) {
-        double opacity = 0.5;
+        double opacity = 0.76;
         return StatefulBuilder(
           builder: (context, setState) {
+            final endOpacity = (opacity + 0.10).clamp(0.72, 1.0);
             return MouseRegion(
               onEnter: (e) {
                 setState(() {
-                  opacity = 0.6;
+                  opacity = 0.84;
                 });
               },
               onExit: (e) {
                 setState(() {
-                  opacity = 0.5;
+                  opacity = 0.76;
                 });
               },
               child: Container(
@@ -314,45 +283,39 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
                     ),
                   ),
                 ),
-                child: Container(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.black.withValues(alpha: 255 * 0.0),
-                            Colors.black.withValues(alpha: 255 * opacity),
-                          ],
-                        ),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.25, 1.0],
+                        colors: [
+                          Colors.black.withValues(alpha: 0.0),
+                          Colors.black.withValues(alpha: opacity),
+                          Colors.black.withValues(alpha: endOpacity),
+                        ],
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8.0, vertical: 8.0),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.max,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                "${spotlight.title}",
-                                maxLines: 2,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.normal,
-                                  // shadows: [
-                                  //   Shadow(
-                                  //       color: Colors.black,
-                                  //       offset: Offset(0.5, 0.5),
-                                  //       blurRadius: 1.0)
-                                  // ]
-                                ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8.0, 20.0, 8.0, 8.0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              "${spotlight.title}",
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.normal,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -373,7 +336,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
         children: <Widget>[
           Container(
             child: Padding(
-              child: Text(
+              child: SemanticHeading(
                 I18n.of(context).spotlight,
                 style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -413,7 +376,7 @@ class _RecomSpolightPageState extends State<RecomSpolightPage>
       children: <Widget>[
         Padding(
           child: Center(
-            child: Text(
+            child: SemanticHeading(
               title,
               overflow: TextOverflow.clip,
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24.0),

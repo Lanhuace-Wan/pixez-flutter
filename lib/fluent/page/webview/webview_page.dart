@@ -1,6 +1,9 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
+import 'package:pixez/i18n.dart';
+
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:pixez_custom_tab/pixez_custom_tab.dart';
@@ -176,7 +179,8 @@ javascript:(function() {
       header: Row(
         children: [
           if (widget.returnRedirectUrl)
-            IconButton(
+            PixEzFluentIconButton(
+              semanticLabel: I18n.of(context).back,
               icon: const Icon(FluentIcons.back),
               onPressed: () async {
                 if (await _webViewController.canGoBack() && mounted) {
@@ -184,17 +188,19 @@ javascript:(function() {
                 }
               },
             ),
-          IconButton(
+          PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).open_in_browser,
             icon: Icon(WindowsIcons.open_in_new_window),
             onPressed: () {
               try {
                 CustomTabPlugin.launch(widget.url);
               } catch (e) {
-                BotToast.showText(text: e.toString());
+                Toaster.showText(e.toString(), severity: ToastSeverity.error);
               }
             },
           ),
-          IconButton(
+          PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).refresh,
             icon: Icon(FluentIcons.refresh),
             onPressed: () => _webViewController.reload(),
           ),

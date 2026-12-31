@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:waterfall_flow/waterfall_flow.dart';
 
@@ -14,84 +15,103 @@ class SettingCrossAdpaterPage extends StatefulWidget {
 }
 
 class _SettingCrossAdpaterPageState extends State<SettingCrossAdpaterPage> {
+  static const double _minWidth = 50.0;
+  static const double _maxWidth = 2160.0;
   var _sliderValue = 100.0;
+
   @override
   void initState() {
     super.initState();
-    _initMethod();
-  }
-
-  _initMethod() {
-    final currentValue = _buildSliderValue();
-    setState(() {
-      _sliderValue = currentValue;
-    });
+    _sliderValue = _buildSliderValue();
   }
 
   @override
   void dispose() {
-    _disposeMethod();
+    _persistSliderValue(_sliderValue);
     super.dispose();
   }
 
-  _disposeMethod() {
-    final value = _sliderValue;
+  void _persistSliderValue(double value) {
+    final width = value.round().clamp(_minWidth.toInt(), _maxWidth.toInt());
     if (widget.h) {
-      userSetting.persisitHCrossAdapterWidth(value.toInt());
-      userSetting.setHCrossAdapterWidth(value.toInt());
+      userSetting.persisitHCrossAdapterWidth(width);
+      userSetting.setHCrossAdapterWidth(width);
     } else {
-      userSetting.persisitCrossAdapterWidth(value.toInt());
-      userSetting.setCrossAdapterWidth(value.toInt());
+      userSetting.persisitCrossAdapterWidth(width);
+      userSetting.setCrossAdapterWidth(width);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cross Adapter'),
+        title: Text(I18n.of(context).cross_adapter),
       ),
-      body: Builder(builder: (_) {
+      body: Builder(builder: (context) {
         final screenWidth = MediaQuery.of(context).size.width;
-        return Container(
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Slider(
-                  value: _sliderValue,
-                  min: 50,
-                  max: 2160,
-                  onChanged: (value) {
-                    setState(() {
-                      _sliderValue = value;
-                    });
-                  },
-                  onChangeEnd: (value) async {},
+        final columnCount = max((screenWidth / _sliderValue), 1.0).toInt();
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Slider(
+                value: _sliderValue,
+                min: _minWidth,
+                max: _maxWidth,
+                divisions: (_maxWidth - _minWidth).toInt(),
+                label: '${_sliderValue.round()} dp',
+                onChanged: (value) {
+                  setState(() {
+                    _sliderValue = value.clamp(_minWidth, _maxWidth).toDouble();
+                  });
+                },
+                onChangeEnd: (value) async {
+                  _persistSliderValue(value);
+                },
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Text(
+                  I18n.of(context).cross_adapter_summary(
+                    _sliderValue.round(),
+                    screenWidth.round(),
+                    columnCount,
+                  ),
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Text(
-                      "current:${_sliderValue} screen width:$screenWidth count:${screenWidth ~/ _sliderValue}"),
-                ),
-              ),
-              SliverWaterfallFlow(
-                gridDelegate: _buildGridDelegate(_sliderValue),
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  return AspectRatio(
-                    aspectRatio: 1.0,
-                    child: Container(
-                        color: Colors.grey,
-                        margin: EdgeInsets.all(16),
-                        child: Center(
-                          child: Text(index.toString()),
-                        )),
-                  );
-                }, childCount: 100),
-              )
-            ],
-          ),
+            ),
+            SliverWaterfallFlow(
+              gridDelegate: _buildGridDelegate(_sliderValue),
+              delegate: SliverChildBuilderDelegate((context, index) {
+                return AspectRatio(
+                  aspectRatio: 1.0,
+                  child: Container(
+                    margin: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Center(
+                      child: Text(
+                        index.toString(),
+                        style: textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }, childCount: 100),
+            )
+          ],
         );
       }),
     );
@@ -102,9 +122,7 @@ class _SettingCrossAdpaterPageState extends State<SettingCrossAdpaterPage> {
             ? userSetting.crossAdapterWidth
             : userSetting.hCrossAdapterWidth)
         .toDouble();
-    var nowAdaptWidth = max(currentValue, 50.0);
-    nowAdaptWidth = min(nowAdaptWidth, 4096);
-    return nowAdaptWidth;
+    return currentValue.clamp(_minWidth, _maxWidth).toDouble();
   }
 
   _buildGridDelegate(double value) {

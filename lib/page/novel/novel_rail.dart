@@ -109,6 +109,7 @@ class _NovelRailState extends State<NovelRail> {
           },
         ),
         body: PageView.builder(
+          physics: const NeverScrollableScrollPhysics(),
           itemCount: _pageList.length,
           controller: _pageController,
           onPageChanged: (index) {

@@ -252,14 +252,30 @@ void main() {
 
         final initialRev = muteStore.revision;
 
-        // fetchBanAI
+        // fetchBanAI with unchanged value leaves revision stable
         await muteStore.fetchBanAI();
         expect(muteStore.banAIIllust, isFalse);
-        expect(muteStore.revision, initialRev + 1);
+        expect(muteStore.revision, initialRev);
 
-        // changeBanAI
+        // changeBanAI with actual value change increments revision
         await muteStore.changeBanAI(true);
         expect(muteStore.banAIIllust, isTrue);
+        expect(muteStore.revision, initialRev + 1);
+
+        // changeBanAI with unchanged value leaves revision stable
+        await muteStore.changeBanAI(true);
+        expect(muteStore.banAIIllust, isTrue);
+        expect(muteStore.revision, initialRev + 1);
+
+        // fetchBanAI with changed stored value increments revision
+        await Prefer.setBool('ban_ai_illust', false);
+        await muteStore.fetchBanAI();
+        expect(muteStore.banAIIllust, isFalse);
+        expect(muteStore.revision, initialRev + 2);
+
+        // fetchBanAI again with unchanged stored value leaves revision stable
+        await muteStore.fetchBanAI();
+        expect(muteStore.banAIIllust, isFalse);
         expect(muteStore.revision, initialRev + 2);
 
         // fetchBanUserIds (via insertBanUserId -> fetchBanUserIds)

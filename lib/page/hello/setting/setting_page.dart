@@ -20,11 +20,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/new_version_chip.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/updater.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/account.dart';
 import 'package:pixez/models/board_info.dart';
@@ -80,11 +82,11 @@ class _SettingPageState extends State<SettingPage> {
         automaticallyImplyLeading: false,
         title: Text(I18n.of(context).setting),
         actions: [
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(
               Icons.palette,
             ),
-            tooltip: I18n.of(context).theme,
+            semanticLabel: I18n.of(context).theme,
             onPressed: () {
               Navigator.of(context).push(MaterialPageRoute(
                   builder: (context) => ThemePage()));
@@ -174,22 +176,20 @@ class _SettingPageState extends State<SettingPage> {
                                   ),
                                 ),
                                 if (accountStore.now!.mailAddress.isNotEmpty)
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.padded,
+                                  PaddedTextLink(
+                                    text: hideEmail
+                                        ? I18n.of(context).reveal
+                                        : I18n.of(context).hide,
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12.0,
                                     ),
+                                    visualDensity: VisualDensity.standard,
                                     onPressed: () {
                                       setState(() {
                                         hideEmail = !hideEmail;
                                       });
                                     },
-                                    child: Text(
-                                      hideEmail
-                                          ? I18n.of(context).reveal
-                                          : I18n.of(context).hide,
-                                    ),
                                   ),
                               ],
                             ),

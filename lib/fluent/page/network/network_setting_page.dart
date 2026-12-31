@@ -3,6 +3,7 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
@@ -10,6 +11,10 @@ import 'package:pixez/network/api_client.dart';
 import 'package:pixez/network/network_mode.dart';
 
 class NetworkSettingPage extends StatefulWidget {
+  final bool autoCheck;
+
+  const NetworkSettingPage({super.key, this.autoCheck = true});
+
   @override
   _NetworkSettingPageState createState() => _NetworkSettingPageState();
 }
@@ -29,7 +34,15 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
     editingController.addListener(() {
       host = editingController.text.toString();
     });
-    initNetCheck();
+    if (widget.autoCheck) {
+      initNetCheck();
+    }
+  }
+
+  @override
+  void dispose() {
+    editingController.dispose();
+    super.dispose();
   }
 
   initNetCheck() async {
@@ -98,7 +111,13 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
             subtitle: Text("Host:" + splashStore.host),
             trailing: _buildCheckIcon(imgStatus),
           ),
-          TextBox(controller: editingController),
+          PixezFluentTextFormBox(
+            controller: editingController,
+            label: I18n.of(context).custom_host,
+            placeholder: '210.140.139.137',
+            autocorrect: false,
+            enableSuggestions: false,
+          ),
           HyperlinkButton(
             onPressed: () {
               host = editingController.text;

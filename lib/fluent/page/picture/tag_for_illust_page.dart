@@ -1,6 +1,9 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/models/bookmark_detail.dart';
 import 'package:pixez/page/picture/tag_for_illust_store.dart';
 
@@ -54,9 +57,12 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
           padding: EdgeInsets.symmetric(horizontal: 16.0),
           child: Column(
             children: <Widget>[
-              TextBox(
+              PixezFluentTextFormBox(
                 controller: textEditingController,
-                suffix: IconButton(
+                label: I18n.of(context).tag,
+                placeholder: I18n.of(context).tag,
+                suffix: PixEzFluentIconButton(
+                  semanticLabel: I18n.of(context).add,
                   icon: Icon(FluentIcons.add),
                   onPressed: () {
                     final value = textEditingController.value.text.trim();
@@ -93,35 +99,11 @@ class _TagForIllustPageState extends State<TagForIllustPage> {
                                 );
                               },
                             )
-                          : Container(
-                              child: Container(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: <Widget>[
-                                    Container(
-                                      height: 50,
-                                    ),
-                                    Padding(
-                                      padding: const EdgeInsets.all(8.0),
-                                      child: Text(':(',
-                                          style: FluentTheme.of(context)
-                                              .typography
-                                              .title),
-                                    ),
-                                    HyperlinkButton(
-                                        onPressed: () {
-                                          _store.fetch();
-                                        },
-                                        child: Text(I18n.of(context).retry)),
-                                    Padding(
-                                      padding: const EdgeInsets.all(16.0),
-                                      child: Text('${_store.errorMessage}'),
-                                    )
-                                  ],
-                                ),
-                              ),
+                          : FluentErrorView(
+                              rawError: _store.errorMessage,
+                              onRetry: () {
+                                _store.fetch();
+                              },
                             ),
                     ),
             ],

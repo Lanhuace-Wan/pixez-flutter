@@ -17,6 +17,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mobx/mobx.dart';
 import 'package:pixez/models/error_message.dart';
 import 'package:pixez/main.dart';
@@ -27,6 +28,9 @@ import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 part 'illust_store.g.dart';
+
+@visibleForTesting
+void Function(int id)? debugOnIllustStoreCreate;
 
 class IllustStore = _IllustStoreBase with _$IllustStore;
 
@@ -51,6 +55,10 @@ abstract class _IllustStoreBase with Store {
   void dispose() {}
 
   _IllustStoreBase(this.id, this.illusts) {
+    assert(() {
+      debugOnIllustStoreCreate?.call(id);
+      return true;
+    }());
     isBookmark = illusts?.isBookmarked ?? false;
     state = illusts?.isBookmarked ?? isBookmark ? 2 : 0;
   }

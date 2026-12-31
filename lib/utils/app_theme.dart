@@ -64,16 +64,39 @@ class AppTheme {
     );
   }
 
-  /// Builds a unified Material Design 3 [ThemeData] for light, dark, and AMOLED
-  /// modes with identical component theme configurations.
+  /// Builds a Material Design 3 high-contrast [ColorScheme] (`contrastLevel: 1.0`)
+  /// from [dynamicScheme]'s primary seed (when dynamic color is active) or
+  /// [seedColor].
+  static ColorScheme buildHighContrastColorScheme({
+    required Color seedColor,
+    required Brightness brightness,
+    ColorScheme? dynamicScheme,
+  }) {
+    return ColorScheme.fromSeed(
+      seedColor: dynamicScheme?.primary ?? seedColor,
+      brightness: brightness,
+      contrastLevel: 1.0,
+    );
+  }
+
+  /// Builds a unified Material Design 3 [ThemeData] for light, dark, AMOLED,
+  /// and high-contrast modes with identical component theme configurations.
   static ThemeData buildTheme({
     required ColorScheme colorScheme,
     bool isAMOLED = false,
+    bool highContrast = false,
   }) {
-    final effectiveScheme =
-        colorScheme.brightness == Brightness.dark && isAMOLED
-        ? adaptAmoledColorScheme(colorScheme)
+    final baseScheme = highContrast
+        ? ColorScheme.fromSeed(
+            seedColor: colorScheme.primary,
+            brightness: colorScheme.brightness,
+            contrastLevel: 1.0,
+          )
         : colorScheme;
+    final effectiveScheme =
+        baseScheme.brightness == Brightness.dark && isAMOLED
+        ? adaptAmoledColorScheme(baseScheme)
+        : baseScheme;
 
     return ThemeData(
       brightness: effectiveScheme.brightness,

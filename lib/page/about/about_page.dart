@@ -27,6 +27,7 @@ import 'package:in_app_purchase_storekit/store_kit_wrappers.dart';
 import 'package:pixez/component/new_version_chip.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/page/about/contributors.dart';
 import 'package:pixez/page/about/thanks_list.dart';
 import 'package:pixez/page/about/update_page.dart';
@@ -286,7 +287,9 @@ class _AboutPageState extends State<AboutPage> {
                                     );
                                   } catch (e) {}
                                 },
-                                trailing: IconButton(
+                                trailing: PixEzIconButton(
+                                  semanticLabel:
+                                      I18n.of(context).go_to_project_address,
                                   icon: Icon(Icons.link),
                                   onPressed: () {
                                     try {

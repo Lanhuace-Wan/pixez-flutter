@@ -28,7 +28,7 @@ class SystemUiHelper {
     return SystemUiOverlayStyle(
       systemNavigationBarColor: Colors.transparent,
       systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarContrastEnforced: false,
+      systemNavigationBarContrastEnforced: true,
       statusBarColor: Colors.transparent,
       statusBarBrightness: brightness,
       statusBarIconBrightness: iconBrightness,

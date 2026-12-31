@@ -17,12 +17,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/pixez_default_header.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/fetcher.dart';
 import 'package:pixez/er/illust_cacher.dart';
@@ -66,6 +68,11 @@ final SplashStore splashStore = SplashStore();
 final Fetcher fetcher = new Fetcher();
 final FullScreenStore fullScreenStore = FullScreenStore();
 
+void configureEasyRefreshDefaults() {
+  EasyRefresh.defaultHeaderBuilder = PixezDefault.defaultHeader;
+  EasyRefresh.defaultFooterBuilder = PixezDefault.defaultFooter;
+}
+
 main(List<String> args) async {
   await Rhttp.init();
   await MmapCache.init();
@@ -88,6 +95,9 @@ main(List<String> args) async {
     SingleInstancePlugin.initialize();
   }
   await initFluent(args);
+  if (!Constants.isFluent) {
+    configureEasyRefreshDefaults();
+  }
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     await TrayManagerHelper.instance.init();
   }
@@ -143,6 +153,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
     super.initState();
     if (!Constants.isFluent) {
+      configureEasyRefreshDefaults();
       SystemUiHelper.restoreEdgeToEdge();
     }
     if (Platform.isIOS) WidgetsBinding.instance.addObserver(this);
@@ -168,18 +179,42 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           builder: (context) {
             ColorScheme lightColorScheme;
             ColorScheme darkColorScheme;
+            ColorScheme lightHighContrastColorScheme;
+            ColorScheme darkHighContrastColorScheme;
+            final Color seed = userSetting.seedColor;
             if (userSetting.useDynamicColor &&
                 lightDynamic != null &&
                 darkDynamic != null) {
               lightColorScheme = lightDynamic.harmonized();
               darkColorScheme = darkDynamic.harmonized();
+              lightHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.light,
+                    dynamicScheme: lightColorScheme,
+                  );
+              darkHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.dark,
+                    dynamicScheme: darkColorScheme,
+                  );
             } else {
-              Color primary = userSetting.seedColor;
-              lightColorScheme = ColorScheme.fromSeed(seedColor: primary);
+              lightColorScheme = ColorScheme.fromSeed(seedColor: seed);
               darkColorScheme = ColorScheme.fromSeed(
-                seedColor: primary,
+                seedColor: seed,
                 brightness: Brightness.dark,
               );
+              lightHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.light,
+                  );
+              darkHighContrastColorScheme =
+                  AppTheme.buildHighContrastColorScheme(
+                    seedColor: seed,
+                    brightness: Brightness.dark,
+                  );
             }
             if (userSetting.themeInitState != 1) {
               final loadingColorScheme = platformBrightness == Brightness.dark
@@ -230,6 +265,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               theme: AppTheme.buildTheme(colorScheme: lightColorScheme),
               darkTheme: AppTheme.buildTheme(
                 colorScheme: darkColorScheme,
+                isAMOLED: userSetting.isAMOLED,
+              ),
+              highContrastTheme: AppTheme.buildTheme(
+                colorScheme: lightHighContrastColorScheme,
+              ),
+              highContrastDarkTheme: AppTheme.buildTheme(
+                colorScheme: darkHighContrastColorScheme,
                 isAMOLED: userSetting.isAMOLED,
               ),
               localizationsDelegates: [

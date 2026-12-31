@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/board_info.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class BoardPage extends StatefulWidget {
   final List<BoardInfo> boardList;
@@ -73,7 +73,7 @@ class _BoardPageState extends State<BoardPage> {
                     HtmlWidget(
                       board.content,
                       onTapUrl: (url) {
-                        return launchUrl(Uri.parse(url));
+                        return launchExternalUrl(url);
                       },
                     ),
                   ],

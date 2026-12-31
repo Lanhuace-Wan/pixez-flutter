@@ -136,8 +136,6 @@ class _LightingListState extends State<LightingList> {
     super.dispose();
   }
 
-  bool backToTopVisible = false;
-
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -151,65 +149,51 @@ class _LightingListState extends State<LightingList> {
 
   Widget _buildWithoutHeader(context) {
     _store.pruneMutedIfNeeded();
-    return NotificationListener<ScrollNotification>(
-        onNotification: (ScrollNotification notification) {
-          if (widget.isNested == true) {
-            return true;
-          }
-          ScrollMetrics metrics = notification.metrics;
-          if (backToTopVisible == metrics.atEdge && mounted) {
-            setState(() {
-              backToTopVisible = !backToTopVisible;
-            });
-          }
-          return true;
-        },
-        child: EasyRefresh.builder(
-          controller: _refreshController,
-          header: PixezDefault.header(context),
-          footer: PixezDefault.footer(context),
-          scrollController: _scrollController,
-          onRefresh: () {
-            _store.fetch(force: true);
-          },
-          onLoad: () {
-            _store.fetchNext();
-          },
-          childBuilder: (context, physics) => LayoutBuilder(
-            builder: (context, constraints) => Observer(
-              builder: (context) {
-                final bottomPadding = fullScreenStore.fullscreen
-                    ? 0.0
-                    : MediaQuery.paddingOf(context).bottom;
-                return WaterfallFlow.builder(
-                  physics: physics,
-                  controller: widget.isNested ?? false
-                      ? null
-                      : _scrollController,
-                  padding: EdgeInsets.fromLTRB(
-                    5.0,
-                    5.0,
-                    5.0,
-                    5.0 + bottomPadding,
-                  ),
-                  itemCount: _store.iStores.length,
-                  itemBuilder: (context, index) {
-                    return _buildItem(index);
-                  },
-                  gridDelegate: AdaptiveGridHelper.buildGridDelegate(
-                    constraints.maxWidth,
-                    crossCount: userSetting.crossCount,
-                    hCrossCount: userSetting.hCrossCount,
-                    crossAdapt: userSetting.crossAdapt,
-                    hCrossAdapt: userSetting.hCrossAdapt,
-                    crossAdapterWidth: userSetting.crossAdapterWidth,
-                    hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
-                  ),
-                );
+    return EasyRefresh.builder(
+      controller: _refreshController,
+      header: PixezDefault.header(context),
+      footer: PixezDefault.footer(context),
+      scrollController: _scrollController,
+      onRefresh: () {
+        _store.fetch(force: true);
+      },
+      onLoad: () {
+        _store.fetchNext();
+      },
+      childBuilder: (context, physics) => LayoutBuilder(
+        builder: (context, constraints) => Observer(
+          builder: (context) {
+            final bottomPadding = fullScreenStore.fullscreen
+                ? 0.0
+                : MediaQuery.paddingOf(context).bottom;
+            return WaterfallFlow.builder(
+              physics: physics,
+              controller:
+                  widget.isNested ?? false ? null : _scrollController,
+              padding: EdgeInsets.fromLTRB(
+                5.0,
+                5.0,
+                5.0,
+                5.0 + bottomPadding,
+              ),
+              itemCount: _store.iStores.length,
+              itemBuilder: (context, index) {
+                return _buildItem(index);
               },
-            ),
-          ),
-        ));
+              gridDelegate: AdaptiveGridHelper.buildGridDelegate(
+                constraints.maxWidth,
+                crossCount: userSetting.crossCount,
+                hCrossCount: userSetting.hCrossCount,
+                crossAdapt: userSetting.crossAdapt,
+                hCrossAdapt: userSetting.hCrossAdapt,
+                crossAdapterWidth: userSetting.crossAdapterWidth,
+                hCrossAdapterWidth: userSetting.hCrossAdapterWidth,
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   bool needToBan(Illusts illust) {
@@ -300,29 +284,19 @@ class _LightingListState extends State<LightingList> {
   }
 
   Widget _buildWithHeader(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (ScrollNotification notification) {
-        ScrollMetrics metrics = notification.metrics;
-        if (backToTopVisible == metrics.atEdge && mounted) {
-          setState(() {
-            backToTopVisible = !backToTopVisible;
-          });
-        }
-        return true;
+    return EasyRefresh.builder(
+      controller: _refreshController,
+      scrollController: _scrollController,
+      header: PixezDefault.header(context),
+      footer:
+          PixezDefault.footer(context, position: IndicatorPosition.locator),
+      onRefresh: () {
+        _store.fetch(force: true);
       },
-      child: EasyRefresh.builder(
-        controller: _refreshController,
-        scrollController: _scrollController,
-        header: PixezDefault.header(context),
-        footer:
-            PixezDefault.footer(context, position: IndicatorPosition.locator),
-        onRefresh: () {
-          _store.fetch(force: true);
-        },
-        onLoad: () {
-          _store.fetchNext();
-        },
-        childBuilder: ((context, physics) {
+      onLoad: () {
+        _store.fetchNext();
+      },
+      childBuilder: ((context, physics) {
           return LayoutBuilder(
             builder: (context, constraints) => Observer(
               builder: (context) {
@@ -363,7 +337,6 @@ class _LightingListState extends State<LightingList> {
             ),
           );
         }),
-      ),
     );
   }
 

@@ -16,7 +16,8 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
@@ -40,6 +41,7 @@ import 'package:pixez/fluent/page/user/detail/user_detail.dart';
 import 'package:pixez/fluent/page/user/works/works_page.dart';
 import 'package:pixez/fluent/page/zoom/zoom_page.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
@@ -61,39 +63,18 @@ class UsersPage extends StatefulWidget {
 class _UsersPageState extends State<UsersPage>
     with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
   late UserStore userStore;
-  late ScrollController _scrollController;
-  bool backToTopVisible = false;
   BookmarkPageMethodRelay _bookmarkPageMethodRelay = BookmarkPageMethodRelay();
 
   @override
   void initState() {
     userStore = widget.userStore ?? UserStore(widget.id, null, null);
-    _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      if (_scrollController.hasClients) {
-        if (_scrollController.offset > 100) {
-          if (!backToTopVisible) {
-            setState(() {
-              backToTopVisible = true;
-            });
-          }
-        } else {
-          if (backToTopVisible) {
-            setState(() {
-              backToTopVisible = false;
-            });
-          }
-        }
-      }
-    });
     super.initState();
     userStore.firstFetch();
-    muteStore.fetchBanUserIds();
+    muteStore.ensureBanUserIdsLoaded();
   }
 
   @override
   void dispose() {
-    _scrollController.dispose();
     super.dispose();
   }
 
@@ -104,33 +85,30 @@ class _UsersPageState extends State<UsersPage>
     super.build(context);
     return Observer(
       builder: (_) {
-        if (muteStore.banUserIds.isNotEmpty) {
-          if (muteStore.banUserIds
-              .map((element) => int.parse(element.userId!))
-              .contains(widget.id)) {
-            return ScaffoldPage(
-              content: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text('X_X'),
-                    Text('${widget.id}'),
-                    FilledButton(
-                      child: Text(I18n.of(context).shielding_settings),
-                      onPressed: () {
-                        Leader.push(
-                          context,
-                          ShieldPage(),
-                          icon: Icon(FluentIcons.settings),
-                          title: Text(I18n.of(context).shielding_settings),
-                        );
-                      },
-                    ),
-                  ],
-                ),
+        muteStore.revision;
+        if (muteStore.isUserMuted(widget.id)) {
+          return ScaffoldPage(
+            content: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Text('X_X'),
+                  Text('${widget.id}'),
+                  FilledButton(
+                    child: Text(I18n.of(context).shielding_settings),
+                    onPressed: () {
+                      Leader.push(
+                        context,
+                        ShieldPage(),
+                        icon: Icon(FluentIcons.settings),
+                        title: Text(I18n.of(context).shielding_settings),
+                      );
+                    },
+                  ),
+                ],
               ),
-            );
-          }
+            ),
+          );
         }
 
         if (userStore.errorMessage != null) {
@@ -279,8 +257,9 @@ class _UsersPageState extends State<UsersPage>
                               'painter:${userStore.userDetail?.user.name ?? ''}\npid:${widget.id}',
                         ),
                       );
-                      BotToast.showText(
-                        text: I18n.of(context).copied_to_clipboard,
+                      Toaster.showText(
+                        I18n.of(context).copied_to_clipboard,
+                        severity: ToastSeverity.success,
                       );
                     },
                   ),
@@ -323,7 +302,8 @@ class _UsersPageState extends State<UsersPage>
                   style: FluentTheme.of(context).typography.subtitle,
                 ),
               ),
-              IconButton(
+              PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).followed,
                 onPressed: () {
                   Leader.push(
                     context,
@@ -358,10 +338,12 @@ class _UsersPageState extends State<UsersPage>
       if (int.parse(accountStore.now!.userId) != widget.id) {
         userStore.follow(needPrivate: false);
       } else {
+        const msg = 'Who is the most beautiful person in the world?';
+        announceFluentInfoBar(context, msg);
         displayInfoBar(
           context,
           builder: (context, VoidCallback) => InfoBar(
-            title: Text('Who is the most beautiful person in the world?'),
+            title: Semantics(liveRegion: true, child: const Text(msg)),
           ),
         );
       }
@@ -470,7 +452,11 @@ class _UsersPageState extends State<UsersPage>
       );
       final bytes = await result.file.readAsBytes();
       await DocumentPlugin.save(bytes, "${widget.id}_bg.jpg");
-      BotToast.showText(text: I18n.of(context).saved);
+      if (!mounted) return;
+      Toaster.showText(
+        I18n.of(context).saved,
+        severity: ToastSeverity.success,
+      );
     } catch (e) {
       print(e);
     }
@@ -503,9 +489,10 @@ class _UsersPageState extends State<UsersPage>
       );
       await dio.download(sourceUrl, tempFile, deleteOnError: true);
       File file = File(tempFile);
-      if (file.existsSync()) {
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
         await saveStore.saveToGallery(
-          file.readAsBytesSync(),
+          bytes,
           Illusts(
             user: User(
               id: userStore.userDetail!.user.id,
@@ -542,9 +529,18 @@ class _UsersPageState extends State<UsersPage>
           ),
           fileName,
         );
-        BotToast.showText(text: I18n.of(context).complete);
-      } else
-        BotToast.showText(text: I18n.of(context).failed);
+        if (mounted) {
+          Toaster.showText(
+            I18n.of(context).complete,
+            severity: ToastSeverity.success,
+          );
+        }
+      } else if (mounted) {
+        Toaster.showText(
+          I18n.of(context).failed,
+          severity: ToastSeverity.error,
+        );
+      }
     } catch (e) {
       print(e);
     }

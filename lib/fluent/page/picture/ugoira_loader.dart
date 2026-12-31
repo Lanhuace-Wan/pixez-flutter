@@ -20,6 +20,7 @@ import 'package:pixez/fluent/component/context_menu.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/component/ugoira_painter.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/page/picture/ugoira_store.dart';
 
@@ -96,36 +97,24 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Semantics(
-                          button: true,
+                        PixEzFluentIconButton(
+                          semanticLabel: playPauseLabel,
                           toggled: isPaused,
-                          label: playPauseLabel,
-                          child: Tooltip(
-                            message: playPauseLabel,
-                            child: IconButton(
-                              icon: Icon(
-                                isPaused
-                                    ? FluentIcons.play
-                                    : FluentIcons.pause,
-                                color: Colors.white,
-                              ),
-                              onPressed: _store.togglePause,
-                            ),
+                          icon: Icon(
+                            isPaused
+                                ? FluentIcons.play
+                                : FluentIcons.pause,
+                            color: Colors.white,
                           ),
+                          onPressed: _store.togglePause,
                         ),
-                        Semantics(
-                          button: true,
-                          label: stopLabel,
-                          child: Tooltip(
-                            message: stopLabel,
-                            child: IconButton(
-                              icon: const Icon(
-                                FluentIcons.stop,
-                                color: Colors.white,
-                              ),
-                              onPressed: _store.stop,
-                            ),
+                        PixEzFluentIconButton(
+                          semanticLabel: stopLabel,
+                          icon: const Icon(
+                            FluentIcons.stop,
+                            color: Colors.white,
                           ),
+                          onPressed: _store.stop,
                         ),
                       ],
                     ),
@@ -189,7 +178,8 @@ class _UgoiraLoaderState extends State<UgoiraLoader> {
                 child: Container(
                   height: 72.0,
                   width: 72.0,
-                  child: IconButton(
+                  child: PixEzFluentIconButton(
+                      semanticLabel: I18n.of(context).play,
                       icon: Icon(FluentIcons.play),
                       onPressed: () {
                         _store.downloadAndUnzip();

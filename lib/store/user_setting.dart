@@ -39,11 +39,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 part 'user_setting.g.dart';
 
+const double kDefaultNovelFontsize = 16.0;
 const double kMinNovelFontsize = 12.0;
 const double kMaxNovelFontsize = 32.0;
 
 double clampNovelFontsize(double v) {
-  if (v.isNaN || v.isInfinite) return 16.0;
+  if (v.isNaN || v.isInfinite) return kDefaultNovelFontsize;
   return v.clamp(kMinNovelFontsize, kMaxNovelFontsize).toDouble();
 }
 
@@ -501,17 +502,35 @@ abstract class _UserSetting with Store {
     fetcher.start(pictureSource!);
   }
 
+  @visibleForTesting
+  Future<void> Function()? debugGeneratePixivCache;
+
+  @visibleForTesting
+  Future<void> Function()? debugCreateOAuthDioClient;
+
+  @visibleForTesting
+  Future<void> Function()? debugCreateApiDioClient;
+
+  @visibleForTesting
+  Future<void> applyNetworkClientsForTest({
+    bool echOnly = false,
+    bool force = false,
+  }) => _applyNetworkClients(echOnly: echOnly, force: force);
+
   Future<void> _applyNetworkClients({
     bool echOnly = false,
     bool force = false,
   }) async {
-    if (!echOnly) await PixivImage.generatePixivCache();
-    if (force || !echOnly || oauthNetworkMode == NetworkMode.ech) {
-      await oAuthClient.createDioClient();
-    }
-    if (force || !echOnly || networkMode == NetworkMode.ech) {
-      await apiClient.createDioClient();
-    }
+    final tasks = <Future<void>>[
+      if (!echOnly)
+        (debugGeneratePixivCache ?? PixivImage.generatePixivCache)(),
+      if (force || !echOnly || oauthNetworkMode == NetworkMode.ech)
+        (debugCreateOAuthDioClient ?? oAuthClient.createDioClient)(),
+      if (force || !echOnly || networkMode == NetworkMode.ech)
+        (debugCreateApiDioClient ?? apiClient.createDioClient)(),
+    ];
+    if (tasks.isEmpty) return;
+    await Future.wait(tasks);
   }
 
   Future<void> _updateNetworkSettings(Future<void> Function() update) {

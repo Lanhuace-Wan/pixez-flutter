@@ -16,7 +16,7 @@
 
 import 'dart:ffi';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/clipboard_plugin.dart';
@@ -91,16 +91,36 @@ class _IllustCardState extends State<IllustCard> {
             builder: (context) {
               switch (store.state) {
                 case 0:
-                  return Icon(FluentIcons.heart);
+                  return const Icon(FluentIcons.heart);
                 case 1:
-                  return Icon(FluentIcons.heart_fill);
+                  if (MediaQuery.disableAnimationsOf(context)) {
+                    return const Icon(FluentIcons.clock, size: 16);
+                  }
+                  return const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: ProgressRing(strokeWidth: 2),
+                  );
                 default:
                   return Icon(FluentIcons.heart_fill, color: Colors.red);
               }
             },
           ),
-          text: Text(I18n.of(context).bookmark),
+          text: Observer(
+            builder: (context) {
+              final label = switch (store.state) {
+                1 => I18n.of(context).bookmarking,
+                2 => I18n.of(context).bookmarked,
+                _ => I18n.of(context).bookmark,
+              };
+              return Semantics(
+                toggled: store.state == 2,
+                child: Text(label),
+              );
+            },
+          ),
           onPressed: () async {
+            if (store.state == 1) return;
             await _onStar();
           },
         ),
@@ -137,15 +157,32 @@ class _IllustCardState extends State<IllustCard> {
     );
   }
 
+  String _shieldedCardLabel(BuildContext context) {
+    final title = store.illusts?.title.trim() ?? '';
+    final artist = store.illusts?.user.name.trim() ?? '';
+    final parts = <String>[
+      I18n.of(context).no_h,
+      if (title.isNotEmpty) title,
+      if (artist.isNotEmpty) artist,
+    ];
+    return parts.join(', ');
+  }
+
   Widget _build(BuildContext context) {
     if (userSetting.hIsNotAllow) {
       final iR18 = store.illusts?.tags.indexWhere(
         (I) => I.name.startsWith('R-18'),
       );
       if (iR18 != null && iR18 != -1) {
+        final shieldedLabel = _shieldedCardLabel(context);
         return PixEzButton(
+          semanticLabel: shieldedLabel,
+          toolTips: shieldedLabel,
           onPressed: () => _buildTap(context),
-          child: Image.asset(Constants.no_h),
+          child: Image.asset(
+            Constants.no_h,
+            excludeFromSemantics: true,
+          ),
         );
       }
     }
@@ -219,6 +256,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               store.illusts!.imageUrls.squareMedium,
               fit: BoxFit.fitWidth,
+              excludeFromSemantics: true,
             ),
           )
         : NullHero(
@@ -226,6 +264,7 @@ class _IllustCardState extends State<IllustCard> {
             child: PixivImage(
               store.illusts!.imageUrls.medium,
               fit: BoxFit.fitWidth,
+              excludeFromSemantics: true,
             ),
           );
   }
@@ -281,6 +320,9 @@ class _IllustCardState extends State<IllustCard> {
 
   Widget _buildAnimationWraper(BuildContext context, Widget child) {
     return PixEzButton(
+      semanticLabel: store.illusts?.title.isNotEmpty == true
+          ? store.illusts!.title
+          : I18n.of(context).illust,
       child: child,
       onPressed: () {
         _buildInkTap(context, tag);
@@ -335,8 +377,9 @@ class _IllustCardState extends State<IllustCard> {
     if (success && userSetting.followAfterStar) {
       bool followSuccess = await store.followAfterStar();
       if (followSuccess) {
-        BotToast.showText(
-          text: "${store.illusts!.user.name} ${I18n.of(context).followed}",
+        Toaster.showText(
+          "${store.illusts!.user.name} ${I18n.of(context).followed}",
+          severity: ToastSeverity.success,
         );
       }
     }
@@ -376,13 +419,13 @@ class _IllustCardState extends State<IllustCard> {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: GestureDetector(
-              child: Observer(
-                builder: (_) {
-                  return StarIcon(state: store.state);
-                },
-              ),
-              onTap: _onStar,
+            child: Observer(
+              builder: (_) {
+                return StarIcon(
+                  state: store.state,
+                  onTap: _onStar,
+                );
+              },
             ),
           ),
         ],

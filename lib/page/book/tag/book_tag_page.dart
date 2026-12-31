@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -52,7 +53,8 @@ class _BookTagPageState extends State<BookTagPage>
         builder: (context) {
           return Scaffold(
             appBar: AppBar(
-              leading: IconButton(
+              leading: PixEzIconButton(
+                semanticLabel: I18n.of(context).close,
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   setState(() {
@@ -62,7 +64,8 @@ class _BookTagPageState extends State<BookTagPage>
               ),
               title: Text(I18n.of(context).favorited_tag),
               actions: [
-                IconButton(
+                PixEzIconButton(
+                  semanticLabel: I18n.of(context).save,
                   icon: const Icon(Icons.save),
                   onPressed: () {
                     setState(() {
@@ -126,12 +129,25 @@ class _BookTagPageState extends State<BookTagPage>
             ],
           ),
           actions: [
-            IconButton(
+            PixEzIconButton(
+              semanticLabel: I18n.of(context).edit,
               icon: const Icon(Icons.edit),
               onPressed: () {
                 setState(() {
                   edit = true;
                 });
+              },
+            ),
+            Builder(
+              builder: (context) {
+                return PixEzIconButton(
+                  semanticLabel:
+                      MaterialLocalizations.of(context).openAppDrawerTooltip,
+                  icon: const Icon(Icons.menu),
+                  onPressed: () {
+                    Scaffold.of(context).openEndDrawer();
+                  },
+                );
               },
             ),
           ],
@@ -142,19 +158,33 @@ class _BookTagPageState extends State<BookTagPage>
               word: j,
             )
         ]),
-        endDrawer: Drawer(
-          child: ListView(
-            children: [
-              for (var j in bookTagStore.bookTagList)
-                ListTile(
-                  title: Text(j),
-                  onTap: () {
-                    _tabController
-                        .animateTo(bookTagStore.bookTagList.indexOf(j));
-                  },
-                )
-            ],
-          ),
+        endDrawer: AnimatedBuilder(
+          animation: _tabController,
+          builder: (context, _) {
+            return NavigationDrawer(
+              selectedIndex: _tabController.index,
+              onDestinationSelected: (index) {
+                HapticUtil.selectionClick();
+                _tabController.animateTo(index);
+                Navigator.of(context).pop();
+              },
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 16, 16, 10),
+                  child: Text(
+                    I18n.of(context).favorited_tag,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                for (final tag in bookTagStore.bookTagList)
+                  NavigationDrawerDestination(
+                    icon: const Icon(Icons.label_outline),
+                    selectedIcon: const Icon(Icons.label),
+                    label: Text(tag),
+                  ),
+              ],
+            );
+          },
         ),
       );
     });

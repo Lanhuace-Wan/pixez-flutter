@@ -19,6 +19,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/sort_group.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -61,19 +62,14 @@ class _NewIllustPageState extends State<NewIllustPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return Column(
       children: [
-        LightingList(
-          source: futureGet,
-          scrollController: _scrollController,
-          header: Container(
-            height: 45.0,
-          ),
-          portal: "new",
-        ),
-        Align(
-          alignment: Alignment.topCenter,
+        Material(
+          color: Theme.of(context).colorScheme.surface,
           child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+            alignment: Alignment.center,
             child: SortGroup(
               onChange: (index) {
                 if (index == 0)
@@ -105,7 +101,14 @@ class _NewIllustPageState extends State<NewIllustPage> {
               ],
             ),
           ),
-        )
+        ),
+        Expanded(
+          child: LightingList(
+            source: futureGet,
+            scrollController: _scrollController,
+            portal: "new",
+          ),
+        ),
       ],
     );
   }
@@ -114,7 +117,8 @@ class _NewIllustPageState extends State<NewIllustPage> {
     return Container(
         child: Align(
       alignment: Alignment.centerRight,
-      child: IconButton(
+      child: PixEzIconButton(
+          semanticLabel: I18n.of(context).filter,
           icon: Icon(Icons.list),
           onPressed: () {
             showModalBottomSheet(

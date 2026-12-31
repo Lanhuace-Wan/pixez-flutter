@@ -20,6 +20,7 @@ import 'package:pixez/er/toaster.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/constants.dart';
+import 'package:pixez/er/external_url_launcher.dart';
 import 'package:pixez/er/fluent_leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/er/pixivision_uri.dart';
@@ -37,7 +38,6 @@ import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/soup/soup_page.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 class Leader {
   static Future<void> pushUntilHome(BuildContext context) async {
@@ -110,11 +110,14 @@ class Leader {
         return true;
       }
     }
-    if (link.host == "pixiv.me") {
+    final validatedPixivMeUri = link.host.toLowerCase() == "pixiv.me"
+        ? validateExternalUri(link)
+        : null;
+    if (validatedPixivMeUri != null) {
       try {
         Toaster.showText("Pixiv me...");
         var dio = Dio();
-        Response response = await dio.getUri(link);
+        Response response = await dio.getUri(validatedPixivMeUri);
         if (response.isRedirect == true) {
           Uri source = response.realUri;
           LPrinter.d("here we go pixiv me:" + source.toString());
@@ -122,7 +125,7 @@ class Leader {
         }
       } catch (e) {
         try {
-          launchUrlString(link.toString());
+          await launchExternalUri(validatedPixivMeUri);
         } catch (e) {}
       }
       return true;
@@ -149,7 +152,7 @@ class Leader {
             response.data,
           ).response;
           final user = accountResponse.user;
-          AccountProvider accountProvider = new AccountProvider();
+          final accountProvider = accountStore.accountProvider;
           await accountProvider.open();
           var accountPersist = AccountPersist(
             userId: user.id,
@@ -178,7 +181,7 @@ class Leader {
           link.host.contains("novel")) {
         return _parseUriContent(context, link);
       }
-    } else if (link.scheme.contains("http")) {
+    } else if (link.scheme == "http" || link.scheme == "https") {
       return _parseUriContent(context, link);
     } else if (link.scheme == "pixez") {
       return _parseUriContent(context, link);

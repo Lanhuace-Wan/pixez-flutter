@@ -17,12 +17,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:pixez/component/app_state_view.dart';
+import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/selectable_html.dart';
@@ -30,6 +33,7 @@ import 'package:pixez/er/leader.dart';
 import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_tag.dart';
 import 'package:pixez/models/novel_recom_response.dart';
@@ -101,26 +105,16 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
 
   static const double _maxReadingWidth = 680.0;
   static const double _bodyLineHeight = 1.65;
-  TextStyle? _textStyle;
 
   @override
   Widget build(BuildContext context) {
     return Observer(
       builder: (context) {
-        _textStyle = Theme.of(context).textTheme.bodyLarge!.copyWith(
-          fontSize: clampNovelFontsize(userSetting.novelFontsize),
-          height: _bodyLineHeight,
-        );
         if (_novelStore.errorMessage != null) {
           return _buildErrorContent(context);
         }
         if (_novelStore.novelTextResponse != null &&
             _novelStore.novel != null) {
-          _textStyle =
-              _textStyle ??
-              Theme.of(
-                context,
-              ).textTheme.bodyLarge!.copyWith(height: _bodyLineHeight);
           if (_controller == null) {
             LPrinter.d("init Controller ${_novelStore.bookedOffset}");
             _controller = ScrollController(
@@ -137,7 +131,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         }
         return Scaffold(
           appBar: AppBar(),
-          body: Container(child: Center(child: CircularProgressIndicator())),
+          body: const AppLoadingView(),
         );
       },
     );
@@ -147,33 +141,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Center(
-                  child: Text(
-                    ':(',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () {
-                _novelStore.fetch();
-              },
-              child: Text(I18n.of(context).retry),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text('${_novelStore.errorMessage}'),
-            ),
-          ],
+        child: AppErrorView(
+          rawError: _novelStore.errorMessage,
+          onRetry: () {
+            _novelStore.fetch();
+          },
         ),
       ),
     );
@@ -219,8 +191,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     final colorScheme = Theme.of(context).colorScheme;
     return AppBar(
       scrolledUnderElevation: 3.0,
-      leading: IconButton(
-        tooltip: I18n.of(context).back,
+      leading: PixEzIconButton(
+        semanticLabel: I18n.of(context).back,
         icon: const Icon(Icons.arrow_back),
         onPressed: () {
           Navigator.of(context).pop();
@@ -233,10 +205,11 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       ),
       actions: <Widget>[
         NovelBookmarkButton(novel: _novelStore.novel!),
-        IconButton(
-          tooltip: _novelStore.positionBooked
+        PixEzIconButton(
+          semanticLabel: _novelStore.positionBooked
               ? I18n.of(context).saved
               : I18n.of(context).history,
+          toggled: _novelStore.positionBooked,
           onPressed: () {
             if (_novelStore.positionBooked)
               _novelStore.deleteBookPosition();
@@ -250,8 +223,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         ),
         Builder(
           builder: (context) {
-            return IconButton(
-              tooltip: I18n.of(context).more,
+            return PixEzIconButton(
+              semanticLabel: I18n.of(context).more,
               icon: const Icon(Icons.more_vert),
               onPressed: () {
                 _showMessage(context);
@@ -268,6 +241,8 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     int index,
     List<NovelSpansData> spanDatas,
   ) {
+    final spanData = spanDatas[index];
+    final isNormalSpan = spanData.type == NovelSpansType.normal;
     return _wrapReadingColumn(
       SelectionArea(
         onSelectionChanged: (value) {
@@ -276,18 +251,25 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         contextMenuBuilder: (context, editableTextState) {
           return _buildSelectionMenu(editableTextState, context);
         },
-        child: Text.rich(
-          novelSpansGenerator.novelSpansDatatoInlineSpan(
-            context,
-            spanDatas[index],
-          ),
-          style: _textStyle,
-          textHeightBehavior: const TextHeightBehavior(
-            applyHeightToLastDescent: true,
-          ),
+        child: Observer(
+          builder: (context) {
+            final textStyle = Theme.of(context).textTheme.bodyLarge!.copyWith(
+              fontSize: clampNovelFontsize(userSetting.novelFontsize),
+              height: _bodyLineHeight,
+            );
+            return Text.rich(
+              novelSpansGenerator.novelSpansDatatoInlineSpan(context, spanData),
+              style: textStyle,
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToLastDescent: true,
+              ),
+            );
+          },
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      padding: isNormalSpan
+          ? const EdgeInsets.symmetric(horizontal: 16.0)
+          : const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
     );
   }
 
@@ -385,17 +367,24 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
             ),
           ),
           if (_novelStore.novel?.series.id != null)
-            InkWell(
-              onTap: () {
+            PaddedTextLink(
+              text:
+                  "${I18n.of(context).series}: ${_novelStore.novel!.series.title}",
+              style: Theme.of(context).textTheme.titleSmall,
+              textAlign: TextAlign.center,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12.0,
+                vertical: 12.0,
+              ),
+              visualDensity: VisualDensity.standard,
+              borderRadius: BorderRadius.circular(8),
+              onPressed: () {
                 Leader.push(
                   context,
                   NovelSeriesPage(_novelStore.novel!.series.id!),
                 );
               },
-              child: Text(
-                "Series:${_novelStore.novel!.series.title}",
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
             ),
           //MARK DETAIL NUM,
           _buildNumItem(_novelStore.novel!),
@@ -497,11 +486,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     await showModalBottomSheet(
       context: context,
       useSafeArea: true,
+      showDragHandle: true,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setB) {
             final currentFontSize = clampNovelFontsize(
-              _textStyle?.fontSize ?? userSetting.novelFontsize,
+              userSetting.novelFontsize,
             );
             final roundedSize = currentFontSize.round();
             return SafeArea(
@@ -514,6 +504,27 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            I18n.of(context).setting,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setB(() {
+                              userSetting.setNovelFontsizeWithoutSave(
+                                kDefaultNovelFontsize,
+                              );
+                            });
+                          },
+                          child: Text(I18n.of(context).reset_to_default),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisSize: MainAxisSize.max,
                       children: [
@@ -536,11 +547,10 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                             onChanged: (v) {
                               final clamped = clampNovelFontsize(v);
                               setB(() {
-                                _textStyle = _textStyle!.copyWith(
-                                  fontSize: clamped,
+                                userSetting.setNovelFontsizeWithoutSave(
+                                  clamped,
                                 );
                               });
-                              userSetting.setNovelFontsizeWithoutSave(clamped);
                             },
                           ),
                         ),
@@ -555,51 +565,94 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       },
     );
     await userSetting.setNovelFontsize(
-      clampNovelFontsize(_textStyle?.fontSize ?? userSetting.novelFontsize),
+      clampNovelFontsize(userSetting.novelFontsize),
     );
   }
 
-  Future _longPressTag(BuildContext context, Tag f) async {
-    switch (await showDialog(
+  Future<void> _longPressTag(BuildContext context, Tag f) async {
+    final action = await showDialog<String>(
       context: context,
-      builder: (BuildContext context) {
-        return SimpleDialog(
-          title: Text(f.name),
-          children: <Widget>[
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context, 0);
-              },
-              child: Text(I18n.of(context).ban),
-            ),
-            SimpleDialogOption(
-              onPressed: () {
-                Navigator.pop(context, 2);
-              },
-              child: Text(I18n.of(context).copy),
+      builder: (BuildContext dialogContext) {
+        final l10n = I18n.of(dialogContext);
+        final colorScheme = Theme.of(dialogContext).colorScheme;
+        return AlertDialog(
+          title: Text('#${f.name}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.copy),
+                title: Text(l10n.copy),
+                onTap: () => Navigator.of(dialogContext).pop('copy'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.block, color: colorScheme.error),
+                title: Text(l10n.ban),
+                onTap: () => Navigator.of(dialogContext).pop('ban'),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.cancel),
             ),
           ],
         );
       },
-    )) {
-      case 0:
-        {
-          await muteStore.insertBanTag(
-            BanTagPersist(name: f.name, translateName: f.translatedName ?? ""),
-          );
-          Navigator.of(context).pop();
+    );
+    if (!mounted) return;
+    final l10n = I18n.of(this.context);
+    if (action == 'ban') {
+      final confirmed = await showMd3DestructiveConfirmDialog(
+        context: this.context,
+        title: l10n.ban,
+        content: l10n.mute_tag_confirm(f.name),
+        confirmLabel: l10n.ban,
+      );
+      if (!confirmed || !mounted) return;
+      final banTag = BanTagPersist(
+        name: f.name,
+        translateName: f.translatedName ?? "",
+      );
+      await muteStore.insertBanTag(banTag);
+      if (!mounted) return;
+      int? insertedId = banTag.id;
+      if (insertedId == null) {
+        for (final item in muteStore.banTags.reversed) {
+          if (item.name == f.name && item.id != null) {
+            insertedId = item.id;
+            break;
+          }
         }
-        break;
-      case 2:
-        {
-          await Clipboard.setData(ClipboardData(text: f.name));
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              duration: Duration(seconds: 1),
-              content: Text(I18n.of(context).copied_to_clipboard),
-            ),
-          );
-        }
+      }
+      final messenger = ScaffoldMessenger.of(this.context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(l10n.shield_message(f.name)),
+          action: insertedId != null
+              ? SnackBarAction(
+                  label: l10n.undo,
+                  onPressed: () {
+                    muteStore.deleteBanTag(insertedId!);
+                  },
+                )
+              : null,
+        ),
+      );
+    } else if (action == 'copy') {
+      await Clipboard.setData(ClipboardData(text: f.name));
+      if (!mounted) return;
+      ScaffoldMessenger.of(this.context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 1),
+          content: Text(l10n.copied_to_clipboard),
+        ),
+      );
     }
   }
 
@@ -655,6 +708,13 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
   Widget _buildNumItem(Novel novel) {
     final textLength =
         _novelStore.novelTextResponse?.text.length ?? novel.textLength;
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final countStyle = labelStyle?.copyWith(
+      color: theme.colorScheme.primary,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Wrap(
@@ -662,27 +722,18 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         spacing: 2,
         runSpacing: 4,
         children: [
-          Text(I18n.of(context).total_bookmark),
-          Text(
-            "${novel.totalBookmarks}",
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
-          ),
+          Text(I18n.of(context).total_bookmark, style: labelStyle),
+          Text("${novel.totalBookmarks}", style: countStyle),
           Padding(
             padding: const EdgeInsets.only(left: 8.0),
-            child: Text(I18n.of(context).total_view),
+            child: Text(I18n.of(context).total_view, style: labelStyle),
           ),
-          Text(
-            "${novel.totalView}",
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
-          ),
+          Text("${novel.totalView}", style: countStyle),
           Padding(
             padding: const EdgeInsets.only(left: 8.0),
-            child: Text(I18n.of(context).text),
+            child: Text(I18n.of(context).text, style: labelStyle),
           ),
-          Text(
-            "$textLength",
-            style: TextStyle(color: Theme.of(context).colorScheme.primary),
-          ),
+          Text("$textLength", style: countStyle),
         ],
       ),
     );
@@ -693,7 +744,12 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (context) {
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final sectionHeaderStyle = theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        );
         return SafeArea(
           top: false,
           child: Column(
@@ -709,7 +765,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
                     id: _novelStore.novel!.user.id,
                     size: Size(40, 40),
                     onTap: () {
-                      Navigator.of(context).push(
+                      Navigator.of(sheetContext).push(
                         MaterialPageRoute(
                           builder: (context) {
                             return NovelUsersPage(
@@ -724,43 +780,51 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(I18n.of(context).pre),
+                child: Text(
+                  I18n.of(sheetContext).pre,
+                  style: sectionHeaderStyle,
+                ),
               ),
               buildListTile(
                 _novelStore.novelTextResponse!.seriesNavigation?.prevNovel,
+                sheetContext: sheetContext,
               ),
-              Divider(),
+              const Divider(),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(I18n.of(context).next),
+                child: Text(
+                  I18n.of(sheetContext).next,
+                  style: sectionHeaderStyle,
+                ),
               ),
               buildListTile(
                 _novelStore.novelTextResponse!.seriesNavigation?.nextNovel,
+                sheetContext: sheetContext,
               ),
               if (Platform.isAndroid)
                 ListTile(
-                  title: Text(I18n.of(context).export),
-                  leading: Icon(Icons.folder_zip),
+                  title: Text(I18n.of(sheetContext).export),
+                  leading: const Icon(Icons.folder_zip),
                   onTap: () {
                     _export();
                   },
                 ),
               ListTile(
-                title: Text(I18n.of(context).setting),
-                leading: Icon(Icons.settings),
+                title: Text(I18n.of(sheetContext).setting),
+                leading: const Icon(Icons.settings),
                 onTap: () {
-                  Navigator.of(context).pop();
-                  _showSettings(context);
+                  Navigator.of(sheetContext).pop();
+                  _showSettings(this.context);
                 },
               ),
               Builder(
-                builder: (context) {
+                builder: (tileContext) {
                   return ListTile(
-                    title: Text(I18n.of(context).share),
-                    leading: Icon(Icons.share),
+                    title: Text(I18n.of(tileContext).share),
+                    leading: const Icon(Icons.share),
                     onTap: () {
-                      Navigator.of(context).pop();
-                      final box = context.findRenderObject() as RenderBox?;
+                      Navigator.of(sheetContext).pop();
+                      final box = tileContext.findRenderObject() as RenderBox?;
                       final pos = box != null
                           ? box.localToGlobal(Offset.zero) & box.size
                           : null;
@@ -791,7 +855,7 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
     );
   }
 
-  Widget buildListTile(PrevNovel? series) {
+  Widget buildListTile(PrevNovel? series, {BuildContext? sheetContext}) {
     if (series == null) {
       return ListTile(
         enabled: false,
@@ -805,76 +869,108 @@ class _NovelViewerPageState extends State<NovelViewerPage> {
         overflow: TextOverflow.ellipsis,
       ),
       enabled: series.viewable,
-      onTap: series.viewable ? () => _openSeriesNovel(series) : null,
+      onTap: series.viewable
+          ? () {
+              if (sheetContext != null) {
+                Navigator.of(sheetContext).pop();
+              }
+              _openSeriesNovel(series);
+            }
+          : null,
     );
   }
 
-  void _export() async {
-    if (_novelStore.novelTextResponse == null) return;
-    if (Platform.isAndroid) {
-      // final path = await getExternalStorageDirectory();
-      // if (path == null) return;
-      // final dirPath = Path.join(path.path, "novel_export");
-      // final dir = Directory(dirPath);
-      // if (!dir.existsSync()) {
-      //   dir.createSync(recursive: true);
-      // }
-      // final allPath = Path.join(dirPath, "All");
-      // final allDir = Directory(allPath);
-      // if (!allDir.existsSync()) {
-      //   allDir.createSync(recursive: true);
-      // }
-      // final novelDirPath =
-      //     Path.join(dirPath, _novelStore.novel!.title.trim().toLegal());
-      // final novelDir = Directory(novelDirPath);
-      // if (!novelDir.existsSync()) {
-      //   novelDir.createSync(recursive: true);
-      // }
-      // final fileInAllPath = Path.join(
-      //     allPath, "${_novelStore.novel!.title.trim().toLegal()}.txt");
-      // final filePath = Path.join(novelDirPath, "${_novelStore.novel!.id}.txt");
-      // final resultFile = File(filePath);
-      // final data = _novelStore.novelTextResponse!.text;
-      // resultFile.writeAsStringSync(data);
-      // File(fileInAllPath).writeAsStringSync(data);
-      final data = _novelStore.novelTextResponse!.text;
-      final uri = await SAFPlugin.createFile(
-        "${_novelStore.novel!.title.trim().toLegal()}.txt",
-        "application/txt",
-      );
-      await SAFPlugin.writeUri(uri!, utf8.encode(data));
-      Toaster.showText("export success");
-    } else if (Platform.isIOS) {
-      final path = await getApplicationDocumentsDirectory();
-      final dirPath = Path.join(path.path, "novel_export");
-      final dir = Directory(dirPath);
-      if (!dir.existsSync()) {
-        dir.createSync(recursive: true);
-      }
-      final allPath = Path.join(dirPath, "All");
-      final allDir = Directory(allPath);
-      if (!allDir.existsSync()) {
-        allDir.createSync(recursive: true);
-      }
-      final novelDirPath = Path.join(
-        dirPath,
-        _novelStore.novel!.title.trim().toLegal(),
-      );
-      final novelDir = Directory(novelDirPath);
-      if (!novelDir.existsSync()) {
-        novelDir.createSync(recursive: true);
-      }
-      final fileInAllPath = Path.join(
-        allPath,
-        "${_novelStore.novel!.title.trim().toLegal()}.txt",
-      );
-      final filePath = Path.join(novelDirPath, "${_novelStore.novel!.id}.txt");
-      final resultFile = File(filePath);
-      final data = _novelStore.novelTextResponse!.text;
-      resultFile.writeAsStringSync(data);
-      File(fileInAllPath).writeAsStringSync(data);
-      LPrinter.d("path: $filePath");
-      Toaster.showText("export ${filePath}");
+  Future<void> _export() async {
+    if (_novelStore.novelTextResponse == null || _novelStore.novel == null) {
+      return;
     }
+    final l10n = I18n.of(context);
+    final successMessage = l10n.data_export_complete;
+    final failureMessage = l10n.data_export_failed;
+    if (Platform.isAndroid) {
+      final data = _novelStore.novelTextResponse!.text;
+      await exportNovelTextWithSaf(
+        fileName: "${_novelStore.novel!.title.trim().toLegal()}.txt",
+        data: data,
+        successMessage: successMessage,
+        failureMessage: failureMessage,
+        showMessage: (message) {
+          if (mounted) {
+            Toaster.showText(message);
+          }
+        },
+      );
+    } else if (Platform.isIOS) {
+      try {
+        final path = await getApplicationDocumentsDirectory();
+        final dirPath = Path.join(path.path, "novel_export");
+        final dir = Directory(dirPath);
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
+        }
+        final allPath = Path.join(dirPath, "All");
+        final allDir = Directory(allPath);
+        if (!await allDir.exists()) {
+          await allDir.create(recursive: true);
+        }
+        final novelDirPath = Path.join(
+          dirPath,
+          _novelStore.novel!.title.trim().toLegal(),
+        );
+        final novelDir = Directory(novelDirPath);
+        if (!await novelDir.exists()) {
+          await novelDir.create(recursive: true);
+        }
+        final fileInAllPath = Path.join(
+          allPath,
+          "${_novelStore.novel!.title.trim().toLegal()}.txt",
+        );
+        final filePath = Path.join(
+          novelDirPath,
+          "${_novelStore.novel!.id}.txt",
+        );
+        final resultFile = File(filePath);
+        final data = _novelStore.novelTextResponse!.text;
+        await resultFile.writeAsString(data);
+        await File(fileInAllPath).writeAsString(data);
+        LPrinter.d("path: $filePath");
+        if (mounted) {
+          Toaster.showText(successMessage);
+        }
+      } catch (e) {
+        LPrinter.d(e);
+        if (mounted) {
+          Toaster.showText(failureMessage);
+        }
+      }
+    }
+  }
+}
+
+@visibleForTesting
+Future<bool> exportNovelTextWithSaf({
+  required String fileName,
+  required String data,
+  required String successMessage,
+  required String failureMessage,
+  Future<String?> Function(String name, String type)? createFile,
+  Future<void> Function(String uri, Uint8List bytes)? writeUri,
+  void Function(String message)? showMessage,
+}) async {
+  final create = createFile ?? SAFPlugin.createFile;
+  final write = writeUri ?? SAFPlugin.writeUri;
+  final notify = showMessage ?? Toaster.showText;
+  try {
+    final uri = await create(fileName, "application/txt");
+    if (uri == null || uri.isEmpty) {
+      return false;
+    }
+    await write(uri, Uint8List.fromList(utf8.encode(data)));
+    notify(successMessage);
+    return true;
+  } catch (e) {
+    LPrinter.d(e);
+    notify(failureMessage);
+    return false;
   }
 }

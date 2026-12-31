@@ -22,6 +22,7 @@ final String columnId = 'id';
 final String columnIllustId = 'illust_id';
 final String columnName = 'name';
 final String tableBanIllustId = 'banillustid';
+final String idxBanIllustId = 'idx_banillustid_illust_id';
 
 @JsonSerializable()
 class BanIllustIdPersist {
@@ -39,21 +40,61 @@ class BanIllustIdPersist {
 }
 
 class BanIllustIdProvider {
-  late Database db;
+  Database? _db;
+  Future<void>? _opening;
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, 'banillustid.db');
-    db = await openDatabase(path, version: 1,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+  bool get isOpen => _db != null && _db!.isOpen;
+
+  Future<void> open({String? path}) async {
+    if (_db != null && _db!.isOpen) return;
+    if (_opening != null) {
+      await _opening;
+      if (_db != null && _db!.isOpen) return;
+    }
+    final openingFuture = _openInternal(path: path);
+    _opening = openingFuture;
+    try {
+      await openingFuture;
+    } finally {
+      if (identical(_opening, openingFuture)) {
+        _opening = null;
+      }
+    }
+  }
+
+  Future<void> _openInternal({String? path}) async {
+    final String dbPath;
+    if (path != null) {
+      dbPath = path;
+    } else {
+      String databasesPath = (await getDatabasesPath());
+      dbPath = join(databasesPath, 'banillustid.db');
+    }
+    _db = await openDatabase(
+      dbPath,
+      version: 2,
+      onCreate: (Database db, int version) async {
+        await db.execute('''
 create table $tableBanIllustId ( 
   $columnId integer primary key autoincrement, 
   $columnIllustId text not null,
   $columnName text not null
   )
 ''');
-    });
+        await db.execute(
+          'CREATE INDEX IF NOT EXISTS $idxBanIllustId ON $tableBanIllustId($columnIllustId)',
+        );
+      },
+      onUpgrade: (Database db, int oldVersion, int newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'CREATE INDEX IF NOT EXISTS $idxBanIllustId ON $tableBanIllustId($columnIllustId)',
+          );
+        }
+      },
+    );
   }
 
   Future<BanIllustIdPersist> insert(BanIllustIdPersist todo) async {
@@ -64,10 +105,24 @@ create table $tableBanIllustId (
 
   Future<List<BanIllustIdPersist>> insertAll(
       List<BanIllustIdPersist> todos) async {
+    if (todos.isEmpty) {
+      return todos;
+    }
     await db.transaction((txn) async {
-      for (var todo in todos) {
-        todo.id = await txn.insert(tableBanIllustId, todo.toJson(),
-            conflictAlgorithm: ConflictAlgorithm.replace);
+      final batch = txn.batch();
+      for (final todo in todos) {
+        batch.insert(
+          tableBanIllustId,
+          todo.toJson(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+      final results = await batch.commit(noResult: false);
+      for (var i = 0; i < todos.length && i < results.length; i++) {
+        final rowId = results[i];
+        if (rowId is int) {
+          todos[i].id = rowId;
+        }
       }
     });
     return todos;
@@ -111,5 +166,11 @@ create table $tableBanIllustId (
         where: '$columnId = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future<void> close() async {
+    final database = _db;
+    _db = null;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 }

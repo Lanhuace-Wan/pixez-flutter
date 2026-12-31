@@ -15,6 +15,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
 /// Shared Material Design 3 motion tokens for fullscreen chrome transitions.
@@ -35,6 +36,71 @@ class FullscreenMotionTokens {
 
   /// Fixed height of the Material 3 bottom NavigationBar.
   static const double navigationBarHeight = 68.0;
+}
+
+/// Coordinates pointer blocking, focus exclusion, semantics exclusion, and
+/// focus cleanup for chrome that remains mounted during exit/collapse
+/// transitions.
+class ChromeVisibilityGate extends StatefulWidget {
+  final bool hidden;
+  final Widget child;
+
+  const ChromeVisibilityGate({
+    super.key,
+    required this.hidden,
+    required this.child,
+  });
+
+  @override
+  State<ChromeVisibilityGate> createState() => _ChromeVisibilityGateState();
+}
+
+class _ChromeVisibilityGateState extends State<ChromeVisibilityGate> {
+  @override
+  void didUpdateWidget(covariant ChromeVisibilityGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.hidden && widget.hidden) {
+      _unfocusDescendantIfNeeded();
+    }
+  }
+
+  void _unfocusDescendantIfNeeded() {
+    if (!mounted) return;
+    final primaryFocus = FocusManager.instance.primaryFocus;
+    final focusContext = primaryFocus?.context;
+    if (primaryFocus == null || focusContext == null) {
+      return;
+    }
+
+    var isDescendant = identical(focusContext, context);
+    if (!isDescendant) {
+      focusContext.visitAncestorElements((element) {
+        if (identical(element, context)) {
+          isDescendant = true;
+          return false;
+        }
+        return true;
+      });
+    }
+
+    if (isDescendant) {
+      primaryFocus.unfocus();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: widget.hidden,
+      child: ExcludeFocus(
+        excluding: widget.hidden,
+        child: ExcludeSemantics(
+          excluding: widget.hidden,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
 }
 
 /// Floating action button for exiting fullscreen mode with Material 3
@@ -120,8 +186,9 @@ class _AnimatedToggleFullscreenFABState
           ),
         );
       },
-      child: FloatingActionButton(
-        tooltip: tooltip,
+      child: PixEzFab(
+        semanticLabel: tooltip,
+        toggled: widget.isFullscreen,
         onPressed: () {
           widget.toggleFullscreen();
         },

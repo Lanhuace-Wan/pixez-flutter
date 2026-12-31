@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/utils/webview.dart';
 import 'package:pixez/network/api_client.dart';
 
@@ -14,6 +15,8 @@ class NovelWebViewer extends StatefulWidget {
 class _NovelWebViewerState extends State<NovelWebViewer> {
   String? initNovelHtml;
   WebViewController? _controller;
+  Object? _error;
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -21,22 +24,39 @@ class _NovelWebViewerState extends State<NovelWebViewer> {
     _fetchData();
   }
 
-  _fetchData() async {
+  Future<void> _fetchData() async {
+    if (mounted && (!_isLoading || _error != null)) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
       Response response = await apiClient.webviewNovel(widget.novelId);
       if (mounted) {
+        final previousController = _controller;
+        final controller = WebViewController();
         setState(() {
           initNovelHtml = response.data;
-          final controller = WebViewController();
           _controller = controller;
-          initializeWebViewController(
-            controller,
-            isActive: () => mounted,
-            load: () => controller.loadHtmlString(initNovelHtml ?? ""),
-          );
+          _isLoading = false;
+          _error = null;
+        });
+        disposeWebViewController(previousController);
+        initializeWebViewController(
+          controller,
+          isActive: () => mounted,
+          load: () => controller.loadHtmlString(initNovelHtml ?? ""),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e;
+          _isLoading = false;
         });
       }
-    } catch (e) {}
+    }
   }
 
   @override
@@ -47,11 +67,22 @@ class _NovelWebViewerState extends State<NovelWebViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget body;
+    if (_error != null) {
+      body = SafeArea(
+        child: AppErrorView(
+          rawError: _error,
+          onRetry: _fetchData,
+        ),
+      );
+    } else if (!_isLoading && initNovelHtml != null && _controller != null) {
+      body = WebViewWidget(controller: _controller!);
+    } else {
+      body = const AppLoadingView();
+    }
     return Scaffold(
       appBar: AppBar(),
-      body: initNovelHtml != null && _controller != null
-          ? WebViewWidget(controller: _controller!)
-          : Container(),
+      body: body,
     );
   }
 }

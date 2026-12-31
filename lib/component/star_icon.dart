@@ -15,6 +15,7 @@
  */
 
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
 class StarIcon extends StatefulWidget {
   final int state;
@@ -53,34 +54,58 @@ class _StarIconState extends State<StarIcon> {
     }
   }
 
+  String _resolveLabel(BuildContext context, int state) {
+    final customTooltip = widget.tooltip;
+    if (customTooltip != null && customTooltip.trim().isNotEmpty) {
+      return customTooltip;
+    }
+    final l10n = AppLocalizations.of(context);
+    switch (state) {
+      case 1:
+        return l10n?.bookmarking ?? 'Bookmarking...';
+      case 2:
+        return l10n?.bookmarked ?? 'Bookmarked';
+      default:
+        return l10n?.bookmark ?? 'Bookmark';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final Widget content = Material(
-      type: MaterialType.transparency,
-      child: InkResponse(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        customBorder: const CircleBorder(),
-        radius: 24,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: _buildData(state),
+    final isPending = state == 1;
+    final isBookmarked = state == 2;
+    final isInteractive = widget.onTap != null;
+    final resolvedTooltip = _resolveLabel(context, state);
+    final semantics = Semantics(
+      button: isInteractive ? true : null,
+      toggled: isBookmarked,
+      enabled: !isPending,
+      label: resolvedTooltip,
+      child: Tooltip(
+        message: resolvedTooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkResponse(
+            onTap: isPending ? null : widget.onTap,
+            onLongPress: isPending ? null : widget.onLongPress,
+            customBorder: const CircleBorder(),
+            radius: 24,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: _buildData(context, state),
+              ),
+            ),
           ),
         ),
       ),
     );
-    if (widget.tooltip != null) {
-      return Tooltip(
-        message: widget.tooltip!,
-        child: content,
-      );
-    }
-    return content;
+    return isInteractive ? MergeSemantics(child: semantics) : semantics;
   }
 
-  Widget _buildData(int state) {
+  Widget _buildData(BuildContext context, int state) {
     final colorScheme = Theme.of(context).colorScheme;
     switch (state) {
       case 0:
@@ -89,9 +114,20 @@ class _StarIconState extends State<StarIcon> {
           color: colorScheme.onSurfaceVariant,
         );
       case 1:
-        return Icon(
-          Icons.favorite,
-          color: colorScheme.onSurfaceVariant,
+        if (MediaQuery.disableAnimationsOf(context)) {
+          return Icon(
+            Icons.hourglass_top,
+            size: 18,
+            color: colorScheme.onSurfaceVariant,
+          );
+        }
+        return SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: colorScheme.onSurfaceVariant,
+          ),
         );
       default:
         return Icon(

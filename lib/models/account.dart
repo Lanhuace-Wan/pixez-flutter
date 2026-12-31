@@ -120,17 +120,50 @@ class AccountProvider {
       const FlutterSecureAccountTokenStorage();
 
   final AccountTokenStorage _tokenStorage;
-  late Database db;
+  Database? _db;
+  Future<void>? _openFuture;
+  bool _migrationCompleted = false;
+
+  Database get db {
+    final database = _db;
+    if (database == null) {
+      throw StateError('AccountProvider database is not open');
+    }
+    return database;
+  }
 
   AccountProvider({AccountTokenStorage? tokenStorage})
       : _tokenStorage = tokenStorage ?? defaultTokenStorage;
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, 'account.db');
-    db = await openDatabase(path, version: 1,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Future<void> open() {
+    final existingDb = _db;
+    if (existingDb != null && existingDb.isOpen && _migrationCompleted) {
+      return Future<void>.value();
+    }
+    final inFlight = _openFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final future = _openInternal();
+    _openFuture = future;
+    return future.whenComplete(() {
+      if (identical(_openFuture, future)) {
+        _openFuture = null;
+      }
+    });
+  }
+
+  Future<void> _openInternal() async {
+    try {
+      var database = _db;
+      if (database == null || !database.isOpen) {
+        final databasesPath = await getDatabasesPath();
+        final path = join(databasesPath, 'account.db');
+        database = await openDatabase(
+          path,
+          version: 2,
+          onCreate: (Database db, int version) async {
+            await db.execute('''
 create table $tableAccount ( 
   $columnId integer primary key autoincrement, 
   $columnAccessToken text not null,
@@ -147,8 +180,35 @@ create table $tableAccount (
   $columnIsMailAuthorized integer not null
   )
 ''');
-    });
-    await _migratePlaintextTokens();
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_account_user_id ON $tableAccount ($columnUserId)',
+            );
+          },
+          onUpgrade: (Database db, int oldVersion, int newVersion) async {
+            if (oldVersion < 2) {
+              await db.execute(
+                'CREATE INDEX IF NOT EXISTS idx_account_user_id ON $tableAccount ($columnUserId)',
+              );
+            }
+          },
+        );
+        _db = database;
+        _migrationCompleted = false;
+      }
+      if (!_migrationCompleted) {
+        _migrationCompleted = await _migratePlaintextTokens(database);
+      }
+    } catch (_) {
+      final database = _db;
+      _db = null;
+      _migrationCompleted = false;
+      if (database != null && database.isOpen) {
+        try {
+          await database.close();
+        } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   Map<String, dynamic> _scrubbedRowMap(AccountPersist todo) {
@@ -156,6 +216,7 @@ create table $tableAccount (
     map[columnAccessToken] = '';
     map[columnRefreshToken] = '';
     map[columnDeviceToken] = '';
+    map[columnPassWord] = '';
     return map;
   }
 
@@ -179,55 +240,75 @@ create table $tableAccount (
     return account;
   }
 
-  Future<void> _migratePlaintextTokens() async {
-    final rows = await db.query(
+  Future<bool> _migratePlaintextTokens(Database database) async {
+    final rows = await database.query(
       tableAccount,
       columns: [
         columnId,
         columnAccessToken,
         columnRefreshToken,
         columnDeviceToken,
+        columnPassWord,
       ],
       where:
-          "$columnAccessToken != '' OR $columnRefreshToken != '' OR $columnDeviceToken != ''",
+          "$columnAccessToken != '' OR $columnRefreshToken != '' OR $columnDeviceToken != '' OR $columnPassWord != ''",
     );
     if (rows.isEmpty) {
-      return;
+      return true;
     }
     bool migratedAny = false;
+    bool allSucceeded = true;
     for (final row in rows) {
       final id = row[columnId] as int?;
       if (id == null) continue;
-      final tokens = AccountTokens(
-        accessToken: (row[columnAccessToken] as String?) ?? '',
-        refreshToken: (row[columnRefreshToken] as String?) ?? '',
-        deviceToken: (row[columnDeviceToken] as String?) ?? '',
-      );
-      try {
-        await _tokenStorage.write(id, tokens);
-        await db.update(
+      final accessToken = (row[columnAccessToken] as String?) ?? '';
+      final refreshToken = (row[columnRefreshToken] as String?) ?? '';
+      final deviceToken = (row[columnDeviceToken] as String?) ?? '';
+      final password = (row[columnPassWord] as String?) ?? '';
+      final hasTokens = accessToken.isNotEmpty ||
+          refreshToken.isNotEmpty ||
+          deviceToken.isNotEmpty;
+      final hasPassword = password.isNotEmpty;
+
+      final updates = <String, Object?>{};
+      if (hasTokens) {
+        final tokens = AccountTokens(
+          accessToken: accessToken,
+          refreshToken: refreshToken,
+          deviceToken: deviceToken,
+        );
+        try {
+          await _tokenStorage.write(id, tokens);
+          updates[columnAccessToken] = '';
+          updates[columnRefreshToken] = '';
+          updates[columnDeviceToken] = '';
+        } catch (_) {
+          // Keep startup non-fatal and preserve unmigrated rows if secure
+          // storage is temporarily unavailable.
+          allSucceeded = false;
+        }
+      }
+      if (hasPassword) {
+        updates[columnPassWord] = '';
+      }
+      if (updates.isNotEmpty) {
+        await database.update(
           tableAccount,
-          {
-            columnAccessToken: '',
-            columnRefreshToken: '',
-            columnDeviceToken: '',
-          },
+          updates,
           where: '$columnId = ?',
           whereArgs: [id],
         );
         migratedAny = true;
-      } catch (_) {
-        // Keep startup non-fatal and preserve unmigrated rows if secure
-        // storage is temporarily unavailable.
       }
     }
     if (migratedAny) {
       try {
-        await db.execute('VACUUM');
+        await database.execute('VACUUM');
       } catch (_) {
         // Best-effort compaction to scrub freed SQLite pages.
       }
     }
+    return allSucceeded;
   }
 
   Future<void> _deleteTokensSafely(int id) async {
@@ -290,8 +371,7 @@ create table $tableAccount (
   }
 
   Future<List<AccountPersist>> getAllAccount() async {
-    List<AccountPersist> result = [];
-    List<Map<String, dynamic>> maps = await db.query(tableAccount, columns: [
+    final maps = await db.query(tableAccount, columns: [
       columnId,
       columnUserImage,
       columnAccessToken,
@@ -307,10 +387,7 @@ create table $tableAccount (
       columnIsMailAuthorized
     ]);
 
-    for (final row in maps) {
-      result.add(await _hydrateAccount(row));
-    }
-    return result;
+    return Future.wait(maps.map(_hydrateAccount));
   }
 
   Future<int> delete(int id) async {
@@ -326,24 +403,24 @@ create table $tableAccount (
       where: '$columnUserId = ?',
       whereArgs: [userId],
     );
-    for (final row in rows) {
-      final id = row[columnId] as int?;
-      if (id != null) {
-        await _deleteTokensSafely(id);
-      }
-    }
+    await Future.wait(
+      rows
+          .map((row) => row[columnId] as int?)
+          .whereType<int>()
+          .map(_deleteTokensSafely),
+    );
     return await db
         .delete(tableAccount, where: '$columnUserId = ?', whereArgs: [userId]);
   }
 
   Future<int> deleteAll() async {
     final rows = await db.query(tableAccount, columns: [columnId]);
-    for (final row in rows) {
-      final id = row[columnId] as int?;
-      if (id != null) {
-        await _deleteTokensSafely(id);
-      }
-    }
+    await Future.wait(
+      rows
+          .map((row) => row[columnId] as int?)
+          .whereType<int>()
+          .map(_deleteTokensSafely),
+    );
     return await db.delete(tableAccount);
   }
 
@@ -363,7 +440,21 @@ create table $tableAccount (
         where: '$columnId = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future<void> close() async {
+    final inFlight = _openFuture;
+    if (inFlight != null) {
+      try {
+        await inFlight;
+      } catch (_) {}
+    }
+    final database = _db;
+    _db = null;
+    _openFuture = null;
+    _migrationCompleted = false;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 }
 
 @JsonSerializable()

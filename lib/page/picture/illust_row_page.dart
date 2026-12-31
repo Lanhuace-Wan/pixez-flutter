@@ -17,11 +17,13 @@
 import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/null_hero.dart';
+import 'package:pixez/component/pixez_fab.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/component/star_icon.dart';
 import 'package:pixez/er/leader.dart';
@@ -44,6 +46,10 @@ import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/zoom/photo_zoom_page.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/utils/illust_pane_layout.dart';
+
+class _OpenTagMenuIntent extends Intent {
+  const _OpenTagMenuIntent();
+}
 
 class IllustRowPage extends StatefulWidget {
   static const double minArtworkPaneWidth =
@@ -81,6 +87,7 @@ class _IllustRowPageState extends State<IllustRowPage>
   late IllustAboutStore _aboutStore;
   late ScrollController _scrollController;
   late EasyRefreshController _refreshController;
+  late final ValueNotifier<double> _dragOffsetNotifier;
   bool tempView = false;
   @override
   void initState() {
@@ -89,6 +96,7 @@ class _IllustRowPageState extends State<IllustRowPage>
       controlFinishRefresh: true,
     );
     _scrollController = ScrollController();
+    _dragOffsetNotifier = ValueNotifier<double>(userSetting.dragStartX);
     _illustStore = widget.store ?? IllustStore(widget.id, null);
     _illustStore.fetch();
     _aboutStore = IllustAboutStore(widget.id, _refreshController);
@@ -142,6 +150,7 @@ class _IllustRowPageState extends State<IllustRowPage>
     _illustStore.dispose();
     _scrollController.dispose();
     _refreshController.dispose();
+    _dragOffsetNotifier.dispose();
     super.dispose();
   }
 
@@ -193,11 +202,22 @@ class _IllustRowPageState extends State<IllustRowPage>
         },
         child: Observer(
           builder: (context) {
+            final isPending = _illustStore.state == 1;
+            final isBookmarked = _illustStore.state == 2;
             return Visibility(
               visible: _illustStore.errorMessage == null,
-              child: FloatingActionButton(
+              child: PixEzFab(
                 heroTag: widget.id,
-                onPressed: () async {
+                semanticLabel: isPending
+                    ? I18n.of(context).bookmarking
+                    : (isBookmarked
+                        ? I18n.of(context).bookmarked
+                        : I18n.of(context).bookmark),
+                toggled: isBookmarked,
+                showTooltip: false,
+                onPressed: isPending
+                    ? null
+                    : () async {
                   if (userSetting.saveAfterStar && (_illustStore.state == 0)) {
                     saveStore.saveImage(_illustStore.illusts!);
                   }
@@ -239,11 +259,25 @@ class _IllustRowPageState extends State<IllustRowPage>
       ),
       body: Observer(
         builder: (_) {
-          if (!tempView)
-            for (var i in muteStore.banillusts) {
-              if (i.illustId == widget.id.toString()) {
+          muteStore.revision;
+          if (!tempView) {
+            final bannedIllust = muteStore.findBannedIllust(widget.id);
+            if (bannedIllust != null) {
+              return BanPage(
+                name: "${I18n.of(context).illust}\n${bannedIllust.name}\n",
+                onPressed: () {
+                  setState(() {
+                    tempView = true;
+                  });
+                },
+              );
+            }
+            final illust = _illustStore.illusts;
+            if (illust != null) {
+              final bannedUser = muteStore.findBannedUser(illust.user.id);
+              if (bannedUser != null) {
                 return BanPage(
-                  name: "${I18n.of(context).illust}\n${i.name}\n",
+                  name: "${I18n.of(context).painter}\n${bannedUser.name}\n",
                   onPressed: () {
                     setState(() {
                       tempView = true;
@@ -251,31 +285,19 @@ class _IllustRowPageState extends State<IllustRowPage>
                   },
                 );
               }
-            }
-          if (!tempView && _illustStore.illusts != null) {
-            for (var j in muteStore.banUserIds) {
-              if (j.userId == _illustStore.illusts!.user.id.toString()) {
+              final bannedTag = muteStore.findBannedTag(
+                illust.tags.map((e) => e.name),
+                includeRegex: false,
+              );
+              if (bannedTag != null) {
                 return BanPage(
-                  name: "${I18n.of(context).painter}\n${j.name}\n",
+                  name: "${I18n.of(context).tag}\n$bannedTag\n",
                   onPressed: () {
                     setState(() {
                       tempView = true;
                     });
                   },
                 );
-              }
-            }
-            for (var t in muteStore.banTags) {
-              for (var t1 in _illustStore.illusts!.tags) {
-                if (t.name == t1.name)
-                  return BanPage(
-                    name: "${I18n.of(context).tag}\n${t.name}\n",
-                    onPressed: () {
-                      setState(() {
-                        tempView = true;
-                      });
-                    },
-                  );
               }
             }
           }
@@ -309,31 +331,25 @@ class _IllustRowPageState extends State<IllustRowPage>
     BoxConstraints constraints,
   ) {
     if (_illustStore.errorMessage != null) return _buildErrorContent(context);
-    if (data == null)
-      return Container(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: Theme.of(context).colorScheme.secondary,
-          ),
-        ),
-      );
-    final expectWidth = IllustRowPage.computeArtworkPaneWidth(
-      constraints.maxWidth,
-      userSetting.dragStartX,
-    );
+    if (data == null) return const AppLoadingView();
     final radio = (data.height.toDouble() / data.width);
     final screenHeight = constraints.maxHeight;
-    final height = (radio * expectWidth);
-    final centerType = height <= screenHeight;
     if (userStore == null) userStore = UserStore(data.user.id, null, data.user);
-    final dividerWidth = 28.0;
+    const dividerWidth = 28.0;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () {
         FocusManager.instance.primaryFocus?.unfocus();
       },
-      child: Observer(
-        builder: (context) {
+      child: ValueListenableBuilder<double>(
+        valueListenable: _dragOffsetNotifier,
+        builder: (context, dragOffset, child) {
+          final expectWidth = IllustRowPage.computeArtworkPaneWidth(
+            constraints.maxWidth,
+            dragOffset,
+          );
+          final height = (radio * expectWidth);
+          final centerType = height <= screenHeight;
           return Container(
             child: Stack(
               children: [
@@ -352,39 +368,7 @@ class _IllustRowPageState extends State<IllustRowPage>
                         ],
                       ),
                     ),
-                    Expanded(
-                      child: Container(
-                        color:
-                            Theme.of(context).colorScheme.surfaceContainerLow,
-                        child: EasyRefresh(
-                          controller: _refreshController,
-                          onLoad: () {
-                            _aboutStore.next();
-                          },
-                          child: CustomScrollView(
-                            controller: _scrollController,
-                            slivers: [
-                              SliverToBoxAdapter(
-                                child: Container(
-                                  height: MediaQuery.of(context).padding.top,
-                                ),
-                              ),
-                              SliverToBoxAdapter(
-                                child: IllustDetailContent(
-                                  illusts: data,
-                                  userStore: userStore,
-                                  illustStore: _illustStore,
-                                  loadAbout: () {
-                                    _loadAbout();
-                                  },
-                                ),
-                              ),
-                              _buildRecom(),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                    Expanded(child: child!),
                   ],
                 ),
                 Row(
@@ -393,7 +377,19 @@ class _IllustRowPageState extends State<IllustRowPage>
                     GestureDetector(
                       onTap: () {},
                       onHorizontalDragUpdate: (details) {
-                        userSetting.setDragStartX(details.localPosition.dx);
+                        _dragOffsetNotifier.value = details.localPosition.dx;
+                      },
+                      onHorizontalDragEnd: (_) {
+                        if (_dragOffsetNotifier.value !=
+                            userSetting.dragStartX) {
+                          userSetting.setDragStartX(_dragOffsetNotifier.value);
+                        }
+                      },
+                      onHorizontalDragCancel: () {
+                        if (_dragOffsetNotifier.value !=
+                            userSetting.dragStartX) {
+                          userSetting.setDragStartX(_dragOffsetNotifier.value);
+                        }
                       },
                       behavior: HitTestBehavior.translucent,
                       child: Container(width: dividerWidth),
@@ -405,6 +401,34 @@ class _IllustRowPageState extends State<IllustRowPage>
             ),
           );
         },
+        child: Container(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: EasyRefresh(
+            controller: _refreshController,
+            onLoad: () {
+              _aboutStore.next();
+            },
+            child: CustomScrollView(
+              controller: _scrollController,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Container(height: MediaQuery.of(context).padding.top),
+                ),
+                SliverToBoxAdapter(
+                  child: IllustDetailContent(
+                    illusts: data,
+                    userStore: userStore,
+                    illustStore: _illustStore,
+                    loadAbout: () {
+                      _loadAbout();
+                    },
+                  ),
+                ),
+                Observer(builder: (_) => _buildRecom()),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -412,12 +436,15 @@ class _IllustRowPageState extends State<IllustRowPage>
   SliverGrid _buildRecom() {
     return SliverGrid(
       delegate: SliverChildBuilderDelegate((BuildContext context, int index) {
-        var list = _aboutStore.illusts
-            .map((element) => IllustStore(element.id, element))
-            .toList();
         return InkWell(
           onTap: () {
+            if (index >= _aboutStore.illusts.length) {
+              return;
+            }
             HapticUtil.selectionClick();
+            final list = _aboutStore.illusts
+                .map((element) => IllustStore(element.id, element))
+                .toList();
             Leader.push(
               context,
               PictureListPage(
@@ -428,6 +455,9 @@ class _IllustRowPageState extends State<IllustRowPage>
             );
           },
           onLongPress: () async {
+            if (index >= _aboutStore.illusts.length) {
+              return;
+            }
             HapticUtil.heavy();
             final illust = _aboutStore.illusts[index];
             saveStore.saveImage(illust);
@@ -675,36 +705,77 @@ class _IllustRowPageState extends State<IllustRowPage>
   }
 
   Widget buildRow(BuildContext context, Tags f) {
-    return GestureDetector(
-      onLongPress: () async {
-        HapticUtil.heavy();
-        await _longPressTag(context, f);
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSecondaryContainer,
+    );
+    Future<void> openTagMenu() async {
+      HapticUtil.heavy();
+      await _longPressTag(context, f);
+    }
+
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: I18n.of(context).more): () {
+          openTagMenu();
+        },
       },
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) {
-              return ResultPage(
-                word: f.name,
-                translatedName: f.translatedName ?? "",
-              );
-            },
-          ),
-        );
-      },
-      child: RichText(
-        textAlign: TextAlign.center,
-        text: TextSpan(
-          text: "#${f.name}",
-          children: [
-            TextSpan(text: " ", style: Theme.of(context).textTheme.bodySmall),
-            TextSpan(
-              text: "${f.translatedName ?? "~"}",
-              style: Theme.of(context).textTheme.bodySmall,
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.f10, shift: true):
+              _OpenTagMenuIntent(),
+          SingleActivator(LogicalKeyboardKey.contextMenu):
+              _OpenTagMenuIntent(),
+        },
+        child: Actions(
+          actions: {
+            _OpenTagMenuIntent: CallbackAction<_OpenTagMenuIntent>(
+              onInvoke: (_) {
+                openTagMenu();
+                return null;
+              },
             ),
-          ],
-          style: Theme.of(context).textTheme.bodySmall!.copyWith(
-            color: Theme.of(context).colorScheme.secondary,
+          },
+          child: GestureDetector(
+            onLongPress: openTagMenu,
+            child: ActionChip(
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              visualDensity: VisualDensity.standard,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              backgroundColor: theme.colorScheme.secondaryContainer,
+              side: BorderSide.none,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) {
+                      return ResultPage(
+                        word: f.name,
+                        translatedName: f.translatedName ?? "",
+                      );
+                    },
+                  ),
+                );
+              },
+              label: Text.rich(
+                TextSpan(
+                  text: "#${f.name}",
+                  children: [
+                    if (f.translatedName != null &&
+                        f.translatedName!.isNotEmpty) ...[
+                      TextSpan(text: " ", style: labelStyle),
+                      TextSpan(text: "${f.translatedName}", style: labelStyle),
+                    ],
+                  ],
+                  style: labelStyle?.copyWith(color: theme.colorScheme.primary),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         ),
       ),

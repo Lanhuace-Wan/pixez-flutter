@@ -23,16 +23,23 @@ import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/fluent/page/user/users_page.dart';
+import 'package:pixez/src/generated/i18n/app_localizations.dart';
 
 class PainterAvatar extends StatefulWidget {
   final String url;
   final int id;
   final GestureTapCallback? onTap;
   final Size? size;
+  final String? semanticLabel;
 
-  const PainterAvatar(
-      {Key? key, required this.url, required this.id, this.onTap, this.size})
-      : super(key: key);
+  const PainterAvatar({
+    Key? key,
+    required this.url,
+    required this.id,
+    this.onTap,
+    this.size,
+    this.semanticLabel,
+  }) : super(key: key);
 
   @override
   _PainterAvatarState createState() => _PainterAvatarState();
@@ -69,8 +76,13 @@ class _PainterAvatarState extends State<PainterAvatar> {
       devicePixelRatio,
     );
 
+    final resolvedLabel =
+        widget.semanticLabel ?? AppLocalizations.of(context)?.painter ?? 'User';
+
     return FocusWrap(
       onInvoke: _onTap,
+      button: true,
+      semanticLabel: resolvedLabel,
       child: GestureDetector(
         onTap: _onTap,
         child: widget.size == null

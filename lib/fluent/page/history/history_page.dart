@@ -14,14 +14,17 @@
  *
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/component/context_menu.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
 import 'package:pixez/i18n.dart';
@@ -30,6 +33,8 @@ import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/page/picture/illust_store.dart';
 
 class HistoryPage extends HookConsumerWidget {
+  static const Duration searchDebounceDuration = Duration(milliseconds: 280);
+
   const HistoryPage({super.key});
 
   Widget buildAppBarUI(context) => Container(
@@ -74,32 +79,51 @@ class HistoryPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataFuture = ref.watch(historyProvider);
     final _textEditingController = useTextEditingController();
+    final debounceTimer = useRef<Timer?>(null);
     useEffect(() {
       Future.delayed(Duration.zero, () async {
         await ref.read(historyProvider.notifier).fetch();
       });
-      return null;
+      return () {
+        debounceTimer.value?.cancel();
+        debounceTimer.value = null;
+      };
     }, []);
     return ScaffoldPage(
       header: PageHeader(
         title: Text(I18n.of(context).history),
-        commandBar: TextBox(
+        commandBar: PixezFluentTextFormBox(
           controller: _textEditingController,
+          label: I18n.of(context).search,
+          showVisualLabel: false,
           onChanged: (word) {
-            if (word.trim().isNotEmpty) {
-              ref.read(historyProvider.notifier).search(word.trim());
-            } else {
+            debounceTimer.value?.cancel();
+            debounceTimer.value = null;
+            final trimmed = word.trim();
+            if (trimmed.isEmpty) {
               ref.read(historyProvider.notifier).fetch();
+              return;
             }
+            debounceTimer.value = Timer(searchDebounceDuration, () {
+              debounceTimer.value = null;
+              ref.read(historyProvider.notifier).search(trimmed);
+            });
           },
           placeholder: I18n.of(context).search_word_hint,
-          prefix: IconButton(
+          prefix: PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).clear,
             icon: Icon(FluentIcons.delete),
             onPressed: () async => await _cleanAll(context, ref),
           ),
-          suffix: IconButton(
+          suffix: PixEzFluentIconButton(
+            semanticLabel: I18n.of(context).clear,
             icon: Icon(FluentIcons.clear),
-            onPressed: () => _textEditingController.clear(),
+            onPressed: () {
+              debounceTimer.value?.cancel();
+              debounceTimer.value = null;
+              _textEditingController.clear();
+              ref.read(historyProvider.notifier).fetch();
+            },
           ),
         ),
       ),
@@ -140,8 +164,13 @@ class _HistoryItem extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final title = reIllust[index].title;
+    final label = (title != null && title.isNotEmpty)
+        ? title
+        : I18n.of(context).illust;
     return ContextMenu(
       child: PixEzButton(
+        semanticLabel: label,
         child: PixivImage(reIllust[index].pictureUrl),
         onPressed: () => _navigateTo(context),
       ),

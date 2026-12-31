@@ -38,6 +38,9 @@ class PainterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PixEzButton(
+      semanticLabel: user.user.name.isNotEmpty
+          ? user.user.name
+          : I18n.of(context).painter,
       child: CustomScrollView(
         physics: NeverScrollableScrollPhysics(),
         slivers: [
@@ -50,11 +53,18 @@ class PainterCard extends StatelessWidget {
                   builder: (_) {
                     final illust = user.illusts[index];
                     if (illust.hIsNotAllow()) {
-                      return Image.asset(Constants.no_h, fit: BoxFit.cover);
+                      return Image.asset(
+                        Constants.no_h,
+                        fit: BoxFit.cover,
+                        semanticLabel: I18n.of(context).no_h,
+                      );
                     }
                     return PixivImage(
                       illust.imageUrls.squareMedium,
                       fit: BoxFit.cover,
+                      semanticLabel: illust.title.trim().isNotEmpty
+                          ? illust.title.trim()
+                          : I18n.of(context).illust,
                     );
                   },
                 );

@@ -17,6 +17,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/novel/viewer/novel_viewer.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -40,9 +41,9 @@ class _NovelHistoryState extends State<NovelHistory> {
         appBar: AppBar(
           title: Text(I18n.of(context).history),
           actions: [
-            IconButton(
+            PixEzIconButton(
               icon: const Icon(Icons.delete_outline),
-              tooltip: "${I18n.of(context).delete} ${I18n.of(context).all}",
+              semanticLabel: "${I18n.of(context).delete} ${I18n.of(context).all}",
               onPressed: () async {
                 HapticUtil.selectionClick();
                 final confirmed = await showMd3DestructiveConfirmDialog(
@@ -77,9 +78,9 @@ class _NovelHistoryState extends State<NovelHistory> {
                         HapticUtil.selectionClick();
                         Leader.push(context, NovelViewerPage(id: novel.novelId));
                       },
-                      trailing: IconButton(
+                      trailing: PixEzIconButton(
                         icon: const Icon(Icons.delete),
-                        tooltip: I18n.of(context).delete,
+                        semanticLabel: I18n.of(context).delete,
                         onPressed: () async {
                           HapticUtil.selectionClick();
                           final confirmed =

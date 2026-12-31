@@ -1,16 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:html/parser.dart' show parse;
-import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/app_modal_header.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
@@ -22,6 +21,7 @@ import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/saucenao/photo_picker_preference_dialog.dart';
+import 'package:pixez/page/saucenao/sauce_nao_image_compressor.dart';
 import 'package:pixez/page/saucenao/sauce_nao_result.dart';
 
 enum _SauceNaoPhase { idle, loading, done, error }
@@ -30,8 +30,18 @@ class SauceNaoModal extends StatefulWidget {
   final String? initialPath;
   @visibleForTesting
   final Dio? dio;
+  @visibleForTesting
+  final Future<XFile?> Function()? pickImage;
+  @visibleForTesting
+  final SauceNaoImageCompressor? compressImage;
 
-  const SauceNaoModal({super.key, this.initialPath, this.dio});
+  const SauceNaoModal({
+    super.key,
+    this.initialPath,
+    this.dio,
+    this.pickImage,
+    this.compressImage,
+  });
 
   static Future<void> show(BuildContext context, {String? initialPath}) async {
     final result = await showModalBottomSheet<SauceNaoResult>(
@@ -52,6 +62,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
   late final Dio _dio;
   late final bool _ownsDio;
   CancelToken? _cancelToken;
+  int _activeRequestId = 0;
   _SauceNaoPhase _phase = _SauceNaoPhase.idle;
   Object? _error;
   String? _pickedPath;
@@ -72,6 +83,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
 
   @override
   void dispose() {
+    _activeRequestId++;
     _cancelToken?.cancel("disposed");
     if (_ownsDio) {
       _dio.close(force: true);
@@ -80,6 +92,7 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
   }
 
   void _cancelRequest() {
+    _activeRequestId++;
     _cancelToken?.cancel("cancelled");
     _cancelToken = null;
     if (mounted && _phase == _SauceNaoPhase.loading) {
@@ -91,34 +104,74 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
   }
 
   Future<void> _pickAndSearch() async {
-    await _ensurePhotoPickerPreference();
-    final picker = ImagePicker();
-    final ImagePickerPlatform imagePickerImplementation =
-        ImagePickerPlatform.instance;
-    if (imagePickerImplementation is ImagePickerAndroid) {
-      imagePickerImplementation.useAndroidPhotoPicker =
-          userSetting.imagePickerType == 1;
+    final XFile? pickedFile;
+    if (widget.pickImage != null) {
+      pickedFile = await widget.pickImage!();
+    } else {
+      await _ensurePhotoPickerPreference();
+      if (!mounted) return;
+      final picker = ImagePicker();
+      final ImagePickerPlatform imagePickerImplementation =
+          ImagePickerPlatform.instance;
+      if (imagePickerImplementation is ImagePickerAndroid) {
+        imagePickerImplementation.useAndroidPhotoPicker =
+            userSetting.imagePickerType == 1;
+      }
+      pickedFile = await picker.pickImage(source: ImageSource.gallery);
     }
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
     if (pickedFile == null || !mounted) return;
 
-    final originImageBytes = await pickedFile.readAsBytes();
-    final newImageBytes = _compressImage(originImageBytes);
-    LPrinter.d(
-      "Uncompressed image size: ${originImageBytes.length}, compressed image size: ${newImageBytes.length}",
-    );
-    final path =
-        "${(await getTemporaryDirectory()).path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
-    await File(path).writeAsBytes(newImageBytes);
-    if (!mounted) return;
+    final sourcePath = pickedFile.path;
+    final requestId = ++_activeRequestId;
+    _cancelToken?.cancel("restart");
+    _cancelToken = null;
 
     setState(() {
-      _pickedPath = path;
+      _pickedPath = sourcePath.isNotEmpty ? sourcePath : null;
       _phase = _SauceNaoPhase.loading;
       _error = null;
       _results.clear();
     });
-    await _search(path);
+
+    try {
+      final hasReadableFile =
+          sourcePath.isNotEmpty && await File(sourcePath).exists();
+      final inputBytes = hasReadableFile
+          ? null
+          : await pickedFile.readAsBytes();
+      if (!mounted || requestId != _activeRequestId) return;
+
+      final tempDir = await getTemporaryDirectory();
+      if (!mounted || requestId != _activeRequestId) return;
+
+      final outputPath =
+          "${tempDir.path}/${DateTime.now().millisecondsSinceEpoch}.jpg";
+      final compress = widget.compressImage ?? compressSauceNaoImageToFile;
+      final compressed = await compress(
+        inputPath: hasReadableFile ? sourcePath : null,
+        inputBytes: inputBytes,
+        outputPath: outputPath,
+      );
+      if (!mounted || requestId != _activeRequestId) {
+        File(compressed.path).delete().ignore();
+        return;
+      }
+
+      LPrinter.d(
+        "Uncompressed image size: ${compressed.originalSize}, compressed image size: ${compressed.compressedSize}",
+      );
+      setState(() {
+        _pickedPath = compressed.path;
+      });
+      await _search(compressed.path, requestId: requestId);
+    } catch (e) {
+      if (!mounted || requestId != _activeRequestId) return;
+      setState(() {
+        _pickedPath = null;
+        _phase = _SauceNaoPhase.error;
+        _error = e;
+      });
+    }
   }
 
   Future<void> _retry() async {
@@ -136,20 +189,26 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     await _search(path);
   }
 
-  Future<void> _search(String path) async {
+  Future<void> _search(String path, {int? requestId}) async {
+    final activeId = requestId ?? ++_activeRequestId;
     _cancelToken?.cancel("restart");
     final cancelToken = CancelToken();
     _cancelToken = cancelToken;
     try {
       final formData = FormData();
       formData.files.add(MapEntry("file", await MultipartFile.fromFile(path)));
+      if (!mounted || cancelToken.isCancelled || activeId != _activeRequestId) {
+        return;
+      }
 
       final response = await _dio.post(
         '/search.php',
         data: formData,
         cancelToken: cancelToken,
       );
-      if (!mounted || cancelToken.isCancelled) return;
+      if (!mounted || cancelToken.isCancelled || activeId != _activeRequestId) {
+        return;
+      }
 
       final results = _parseResponse(response.data);
       setState(() {
@@ -159,13 +218,19 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
         _phase = _SauceNaoPhase.done;
       });
     } on DioException catch (e) {
-      if (CancelToken.isCancel(e) || !mounted) return;
+      if (CancelToken.isCancel(e) ||
+          !mounted ||
+          activeId != _activeRequestId) {
+        return;
+      }
       setState(() {
         _phase = _SauceNaoPhase.error;
         _error = e;
       });
     } catch (e) {
-      if (!mounted || cancelToken.isCancelled) return;
+      if (!mounted || cancelToken.isCancelled || activeId != _activeRequestId) {
+        return;
+      }
       setState(() {
         _phase = _SauceNaoPhase.error;
         _error = e;
@@ -315,29 +380,6 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
     return null;
   }
 
-  Uint8List _compressImage(Uint8List originImageBytes) {
-    final originImage = img.decodeImage(originImageBytes);
-    final originWidth = originImage!.width;
-    final originHeight = originImage.height;
-    int newWidth, newHeight;
-    if (originWidth < 720 || originHeight < 720) {
-      newWidth = originWidth;
-      newHeight = originHeight;
-    } else if (originWidth > originHeight) {
-      newHeight = 720;
-      newWidth = originWidth * newHeight ~/ originHeight;
-    } else {
-      newWidth = 720;
-      newHeight = originHeight * newWidth ~/ originWidth;
-    }
-    final newImage = img.copyResize(
-      originImage,
-      width: newWidth,
-      height: newHeight,
-    );
-    return img.encodeJpg(newImage, quality: 75);
-  }
-
   Future<void> _ensurePhotoPickerPreference() async {
     await ensureAndroidPhotoPickerPreference(context);
   }
@@ -355,17 +397,14 @@ class _SauceNaoModalState extends State<SauceNaoModal> {
           height: height,
           child: Column(
             children: [
-              ListTile(
-                title: Text("SauceNAO"),
-                trailing: IconButton(
-                  icon: Icon(Icons.close),
-                  onPressed: () {
-                    _cancelRequest();
-                    Navigator.of(context).pop();
-                  },
-                ),
+              AppModalHeader(
+                title: "SauceNAO",
+                onClose: () {
+                  _cancelRequest();
+                  Navigator.of(context).pop();
+                },
+                showDivider: true,
               ),
-              const Divider(height: 1),
               Expanded(child: _buildBody(context)),
             ],
           ),
@@ -591,7 +630,13 @@ class _PixivIllustThumbnailState extends State<_PixivIllustThumbnail> {
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       alignment: Alignment.center,
       child: failed
-          ? Text(':(', style: Theme.of(context).textTheme.headlineMedium)
+          ? ExcludeSemantics(
+              child: Icon(
+                Icons.broken_image_outlined,
+                size: 24,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            )
           : const SizedBox(
               width: 16,
               height: 16,

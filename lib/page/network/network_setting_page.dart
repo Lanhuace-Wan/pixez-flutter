@@ -1,14 +1,20 @@
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/pixiv_image_source.dart';
+import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/network/network_mode.dart';
 
 class NetworkSettingPage extends StatefulWidget {
+  final bool autoCheck;
+
+  const NetworkSettingPage({super.key, this.autoCheck = true});
+
   @override
   _NetworkSettingPageState createState() => _NetworkSettingPageState();
 }
@@ -28,7 +34,15 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
     editingController.addListener(() {
       host = editingController.text.toString();
     });
-    initNetCheck();
+    if (widget.autoCheck) {
+      initNetCheck();
+    }
+  }
+
+  @override
+  void dispose() {
+    editingController.dispose();
+    super.dispose();
   }
 
   initNetCheck() async {
@@ -39,11 +53,13 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
   _apiCheck() async {
     try {
       await apiClient.walkthroughIllusts();
+      if (!mounted) return;
       setState(() {
         apiStatus = 1;
       });
     } catch (e) {
       print(e);
+      if (!mounted) return;
       setState(() {
         apiStatus = 2;
       });
@@ -70,6 +86,7 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
         deleteOnError: true,
       );
     } catch (e) {
+      if (!mounted) return;
       if (e is ok) {
         setState(() {
           apiStatus = 1;
@@ -97,7 +114,16 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
             subtitle: Text("Host:" + splashStore.host),
             trailing: _buildCheckIcon(imgStatus),
           ),
-          TextField(controller: editingController),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+            child: PixezTextFormField(
+              controller: editingController,
+              labelText: I18n.of(context).custom_host,
+              hintText: '210.140.139.137',
+              autocorrect: false,
+              enableSuggestions: false,
+            ),
+          ),
           TextButton(
             onPressed: () {
               host = editingController.text;
@@ -113,11 +139,15 @@ class _NetworkSettingPageState extends State<NetworkSettingPage> {
 
   Widget _buildCheckIcon(int status) {
     if (status == 0) {
-      return CircularProgressIndicator();
+      return const SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(strokeWidth: 2.5),
+      );
     } else if (status == 1) {
-      return Icon(Icons.check);
+      return const Icon(Icons.check);
     } else {
-      return Icon(Icons.error);
+      return const Icon(Icons.error);
     }
   }
 }

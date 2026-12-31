@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/page/search/suggest/search_suggestion_page.dart';
 
 class PixezSearchBar extends StatefulWidget {
@@ -40,33 +41,39 @@ class _PixezSearchBarState extends State<PixezSearchBar> {
     final colorScheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      child: SearchBar(
-        focusNode: _focusNode,
-        constraints: const BoxConstraints(minHeight: 56.0, maxHeight: 56.0),
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-        backgroundColor: WidgetStatePropertyAll(
-          colorScheme.surfaceContainerHigh,
-        ),
-        elevation: const WidgetStatePropertyAll(0),
-        hintText: I18n.of(context).search_word_hint,
-        hintStyle: WidgetStatePropertyAll(
-          theme.textTheme.bodyLarge?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+      child: Semantics(
+        label: I18n.of(context).search,
+        container: true,
+        child: SearchBar(
+          focusNode: _focusNode,
+          constraints: const BoxConstraints(minHeight: 56.0, maxHeight: 56.0),
+          shape: const WidgetStatePropertyAll(StadiumBorder()),
+          backgroundColor: WidgetStatePropertyAll(
+            colorScheme.surfaceContainerHigh,
           ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.search),
-          onPressed: () => _openSearch(context),
-        ),
-        trailing: [
-          IconButton(
-            icon: const Icon(Icons.image_search),
-            onPressed: () {
-              widget.onSaucenao?.call();
-            },
+          elevation: const WidgetStatePropertyAll(0),
+          hintText: I18n.of(context).search_word_hint,
+          hintStyle: WidgetStatePropertyAll(
+            theme.textTheme.bodyLarge?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
-        ],
-        onTap: () => _openSearch(context),
+          leading: PixEzIconButton(
+            semanticLabel: I18n.of(context).search,
+            icon: const Icon(Icons.search),
+            onPressed: () => _openSearch(context),
+          ),
+          trailing: [
+            PixEzIconButton(
+              semanticLabel: I18n.of(context).search_by_image,
+              icon: const Icon(Icons.image_search),
+              onPressed: () {
+                widget.onSaucenao?.call();
+              },
+            ),
+          ],
+          onTap: () => _openSearch(context),
+        ),
       ),
     );
   }

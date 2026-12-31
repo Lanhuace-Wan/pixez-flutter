@@ -33,9 +33,15 @@ abstract class _TagHistoryStoreBase with Store {
   TagsPersistProvider tagsPersistProvider = TagsPersistProvider();
   ObservableList<TagsPersist> tags = ObservableList();
 
+  Future<void> _ensureOpen() async {
+    if (!tagsPersistProvider.isOpen) {
+      await tagsPersistProvider.open();
+    }
+  }
+
   @action
   fetch() async {
-    await tagsPersistProvider.open();
+    await _ensureOpen();
     var result = await tagsPersistProvider.getAllAccount();
     tags.clear();
     tags.addAll(result);
@@ -43,29 +49,29 @@ abstract class _TagHistoryStoreBase with Store {
 
   @action
   insert(TagsPersist tagsPersist) async {
-    await tagsPersistProvider.open();
-    for (int i = 0; i < tags.length; i++) {
-      if (tags[i].name == tagsPersist.name && tags[i].type == Constants.type) {
-        await tagsPersistProvider.delete(tags[i].id!);
-      }
-    }
-    tagsPersist.type = Constants.type;
-    await tagsPersistProvider.insert(tagsPersist);
-    await fetch();
+    await _ensureOpen();
+    final type = Constants.type;
+    tagsPersist.type = type;
+    await tagsPersistProvider.replaceTag(tagsPersist);
+    tags.removeWhere(
+      (element) => element.name == tagsPersist.name && element.type == type,
+    );
+    tags.insert(0, tagsPersist);
   }
 
   @action
   delete(int id) async {
-    await tagsPersistProvider.open();
+    await _ensureOpen();
     await tagsPersistProvider.delete(id);
-    await fetch();
+    tags.removeWhere((element) => element.id == id);
   }
 
   @action
   deleteAll() async {
-    await tagsPersistProvider.open();
-    await tagsPersistProvider.deleteAll(type: Constants.type);
-    await fetch();
+    await _ensureOpen();
+    final type = Constants.type;
+    await tagsPersistProvider.deleteAll(type: type);
+    tags.removeWhere((element) => element.type == type);
   }
 
   final EXPORT_TYPE = "history_tags";
@@ -82,19 +88,20 @@ abstract class _TagHistoryStoreBase with Store {
     if (data.tagHisotry == null) return;
     await fetch();
     final existing = tags.map(_tagKey).toSet();
-    data.tagHisotry!
-        .removeWhere((element) => existing.contains(_tagKey(element)));
-    if (data.tagHisotry!.isEmpty) return;
+    final toInsert = <TagsPersist>[];
     for (final tag in data.tagHisotry!) {
-      tag.id = null;
+      if (existing.add(_tagKey(tag))) {
+        tag.id = null;
+        toInsert.add(tag);
+      }
     }
-    await tagsPersistProvider.open();
-    await tagsPersistProvider.insertAll(data.tagHisotry!.toList());
+    if (toInsert.isEmpty) return;
+    await tagsPersistProvider.insertAll(toInsert);
     await fetch();
   }
 
   Future<void> exportData(BuildContext context) async {
-    await tagsPersistProvider.open();
+    await _ensureOpen();
     final tagsToExport = await tagsPersistProvider.getAllAccount();
     for (final tag in tagsToExport) {
       tag.id = null;

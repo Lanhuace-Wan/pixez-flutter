@@ -16,7 +16,7 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:material_ui/material_ui.dart' show CircleAvatar, Icons;
@@ -317,8 +317,9 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                           }
                           await userSetting.setCrossAdapt(false);
                           await userSetting.setCrossCount(index! + 2);
-                          BotToast.showText(
-                            text: I18n.of(context).need_to_restart_app,
+                          Toaster.showText(
+                            I18n.of(context).need_to_restart_app,
+                            severity: ToastSeverity.warning,
                           );
                         },
                       );
@@ -355,8 +356,9 @@ class _SettingQualityPageState extends State<SettingQualityPage>
                           }
                           await userSetting.setHCrossAdapt(false);
                           userSetting.setHCrossCount(index! + 2);
-                          BotToast.showText(
-                            text: I18n.of(context).need_to_restart_app,
+                          Toaster.showText(
+                            I18n.of(context).need_to_restart_app,
+                            severity: ToastSeverity.warning,
                           );
                         },
                       );
@@ -396,7 +398,9 @@ class _SettingQualityPageState extends State<SettingQualityPage>
             trailing: ToggleSwitch(
               checked: userSetting.hIsNotAllow,
               onChanged: (value) async {
-                if (!value) BotToast.showText(text: 'H是可以的！(ˉ﹃ˉ)');
+                if (!value) {
+                  Toaster.showText('H是可以的！(ˉ﹃ˉ)', severity: ToastSeverity.info);
+                }
                 userSetting.setHIsNotAllow(value);
               },
             ),
@@ -514,6 +518,7 @@ class _SettingQualityPageState extends State<SettingQualityPage>
       children: [
         for (final langsponsor in langsponsors)
           PixEzButton(
+            semanticLabel: langsponsor.name,
             onPressed: () {
               try {
                 launchUrl(Uri.parse(langsponsor.uri));

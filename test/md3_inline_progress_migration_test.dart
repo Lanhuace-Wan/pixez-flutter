@@ -137,32 +137,30 @@ void main() {
     adapter.postShowAIResult = false;
   });
 
-  group('Static BotToast isolation audit', () {
-    test('Material code has zero BotToast references while Fluent retains BotToast', () {
+  group('Static BotToast removal audit', () {
+    test('All lib/ code and pubspec.yaml have zero BotToast references and Fluent uses FluentToastHost', () {
       final libDir = Directory('lib');
-      final materialViolations = <String>[];
+      final violations = <String>[];
 
       for (final entity in libDir.listSync(recursive: true)) {
         if (entity is! File) continue;
         final path = entity.path.replaceAll('\\', '/');
         if (!path.endsWith('.dart')) continue;
-        if (path.startsWith('lib/fluent/') || path == 'lib/er/fluent_leader.dart') {
-          continue;
-        }
         final content = entity.readAsStringSync();
         if (content.contains('BotToast') || content.contains('bot_toast')) {
-          materialViolations.add(path);
+          violations.add(path);
         }
       }
 
-      expect(materialViolations, isEmpty);
+      expect(violations, isEmpty);
 
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('bot_toast:'));
+      expect(pubspec, isNot(contains('bot_toast:')));
 
       final fluentUi = File('lib/fluent/fluentui.dart').readAsStringSync();
-      expect(fluentUi, contains('BotToastInit()'));
-      expect(fluentUi, contains('BotToastNavigatorObserver()'));
+      expect(fluentUi, isNot(contains('BotToastInit()')));
+      expect(fluentUi, isNot(contains('BotToastNavigatorObserver()')));
+      expect(fluentUi, contains('FluentToastHost'));
     });
   });
 

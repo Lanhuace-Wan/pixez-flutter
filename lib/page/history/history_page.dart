@@ -14,15 +14,18 @@
  *
  */
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_confirmation_dialog.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/models/illust_persist.dart';
 import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
@@ -30,6 +33,8 @@ import 'package:pixez/page/picture/illust_store.dart';
 import 'package:pixez/utils/haptic_util.dart';
 
 class HistoryPage extends HookConsumerWidget {
+  static const Duration searchDebounceDuration = Duration(milliseconds: 280);
+
   const HistoryPage({super.key});
 
   Widget buildBody(
@@ -112,20 +117,31 @@ class HistoryPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dataFuture = ref.watch(historyProvider);
     final textEditingController = useTextEditingController();
-    useValueListenable(textEditingController);
+    final debounceTimer = useRef<Timer?>(null);
     useEffect(() {
       Future.delayed(Duration.zero, () async {
         await ref.read(historyProvider.notifier).fetch();
       });
-      return null;
+      return () {
+        debounceTimer.value?.cancel();
+        debounceTimer.value = null;
+      };
     }, []);
+
+    void clearSearch() {
+      debounceTimer.value?.cancel();
+      debounceTimer.value = null;
+      textEditingController.clear();
+      ref.read(historyProvider.notifier).fetch();
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: Text(I18n.of(context).history),
         actions: <Widget>[
-          IconButton(
+          PixEzIconButton(
             icon: const Icon(Icons.delete_outline),
-            tooltip: "${I18n.of(context).delete} ${I18n.of(context).all}",
+            semanticLabel: "${I18n.of(context).delete} ${I18n.of(context).all}",
             onPressed: () {
               _cleanAll(context, ref);
             },
@@ -135,35 +151,44 @@ class HistoryPage extends HookConsumerWidget {
           preferredSize: const Size.fromHeight(56),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
+            child: PixezTextFormField(
               controller: textEditingController,
-              onChanged: (word) {
-                if (word.trim().isNotEmpty) {
-                  ref.read(historyProvider.notifier).search(word.trim());
-                } else {
-                  ref.read(historyProvider.notifier).fetch();
-                }
-              },
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: textEditingController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close),
-                        tooltip: I18n.of(context).cancel,
-                        onPressed: () {
-                          textEditingController.clear();
-                          ref.read(historyProvider.notifier).fetch();
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                isDense: true,
-                hintText: I18n.of(context).search_word_hint,
+              labelText: I18n.of(context).search,
+              hintText: I18n.of(context).search_word_hint,
+              compact: true,
+              filled: true,
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: BorderSide.none,
               ),
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: textEditingController,
+                builder: (context, value, _) {
+                  if (value.text.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return PixEzIconButton(
+                    icon: const Icon(Icons.close),
+                    semanticLabel: I18n.of(context).cancel,
+                    onPressed: clearSearch,
+                  );
+                },
+              ),
+              onChanged: (word) {
+                debounceTimer.value?.cancel();
+                debounceTimer.value = null;
+                final trimmed = word.trim();
+                if (trimmed.isEmpty) {
+                  ref.read(historyProvider.notifier).fetch();
+                  return;
+                }
+                debounceTimer.value = Timer(searchDebounceDuration, () {
+                  debounceTimer.value = null;
+                  ref.read(historyProvider.notifier).search(trimmed);
+                });
+              },
             ),
           ),
         ),
@@ -171,11 +196,8 @@ class HistoryPage extends HookConsumerWidget {
       body: buildBody(
         dataFuture.data,
         ref,
-        query: textEditingController.text,
-        onClearSearch: () {
-          textEditingController.clear();
-          ref.read(historyProvider.notifier).fetch();
-        },
+        query: dataFuture.word,
+        onClearSearch: clearSearch,
       ),
     );
   }

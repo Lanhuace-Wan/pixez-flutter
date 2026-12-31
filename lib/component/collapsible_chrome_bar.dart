@@ -41,8 +41,8 @@ class CollapsibleChromeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: collapsed,
+    return ChromeVisibilityGate(
+      hidden: collapsed,
       child: ClipRect(
         child: AnimatedAlign(
           alignment: Alignment.bottomCenter,

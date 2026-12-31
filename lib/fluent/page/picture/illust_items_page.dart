@@ -1,4 +1,4 @@
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +6,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/clipboard_plugin.dart';
 import 'package:pixez/fluent/component/ban_page.dart';
 import 'package:pixez/fluent/component/context_menu.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/fluent/component/selectable_html.dart';
@@ -16,6 +17,7 @@ import 'package:pixez/er/lprinter.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/utils.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/ban_illust_id.dart';
 import 'package:pixez/models/illust.dart';
@@ -104,11 +106,25 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     return ScaffoldPage(
       content: Observer(
         builder: (_) {
-          if (!tempView)
-            for (var i in muteStore.banillusts) {
-              if (i.illustId == widget.id.toString()) {
+          muteStore.revision;
+          if (!tempView) {
+            final bannedIllust = muteStore.findBannedIllust(widget.id);
+            if (bannedIllust != null) {
+              return BanPage(
+                name: "${I18n.of(context).illust}\n${bannedIllust.name}\n",
+                onPressed: () {
+                  setState(() {
+                    tempView = true;
+                  });
+                },
+              );
+            }
+            final illust = illustStore.illusts;
+            if (illust != null) {
+              final bannedUser = muteStore.findBannedUser(illust.user.id);
+              if (bannedUser != null) {
                 return BanPage(
-                  name: "${I18n.of(context).illust}\n${i.name}\n",
+                  name: "${I18n.of(context).painter}\n${bannedUser.name}\n",
                   onPressed: () {
                     setState(() {
                       tempView = true;
@@ -116,31 +132,19 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
                   },
                 );
               }
-            }
-          if (!tempView && illustStore.illusts != null) {
-            for (var j in muteStore.banUserIds) {
-              if (j.userId == illustStore.illusts!.user.id.toString()) {
+              final bannedTag = muteStore.findBannedTag(
+                illust.tags.map((e) => e.name),
+                includeRegex: false,
+              );
+              if (bannedTag != null) {
                 return BanPage(
-                  name: "${I18n.of(context).painter}\n${j.name}\n",
+                  name: "${I18n.of(context).tag}\n$bannedTag\n",
                   onPressed: () {
                     setState(() {
                       tempView = true;
                     });
                   },
                 );
-              }
-            }
-            for (var t in muteStore.banTags) {
-              for (var t1 in illustStore.illusts!.tags) {
-                if (t.name == t1.name)
-                  return BanPage(
-                    name: "${I18n.of(context).tag}\n${t.name}\n",
-                    onPressed: () {
-                      setState(() {
-                        tempView = true;
-                      });
-                    },
-                  );
               }
             }
           }
@@ -152,11 +156,21 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
                 margin: EdgeInsets.only(right: 8.0, bottom: 8.0),
                 child: ContextMenu(
                   child: ButtonTheme(
-                    child: IconButton(
-                      icon: Observer(
-                        builder: (_) => StarIcon(state: illustStore.state),
-                      ),
-                      onPressed: star,
+                    child: Observer(
+                      builder: (_) {
+                        final isPending = illustStore.state == 1;
+                        final isBookmarked = illustStore.state == 2;
+                        return PixEzFluentIconButton(
+                          semanticLabel: isPending
+                              ? I18n.of(context).bookmarking
+                              : (isBookmarked
+                                  ? I18n.of(context).bookmarked
+                                  : I18n.of(context).bookmark),
+                          toggled: isBookmarked,
+                          icon: StarIcon(state: illustStore.state),
+                          onPressed: isPending ? null : star,
+                        );
+                      },
                     ),
                     data: ButtonThemeData(
                       iconButtonStyle: ButtonStyle(
@@ -292,25 +306,13 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     );
   }
 
-  Center buildErrorContent(BuildContext context) {
-    return Center(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(':(', style: FluentTheme.of(context).typography.title),
-          ),
-          Text('${illustStore.errorMessage}', maxLines: 5),
-          FilledButton(
-            onPressed: () {
-              illustStore.fetch();
-            },
-            child: Text(I18n.of(context).refresh),
-          ),
-        ],
-      ),
+  Widget buildErrorContent(BuildContext context) {
+    return FluentErrorView(
+      rawError: illustStore.errorMessage,
+      retryLabel: I18n.of(context).refresh,
+      onRetry: () {
+        illustStore.fetch();
+      },
     );
   }
 
@@ -611,7 +613,9 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     Illusts illust, {
     required void Function(bool?) onChanged,
   }) {
-    return IconButton(
+    return PixEzFluentIconButton(
+      semanticLabel: '${I18n.of(context).illust_page} ${index + 1}',
+      toggled: indexs[index],
       onPressed: () => onChanged(!indexs[index]),
       icon: Stack(
         children: [
@@ -777,9 +781,9 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
       bool followSuccess = await illustStore.followAfterStar();
       if (followSuccess) {
         userStore?.isFollow = true;
-        BotToast.showText(
-          text:
-              "${illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+        Toaster.showText(
+          "${illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+          severity: ToastSeverity.success,
         );
       }
     }
@@ -820,7 +824,10 @@ class IllustItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ContextMenu(
-      child: IconButton(
+      child: PixEzFluentIconButton(
+        semanticLabel: data.title.isNotEmpty
+            ? data.title
+            : '${I18n.of(context).illust_id}: ${data.id}',
         onPressed: () {
           Leader.push(
             context,
@@ -857,7 +864,11 @@ class IllustItem extends StatelessWidget {
           onPressed: () async {
             final str = userSetting.illustToShareInfoText(data);
             await Clipboard.setData(ClipboardData(text: str));
-            BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+            if (!context.mounted) return;
+            Toaster.showText(
+              I18n.of(context).copied_to_clipboard,
+              severity: ToastSeverity.success,
+            );
           },
         ),
         MenuFlyoutItem(
@@ -877,7 +888,11 @@ class IllustItem extends StatelessWidget {
                 text: "https://www.pixiv.net/artworks/${widget.id}",
               ),
             );
-            BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+            if (!context.mounted) return;
+            Toaster.showText(
+              I18n.of(context).copied_to_clipboard,
+              severity: ToastSeverity.success,
+            );
           },
         ),
         MenuFlyoutItem(
@@ -938,7 +953,10 @@ class MoreItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ContextMenu(
-      child: IconButton(
+      child: PixEzFluentIconButton(
+        semanticLabel: list[index].illusts?.title.isNotEmpty == true
+            ? list[index].illusts!.title
+            : '${I18n.of(context).illust_id}: ${list[index].id}',
         onPressed: () {
           Leader.push(
             context,

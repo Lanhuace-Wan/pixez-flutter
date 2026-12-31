@@ -4,6 +4,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/fluent/page/picture/illust_lighting_page.dart';
@@ -58,7 +59,10 @@ class _RecomMangaPageState extends State<RecomMangaPage> {
                     itemBuilder: (context, index) {
                       final illust = _store.iStores[index].illusts;
                       return Card(
-                        child: IconButton(
+                        child: PixEzFluentIconButton(
+                            semanticLabel: illust?.title.isNotEmpty == true
+                                ? illust!.title
+                                : I18n.of(context).manga,
                             onPressed: () {
                               Leader.push(
                                 context,

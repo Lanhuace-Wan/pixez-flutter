@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/models/novel_recom_response.dart';
 import 'package:pixez/models/novel_viewer_persist.dart';
@@ -522,6 +524,99 @@ void main() {
       expect(unhandledErrors, isEmpty);
       await persist.close();
     });
+
+    test('parseNovelHtmlAndSpans parses valid HTML and throws FormatException on missing novel JSON', () {
+      final html = _sampleWebviewHtml(
+        701,
+        text: '序章[newpage][[rb:東京>とうきょう]]',
+      );
+      final result = parseNovelHtmlAndSpans(html);
+      expect(result.textResponse.id, '701');
+      expect(result.textResponse.title, 'Novel 701');
+      expect(result.spans.length, 3);
+      expect(result.spans[0].text, '序章');
+      expect(result.spans[2].text, '東京(とうきょう)');
+
+      expect(
+        () => parseNovelHtmlAndSpans('<html><body><script>var x = 1;</script></body></html>'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            'Unable to parse novel data from Pixiv HTML',
+          ),
+        ),
+      );
+    });
+
+    test('fetch via default compute path propagates FormatException on missing novel JSON', () async {
+      final dbPath = tempDbPath('missing_novel_json.db');
+      final persist = _ScopedPersistProvider(dbPath);
+      await persist.open();
+
+      final api = _FakeApiClient(
+        onWebviewNovel: (_) async => Response(
+          requestOptions: RequestOptions(path: '/webview/v2/novel'),
+          data: '<html><head><script>var other = {};</script></head><body></body></html>',
+        ),
+        onGetNovelDetail: (id) async => Response(
+          requestOptions: RequestOptions(path: '/v2/novel/detail'),
+          data: _sampleNovelDetailPayload(id),
+        ),
+      );
+
+      final store = NovelStore(
+        702,
+        _sampleNovel(702),
+        client: api,
+        persistProvider: persist,
+        insertHistory: (_) async {},
+      );
+
+      await store.fetch();
+
+      expect(store.novelTextResponse, isNull);
+      expect(store.spans, isEmpty);
+      expect(
+        store.errorMessage,
+        contains('Unable to parse novel data from Pixiv HTML'),
+      );
+
+      await persist.close();
+    });
+
+    test('fetch via default compute path handles non-string response.data cleanly', () async {
+      final dbPath = tempDbPath('non_string_data.db');
+      final persist = _ScopedPersistProvider(dbPath);
+      await persist.open();
+
+      final api = _FakeApiClient(
+        onWebviewNovel: (_) async => Response(
+          requestOptions: RequestOptions(path: '/webview/v2/novel'),
+          data: {'unexpected': 'map'},
+        ),
+        onGetNovelDetail: (id) async => Response(
+          requestOptions: RequestOptions(path: '/v2/novel/detail'),
+          data: _sampleNovelDetailPayload(id),
+        ),
+      );
+
+      final store = NovelStore(
+        703,
+        _sampleNovel(703),
+        client: api,
+        persistProvider: persist,
+        insertHistory: (_) async {},
+      );
+
+      await store.fetch();
+
+      expect(store.novelTextResponse, isNull);
+      expect(store.spans, isEmpty);
+      expect(store.errorMessage, isNotNull);
+
+      await persist.close();
+    });
   });
 
   group('NovelViewerPersistProvider handle caching and indexing', () {
@@ -746,16 +841,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       // Error view is shown with retry button.
-      expect(find.text(':('), findsOneWidget);
-      expect(find.byType(TextButton), findsOneWidget);
+      expect(find.byType(AppErrorView), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
 
       // Retry succeeds and renders the novel with restored bookedOffset.
       shouldFail = false;
-      await tester.tap(find.byType(TextButton));
+      await tester.tap(find.text('Retry'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text(':('), findsNothing);
+      expect(find.byType(AppErrorView), findsNothing);
       expect(store.errorMessage, isNull);
       expect(store.novel?.id, 606);
       expect(store.novelTextResponse?.id, '606');
@@ -919,6 +1014,65 @@ void main() {
       expect(v2Watch.elapsedMicroseconds, lessThan(v1Watch.elapsedMicroseconds));
 
       await provider.close();
+    });
+
+    test('offloading HTML and JSON parsing to compute eliminates main-isolate stall on large novel HTML', () async {
+      // Build a large realistic Pixiv webview HTML document with many DOM nodes
+      // and a ~120k-character novel body.
+      final bodyBuffer = StringBuffer();
+      for (var i = 0; i < 600; i++) {
+        bodyBuffer.write(
+          '第$i段落の本文テキストです。[[rb:漢字>かんじ]]を含む長い小説のサンプル文章がここに続きます。\n',
+        );
+        if (i % 50 == 49) {
+          bodyBuffer.write('[newpage]');
+        }
+      }
+      final novelHtml = _sampleWebviewHtml(9002, text: bodyBuffer.toString());
+      final fillerDom = List.generate(
+        800,
+        (i) => '<div class="node-$i"><span>item $i</span></div>',
+      ).join();
+      final largeHtml = novelHtml.replaceFirst(
+        '<body></body>',
+        '<body>$fillerDom</body>',
+      );
+
+      // Warm up both paths so JIT compilation does not skew timings.
+      parseNovelHtmlAndSpans(_sampleWebviewHtml(9000));
+      await compute(parseNovelHtmlAndSpans, _sampleWebviewHtml(9000));
+
+      // 1. Legacy path: HTML DOM parse + balanced JSON scan + jsonDecode +
+      //    NovelWebResponse.fromJson run synchronously on the main isolate
+      //    before compute(buildSpans, parsedResponse).
+      final legacyMainSyncWatch = Stopwatch()..start();
+      final legacyJson = parseNovelJsonFromHtml(largeHtml)!;
+      final legacyParsed = NovelWebResponse.fromJson(jsonDecode(legacyJson));
+      legacyMainSyncWatch.stop();
+      final legacySpans = await compute(buildSpans, legacyParsed);
+
+      // 2. Offloaded path: main isolate sends raw HTML string to a single
+      //    compute(parseNovelHtmlAndSpans, largeHtml) call.
+      final offloadedMainSyncWatch = Stopwatch()..start();
+      final offloadedFuture = compute(parseNovelHtmlAndSpans, largeHtml);
+      offloadedMainSyncWatch.stop();
+      final offloadedResult = await offloadedFuture;
+
+      expect(offloadedResult.textResponse.id, legacyParsed.id);
+      expect(offloadedResult.textResponse.text, legacyParsed.text);
+      expect(offloadedResult.spans.length, legacySpans.length);
+
+      // ignore: avoid_print
+      print(
+        'Benchmark large-HTML main-isolate sync stall (${largeHtml.length} chars): '
+        'legacy_main_sync=${legacyMainSyncWatch.elapsedMicroseconds}us, '
+        'offloaded_main_sync=${offloadedMainSyncWatch.elapsedMicroseconds}us',
+      );
+
+      expect(
+        offloadedMainSyncWatch.elapsedMicroseconds,
+        lessThan(legacyMainSyncWatch.elapsedMicroseconds),
+      );
     });
   });
 }

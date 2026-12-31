@@ -2,14 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:material_ui/material_ui.dart';
 import 'package:pixez/component/bookmark_tag_filter_chip.dart';
 import 'package:pixez/component/common_back_area.dart';
 import 'package:pixez/component/follow_detail_alert.dart';
+import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/user_profile_header_sliver.dart';
 import 'package:pixez/er/prefer.dart';
 import 'package:pixez/er/toaster.dart';
@@ -203,8 +204,6 @@ Widget _wrapApp(Widget home, {Locale locale = const Locale('en')}) {
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
     ),
-    builder: BotToastInit(),
-    navigatorObservers: [BotToastNavigatorObserver()],
     localizationsDelegates: [
       AppLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
@@ -420,6 +419,81 @@ void main() {
           find.text('Who is the most beautiful person in the world?'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'UserProfileHeaderSliver excludes _CollapsedProfileTitle from semantics when expanded and announces it once collapsed',
+      (WidgetTester tester) async {
+        final semantics = tester.ensureSemantics();
+        try {
+          final detail = _sampleUserDetail(
+            id: 77,
+            name: 'Unique Creator Name',
+          );
+          final store = _FakeUserStore(77, detail);
+
+          await tester.pumpWidget(_wrapApp(UsersPage(id: 77, userStore: store)));
+          await tester.pumpAndSettle();
+
+          final collapsedTitleFinder = find.byKey(
+            const Key('profile_header_collapsed_title'),
+          );
+          expect(collapsedTitleFinder, findsOneWidget);
+
+          bool hasHeaderSemanticsLabel(String label) {
+            final root = tester
+                .binding
+                .renderViews
+                .first
+                .owner!
+                .semanticsOwner!
+                .rootSemanticsNode!;
+            var found = false;
+            void visit(SemanticsNode node) {
+              if (node.getSemanticsData().flagsCollection.isHeader &&
+                  node.label.contains(label)) {
+                found = true;
+                return;
+              }
+              node.visitChildren((child) {
+                visit(child);
+                return !found;
+              });
+            }
+            visit(root);
+            return found;
+          }
+
+          // When expanded (opacity < 0.5), ChromeVisibilityGate hides collapsed title from semantics.
+          final expandedGate = tester.widget<ChromeVisibilityGate>(
+            find
+                .ancestor(
+                  of: collapsedTitleFinder,
+                  matching: find.byType(ChromeVisibilityGate),
+                )
+                .first,
+          );
+          expect(expandedGate.hidden, isTrue);
+          expect(hasHeaderSemanticsLabel('Unique Creator Name'), isFalse);
+
+          // Scroll past banner to collapse SliverAppBar (opacity >= 0.5).
+          await tester.drag(find.byType(NestedScrollView), const Offset(0, -650));
+          await tester.pumpAndSettle();
+
+          final collapsedGate = tester.widget<ChromeVisibilityGate>(
+            find
+                .ancestor(
+                  of: collapsedTitleFinder,
+                  matching: find.byType(ChromeVisibilityGate),
+                )
+                .first,
+          );
+          expect(collapsedGate.hidden, isFalse);
+          expect(hasHeaderSemanticsLabel('Unique Creator Name'), isTrue);
+        } finally {
+          semantics.dispose();
+        }
       },
     );
   });

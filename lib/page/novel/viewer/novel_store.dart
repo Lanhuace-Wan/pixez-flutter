@@ -92,14 +92,15 @@ abstract class _NovelStoreBase with Store {
   Future<({NovelWebResponse textResponse, List<NovelSpansData> spans})>
       _fetchTextAndSpans() async {
     final response = await _apiClient.webviewNovel(id);
-    final json = parseNovelJsonFromHtml(response.data);
+    if (_computeSpans == null) {
+      return compute(parseNovelHtmlAndSpans, response.data as String);
+    }
+    final json = parseNovelJsonFromHtml(response.data as String);
     if (json == null) {
       throw FormatException('Unable to parse novel data from Pixiv HTML');
     }
     final parsedResponse = NovelWebResponse.fromJson(jsonDecode(json));
-    final computedSpans = _computeSpans != null
-        ? await _computeSpans(parsedResponse)
-        : await compute(buildSpans, parsedResponse);
+    final computedSpans = await _computeSpans(parsedResponse);
     return (textResponse: parsedResponse, spans: computedSpans);
   }
 
@@ -170,6 +171,17 @@ class ComputeSpan {
 
 List<NovelSpansData> buildSpans(NovelWebResponse webResponse) {
   return NovelSpansGenerator().buildSpans(webResponse);
+}
+
+({NovelWebResponse textResponse, List<NovelSpansData> spans})
+parseNovelHtmlAndSpans(String html) {
+  final json = parseNovelJsonFromHtml(html);
+  if (json == null) {
+    throw FormatException('Unable to parse novel data from Pixiv HTML');
+  }
+  final parsedResponse = NovelWebResponse.fromJson(jsonDecode(json));
+  final computedSpans = buildSpans(parsedResponse);
+  return (textResponse: parsedResponse, spans: computedSpans);
 }
 
 String? parseNovelJsonFromHtml(String html) {

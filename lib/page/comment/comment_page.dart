@@ -19,6 +19,7 @@ import 'dart:io';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/comment_emoji_text.dart';
 import 'package:pixez/component/painter_avatar.dart';
@@ -27,6 +28,7 @@ import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/comment_response.dart';
 import 'package:pixez/network/api_client.dart';
@@ -59,13 +61,14 @@ class CommentPage extends StatefulWidget {
 }
 
 class _CommentPageState extends State<CommentPage> {
+  final _formKey = GlobalKey<FormState>();
   late TextEditingController _editController;
   int? parentCommentId;
   String? parentCommentName;
   late EasyRefreshController easyRefreshController;
   late CommentStore _store;
   bool _isSending = false;
-  String _commentText = "";
+  String? _commentError;
 
   List<String> banList = [
     "bb8.news",
@@ -104,40 +107,52 @@ class _CommentPageState extends State<CommentPage> {
   bool _emojiPanelShow = false;
 
   Future<void> _submitComment(BuildContext context) async {
+    if (_isSending) return;
+    if (_commentError != null) {
+      setState(() {
+        _commentError = null;
+      });
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      final l10n = I18n.of(context);
+      final txt = _editController.text.trim();
+      final msg = txt.isEmpty
+          ? l10n.comment_required
+          : l10n.comment_blocked_word_error;
+      announceAccessibleError(context, msg);
+      return;
+    }
     final txt = _editController.text.trim();
-    if (txt.isEmpty || _isSending) return;
     setState(() {
       _isSending = true;
+      _commentError = null;
     });
     final client = apiClient;
     try {
-      if (banList.where((element) => txt.contains(element)).isEmpty) {
-        if (widget.type == CommentArtWorkType.ILLUST) {
-          await client.postIllustComment(
-            widget.id,
-            txt,
-            parent_comment_id: parentCommentId,
-          );
-        } else if (widget.type == CommentArtWorkType.NOVEL) {
-          await client.postNovelComment(
-            widget.id,
-            txt,
-            parent_comment_id: parentCommentId,
-          );
-        }
+      if (widget.type == CommentArtWorkType.ILLUST) {
+        await client.postIllustComment(
+          widget.id,
+          txt,
+          parent_comment_id: parentCommentId,
+        );
+      } else if (widget.type == CommentArtWorkType.NOVEL) {
+        await client.postNovelComment(
+          widget.id,
+          txt,
+          parent_comment_id: parentCommentId,
+        );
       }
       _editController.clear();
-      if (mounted) {
-        setState(() {
-          _commentText = "";
-        });
-      }
       HapticUtil.medium();
       _store.fetch();
     } catch (e) {
       if (mounted) {
         final messenger = ScaffoldMessenger.maybeOf(context);
         final l10n = I18n.of(context);
+        setState(() {
+          _commentError = l10n.state_comment_post_failed;
+        });
+        announceAccessibleError(context, l10n.state_comment_post_failed);
         messenger?.hideCurrentSnackBar();
         messenger?.showSnackBar(
           SnackBar(
@@ -172,27 +187,32 @@ class _CommentPageState extends State<CommentPage> {
               padding: const EdgeInsets.all(4.0),
               child: InkWell(
                 onTap: () {
-                  String key = i;
-                  String text = _editController.text;
-                  TextSelection textSelection = _editController.selection;
+                  final String key = i;
+                  final TextEditingValue currentValue = _editController.value;
+                  final String text = currentValue.text;
+                  final TextSelection textSelection = currentValue.selection;
                   if (!textSelection.isValid) {
-                    _editController.text = "${_editController.text}${key}";
-                    setState(() {
-                      _commentText = _editController.text;
-                    });
+                    final String newText = '$text$key';
+                    _editController.value = currentValue.copyWith(
+                      text: newText,
+                      selection: TextSelection.collapsed(
+                        offset: newText.length,
+                      ),
+                      composing: TextRange.empty,
+                    );
                     return;
                   }
-                  String newText = text.replaceRange(
-                      textSelection.start, textSelection.end, key);
-                  final emojiLength = key.length;
-                  _editController.text = newText;
-                  _editController.selection = textSelection.copyWith(
-                    baseOffset: textSelection.start + emojiLength,
-                    extentOffset: textSelection.start + emojiLength,
+                  final String newText = text.replaceRange(
+                    textSelection.start,
+                    textSelection.end,
+                    key,
                   );
-                  setState(() {
-                    _commentText = newText;
-                  });
+                  final int newOffset = textSelection.start + key.length;
+                  _editController.value = currentValue.copyWith(
+                    text: newText,
+                    selection: TextSelection.collapsed(offset: newOffset),
+                    composing: TextRange.empty,
+                  );
                 },
                 child: Image.asset(
                   'assets/emojis/${emojisMap[i]}',
@@ -207,17 +227,7 @@ class _CommentPageState extends State<CommentPage> {
   }
 
   bool commentHateByUser(Comment comment) {
-    for (var i in muteStore.banComments) {
-      if (i.commentId == comment.id.toString()) {
-        return true;
-      }
-    }
-    for (var i in muteStore.banUserIds) {
-      if (i.userId == comment.user?.id?.toString()) {
-        return true;
-      }
-    }
-    return false;
+    return muteStore.isCommentMutedByUser(comment);
   }
 
   @override
@@ -251,6 +261,7 @@ class _CommentPageState extends State<CommentPage> {
                   onLoad: () => _store.next(),
                   child: Observer(
                     builder: (context) {
+                      muteStore.revision;
                       final l10n = I18n.of(context);
                       if (_store.errorMessage != null) {
                         return CustomScrollView(
@@ -326,15 +337,6 @@ class _CommentPageState extends State<CommentPage> {
                               itemCount: comments.length,
                               padding: EdgeInsets.only(top: 10),
                               itemBuilder: (context, index) {
-                                if (banList
-                                    .where((element) => comments[index]
-                                        .comment!
-                                        .contains(element))
-                                    .isNotEmpty)
-                                  return Visibility(
-                                    visible: false,
-                                    child: Container(),
-                                  );
                                 var comment = comments[index];
                                 return Container(
                                   child: Row(
@@ -450,21 +452,12 @@ class _CommentPageState extends State<CommentPage> {
                               },
                               separatorBuilder:
                                   (BuildContext context, int index) {
-                                if (banList
-                                    .where((element) => comments[index]
-                                        .comment!
-                                        .contains(element))
-                                    .isNotEmpty)
-                                  return Visibility(
-                                    visible: false,
-                                    child: Container(),
-                                  );
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: Divider(thickness: 0.5),
-                                  );
-                                },
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8.0),
+                                  child: Divider(thickness: 0.5),
+                                );
+                              },
                               );
                     },
                   ),
@@ -479,8 +472,9 @@ class _CommentPageState extends State<CommentPage> {
                       child: Row(
                         children: <Widget>[
                           if (!widget.isReplay && parentCommentName != null)
-                            IconButton(
-                              tooltip: I18n.of(context).clear_reply_target,
+                            PixEzIconButton(
+                              semanticLabel:
+                                  I18n.of(context).clear_reply_target,
                               constraints: const BoxConstraints(
                                 minWidth: 48,
                                 minHeight: 48,
@@ -493,7 +487,9 @@ class _CommentPageState extends State<CommentPage> {
                                 });
                               },
                             ),
-                          IconButton(
+                          PixEzIconButton(
+                            semanticLabel: I18n.of(context).emoji_panel,
+                            toggled: _emojiPanelShow,
                             icon: Icon(Icons.emoji_emotions_outlined),
                             onPressed: () {
                               setState(() {
@@ -508,36 +504,60 @@ class _CommentPageState extends State<CommentPage> {
                             child: Padding(
                               padding: const EdgeInsets.only(
                                   bottom: 2.0, right: 8.0),
-                              child: TextField(
-                                controller: _editController,
-                                maxLength: 140,
-                                onChanged: (value) {
-                                  setState(() {
-                                    _commentText = value;
-                                  });
-                                },
-                                decoration: InputDecoration(
+                              child: Form(
+                                key: _formKey,
+                                child: PixezTextFormField(
+                                  controller: _editController,
+                                  maxLength: 140,
                                   labelText:
                                       "${I18n.of(context).reply_to} ${parentCommentName ?? (widget.type == CommentArtWorkType.NOVEL ? I18n.of(context).novel : I18n.of(context).illust)}",
-                                  suffixIcon: IconButton(
-                                    tooltip: I18n.of(context).submit,
-                                    icon: _isSending
-                                        ? const SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.send,
-                                          ),
-                                    onPressed:
-                                        (_isSending || _commentText.trim().isEmpty)
+                                  errorText: _commentError,
+                                  validator: (value) {
+                                    final trimmed = (value ?? '').trim();
+                                    if (trimmed.isEmpty) {
+                                      return I18n.of(context).comment_required;
+                                    }
+                                    if (banList.any(trimmed.contains)) {
+                                      return I18n.of(context)
+                                          .comment_blocked_word_error;
+                                    }
+                                    return null;
+                                  },
+                                  onChanged: (_) {
+                                    if (_commentError != null) {
+                                      setState(() {
+                                        _commentError = null;
+                                      });
+                                    }
+                                  },
+                                  onFieldSubmitted: (_) =>
+                                      _submitComment(context),
+                                  suffixIcon:
+                                      ValueListenableBuilder<TextEditingValue>(
+                                    valueListenable: _editController,
+                                    builder: (context, value, child) {
+                                      return PixEzIconButton(
+                                        semanticLabel: I18n.of(context).submit,
+                                        icon: _isSending
+                                            ? const SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.send,
+                                              ),
+                                        onPressed: (_isSending ||
+                                                value.text.trim().isEmpty)
                                             ? null
                                             : () async {
                                                 await _submitComment(context);
                                               },
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
@@ -601,8 +621,8 @@ class _CommentPageState extends State<CommentPage> {
             child: Text(I18n.of(context).reply),
           ),
         ),
-        IconButton(
-          tooltip: I18n.of(context).more,
+        PixEzIconButton(
+          semanticLabel: I18n.of(context).more,
           color: Theme.of(context).colorScheme.secondary,
           icon: const Icon(Icons.more_horiz),
           onPressed: () {

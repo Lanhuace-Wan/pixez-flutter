@@ -14,6 +14,7 @@
  *
  */
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:json_annotation/json_annotation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -73,31 +74,95 @@ final String columnTranslatedName = 'translated_name';
 final String columnType = 'type';
 
 class TagsPersistProvider {
-  late Database db;
+  Database? _db;
+  Future<void>? _opening;
 
-  Future open() async {
-    String databasesPath = (await getDatabasesPath());
-    String path = join(databasesPath, '${tableTag}.db');
-    db = await openDatabase(path, version: 2,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+  Database get db => _db!;
+  set db(Database value) => _db = value;
+
+  bool get isOpen => _db != null && _db!.isOpen;
+
+  Future<void> open({String? path}) async {
+    if (_db != null && _db!.isOpen) return;
+    if (_opening != null) {
+      await _opening;
+      if (_db != null && _db!.isOpen) return;
+    }
+    final openingFuture = _openInternal(path: path);
+    _opening = openingFuture;
+    try {
+      await openingFuture;
+    } finally {
+      if (identical(_opening, openingFuture)) {
+        _opening = null;
+      }
+    }
+  }
+
+  @visibleForTesting
+  Future<Database> openDatabaseFile(
+    String dbPath, {
+    required int version,
+    required OnDatabaseCreateFn onCreate,
+    required OnDatabaseVersionChangeFn onUpgrade,
+  }) {
+    return openDatabase(
+      dbPath,
+      version: version,
+      onCreate: onCreate,
+      onUpgrade: onUpgrade,
+    );
+  }
+
+  Future<void> _openInternal({String? path}) async {
+    final String dbPath;
+    if (path != null) {
+      dbPath = path;
+    } else {
+      String databasesPath = (await getDatabasesPath());
+      dbPath = join(databasesPath, '${tableTag}.db');
+    }
+    _db = await openDatabaseFile(
+      dbPath,
+      version: 3,
+      onCreate: (Database db, int version) async {
+        var batch = db.batch();
+        batch.execute('''
 create table $tableTag ( 
   $columnId integer primary key autoincrement, 
   $columnName text not null,
   $columnTranslatedName text not null,
   $columnType integer)
 ''');
-    }, onUpgrade: (db, oldVer, newVer) async {
-      var batch = db.batch();
-      if (oldVer == 1) {
-        _updateTableCompanyV1toV2(batch);
-      }
-      await batch.commit();
-    });
+        _createIndexesV3(batch);
+        await batch.commit();
+      },
+      onUpgrade: (db, oldVer, newVer) async {
+        var batch = db.batch();
+        if (oldVer < 2) {
+          _updateTableCompanyV1toV2(batch);
+        }
+        if (oldVer < 3) {
+          _createIndexesV3(batch);
+        }
+        await batch.commit();
+      },
+    );
   }
 
   void _updateTableCompanyV1toV2(Batch batch) {
     batch.execute('ALTER TABLE $tableTag ADD $columnType integer');
+  }
+
+  void _createIndexesV3(Batch batch) {
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_tag_name_type
+ON $tableTag($columnName, $columnType)
+''');
+    batch.execute('''
+CREATE INDEX IF NOT EXISTS idx_tag_type_id
+ON $tableTag($columnType, $columnId DESC)
+''');
   }
 
   Future<TagsPersist> insert(TagsPersist tag) async {
@@ -106,14 +171,35 @@ create table $tableTag (
     return tag;
   }
 
-  Future<void> insertAll(List<TagsPersist> tags) async {
+  Future<TagsPersist> replaceTag(TagsPersist tag) async {
     await db.transaction((txn) async {
+      await txn.delete(
+        tableTag,
+        where: '$columnName = ? AND $columnType = ?',
+        whereArgs: [tag.name, tag.type],
+      );
+      final map = tag.toJson();
+      map.remove(columnId);
+      tag.id = await txn.insert(
+        tableTag,
+        map,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+    return tag;
+  }
+
+  Future<void> insertAll(List<TagsPersist> tags) async {
+    if (tags.isEmpty) return;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
       for (var tag in tags) {
         final map = tag.toJson();
         map.remove(columnId);
-        await txn.insert(tableTag, map,
+        batch.insert(tableTag, map,
             conflictAlgorithm: ConflictAlgorithm.replace);
       }
+      await batch.commit(noResult: true);
     });
   }
 
@@ -156,5 +242,11 @@ create table $tableTag (
         where: '$columnId = ?', whereArgs: [todo.id]);
   }
 
-  Future close() async => db.close();
+  Future close() async {
+    final database = _db;
+    _db = null;
+    if (database != null && database.isOpen) {
+      await database.close();
+    }
+  }
 }

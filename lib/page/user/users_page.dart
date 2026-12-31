@@ -63,7 +63,6 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   late UserStore userStore;
   late TabController _tabController;
   late ScrollController _scrollController;
-  bool backToTopVisible = false;
 
   late LightingStore _workStore;
   late LightingStore _bookmarkStore;
@@ -89,26 +88,9 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     userStore = widget.userStore ?? UserStore(widget.id, null, null);
     _tabController = TabController(length: 3, vsync: this);
     _scrollController = ScrollController();
-    _scrollController.addListener(() {
-      if (_scrollController.hasClients) {
-        if (_scrollController.offset > 100) {
-          if (!backToTopVisible) {
-            setState(() {
-              backToTopVisible = true;
-            });
-          }
-        } else {
-          if (backToTopVisible) {
-            setState(() {
-              backToTopVisible = false;
-            });
-          }
-        }
-      }
-    });
     super.initState();
     userStore.firstFetch();
-    muteStore.fetchBanUserIds();
+    muteStore.ensureBanUserIdsLoaded();
   }
 
   @override
@@ -122,44 +104,40 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Observer(
       builder: (_) {
-        if (muteStore.banUserIds.isNotEmpty) {
-          if (muteStore.banUserIds
-              .map((element) => int.parse(element.userId!))
-              .contains(widget.id)) {
-            return Scaffold(
-              appBar: AppBar(
-                backgroundColor: Colors.transparent,
-                elevation: 0.0,
-              ),
-              extendBodyBehindAppBar: true,
-              extendBody: true,
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text('X_X'),
-                    Text('${widget.id}'),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor:
-                            Theme.of(context).colorScheme.secondary,
-                        foregroundColor:
-                            Theme.of(context).colorScheme.onSecondary,
-                      ),
-                      child: Text(I18n.of(context).shielding_settings),
-                      onPressed: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (BuildContext context) => ShieldPage(),
-                          ),
-                        );
-                      },
+        muteStore.revision;
+        if (muteStore.isUserMuted(widget.id)) {
+          return Scaffold(
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0.0,
+            ),
+            extendBodyBehindAppBar: true,
+            extendBody: true,
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  Text('X_X'),
+                  Text('${widget.id}'),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.secondary,
+                      foregroundColor:
+                          Theme.of(context).colorScheme.onSecondary,
                     ),
-                  ],
-                ),
+                    child: Text(I18n.of(context).shielding_settings),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (BuildContext context) => ShieldPage(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
-            );
-          }
+            ),
+          );
         }
 
         if (userStore.errorMessage != null && userStore.user == null) {
@@ -424,9 +402,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
       );
       await dio.download(sourceUrl, tempFile, deleteOnError: true);
       File file = File(tempFile);
-      if (file.existsSync()) {
+      if (await file.exists()) {
+        final bytes = await file.readAsBytes();
         await saveStore.saveToGallery(
-          file.readAsBytesSync(),
+          bytes,
           Illusts(
             user: User(
               id: userStore.userDetail!.user.id,
@@ -463,9 +442,12 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           ),
           fileName,
         );
-        Toaster.showText(I18n.of(context).complete);
-      } else
+        if (mounted) {
+          Toaster.showText(I18n.of(context).complete);
+        }
+      } else if (mounted) {
         Toaster.showText(I18n.of(context).failed);
+      }
     } catch (e) {
       print(e);
     }

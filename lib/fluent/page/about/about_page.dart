@@ -17,7 +17,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart' show CircleAvatar;
@@ -28,6 +28,7 @@ import 'package:pixez/fluent/component/new_version_chip.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/page/about/contributors.dart';
 import 'package:pixez/fluent/page/about/thanks_list.dart';
 import 'package:pixez/fluent/page/about/update_page.dart';
@@ -88,7 +89,7 @@ class _AboutPageState extends State<AboutPage> {
         if (purchaseDetails.status == PurchaseStatus.error) {
         } else if (purchaseDetails.status == PurchaseStatus.purchased ||
             purchaseDetails.status == PurchaseStatus.restored) {
-          BotToast.showText(text: "Thanks");
+          Toaster.showText("Thanks", severity: ToastSeverity.success);
         }
         if (purchaseDetails.pendingCompletePurchase) {
           await InAppPurchase.instance.completePurchase(purchaseDetails);
@@ -128,7 +129,8 @@ class _AboutPageState extends State<AboutPage> {
                 barrierDismissible: true,
                 builder: (context) => Padding(
                   padding: EdgeInsets.all(128),
-                  child: IconButton(
+                  child: PixEzFluentIconButton(
+                    semanticLabel: I18n.of(context).about,
                     onPressed: () async {
                       if (Platform.isAndroid)
                         await launchUrl(Uri.parse(Constants.isGooglePlay
@@ -180,7 +182,8 @@ class _AboutPageState extends State<AboutPage> {
                 final data = contributors[index];
                 return Container(
                   margin: EdgeInsets.only(left: 4.0, top: 4.0, bottom: 4.0),
-                  child: IconButton(
+                  child: PixEzFluentIconButton(
+                    semanticLabel: data.name,
                     onPressed: () async {
                       try {
                         if (data.onPressed == null) return;
@@ -268,7 +271,9 @@ class _AboutPageState extends State<AboutPage> {
                                         'https://github.com/Notsfsssf/pixez-flutter'));
                                   } catch (e) {}
                                 },
-                                trailing: IconButton(
+                                trailing: PixEzFluentIconButton(
+                                    semanticLabel:
+                                        I18n.of(context).go_to_project_address,
                                     icon: Icon(FluentIcons.link),
                                     onPressed: () async {
                                       try {
@@ -392,7 +397,7 @@ class _AboutPageState extends State<AboutPage> {
                 title: Text('支持开发者工作'),
                 trailing: Text('12￥'),
                 onPressed: () async {
-                  BotToast.showText(text: 'try to Purchase');
+                  Toaster.showText('try to Purchase', severity: ToastSeverity.info);
                   for (var p in products) {
                     if (p.id == "support") {
                       final PurchaseParam purchaseParam =
@@ -411,7 +416,7 @@ class _AboutPageState extends State<AboutPage> {
                 title: Text('支持开发者工作'),
                 trailing: Text('25￥'),
                 onPressed: () async {
-                  BotToast.showText(text: 'try to Purchase');
+                  Toaster.showText('try to Purchase', severity: ToastSeverity.info);
                   for (var p in products) {
                     if (p.id == "support1") {
                       final PurchaseParam purchaseParam =
@@ -434,7 +439,7 @@ class _AboutPageState extends State<AboutPage> {
                   title: Text(i.description),
                   subtitle: Text(i.price),
                   onPressed: () {
-                    BotToast.showText(text: 'try to Purchase');
+                    Toaster.showText('try to Purchase', severity: ToastSeverity.info);
                     final PurchaseParam purchaseParam =
                         PurchaseParam(productDetails: i);
                     InAppPurchase.instance

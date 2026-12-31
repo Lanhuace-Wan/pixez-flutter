@@ -16,10 +16,11 @@
 
 import 'dart:async';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:pixez/i18n.dart';
+import 'package:pixez/fluent/component/pixez_icon_button.dart';
 import 'package:pixez/fluent/lighting/fluent_lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -99,13 +100,15 @@ class _ResultIllustListState extends State<ResultIllustList> {
         alignment: Alignment.centerRight,
         child: Row(
           children: [
-            IconButton(
+            PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).date_duration,
                 icon: Icon(FluentIcons.date_time),
                 onPressed: () {
                   _buildShowDateRange(context);
                 }),
             _buildStar(),
-            IconButton(
+            PixEzFluentIconButton(
+                semanticLabel: I18n.of(context).filter,
                 icon: Icon(FluentIcons.filter),
                 onPressed: () {
                   _buildShowBottomSheet(context);
@@ -234,7 +237,10 @@ class _ResultIllustListState extends State<ResultIllustList> {
                           onChanged: (int? index) {
                             if (accountStore.now != null && index == 2) {
                               if (accountStore.now!.isPremium == 0) {
-                                BotToast.showText(text: 'not premium');
+                                Toaster.showText(
+                                  'not premium',
+                                  severity: ToastSeverity.warning,
+                                );
                                 setState(() {
                                   futureGet = ApiForceSource(
                                       futureGet: (bool e) => apiClient

@@ -17,6 +17,7 @@
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/page/user/bookmark/tag/bookmark_tag_store.dart';
@@ -120,8 +121,9 @@ class _BookmarkTagListState extends State<_BookmarkTagList> {
               if (index == 0)
                 return Padding(
                   padding: const EdgeInsets.all(12),
-                  child: TextBox(
+                  child: PixezFluentTextFormBox(
                     controller: _searchController,
+                    label: I18n.of(context).tag,
                     placeholder: I18n.of(context).tag,
                     onChanged: (_) => setState(() {}),
                   ),

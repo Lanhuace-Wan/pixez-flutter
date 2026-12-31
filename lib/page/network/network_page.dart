@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
@@ -19,6 +21,7 @@ class NetworkPage extends StatefulWidget {
 class _NetworkPageState extends State<NetworkPage> {
   late bool _automaticallyImplyLeading;
   late TextEditingController _textEditingController;
+  String? _customHostError;
 
   @override
   void initState() {
@@ -37,169 +40,230 @@ class _NetworkPageState extends State<NetworkPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: _automaticallyImplyLeading,
-      ),
-      body: Observer(
-        builder: (_) {
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Text(
-                  I18n.of(context).network,
-                  style: Theme.of(context).textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(
-                  I18n.of(context).network_tip,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final content = Observer(
+      builder: (_) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              children: [
+                if (!_automaticallyImplyLeading)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 8.0),
+                    child: Text(
+                      I18n.of(context).network,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  const SizedBox(height: 12.0),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Text(
+                    I18n.of(context).network_tip,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
-              ),
-              const Padding(padding: EdgeInsets.symmetric(vertical: 5.0)),
-              Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: _buildNetworkModeSetting(context),
-              ),
-              Visibility(
-                visible: userSetting.networkMode.allowsImageSource,
-                child: Padding(
+                const Padding(padding: EdgeInsets.symmetric(vertical: 5.0)),
+                Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Card(
-                    child: Column(
-                      children: [
-                        ListTile(
-                          title: Text(
-                            I18n.of(context).image_site,
-                            style: TextStyle(
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge!
-                                  .color,
+                  child: _buildNetworkModeSetting(context),
+                ),
+                Visibility(
+                  visible: userSetting.networkMode.allowsImageSource,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Card(
+                      child: Column(
+                        children: [
+                          ListTile(
+                            title: Text(
+                              I18n.of(context).image_site,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge!
+                                    .color,
+                              ),
+                            ),
+                            trailing: PixEzIconButton(
+                              semanticLabel: I18n.of(context).reset_to_default,
+                              icon: const Icon(Icons.refresh_outlined),
+                              onPressed: () async {
+                                await userSetting.setPictureSource(ImageHost);
+                                splashStore.setHost(ImageHost);
+                                splashStore.helloWord = "= w =";
+                                splashStore.maybeFetch();
+                                _textEditingController.text = ImageHost;
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      I18n.of(context).network_host_reset,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
-                          trailing: IconButton(
-                            icon: Icon(Icons.refresh_outlined),
-                            onPressed: () async {
-                              userSetting.setPictureSource(ImageHost);
-                              splashStore.setHost(ImageHost);
-                              splashStore.helloWord = "= w =";
-                              splashStore.maybeFetch();
-                            },
-                          ),
-                        ),
-                        Builder(
-                          builder: (context) {
-                            final colorScheme = Theme.of(context).colorScheme;
-                            final isDefaultSelected =
-                                userSetting.pictureSource == ImageHost;
-                            final isCatSelected =
-                                userSetting.pictureSource == ImageCatHost;
-                            final isCustomSelected =
-                                !isDefaultSelected && !isCatSelected;
-                            return Column(
-                              children: [
-                                ListTile(
-                                  title: Text(
-                                    I18n.of(context).default_title,
-                                    style: TextStyle(
-                                      color:
-                                          isDefaultSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
+                          Builder(
+                            builder: (context) {
+                              final colorScheme = Theme.of(context).colorScheme;
+                              final isDefaultSelected =
+                                  userSetting.pictureSource == ImageHost;
+                              final isCatSelected =
+                                  userSetting.pictureSource == ImageCatHost;
+                              final isCustomSelected =
+                                  !isDefaultSelected && !isCatSelected;
+                              return Column(
+                                children: [
+                                  ListTile(
+                                    title: Text(
+                                      I18n.of(context).default_title,
+                                      style: TextStyle(
+                                        color:
+                                            isDefaultSelected
+                                                ? colorScheme
+                                                    .onSecondaryContainer
+                                                : colorScheme.onSurface,
+                                      ),
                                     ),
+                                    selected: isDefaultSelected,
+                                    selectedTileColor:
+                                        colorScheme.secondaryContainer,
+                                    selectedColor:
+                                        colorScheme.onSecondaryContainer,
+                                    onTap: () async {
+                                      await userSetting.setPictureSource(
+                                        ImageHost,
+                                      );
+                                      splashStore.setHost(ImageHost);
+                                      splashStore.helloWord = "= w =";
+                                      splashStore.maybeFetch();
+                                    },
                                   ),
-                                  selected: isDefaultSelected,
-                                  selectedTileColor:
-                                      colorScheme.secondaryContainer,
-                                  selectedColor:
-                                      colorScheme.onSecondaryContainer,
-                                  onTap: () async {
-                                    userSetting.setPictureSource(ImageHost);
-                                    splashStore.setHost(ImageHost);
-                                    splashStore.helloWord = "= w =";
-                                    splashStore.maybeFetch();
-                                  },
-                                ),
-                                ListTile(
-                                  title: Text(
-                                    ImageCatHost,
-                                    style: TextStyle(
-                                      color:
-                                          isCatSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
+                                  ListTile(
+                                    title: Text(
+                                      ImageCatHost,
+                                      style: TextStyle(
+                                        color:
+                                            isCatSelected
+                                                ? colorScheme
+                                                    .onSecondaryContainer
+                                                : colorScheme.onSurface,
+                                      ),
                                     ),
+                                    selected: isCatSelected,
+                                    selectedTileColor:
+                                        colorScheme.secondaryContainer,
+                                    selectedColor:
+                                        colorScheme.onSecondaryContainer,
+                                    onTap: () async {
+                                      await userSetting.setPictureSource(
+                                        ImageCatHost,
+                                      );
+                                      splashStore.setHost(ImageCatHost);
+                                    },
                                   ),
-                                  selected: isCatSelected,
-                                  selectedTileColor:
-                                      colorScheme.secondaryContainer,
-                                  selectedColor:
-                                      colorScheme.onSecondaryContainer,
-                                  onTap: () async {
-                                    userSetting.setPictureSource(ImageCatHost);
-                                    splashStore.setHost(ImageCatHost);
-                                  },
-                                ),
-                                ListTile(
-                                  selected: isCustomSelected,
-                                  selectedTileColor:
-                                      colorScheme.secondaryContainer,
-                                  selectedColor:
-                                      colorScheme.onSecondaryContainer,
-                                  title: TextField(
-                                    maxLines: 1,
-                                    controller: _textEditingController,
-                                    style: TextStyle(
-                                      color:
-                                          isCustomSelected
-                                              ? colorScheme.onSecondaryContainer
-                                              : colorScheme.onSurface,
-                                    ),
-                                    decoration: InputDecoration(
+                                  ListTile(
+                                    selected: isCustomSelected,
+                                    selectedTileColor:
+                                        colorScheme.secondaryContainer,
+                                    selectedColor:
+                                        colorScheme.onSecondaryContainer,
+                                    title: PixezTextFormField(
+                                      maxLines: 1,
+                                      controller: _textEditingController,
+                                      labelText: I18n.of(context).custom_host,
                                       hintText: 'Host',
-                                      suffixIcon: IconButton(
+                                      errorText: _customHostError,
+                                      autocorrect: false,
+                                      enableSuggestions: false,
+                                      style: TextStyle(
+                                        color:
+                                            isCustomSelected
+                                                ? colorScheme
+                                                    .onSecondaryContainer
+                                                : colorScheme.onSurface,
+                                      ),
+                                      onChanged: (_) {
+                                        if (_customHostError != null) {
+                                          setState(() {
+                                            _customHostError = null;
+                                          });
+                                        }
+                                      },
+                                      suffixIcon: PixEzIconButton(
+                                        semanticLabel: I18n.of(context).save,
                                         onPressed: () async {
-                                          if (_textEditingController
+                                          final trimmed = _textEditingController
                                               .text
-                                              .isEmpty)
+                                              .trim();
+                                          if (trimmed.isEmpty) {
+                                            final message =
+                                                I18n.of(context).field_required;
+                                            setState(() {
+                                              _customHostError = message;
+                                            });
+                                            announceAccessibleError(
+                                              context,
+                                              message,
+                                            );
                                             return;
-                                          if (_textEditingController.text
-                                              .trim()
-                                              .contains(" ")) {
+                                          }
+                                          if (trimmed.contains(" ")) {
+                                            final message =
+                                                I18n.of(
+                                                  context,
+                                                ).network_host_invalid;
+                                            setState(() {
+                                              _customHostError = message;
+                                            });
+                                            announceAccessibleError(
+                                              context,
+                                              message,
+                                            );
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  "illegal",
+                                                  message,
                                                   style: TextStyle(
-                                                    color: colorScheme
-                                                        .onErrorContainer,
+                                                    color: colorScheme.onError,
                                                   ),
                                                 ),
                                                 backgroundColor:
-                                                    colorScheme.errorContainer,
+                                                    colorScheme.error,
                                               ),
                                             );
                                             return;
                                           }
-                                          final host =
-                                              _textEditingController.text
-                                                  .trim();
+                                          setState(() {
+                                            _customHostError = null;
+                                          });
                                           await userSetting.setPictureSource(
-                                            host,
+                                            trimmed,
                                           );
+                                          if (!mounted) return;
                                           FocusScope.of(
                                             context,
                                           ).requestFocus(FocusNode());
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                I18n.of(
+                                                  context,
+                                                ).network_host_applied,
+                                              ),
+                                            ),
+                                          );
                                         },
                                         icon: Icon(
                                           Icons.check,
@@ -210,23 +274,37 @@ class _NetworkPageState extends State<NetworkPage> {
                                                   : colorScheme.onSurface,
                                         ),
                                       ),
-                                      labelText: I18n.of(context).custom_host,
                                     ),
                                   ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                      ],
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!_automaticallyImplyLeading) {
+      return Material(
+        type: MaterialType.transparency,
+        child: content,
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: true,
+        title: Text(I18n.of(context).network),
       ),
+      body: content,
     );
   }
 
@@ -300,15 +378,15 @@ class _NetworkPageState extends State<NetworkPage> {
             children: [
               Text(labels.proxy_address_description),
               const SizedBox(height: 8),
-              TextFormField(
-                key: fieldKey,
+              PixezTextFormField(
+                fieldKey: fieldKey,
                 initialValue: userSetting.proxyUrl,
+                labelText: labels.proxy_address,
+                hintText: 'http://127.0.0.1:7890',
                 autofocus: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  hintText: 'http://127.0.0.1:7890',
-                ),
                 onFieldSubmitted: (_) => save(),
                 validator: (value) {
                   final url = (value ?? '').trim();
@@ -366,15 +444,15 @@ class _NetworkPageState extends State<NetworkPage> {
             children: [
               Text(labels.ech_lookup_url_description),
               const SizedBox(height: 8),
-              TextFormField(
-                key: fieldKey,
+              PixezTextFormField(
+                fieldKey: fieldKey,
                 initialValue: userSetting.echLookupUrl,
+                labelText: labels.ech_lookup_url,
+                hintText: PixezNetworkSettings.defaultEchLookupUrl,
                 autofocus: true,
                 autocorrect: false,
+                enableSuggestions: false,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  hintText: PixezNetworkSettings.defaultEchLookupUrl,
-                ),
                 onFieldSubmitted: (_) => save(),
                 validator: (value) {
                   final url = (value ?? '').trim();
@@ -452,11 +530,11 @@ class _NetworkPageState extends State<NetworkPage> {
   String _networkModeMessage(BuildContext context, NetworkMode mode) {
     switch (mode) {
       case NetworkMode.compat:
-        return 'bypass sni,doh';
+        return I18n.of(context).network_mode_compat_message;
       case NetworkMode.ech:
-        return 'ech';
+        return I18n.of(context).network_mode_ech_message;
       case NetworkMode.standard:
-        return 'standard';
+        return I18n.of(context).network_mode_standard_message;
     }
   }
 }

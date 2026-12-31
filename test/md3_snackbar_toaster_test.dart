@@ -77,7 +77,7 @@ Widget _buildTestApp({
 
 void main() {
   group('Static codebase audit', () {
-    test('Zero non-fluent BotToast or bot_toast references remain', () {
+    test('Zero BotToast or bot_toast references remain in lib/ and pubspec.yaml', () {
       final libDir = Directory('lib');
       expect(libDir.existsSync(), isTrue);
 
@@ -89,9 +89,6 @@ void main() {
         if (entity is! File) continue;
         final path = entity.path.replaceAll('\\', '/');
         if (!path.endsWith('.dart')) continue;
-        if (path.startsWith('lib/fluent/') || path == 'lib/er/fluent_leader.dart') {
-          continue;
-        }
         final lines = entity.readAsLinesSync();
         for (var i = 0; i < lines.length; i++) {
           final line = lines[i];
@@ -110,10 +107,11 @@ void main() {
       expect(
         violations,
         isEmpty,
-        reason: 'Unexpected non-fluent BotToast references:\n${violations.join('\n')}',
+        reason: 'Unexpected BotToast references:\n${violations.join('\n')}',
       );
       expect(loadingCount, 0);
       expect(closeLoadingCount, 0);
+      expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('bot_toast')));
     });
 
     test('lib/main.dart registers scaffoldMessengerKey and AppTheme wires MD3 SnackBarThemeData', () {

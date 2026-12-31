@@ -19,7 +19,6 @@ import 'dart:core';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
@@ -31,6 +30,7 @@ import 'package:pixez/models/follow_detail.dart';
 import 'package:pixez/models/illust_bookmark_tags_response.dart';
 import 'package:pixez/models/tags.dart';
 import 'package:pixez/models/ugoira_metadata_response.dart';
+import 'package:pixez/network/android_device_info_cache.dart';
 import 'package:pixez/network/oauth_client.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:pixez/network/refresh_token_interceptor.dart';
@@ -69,26 +69,29 @@ class ApiClient {
     allowPostMethod: false,
   );
 
+  @visibleForTesting
+  static Future<HttpClientAdapter> Function(r.ClientSettings? settings)?
+  createHttpClientAdapterForTest;
+
   Future<Dio> createDioClient() async {
-    final compatibleClient = await r.RhttpCompatibleClient.create(
-      settings: PixezNetworkSettings.forHost(
-        BASE_API_URL_HOST,
-        userSetting.networkMode,
-        echLookupUrl: userSetting.echLookupUrl,
-        proxyUrl: userSetting.proxyUrl,
-      ),
+    final settings = PixezNetworkSettings.forHost(
+      BASE_API_URL_HOST,
+      userSetting.networkMode,
+      echLookupUrl: userSetting.echLookupUrl,
+      proxyUrl: userSetting.proxyUrl,
     );
-    httpClient.httpClientAdapter = ConversionLayerAdapter(compatibleClient);
-    if (Platform.isAndroid) {
-      try {
-        DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-        AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-        var headers = httpClient.options.headers;
-        headers['User-Agent'] =
-            "PixivAndroidApp/5.0.166 (Android ${androidInfo.version.release}; ${androidInfo.model})";
-        headers['App-OS-Version'] = "Android ${androidInfo.version.release}";
-      } catch (e) {}
-    }
+    final adapterFuture = createHttpClientAdapterForTest != null
+        ? createHttpClientAdapterForTest!(settings)
+        : r.RhttpCompatibleClient.create(settings: settings)
+              .then(ConversionLayerAdapter.new);
+    final androidInfoFuture = AndroidDeviceInfoCache.get();
+    final adapter = await adapterFuture;
+    final androidInfo = await androidInfoFuture;
+    httpClient.httpClientAdapter = adapter;
+    AndroidDeviceInfoCache.applyHeaders(
+      httpClient.options.headers,
+      androidInfo,
+    );
     return httpClient;
   }
 
@@ -127,19 +130,21 @@ class ApiClient {
           httpClient,
           currentAccountProvider: () => accountStore.now,
           accountIndexProvider: () => accountStore.index,
+          accountProvider: accountStore.accountProvider,
           persistAccount: (account) async =>
               await accountStore.updateSingle(account),
-          refreshAuthToken: ({
-            required String refreshToken,
-            required String deviceToken,
-          }) async {
-            final client = OAuthClient();
-            await client.createDioClient();
-            return client.postRefreshAuthToken(
-              refreshToken: refreshToken,
-              deviceToken: deviceToken,
-            );
-          },
+          refreshAuthToken:
+              ({
+                required String refreshToken,
+                required String deviceToken,
+              }) async {
+                final client = OAuthClient();
+                await client.createDioClient();
+                return client.postRefreshAuthToken(
+                  refreshToken: refreshToken,
+                  deviceToken: deviceToken,
+                );
+              },
         ),
       );
     if (kDebugMode) {
@@ -426,10 +431,14 @@ class ApiClient {
     );
   }
 
-  Future<AutoWords> getSearchAutoCompleteKeywords(String word) async {
+  Future<AutoWords> getSearchAutoCompleteKeywords(
+    String word, {
+    CancelToken? cancelToken,
+  }) async {
     final response = await httpClient.get(
       "/v2/search/autocomplete?merge_plain_keyword_results=true",
       queryParameters: {"word": word},
+      cancelToken: cancelToken,
     );
     return AutoWords.fromJson(response.data);
   }

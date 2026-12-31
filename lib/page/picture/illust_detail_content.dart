@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/md3_badge.dart';
+import 'package:pixez/component/padded_text_link.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/component/selection_horizontal_scroll.dart';
 import 'package:pixez/er/leader.dart';
@@ -24,6 +26,10 @@ import 'package:pixez_text_processing/pixez_text_processing.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
+
+class _OpenTagMenuIntent extends Intent {
+  const _OpenTagMenuIntent();
+}
 
 class IllustDetailContent extends StatefulWidget {
   final Illusts illusts;
@@ -119,25 +125,20 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
             ),
           ),
           if (data.series != null)
-            TextButton(
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                padding: EdgeInsets.zero,
-                minimumSize: const Size(48, 48),
-                tapTargetSize: MaterialTapTargetSize.padded,
-              ),
+            PaddedTextLink(
+              text: '${data.series?.title ?? ''}',
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.standard,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
               onPressed: () {
                 Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => IllustSeriesPage(
                           id: data.series!.id,
                         )));
               },
-              child: Text(
-                '${data.series?.title ?? ''}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-              ),
             ),
           SizedBox(
             height: 8.0,
@@ -498,12 +499,36 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       color: theme.colorScheme.onSecondaryContainer,
     );
-    return GestureDetector(
-      onLongPress: () async {
-        HapticUtil.heavy();
-        await _longPressTag(context, f);
+    Future<void> openTagMenu() async {
+      HapticUtil.heavy();
+      await _longPressTag(context, f);
+    }
+
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: I18n.of(context).more): () {
+          openTagMenu();
+        },
       },
-      child: ActionChip(
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.f10, shift: true):
+              _OpenTagMenuIntent(),
+          SingleActivator(LogicalKeyboardKey.contextMenu):
+              _OpenTagMenuIntent(),
+        },
+        child: Actions(
+          actions: {
+            _OpenTagMenuIntent: CallbackAction<_OpenTagMenuIntent>(
+              onInvoke: (_) {
+                openTagMenu();
+                return null;
+              },
+            ),
+          },
+          child: GestureDetector(
+            onLongPress: openTagMenu,
+            child: ActionChip(
         materialTapTargetSize: MaterialTapTargetSize.padded,
         visualDensity: VisualDensity.standard,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
@@ -532,11 +557,14 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
             ],
             style: labelStyle?.copyWith(color: theme.colorScheme.primary),
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 
   Future<void> _push2UserPage(BuildContext context, Illusts illust) async {
@@ -569,18 +597,8 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                   child: PainterAvatar(
                     url: illust.user.profileImageUrls.medium,
                     id: illust.user.id,
-                    size: Size(32, 32),
-                    onTap: () async {
-                      await Leader.push(
-                          context,
-                          UsersPage(
-                            id: illust.user.id,
-                            userStore: userStore,
-                            heroTag: this.hashCode.toString(),
-                          ));
-                      widget.illustStore?.illusts!.user.isFollowed =
-                          userStore!.isFollow;
-                    },
+                    size: const Size(32, 32),
+                    interactive: false,
                   ),
                 ),
                 padding: EdgeInsets.only(left: 16.0)),

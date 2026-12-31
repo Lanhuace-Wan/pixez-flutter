@@ -17,8 +17,10 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_text_field.dart';
 import 'package:pixez/component/picker/colorpicker.dart';
 import 'package:pixez/component/picker/utils.dart';
+import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/utils/haptic_util.dart';
@@ -50,64 +52,52 @@ class _ColorPickPageState extends State<ColorPickPage> {
     super.initState();
   }
 
+  String _presetColorName(BuildContext context, int index) {
+    final i18n = I18n.of(context);
+    switch (index) {
+      case 0:
+        return i18n.theme_color_cyan;
+      case 1:
+        return i18n.theme_color_pink;
+      case 2:
+        return i18n.theme_color_green;
+      case 3:
+        return i18n.theme_color_brown;
+      case 4:
+        return i18n.theme_color_purple;
+      case 5:
+        return i18n.theme_color_blue;
+      default:
+        return i18n.theme_color_sakura_pink;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         title: Text(I18n.of(context).pick_a_color),
         actions: <Widget>[
-          IconButton(
-              icon: Icon(Icons.edit),
+          PixEzIconButton(
+              icon: const Icon(Icons.edit),
+              semanticLabel: I18n.of(context).hex_color,
               onPressed: () async {
-                final TextEditingController textEditingController =
-                    TextEditingController(
-                        text: pickerColor.toHexString(
-                            includeHashSign: true,
-                            enableAlpha: false,
-                            toUpperCase: false));
-
-                String result = await showDialog(
-                    context: context,
-                    builder: (context) {
-                      return AlertDialog(
-                        title: Text("16 radix RGB"),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.0),
-                        ),
-                        content: TextField(
-                          controller: textEditingController,
-                          maxLength: 6,
-                          decoration: InputDecoration(
-                              prefix: Text("color(0xff"), suffix: Text(")")),
-                        ),
-                        actions: <Widget>[
-                          TextButton(
-                              onPressed: () {
-                                final result = textEditingController.text
-                                    .trim()
-                                    .toLowerCase();
-                                if (result.length != 6) {
-                                  return;
-                                }
-                                Navigator.of(context)
-                                    .pop("color(0xff${result})");
-                              },
-                              child: Text(I18n.of(context).ok)),
-                          TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                              },
-                              child: Text(I18n.of(context).cancel)),
-                        ],
-                      );
-                    });
-                Color color = _stringToColor(result); //迅速throw出来
-                setState(() {
-                  pickerColor = color;
-                });
+                final Color? result = await showDialog<Color>(
+                  context: context,
+                  builder: (context) => _HexColorDialog(
+                    initialColor: pickerColor,
+                  ),
+                );
+                if (result != null && mounted) {
+                  setState(() {
+                    pickerColor = result;
+                  });
+                }
               }),
-          IconButton(
-              icon: Icon(Icons.save),
+          PixEzIconButton(
+              icon: const Icon(Icons.save),
+              semanticLabel: I18n.of(context).save,
               onPressed: () {
                 Navigator.of(context).pop(pickerColor);
               })
@@ -135,20 +125,61 @@ class _ColorPickPageState extends State<ColorPickPage> {
             SliverGrid.count(
               crossAxisCount: rowCount,
               children: [
-                for (final color in ColorPickPage.skinList)
-                  InkWell(
-                    onTap: () {
-                      setState(() {
-                        pickerColor = color;
-                      });
+                for (var i = 0; i < ColorPickPage.skinList.length; i++)
+                  Builder(
+                    builder: (context) {
+                      final color = ColorPickPage.skinList[i];
+                      final colorName = _presetColorName(context, i);
+                      final isSelected =
+                          (pickerColor.toInt() & 0x00FFFFFF) ==
+                          (color.toInt() & 0x00FFFFFF);
+                      return Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: colorName,
+                        child: Tooltip(
+                          message: colorName,
+                          excludeFromSemantics: true,
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                pickerColor = color;
+                              });
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                color: color,
+                                border: isSelected
+                                    ? Border.all(
+                                        color: colorScheme.outline,
+                                        width: 2.5,
+                                      )
+                                    : null,
+                              ),
+                              child: isSelected
+                                  ? Center(
+                                      child: Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: colorScheme.surface,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.check,
+                                          size: 18,
+                                          color: colorScheme.primary,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      );
                     },
-                    child: Container(
-                      margin: EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        color: color,
-                      ),
-                    ),
                   )
               ],
             )
@@ -157,13 +188,97 @@ class _ColorPickPageState extends State<ColorPickPage> {
       }),
     );
   }
+}
 
-  Color _stringToColor(String colorString) {
-    String valueString =
-        colorString.split('(0x')[1].split(')')[0]; // kind of hacky..
-    int value = int.parse(valueString, radix: 16);
-    Color otherColor = new Color(value);
-    return otherColor;
+class _HexColorDialog extends StatefulWidget {
+  final Color initialColor;
+
+  const _HexColorDialog({required this.initialColor});
+
+  @override
+  State<_HexColorDialog> createState() => _HexColorDialogState();
+}
+
+class _HexColorDialogState extends State<_HexColorDialog> {
+  static final RegExp _hexPattern = RegExp(r'^[0-9a-fA-F]{6}$');
+
+  late final TextEditingController _controller;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.initialColor.toHexString(
+        includeHashSign: false,
+        enableAlpha: false,
+        toUpperCase: false,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text.trim();
+    final normalized = raw.startsWith('#') ? raw.substring(1) : raw;
+    if (!_hexPattern.hasMatch(normalized)) {
+      final message = I18n.of(context).invalid_hex_color;
+      setState(() {
+        _errorText = message;
+      });
+      announceAccessibleError(context, message);
+      return;
+    }
+    final parsed = colorFromHex(normalized, enableAlpha: false);
+    if (parsed == null) {
+      final message = I18n.of(context).invalid_hex_color;
+      setState(() {
+        _errorText = message;
+      });
+      announceAccessibleError(context, message);
+      return;
+    }
+    Navigator.of(context).pop(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(I18n.of(context).hex_color),
+      content: PixezTextFormField(
+        controller: _controller,
+        labelText: I18n.of(context).hex_color,
+        autofocus: true,
+        maxLength: 6,
+        prefixText: '#',
+        errorText: _errorText,
+        autocorrect: false,
+        enableSuggestions: false,
+        onChanged: (_) {
+          if (_errorText != null) {
+            setState(() {
+              _errorText = null;
+            });
+          }
+        },
+        onFieldSubmitted: (_) => _submit(),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(I18n.of(context).cancel),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: Text(I18n.of(context).apply),
+        ),
+      ],
+    );
   }
 }
 
@@ -226,6 +341,10 @@ class _ThemePageState extends State<ThemePage> {
             ),
             SliverToBoxAdapter(
               child: Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
                   child: SwitchListTile(
                 value: userSetting.isAMOLED,
                 onChanged: (v) {
@@ -237,6 +356,10 @@ class _ThemePageState extends State<ThemePage> {
             ),
             SliverToBoxAdapter(
               child: Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
                   child: SwitchListTile(
                 value: userSetting.useDynamicColor,
                 onChanged: (v) async {
@@ -250,6 +373,10 @@ class _ThemePageState extends State<ThemePage> {
             if (!userSetting.useDynamicColor)
               SliverToBoxAdapter(
                 child: Card(
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
                   child: ListTile(
                     leading: SizedBox(
                       width: 30,

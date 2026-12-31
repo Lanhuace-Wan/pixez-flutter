@@ -14,11 +14,9 @@
  *
  */
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/fluent/component/pixez_button.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
-import 'package:pixez/er/hoster.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/models/spotlight_response.dart';
@@ -32,6 +30,9 @@ class SpotlightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PixEzButton(
+      semanticLabel: spotlight.title.isNotEmpty
+          ? spotlight.title
+          : I18n.of(context).spotlight,
       child: Container(
         height: 200,
         child: Card(
@@ -55,12 +56,11 @@ class SpotlightCard extends StatelessWidget {
               ),
               Align(
                 alignment: Alignment.topCenter,
-                child: CachedNetworkImage(
-                  imageUrl: spotlight.thumbnail,
-                  httpHeaders: Hoster.header(url: spotlight.thumbnail),
+                child: PixivImage(
+                  spotlight.thumbnail,
                   fit: BoxFit.cover,
                   height: 150.0,
-                  cacheManager: pixivCacheManager,
+                  excludeFromSemantics: true,
                 ),
               )
             ],
