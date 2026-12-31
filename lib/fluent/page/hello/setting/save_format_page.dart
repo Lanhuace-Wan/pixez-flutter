@@ -14,7 +14,7 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/fluent/component/accessible_text_box.dart';
@@ -45,7 +45,7 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
         }
       });
       if (needBack) {
-        BotToast.showText(text: "illegal text");
+        Toaster.showText("illegal text", severity: ToastSeverity.warning);
         _textEditingController.text = beforeText;
       }
     });
@@ -115,7 +115,7 @@ class _SaveFormatPageState extends State<SaveFormatPage> {
                     _errorText = message;
                   });
                   announceFluentAccessibleError(context, message);
-                  BotToast.showText(text: message);
+                  Toaster.showText(message, severity: ToastSeverity.error);
                   return;
                 }
                 setState(() {

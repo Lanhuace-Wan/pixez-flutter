@@ -14,12 +14,12 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/er/leader.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/page/shield/user_show_ai_setting.dart';
 import 'package:pixez/i18n.dart';
@@ -38,6 +38,8 @@ class ShieldPage extends StatefulWidget {
 }
 
 class _ShieldPageState extends State<ShieldPage> {
+  bool _isLoadingAISettings = false;
+
   @override
   void initState() {
     muteStore.ensureBanAILoaded();
@@ -45,6 +47,43 @@ class _ShieldPageState extends State<ShieldPage> {
     muteStore.ensureBanUserIdsLoaded();
     muteStore.ensureBanCommentsLoaded();
     super.initState();
+  }
+
+  Future<void> _openAISettings() async {
+    if (_isLoadingAISettings) return;
+    setState(() {
+      _isLoadingAISettings = true;
+    });
+    try {
+      final Response response = await apiClient.getUserAISettings();
+      final showAIResponse = ShowAIResponse.fromJson(response.data);
+      if (!mounted) return;
+      Leader.push(
+        context,
+        UserShowAISetting(showAI: showAIResponse.showAI),
+        icon: Icon(FluentIcons.robot),
+        title: Text(I18n.of(context).ai_work_display_settings),
+      );
+    } catch (e) {
+      if (mounted) {
+        Toaster.showAction(
+          I18n.of(context).failed,
+          actionLabel: I18n.of(context).retry,
+          severity: ToastSeverity.error,
+          onAction: () {
+            if (mounted) {
+              _openAISettings();
+            }
+          },
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoadingAISettings = false;
+        });
+      }
+    }
   }
 
   @override
@@ -63,23 +102,17 @@ class _ShieldPageState extends State<ShieldPage> {
             ListTile(
               leading: Icon(FluentIcons.robot),
               title: Text(I18n.of(context).ai_work_display_settings),
-              trailing: Icon(FluentIcons.chevron_right),
-              onPressed: () async {
-                try {
-                  BotToast.showLoading();
-                  Response response = await apiClient.getUserAISettings();
-                  var showAIResponse = ShowAIResponse.fromJson(response.data);
-                  Leader.push(
-                    context,
-                    UserShowAISetting(showAI: showAIResponse.showAI),
-                    icon: Icon(FluentIcons.robot),
-                    title: Text(I18n.of(context).ai_work_display_settings),
-                  );
-                } catch (e) {
-                } finally {
-                  BotToast.closeAllLoading();
-                }
-              },
+              trailing: _isLoadingAISettings
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: Semantics(
+                        label: I18n.of(context).footer_loading,
+                        child: const ProgressRing(strokeWidth: 2),
+                      ),
+                    )
+                  : Icon(FluentIcons.chevron_right),
+              onPressed: _isLoadingAISettings ? null : _openAISettings,
             ),
             ListTile(
               leading: Icon(FluentIcons.hide),
@@ -114,8 +147,9 @@ class _ShieldPageState extends State<ShieldPage> {
                         (f) => GestureDetector(
                           onLongPress: () {
                             Clipboard.setData(ClipboardData(text: f.name));
-                            BotToast.showText(
-                              text: I18n.of(context).copied_to_clipboard,
+                            Toaster.showText(
+                              I18n.of(context).copied_to_clipboard,
+                              severity: ToastSeverity.success,
                             );
                           },
                           child: Button(

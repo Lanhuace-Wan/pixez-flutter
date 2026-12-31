@@ -1,5 +1,6 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:pixez/fluent/component/context_menu.dart';
 import 'package:pixez/fluent/component/focus_wrap.dart';
 import 'package:pixez/er/leader.dart';
@@ -59,10 +60,19 @@ class RowCard extends StatelessWidget {
           text: Text(I18n.of(context).copy),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: f.name));
-            displayInfoBar(context,
-                builder: (context, VoidCallback) => InfoBar(
-                      title: Text(I18n.of(context).copied_to_clipboard),
-                    ));
+            if (!context.mounted) return;
+            final copiedText = I18n.of(context).copied_to_clipboard;
+            announceFluentInfoBar(
+              context,
+              copiedText,
+              severity: InfoBarSeverity.success,
+            );
+            displayInfoBar(
+              context,
+              builder: (context, VoidCallback) => InfoBar(
+                title: Semantics(liveRegion: true, child: Text(copiedText)),
+              ),
+            );
           },
         ),
       ],

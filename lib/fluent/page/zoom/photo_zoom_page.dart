@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:path/path.dart';
@@ -252,7 +252,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                     ShareParams(files: [XFile(targetPath)]),
                   );
                 } else {
-                  BotToast.showText(text: "can not find image cache");
+                  Toaster.showText(
+                    "can not find image cache",
+                    severity: ToastSeverity.error,
+                  );
                 }
               },
             ),

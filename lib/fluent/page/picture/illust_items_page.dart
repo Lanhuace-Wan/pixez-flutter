@@ -1,4 +1,4 @@
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +6,7 @@ import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/clipboard_plugin.dart';
 import 'package:pixez/fluent/component/ban_page.dart';
 import 'package:pixez/fluent/component/context_menu.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/fluent/component/selectable_html.dart';
@@ -305,25 +306,13 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
     );
   }
 
-  Center buildErrorContent(BuildContext context) {
-    return Center(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Text(':(', style: FluentTheme.of(context).typography.title),
-          ),
-          Text('${illustStore.errorMessage}', maxLines: 5),
-          FilledButton(
-            onPressed: () {
-              illustStore.fetch();
-            },
-            child: Text(I18n.of(context).refresh),
-          ),
-        ],
-      ),
+  Widget buildErrorContent(BuildContext context) {
+    return FluentErrorView(
+      rawError: illustStore.errorMessage,
+      retryLabel: I18n.of(context).refresh,
+      onRetry: () {
+        illustStore.fetch();
+      },
     );
   }
 
@@ -792,9 +781,9 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
       bool followSuccess = await illustStore.followAfterStar();
       if (followSuccess) {
         userStore?.isFollow = true;
-        BotToast.showText(
-          text:
-              "${illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+        Toaster.showText(
+          "${illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+          severity: ToastSeverity.success,
         );
       }
     }
@@ -875,7 +864,11 @@ class IllustItem extends StatelessWidget {
           onPressed: () async {
             final str = userSetting.illustToShareInfoText(data);
             await Clipboard.setData(ClipboardData(text: str));
-            BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+            if (!context.mounted) return;
+            Toaster.showText(
+              I18n.of(context).copied_to_clipboard,
+              severity: ToastSeverity.success,
+            );
           },
         ),
         MenuFlyoutItem(
@@ -895,7 +888,11 @@ class IllustItem extends StatelessWidget {
                 text: "https://www.pixiv.net/artworks/${widget.id}",
               ),
             );
-            BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+            if (!context.mounted) return;
+            Toaster.showText(
+              I18n.of(context).copied_to_clipboard,
+              severity: ToastSeverity.success,
+            );
           },
         ),
         MenuFlyoutItem(

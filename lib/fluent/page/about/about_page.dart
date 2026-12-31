@@ -17,7 +17,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:material_ui/material_ui.dart' show CircleAvatar;
@@ -89,7 +89,7 @@ class _AboutPageState extends State<AboutPage> {
         if (purchaseDetails.status == PurchaseStatus.error) {
         } else if (purchaseDetails.status == PurchaseStatus.purchased ||
             purchaseDetails.status == PurchaseStatus.restored) {
-          BotToast.showText(text: "Thanks");
+          Toaster.showText("Thanks", severity: ToastSeverity.success);
         }
         if (purchaseDetails.pendingCompletePurchase) {
           await InAppPurchase.instance.completePurchase(purchaseDetails);
@@ -397,7 +397,7 @@ class _AboutPageState extends State<AboutPage> {
                 title: Text('支持开发者工作'),
                 trailing: Text('12￥'),
                 onPressed: () async {
-                  BotToast.showText(text: 'try to Purchase');
+                  Toaster.showText('try to Purchase', severity: ToastSeverity.info);
                   for (var p in products) {
                     if (p.id == "support") {
                       final PurchaseParam purchaseParam =
@@ -416,7 +416,7 @@ class _AboutPageState extends State<AboutPage> {
                 title: Text('支持开发者工作'),
                 trailing: Text('25￥'),
                 onPressed: () async {
-                  BotToast.showText(text: 'try to Purchase');
+                  Toaster.showText('try to Purchase', severity: ToastSeverity.info);
                   for (var p in products) {
                     if (p.id == "support1") {
                       final PurchaseParam purchaseParam =
@@ -439,7 +439,7 @@ class _AboutPageState extends State<AboutPage> {
                   title: Text(i.description),
                   subtitle: Text(i.price),
                   onPressed: () {
-                    BotToast.showText(text: 'try to Purchase');
+                    Toaster.showText('try to Purchase', severity: ToastSeverity.info);
                     final PurchaseParam purchaseParam =
                         PurchaseParam(productDetails: i);
                     InAppPurchase.instance

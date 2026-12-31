@@ -14,7 +14,7 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:pixez/er/leader.dart';
@@ -115,8 +115,8 @@ class _AccountEditPageState extends State<AccountEditPage> {
       displayInfoBar(
         context,
         builder: (context, close) => InfoBar(
-          title: Text('Error'),
-          content: Text(errorMsg),
+          title: const Text('Error'),
+          content: Semantics(liveRegion: true, child: Text(errorMsg)),
           severity: InfoBarSeverity.error,
           onClose: close,
         ),
@@ -245,7 +245,10 @@ class _AccountEditPageState extends State<AccountEditPage> {
               Clipboard.setData(
                 ClipboardData(text: accountStore.now!.refreshToken),
               );
-              BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+              Toaster.showText(
+                I18n.of(context).copied_to_clipboard,
+                severity: ToastSeverity.success,
+              );
             },
           ),
         ListTile(

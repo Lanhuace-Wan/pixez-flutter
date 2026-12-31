@@ -21,9 +21,9 @@ import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:mobx/mobx.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/fluent/component/illust_card.dart';
 import 'package:pixez/utils.dart';
-import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
@@ -182,35 +182,12 @@ class _LightingListState extends State<LightingList> {
               );
   }
 
-  Container _buildErrorContent(context) {
-    return Container(
-      child: Column(
-        mainAxisSize: MainAxisSize.max,
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          Container(
-            height: 50,
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child:
-                Text(':(', style: FluentTheme.of(context).typography.subtitle),
-          ),
-          Button(
-              onPressed: () {
-                _store.fetch(force: true);
-              },
-              child: Text(I18n.of(context).retry)),
-          Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Text(
-                (_store.errorMessage?.contains("400") == true
-                    ? '${I18n.of(context).error_400_hint}\n ${_store.errorMessage}'
-                    : '${_store.errorMessage}'),
-              ))
-        ],
-      ),
+  Widget _buildErrorContent(BuildContext context) {
+    return FluentErrorView(
+      rawError: _store.errorMessage,
+      onRetry: () {
+        _store.fetch(force: true);
+      },
     );
   }
 

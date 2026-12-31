@@ -14,12 +14,12 @@
  *
  */
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/comment_emoji_text.dart';
 import 'package:pixez/component/pixez_default_header.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/fluent/component/accessible_text_box.dart';
 import 'package:pixez/fluent/component/painter_avatar.dart';
 import 'package:pixez/fluent/component/pixez_icon_button.dart';
@@ -116,7 +116,6 @@ class _CommentPageState extends State<CommentPage> {
       _commentError = null;
     });
     final client = apiClient;
-    final fun1 = BotToast.showLoading();
     try {
       if (widget.type == CommentArtWorkType.ILLUST) {
         await client.postIllustComment(
@@ -131,6 +130,7 @@ class _CommentPageState extends State<CommentPage> {
           parent_comment_id: parentCommentId,
         );
       }
+      if (!mounted) return;
       _editController.clear();
       _store.fetch();
     } catch (e) {
@@ -139,10 +139,9 @@ class _CommentPageState extends State<CommentPage> {
         setState(() {
           _commentError = message;
         });
-        announceFluentAccessibleError(context, message);
+        Toaster.showText(message, severity: ToastSeverity.error);
       }
     } finally {
-      fun1();
       if (mounted) {
         setState(() {
           _isSending = false;
@@ -450,12 +449,20 @@ class _CommentPageState extends State<CommentPage> {
                                 onFieldSubmitted: (_) =>
                                     _submitComment(context),
                                 suffix: PixEzFluentIconButton(
-                                  semanticLabel: I18n.of(context).send_reply,
+                                  semanticLabel: _isSending
+                                      ? I18n.of(context).footer_loading
+                                      : I18n.of(context).send_reply,
                                   icon: _isSending
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 16,
                                           height: 16,
-                                          child: ProgressRing(strokeWidth: 2),
+                                          child: Semantics(
+                                            label:
+                                                I18n.of(context).footer_loading,
+                                            child: const ProgressRing(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
                                         )
                                       : const Icon(FluentIcons.reply),
                                   onPressed: _isSending

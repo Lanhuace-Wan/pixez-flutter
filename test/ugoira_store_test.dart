@@ -4,13 +4,13 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:archive/archive.dart';
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:material_ui/material_ui.dart';
 import 'package:mobx/mobx.dart';
 import 'package:pixez/er/prefer.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
@@ -401,7 +401,10 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(builder: BotToastInit(), home: const SizedBox.shrink()),
+        MaterialApp(
+          scaffoldMessengerKey: Toaster.messengerKey,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
       );
 
       Uint8List? savedBytes;
@@ -444,7 +447,10 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(builder: BotToastInit(), home: const SizedBox.shrink()),
+        MaterialApp(
+          scaffoldMessengerKey: Toaster.messengerKey,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
       );
 
       var saveCalled = false;

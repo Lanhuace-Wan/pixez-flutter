@@ -3,16 +3,20 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:easy_refresh/easy_refresh.dart';
+import 'package:fluent_ui/fluent_ui.dart' as fluent;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pixez/component/app_modal_header.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/empty_page.dart';
 import 'package:pixez/component/fail_face.dart';
+import 'package:pixez/component/semantic_heading.dart';
 import 'package:pixez/constants.dart';
 import 'package:pixez/er/prefer.dart';
+import 'package:pixez/fluent/component/fluent_error_view.dart';
 import 'package:pixez/lighting/lighting_page.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
@@ -26,6 +30,7 @@ import 'package:pixez/page/history/history_store.dart';
 import 'package:pixez/page/picture/illust_detail_content.dart';
 import 'package:pixez/page/picture/illust_lighting_page.dart';
 import 'package:pixez/page/picture/illust_store.dart';
+import 'package:pixez/page/saucenao/sauce_nao_modal.dart';
 import 'package:pixez/page/search/result_illust_list.dart';
 import 'package:pixez/page/user/bookmark/bookmark_page.dart';
 import 'package:pixez/src/generated/i18n/app_localizations.dart';
@@ -739,6 +744,261 @@ void main() {
         );
         final textField = tester.widget<TextField>(find.byType(TextField));
         expect(textField.controller?.text, equals(draftText));
+      },
+    );
+  });
+
+  group('Accessibility: Semantic headings, modal headers, and FluentErrorView', () {
+    Widget buildFluentTestApp({required Widget home}) {
+      return fluent.FluentApp(
+        locale: const Locale('en', 'US'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: fluent.NavigationView(content: home),
+      );
+    }
+
+    testWidgets(
+      'SemanticHeading exposes isHeader flag in both Material and Fluent trees',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            _buildTestApp(
+              home: const Scaffold(
+                body: SemanticHeading('Spotlight'),
+              ),
+            ),
+          );
+
+          final materialData = tester
+              .getSemantics(find.text('Spotlight'))
+              .getSemanticsData();
+          expect(materialData.flagsCollection.isHeader, isTrue);
+          expect(materialData.flagsCollection.isButton, isFalse);
+
+          await tester.pumpWidget(
+            buildFluentTestApp(
+              home: const SemanticHeading('Recommend for you'),
+            ),
+          );
+
+          final fluentData = tester
+              .getSemantics(find.text('Recommend for you'))
+              .getSemanticsData();
+          expect(fluentData.flagsCollection.isHeader, isTrue);
+          expect(fluentData.flagsCollection.isButton, isFalse);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppModalHeader exposes isHeader on title and labeled close/trailing actions',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          var closed = false;
+          await tester.pumpWidget(
+            _buildTestApp(
+              home: Scaffold(
+                body: AppModalHeader(
+                  title: 'Modal Title',
+                  onClose: () => closed = true,
+                  showDivider: true,
+                ),
+              ),
+            ),
+          );
+
+          final titleData = tester
+              .getSemantics(find.text('Modal Title'))
+              .getSemanticsData();
+          expect(titleData.flagsCollection.isHeader, isTrue);
+          expect(titleData.flagsCollection.isButton, isFalse);
+
+          final closeFinder = find.bySemanticsLabel('Close');
+          expect(closeFinder, findsOneWidget);
+          await tester.tap(closeFinder);
+          await tester.pump();
+          expect(closed, isTrue);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppEmptyView and full AppErrorView expose isHeader while compact AppErrorView does not',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            _buildTestApp(
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      const AppEmptyView(
+                        title: 'Empty heading',
+                        message: 'No items available',
+                      ),
+                      AppErrorView(
+                        rawError: 'SocketException: connection failed',
+                        onRetry: () {},
+                      ),
+                      AppErrorView(
+                        compact: true,
+                        message: 'Inline banner error',
+                        onRetry: () {},
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          final emptyTitleData = tester
+              .getSemantics(find.text('Empty heading'))
+              .getSemanticsData();
+          expect(emptyTitleData.flagsCollection.isHeader, isTrue);
+
+          final errorTitleData = tester
+              .getSemantics(find.text('Something went wrong'))
+              .getSemanticsData();
+          expect(errorTitleData.flagsCollection.isHeader, isTrue);
+
+          final compactData = tester
+              .getSemantics(find.text('Inline banner error'))
+              .getSemanticsData();
+          expect(compactData.flagsCollection.isHeader, isFalse);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'FluentErrorView renders semantic heading, formatted summary, details toggle, and retry in FluentApp',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          var retried = false;
+          await tester.pumpWidget(
+            buildFluentTestApp(
+              home: SingleChildScrollView(
+                child: FluentErrorView(
+                  rawError: 'DioException: HTTP 400 invalid_grant',
+                  onRetry: () => retried = true,
+                ),
+              ),
+            ),
+          );
+
+          expect(find.text(':('), findsNothing);
+          expect(find.text('Something went wrong'), findsOneWidget);
+          expect(
+            find.text(
+              'Your session may have expired or the request was rejected. Try signing in again.',
+            ),
+            findsOneWidget,
+          );
+
+          final headingData = tester
+              .getSemantics(find.text('Something went wrong'))
+              .getSemanticsData();
+          expect(headingData.flagsCollection.isHeader, isTrue);
+
+          await tester.tap(find.text('Show details'));
+          await tester.pumpAndSettle();
+          expect(find.text('Hide details'), findsOneWidget);
+          expect(find.textContaining('(${Constants.tagName})'), findsOneWidget);
+          expect(find.textContaining('[400]'), findsOneWidget);
+
+          await tester.tap(find.byType(fluent.FilledButton));
+          await tester.pumpAndSettle();
+          expect(retried, isTrue);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'Filter sheet exposes Filter as a heading (not a button) and Apply as an enabled button',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          var applied = false;
+          await tester.pumpWidget(
+            _buildTestApp(
+              home: Scaffold(
+                body: ResultIllustSortWidget(
+                  searchAIType: 0,
+                  selectSort: 'date_desc',
+                  searchTarget: 'partial_match_for_tags',
+                  ugoiraFilter: UgoiraFilter.all,
+                  onPremium: () {},
+                  onApply: () => applied = true,
+                  onSateChange: ({
+                    required String searchTarget,
+                    required String selectSort,
+                    required int searchAIType,
+                    required UgoiraFilter ugoiraFilter,
+                    required bool recordRememberCurrentSelection,
+                  }) {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final filterData = tester
+              .getSemantics(find.text('Filter'))
+              .getSemanticsData();
+          expect(filterData.flagsCollection.isHeader, isTrue);
+          expect(filterData.flagsCollection.isButton, isFalse);
+
+          final applyButton = find.widgetWithText(FilledButton, 'Apply');
+          expect(applyButton, findsOneWidget);
+          final applyData = tester.getSemantics(applyButton).getSemanticsData();
+          expect(applyData.flagsCollection.isButton, isTrue);
+
+          await tester.tap(applyButton);
+          await tester.pumpAndSettle();
+          expect(applied, isTrue);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'SauceNaoModal exposes SauceNAO as a heading and localized Close label on close button',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            _buildTestApp(
+              home: const Scaffold(
+                body: SauceNaoModal(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final titleData = tester
+              .getSemantics(find.text('SauceNAO'))
+              .getSemanticsData();
+          expect(titleData.flagsCollection.isHeader, isTrue);
+          expect(titleData.flagsCollection.isButton, isFalse);
+
+          expect(find.bySemanticsLabel('Close'), findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
       },
     );
   });
