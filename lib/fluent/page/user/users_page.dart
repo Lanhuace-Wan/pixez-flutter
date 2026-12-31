@@ -16,7 +16,8 @@
 
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:fluent_ui/fluent_ui.dart';
@@ -256,8 +257,9 @@ class _UsersPageState extends State<UsersPage>
                               'painter:${userStore.userDetail?.user.name ?? ''}\npid:${widget.id}',
                         ),
                       );
-                      BotToast.showText(
-                        text: I18n.of(context).copied_to_clipboard,
+                      Toaster.showText(
+                        I18n.of(context).copied_to_clipboard,
+                        severity: ToastSeverity.success,
                       );
                     },
                   ),
@@ -336,10 +338,12 @@ class _UsersPageState extends State<UsersPage>
       if (int.parse(accountStore.now!.userId) != widget.id) {
         userStore.follow(needPrivate: false);
       } else {
+        const msg = 'Who is the most beautiful person in the world?';
+        announceFluentInfoBar(context, msg);
         displayInfoBar(
           context,
           builder: (context, VoidCallback) => InfoBar(
-            title: Text('Who is the most beautiful person in the world?'),
+            title: Semantics(liveRegion: true, child: const Text(msg)),
           ),
         );
       }
@@ -448,7 +452,11 @@ class _UsersPageState extends State<UsersPage>
       );
       final bytes = await result.file.readAsBytes();
       await DocumentPlugin.save(bytes, "${widget.id}_bg.jpg");
-      BotToast.showText(text: I18n.of(context).saved);
+      if (!mounted) return;
+      Toaster.showText(
+        I18n.of(context).saved,
+        severity: ToastSeverity.success,
+      );
     } catch (e) {
       print(e);
     }
@@ -522,10 +530,16 @@ class _UsersPageState extends State<UsersPage>
           fileName,
         );
         if (mounted) {
-          BotToast.showText(text: I18n.of(context).complete);
+          Toaster.showText(
+            I18n.of(context).complete,
+            severity: ToastSeverity.success,
+          );
         }
       } else if (mounted) {
-        BotToast.showText(text: I18n.of(context).failed);
+        Toaster.showText(
+          I18n.of(context).failed,
+          severity: ToastSeverity.error,
+        );
       }
     } catch (e) {
       print(e);

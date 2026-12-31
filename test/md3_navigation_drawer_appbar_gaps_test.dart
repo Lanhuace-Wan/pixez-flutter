@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:bot_toast/bot_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -88,7 +87,6 @@ Widget _wrapApp(
   EdgeInsets padding = EdgeInsets.zero,
 }) {
   final colorScheme = ColorScheme.fromSeed(seedColor: Colors.blue);
-  final botToastBuilder = BotToastInit();
   return MaterialApp(
     theme: ThemeData(useMaterial3: true, colorScheme: colorScheme),
     builder: (context, child) {
@@ -98,10 +96,9 @@ Widget _wrapApp(
           disableAnimations: disableAnimations,
           padding: padding,
         ),
-        child: botToastBuilder(context, child),
+        child: child ?? const SizedBox.shrink(),
       );
     },
-    navigatorObservers: [BotToastNavigatorObserver()],
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     locale: const Locale('en'),

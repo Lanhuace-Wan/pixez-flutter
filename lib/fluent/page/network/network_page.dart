@@ -1,6 +1,7 @@
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/fluent/component/accessible_text_box.dart';
+import 'package:pixez/fluent/component/fluent_toast_host.dart';
 import 'package:pixez/fluent/component/pixiv_image.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/fluent/component/pixez_icon_button.dart';
@@ -131,10 +132,16 @@ class _NetworkPageState extends State<NetworkPage> {
     } catch (_) {
       if (!mounted) return;
       final labels = I18n.of(context);
+      final errorText = '${labels.proxy_address} · ${labels.failed}';
+      announceFluentInfoBar(
+        context,
+        errorText,
+        severity: InfoBarSeverity.error,
+      );
       displayInfoBar(
         context,
         builder: (context, close) => InfoBar(
-          title: Text('${labels.proxy_address} · ${labels.failed}'),
+          title: Semantics(liveRegion: true, child: Text(errorText)),
           severity: InfoBarSeverity.error,
         ),
       );
@@ -200,10 +207,16 @@ class _NetworkPageState extends State<NetworkPage> {
     } catch (_) {
       if (!mounted) return;
       final labels = I18n.of(context);
+      final errorText = '${labels.ech_lookup_url} · ${labels.failed}';
+      announceFluentInfoBar(
+        context,
+        errorText,
+        severity: InfoBarSeverity.error,
+      );
       displayInfoBar(
         context,
         builder: (context, close) => InfoBar(
-          title: Text('${labels.ech_lookup_url} · ${labels.failed}'),
+          title: Semantics(liveRegion: true, child: Text(errorText)),
           severity: InfoBarSeverity.error,
         ),
       );
@@ -322,7 +335,10 @@ class _NetworkPageState extends State<NetworkPage> {
                           context,
                           builder: (context, VoidCallback) =>
                               InfoBar(
-                                title: Text(message),
+                                title: Semantics(
+                                  liveRegion: true,
+                                  child: Text(message),
+                                ),
                                 severity: InfoBarSeverity.error,
                               ),
                         );

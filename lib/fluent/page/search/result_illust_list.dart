@@ -16,7 +16,7 @@
 
 import 'dart:async';
 
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:material_ui/material_ui.dart' show DateTimeRange;
 import 'package:pixez/i18n.dart';
@@ -237,7 +237,10 @@ class _ResultIllustListState extends State<ResultIllustList> {
                           onChanged: (int? index) {
                             if (accountStore.now != null && index == 2) {
                               if (accountStore.now!.isPremium == 0) {
-                                BotToast.showText(text: 'not premium');
+                                Toaster.showText(
+                                  'not premium',
+                                  severity: ToastSeverity.warning,
+                                );
                                 setState(() {
                                   futureGet = ApiForceSource(
                                       futureGet: (bool e) => apiClient

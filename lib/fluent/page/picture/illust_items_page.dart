@@ -1,4 +1,4 @@
-import 'package:bot_toast/bot_toast.dart';
+import 'package:pixez/er/toaster.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:flutter/services.dart';
@@ -792,9 +792,9 @@ abstract class IllustItemsPageState extends State<IllustItemsPage>
       bool followSuccess = await illustStore.followAfterStar();
       if (followSuccess) {
         userStore?.isFollow = true;
-        BotToast.showText(
-          text:
-              "${illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+        Toaster.showText(
+          "${illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+          severity: ToastSeverity.success,
         );
       }
     }
@@ -875,7 +875,11 @@ class IllustItem extends StatelessWidget {
           onPressed: () async {
             final str = userSetting.illustToShareInfoText(data);
             await Clipboard.setData(ClipboardData(text: str));
-            BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+            if (!context.mounted) return;
+            Toaster.showText(
+              I18n.of(context).copied_to_clipboard,
+              severity: ToastSeverity.success,
+            );
           },
         ),
         MenuFlyoutItem(
@@ -895,7 +899,11 @@ class IllustItem extends StatelessWidget {
                 text: "https://www.pixiv.net/artworks/${widget.id}",
               ),
             );
-            BotToast.showText(text: I18n.of(context).copied_to_clipboard);
+            if (!context.mounted) return;
+            Toaster.showText(
+              I18n.of(context).copied_to_clipboard,
+              severity: ToastSeverity.success,
+            );
           },
         ),
         MenuFlyoutItem(

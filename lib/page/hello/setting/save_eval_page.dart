@@ -170,30 +170,35 @@ function eval(illust, index, mime) {
                 ),
               ),
             if (_clipboardNotice != null)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                child: Material(
-                  color: _clipboardNoticeIsError
-                      ? colorScheme.errorContainer
-                      : colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(8.0),
-                  child: ListTile(
-                    dense: true,
-                    leading: Icon(
-                      _clipboardNoticeIsError
-                          ? Icons.error_outline
-                          : Icons.info_outline,
-                      color: _clipboardNoticeIsError
-                          ? colorScheme.onErrorContainer
-                          : colorScheme.onSecondaryContainer,
-                    ),
-                    title: Text(
-                      _clipboardNotice!,
-                      style: TextStyle(
+              Semantics(
+                liveRegion: true,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16.0,
+                    vertical: 4.0,
+                  ),
+                  child: Material(
+                    color: _clipboardNoticeIsError
+                        ? colorScheme.errorContainer
+                        : colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(8.0),
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(
+                        _clipboardNoticeIsError
+                            ? Icons.error_outline
+                            : Icons.info_outline,
                         color: _clipboardNoticeIsError
                             ? colorScheme.onErrorContainer
                             : colorScheme.onSecondaryContainer,
+                      ),
+                      title: Text(
+                        _clipboardNotice!,
+                        style: TextStyle(
+                          color: _clipboardNoticeIsError
+                              ? colorScheme.onErrorContainer
+                              : colorScheme.onSecondaryContainer,
+                        ),
                       ),
                     ),
                   ),
@@ -241,7 +246,7 @@ function eval(illust, index, mime) {
                       _clipboardNoticeIsError = false;
                       _evalError = null;
                     });
-                    Toaster.showText(notice);
+                    Toaster.showText(notice, severity: ToastSeverity.success);
                     return;
                   case ClipboardScriptStatus.invalid:
                     final errorText =
@@ -250,7 +255,7 @@ function eval(illust, index, mime) {
                       _clipboardNotice = errorText;
                       _clipboardNoticeIsError = true;
                     });
-                    Toaster.showText(errorText);
+                    Toaster.showText(errorText, severity: ToastSeverity.error);
                     return;
                 }
               },
