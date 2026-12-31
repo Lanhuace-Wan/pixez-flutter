@@ -20,6 +20,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_action_trigger.dart';
+import 'package:pixez/component/accessible_split_divider.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/null_hero.dart';
@@ -191,71 +193,78 @@ class _IllustRowPageState extends State<IllustRowPage>
       //   ],
       // ),
       extendBodyBehindAppBar: true,
-      floatingActionButton: GestureDetector(
-        onLongPress: () {
-          _showBookMarkTag();
-        },
-        onHorizontalDragEnd: (details) {
-          if (widget.onHorizontalDragEnd != null) {
-            widget.onHorizontalDragEnd!(details);
-          }
-        },
-        child: Observer(
-          builder: (context) {
-            final isPending = _illustStore.state == 1;
-            final isBookmarked = _illustStore.state == 2;
-            return Visibility(
-              visible: _illustStore.errorMessage == null,
-              child: PixEzFab(
-                heroTag: widget.id,
-                semanticLabel: isPending
-                    ? I18n.of(context).bookmarking
-                    : (isBookmarked
-                        ? I18n.of(context).bookmarked
-                        : I18n.of(context).bookmark),
-                toggled: isBookmarked,
-                showTooltip: false,
-                onPressed: isPending
-                    ? null
-                    : () async {
-                  if (userSetting.saveAfterStar && (_illustStore.state == 0)) {
-                    saveStore.saveImage(_illustStore.illusts!);
-                  }
-                  final List<String>? tags;
-                  if (userSetting.autoTagWhenStar) {
-                    final filters = [RegExp(r"\d+users入り")];
-                    tags = _illustStore.illusts!.tags
-                        .map((tag) => tag.name)
-                        .where(
-                          (tag) => !filters.any((regex) => regex.hasMatch(tag)),
-                        )
-                        .toList();
-                  } else {
-                    tags = null;
-                  }
-                  bool success = await _illustStore.star(
-                    restrict:
-                        userSetting.defaultPrivateLike ? "private" : "public",
-                    tags: tags,
-                  );
-                  if (success && userSetting.followAfterStar) {
-                    bool followSuccess = await _illustStore.followAfterStar();
-                    if (followSuccess) {
-                      userStore?.isFollow = true;
-                      Toaster.showText("${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
-                      );
-                    }
+      floatingActionButton: Observer(
+        builder: (context) {
+          final isPending = _illustStore.state == 1;
+          final isBookmarked = _illustStore.state == 2;
+          return Visibility(
+            visible: _illustStore.errorMessage == null,
+            child: AccessibleActionTrigger(
+              actionLabel: I18n.of(context).bookmark_tag,
+              onTrigger: isPending ? null : _showBookMarkTag,
+              showActionButton: true,
+              filledTonalButton: true,
+              actionIcon: Icons.more_vert,
+              buttonAxis: Axis.vertical,
+              buttonBeforeChild: true,
+              buttonSpacing: 8,
+              child: GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  if (widget.onHorizontalDragEnd != null) {
+                    widget.onHorizontalDragEnd!(details);
                   }
                 },
-                child: Observer(
-                  builder: (_) {
-                    return StarIcon(state: _illustStore.state);
+                child: PixEzFab(
+                  heroTag: widget.id,
+                  semanticLabel: isPending
+                      ? I18n.of(context).bookmarking
+                      : (isBookmarked
+                          ? I18n.of(context).bookmarked
+                          : I18n.of(context).bookmark),
+                  toggled: isBookmarked,
+                  showTooltip: false,
+                  onPressed: isPending
+                      ? null
+                      : () async {
+                    if (userSetting.saveAfterStar && (_illustStore.state == 0)) {
+                      saveStore.saveImage(_illustStore.illusts!);
+                    }
+                    final List<String>? tags;
+                    if (userSetting.autoTagWhenStar) {
+                      final filters = [RegExp(r"\d+users入り")];
+                      tags = _illustStore.illusts!.tags
+                          .map((tag) => tag.name)
+                          .where(
+                            (tag) => !filters.any((regex) => regex.hasMatch(tag)),
+                          )
+                          .toList();
+                    } else {
+                      tags = null;
+                    }
+                    bool success = await _illustStore.star(
+                      restrict:
+                          userSetting.defaultPrivateLike ? "private" : "public",
+                      tags: tags,
+                    );
+                    if (success && userSetting.followAfterStar) {
+                      bool followSuccess = await _illustStore.followAfterStar();
+                      if (followSuccess) {
+                        userStore?.isFollow = true;
+                        Toaster.showText("${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+                        );
+                      }
+                    }
                   },
+                  child: Observer(
+                    builder: (_) {
+                      return StarIcon(state: _illustStore.state);
+                    },
+                  ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
       body: Observer(
         builder: (_) {
@@ -374,25 +383,19 @@ class _IllustRowPageState extends State<IllustRowPage>
                 Row(
                   children: [
                     Container(width: expectWidth - (dividerWidth * 0.5)),
-                    GestureDetector(
-                      onTap: () {},
-                      onHorizontalDragUpdate: (details) {
-                        _dragOffsetNotifier.value = details.localPosition.dx;
+                    AccessibleSplitDivider(
+                      totalWidth: constraints.maxWidth,
+                      currentArtworkWidth: expectWidth,
+                      currentDragOffset: dragOffset,
+                      dividerWidth: dividerWidth,
+                      onDragOffsetChanged: (nextOffset) {
+                        _dragOffsetNotifier.value = nextOffset;
                       },
-                      onHorizontalDragEnd: (_) {
-                        if (_dragOffsetNotifier.value !=
-                            userSetting.dragStartX) {
-                          userSetting.setDragStartX(_dragOffsetNotifier.value);
+                      onDragOffsetCommitted: (committedOffset) {
+                        if (committedOffset != userSetting.dragStartX) {
+                          userSetting.setDragStartX(committedOffset);
                         }
                       },
-                      onHorizontalDragCancel: () {
-                        if (_dragOffsetNotifier.value !=
-                            userSetting.dragStartX) {
-                          userSetting.setDragStartX(_dragOffsetNotifier.value);
-                        }
-                      },
-                      behavior: HitTestBehavior.translucent,
-                      child: Container(width: dividerWidth),
                     ),
                     Spacer(),
                   ],

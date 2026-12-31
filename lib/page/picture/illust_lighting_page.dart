@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:pixez/component/accessible_action_trigger.dart';
 import 'package:pixez/component/app_state_view.dart';
 import 'package:pixez/component/ban_page.dart';
 import 'package:pixez/component/null_hero.dart';
@@ -243,9 +244,6 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
           extendBody: true,
           extendBodyBehindAppBar: true,
           floatingActionButton: GestureDetector(
-            onLongPress: () {
-              _showBookMarkTag();
-            },
             onHorizontalDragEnd: (DragEndDetails detail) {
               if (widget.onHorizontalDragEnd != null) {
                 widget.onHorizontalDragEnd!(detail);
@@ -257,55 +255,68 @@ class _IllustVerticalPageState extends State<IllustVerticalPage>
                 final isBookmarked = _illustStore.state == 2;
                 return Visibility(
                   visible: _illustStore.errorMessage == null,
-                  child: PixEzFab(
-                    heroTag: widget.id,
-                    semanticLabel: isPending
-                        ? I18n.of(context).bookmarking
-                        : (isBookmarked
-                            ? I18n.of(context).bookmarked
-                            : I18n.of(context).bookmark),
-                    toggled: isBookmarked,
-                    showTooltip: false,
-                    onPressed: isPending
-                        ? null
-                        : () async {
-                      if (userSetting.saveAfterStar &&
-                          (_illustStore.state == 0)) {
-                        saveStore.saveImage(_illustStore.illusts!);
-                      }
-                      // TODO: 添加配置项 开关和过滤器
-                      final List<String>? tags;
-                      if (userSetting.autoTagWhenStar) {
-                        final filters = [RegExp(r"\d+users入り")];
-                        tags = _illustStore.illusts!.tags
-                            .map((tag) => tag.name)
-                            .where(
-                              (tag) =>
-                                  !filters.any((regex) => regex.hasMatch(tag)),
-                            )
-                            .toList();
-                      } else {
-                        tags = null;
-                      }
-                      bool success = await _illustStore.star(
-                        restrict: userSetting.defaultPrivateLike
-                            ? "private"
-                            : "public",
-                        tags: tags,
-                      );
-                      if (success && userSetting.followAfterStar) {
-                        bool followSuccess = await _illustStore.followAfterStar();
-                        if (followSuccess) {
-                          userStore?.isFollow = true;
-                          Toaster.showText("${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
-                          );
+                  child: AccessibleActionTrigger(
+                    actionLabel: I18n.of(context).bookmark_tag,
+                    onTrigger: isPending ? null : _showBookMarkTag,
+                    showActionButton: true,
+                    filledTonalButton: true,
+                    actionIcon: Icons.more_vert,
+                    buttonAxis: Axis.vertical,
+                    buttonBeforeChild: true,
+                    buttonSpacing: 8,
+                    child: PixEzFab(
+                      heroTag: widget.id,
+                      semanticLabel: isPending
+                          ? I18n.of(context).bookmarking
+                          : (isBookmarked
+                              ? I18n.of(context).bookmarked
+                              : I18n.of(context).bookmark),
+                      toggled: isBookmarked,
+                      showTooltip: false,
+                      onPressed: isPending
+                          ? null
+                          : () async {
+                        if (userSetting.saveAfterStar &&
+                            (_illustStore.state == 0)) {
+                          saveStore.saveImage(_illustStore.illusts!);
                         }
-                      }
-                    },
-                    child: Observer(
-                      builder: (_) {
-                        return StarIcon(state: _illustStore.state);
+                        // TODO: 添加配置项 开关和过滤器
+                        final List<String>? tags;
+                        if (userSetting.autoTagWhenStar) {
+                          final filters = [RegExp(r"\d+users入り")];
+                          tags = _illustStore.illusts!.tags
+                              .map((tag) => tag.name)
+                              .where(
+                                (tag) => !filters.any(
+                                  (regex) => regex.hasMatch(tag),
+                                ),
+                              )
+                              .toList();
+                        } else {
+                          tags = null;
+                        }
+                        bool success = await _illustStore.star(
+                          restrict: userSetting.defaultPrivateLike
+                              ? "private"
+                              : "public",
+                          tags: tags,
+                        );
+                        if (success && userSetting.followAfterStar) {
+                          bool followSuccess =
+                              await _illustStore.followAfterStar();
+                          if (followSuccess) {
+                            userStore?.isFollow = true;
+                            Toaster.showText(
+                              "${_illustStore.illusts!.user.name} ${I18n.of(context).followed}",
+                            );
+                          }
+                        }
                       },
+                      child: Observer(
+                        builder: (_) {
+                          return StarIcon(state: _illustStore.state);
+                        },
+                      ),
                     ),
                   ),
                 );

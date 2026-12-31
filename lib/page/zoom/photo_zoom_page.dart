@@ -10,6 +10,7 @@ import 'package:pixez/clipboard_plugin.dart';
 import 'package:pixez/component/fullscreen_motion.dart';
 import 'package:pixez/component/pixez_icon_button.dart';
 import 'package:pixez/component/pixiv_image.dart';
+import 'package:pixez/component/viewer_control_bar.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/main.dart';
 import 'package:pixez/models/illust.dart';
@@ -38,7 +39,7 @@ class PhotoZoomPage extends StatefulWidget {
 
 class _PhotoZoomPageState extends State<PhotoZoomPage> {
   late Illusts _illusts;
-  late final PageController _pageController;
+  late final PhotoZoomPageController _viewerController;
   int _index = 0;
   Brightness? _lastBrightness;
 
@@ -58,7 +59,10 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
     _loadSource = userSetting.zoomQuality == 1;
     _illusts = widget.illusts;
     _index = widget.index;
-    _pageController = PageController(initialPage: widget.index);
+    _viewerController = PhotoZoomPageController(
+      initialPage: widget.index,
+      pageCount: _illusts.pageCount,
+    );
     nowUrl = _currentImageUrl();
 
     super.initState();
@@ -67,7 +71,7 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _viewerController.dispose();
     if (_fullScreen) {
       SystemUiHelper.restoreEdgeToEdge(
         brightness: _lastBrightness,
@@ -129,81 +133,102 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      extendBodyBehindAppBar: true,
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: _illusts.pageCount == 1
-                ? _buildSinglePhoto(context)
-                : _buildGallery(context),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: _buildTopBar(context),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: _buildBottomBar(context),
-          ),
-        ],
+    return ViewerKeyboardScope(
+      controller: _viewerController,
+      child: Scaffold(
+        extendBody: true,
+        extendBodyBehindAppBar: true,
+        backgroundColor: Colors.black,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: _illusts.pageCount == 1
+                  ? _buildSinglePhoto(context)
+                  : _buildGallery(context),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: _buildTopBar(context),
+            ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: _buildBottomBar(context),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildSinglePhoto(BuildContext context) {
     final url = _currentImageUrl();
-    return PhotoView(
-      filterQuality: FilterQuality.high,
-      initialScale: PhotoViewComputedScale.contained,
-      heroAttributes: PhotoViewHeroAttributes(tag: url),
-      imageProvider: PixivProvider.url(url),
-      onTapUp: (context, details, controllerValue) => _toggleFullScreen(),
-      loadingBuilder: (context, event) => _buildLoading(event),
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent) {
+          _viewerController.applyScrollZoom(event.scrollDelta.dy);
+        }
+      },
+      child: PhotoView(
+        controller: _viewerController.controllerForPage(0),
+        filterQuality: FilterQuality.high,
+        initialScale: PhotoViewComputedScale.contained,
+        heroAttributes: PhotoViewHeroAttributes(tag: url),
+        imageProvider: PixivProvider.url(url),
+        onTapUp: (context, details, controllerValue) => _toggleFullScreen(),
+        loadingBuilder: (context, event) => _buildLoading(event),
+      ),
     );
   }
 
   Widget _buildGallery(BuildContext context) {
-    return ScrollConfiguration(
-      // Flutter excludes mouse from dragDevices by default (#1308).
-      behavior: ScrollConfiguration.of(context).copyWith(
-        dragDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.stylus,
-          PointerDeviceKind.invertedStylus,
-          PointerDeviceKind.trackpad,
-          PointerDeviceKind.mouse,
-        },
-      ),
-      child: PhotoViewGallery.builder(
-        scrollPhysics: const BouncingScrollPhysics(),
-        pageController: _pageController,
-        builder: (BuildContext context, int index) {
-          final url = _currentImageUrl(index);
-          return PhotoViewGalleryPageOptions(
-            imageProvider: PixivProvider.url(url),
-            initialScale: PhotoViewComputedScale.contained,
-            heroAttributes: PhotoViewHeroAttributes(tag: url),
-            filterQuality: FilterQuality.high,
-            onTapUp: (context, details, controllerValue) => _toggleFullScreen(),
-          );
-        },
-        itemCount: _illusts.metaPages.length,
-        onPageChanged: (index) {
-          setState(() {
-            _index = index;
-            nowUrl = _currentImageUrl(index);
-            shareShow = false;
-          });
-          initCache();
-        },
-        loadingBuilder: (context, event) => _buildLoading(event),
+    return Listener(
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent) {
+          _viewerController.applyScrollZoom(event.scrollDelta.dy);
+        }
+      },
+      child: ScrollConfiguration(
+        // Flutter excludes mouse from dragDevices by default (#1308).
+        behavior: ScrollConfiguration.of(context).copyWith(
+          dragDevices: {
+            PointerDeviceKind.touch,
+            PointerDeviceKind.stylus,
+            PointerDeviceKind.invertedStylus,
+            PointerDeviceKind.trackpad,
+            PointerDeviceKind.mouse,
+          },
+        ),
+        child: PhotoViewGallery.builder(
+          scrollPhysics: const BouncingScrollPhysics(),
+          pageController: _viewerController.pageController,
+          builder: (BuildContext context, int index) {
+            final url = _currentImageUrl(index);
+            return PhotoViewGalleryPageOptions(
+              controller: _viewerController.controllerForPage(index),
+              imageProvider: PixivProvider.url(url),
+              initialScale: PhotoViewComputedScale.contained,
+              heroAttributes: PhotoViewHeroAttributes(tag: url),
+              filterQuality: FilterQuality.high,
+              onTapUp: (context, details, controllerValue) =>
+                  _toggleFullScreen(),
+            );
+          },
+          itemCount: _illusts.metaPages.length,
+          onPageChanged: (index) {
+            _viewerController.syncPage(index);
+            setState(() {
+              _index = index;
+              nowUrl = _currentImageUrl(index);
+              shareShow = false;
+            });
+            initCache();
+          },
+          loadingBuilder: (context, event) => _buildLoading(event),
+        ),
       ),
     );
   }
@@ -322,10 +347,17 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    ViewerControlBar(
+                      controller: _viewerController,
+                      foregroundColor: Colors.white,
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
                     if (ClipboardPlugin.supported)
                       PixEzIconButton(
                         icon: const Icon(Icons.copy),
@@ -445,6 +477,8 @@ class _PhotoZoomPageState extends State<PhotoZoomPage> {
                       semanticLabel: l10n.fullscreen,
                       onPressed: () => _setFullScreen(true),
                     ),
+                  ],
+                ),
                   ],
                 ),
               ),
